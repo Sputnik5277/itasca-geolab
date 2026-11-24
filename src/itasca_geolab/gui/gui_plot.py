@@ -223,7 +223,7 @@ def _verify_presented_plot(
     """Link official_plots and native_plot_verification after plot presentation/export."""
     import json as _json
     from pathlib import Path as _Path
-    from .. import native_plot_verification, official_plots
+    from itasca_geolab import native_plot_verification, official_plots
 
     verification: dict = {"status": "passed", "plot": name, "preset": preset}
     if export_path is not None:
