@@ -70,22 +70,68 @@ def _strict_reachable_from_server() -> tuple[dict[str, Path], set[str]]:
     return all_mods, seen
 
 
+STANDALONE_DOMAIN_ALLOWLIST = frozenset({
+    "itasca_geolab.code.cpp_plugin_brick",
+    "itasca_geolab.code.rule_catalog",
+    "itasca_geolab.code.runtime_facade",
+    "itasca_geolab.code.udec",
+})
+
+
 def test_feedback_and_rsi_modules_strictly_reachable_from_mcp_server() -> None:
-    """Anti-island mechanical gate: Pipe-3 ingestor & RSI clustering must be strictly reachable from server.py."""
-    _, seen = _strict_reachable_from_server()
-    required = [
-        "itasca_geolab.code.case_feedback_ingestor",
-        "itasca_geolab.code.failure_cluster_ledger",
-        "itasca_geolab.code.self_harness_audit",
-        "itasca_geolab.bricks.fts_adapter",
-        "itasca_geolab.bricks.pid_resolver",
-        "itasca_geolab.bricks.falsification",
-        "itasca_geolab.bricks.promoter",
-        "itasca_geolab.closeout.asset_packager",
-        "itasca_geolab.code.env_fingerprint",
-    ]
-    missing = [m for m in required if m not in seen]
-    assert not missing, f"Unwired B1 feedback/RSI island modules: {missing}"
+    """Auto-discovering anti-island gate: ALL bricks/, closeout/, code/ modules must be reachable from server.py."""
+    all_mods, seen = _strict_reachable_from_server()
+    guarded_prefixes = ("itasca_geolab.bricks.", "itasca_geolab.closeout.", "itasca_geolab.code.")
+    expected = sorted(
+        m for m in all_mods
+        if m.startswith(guarded_prefixes) and not m.endswith(".__init__") and m not in STANDALONE_DOMAIN_ALLOWLIST
+    )
+    missing = [m for m in expected if m not in seen]
+    assert not missing, f"Unwired island modules under bricks/closeout/code: {missing}"
+
+
+def test_rule_catalog_covers_all_rea151_linter_rules() -> None:
+    """Mechanical parity gate: every rule emitted by rea151_linter.py must be registered in rule_catalog.py."""
+    from itasca_geolab.code.rule_catalog import RULE_CATALOG
+
+    linter_src = (Path(__file__).resolve().parents[1] / "src" / "itasca_geolab" / "code" / "rea151_linter.py").read_text(encoding="utf-8")
+    emitted = set(re.findall(r'"rule":\s*"([A-Z0-9_]+)"', linter_src))
+    emitted.update(re.findall(r'\("([A-Z0-9_]+)",\s*r"', linter_src))
+    cataloged = {r["rule"] for r in RULE_CATALOG}
+    missing = sorted(emitted - cataloged)
+    assert not missing, f"rea151_linter emits rules missing from code/rule_catalog.py: {missing}"
+
+
+def test_rsi_honest_signal_gate_novel_bucket_and_source_dedup(tmp_path: Path) -> None:
+    """Verify RSI catches novel errors, dedups same-case mirror logs, and rejects prose-only advice."""
+    from itasca_geolab.code.failure_cluster_ledger import (
+        cluster_failures_from_texts,
+        evaluate_signal_quality_gate,
+    )
+
+    # 1. Signal Quality Gate must reject prose-only advice lacking mechanical carriers
+    prose_gate = evaluate_signal_quality_gate("Audit metric formula on spinning trials carefully.")
+    assert prose_gate["ok"] is False and prose_gate["has_mechanical_carrier"] is False
+    mech_gate = evaluate_signal_quality_gate("Add rea151_linter rule and pytest regression in src/itasca_geolab/.")
+    assert mech_gate["ok"] is True
+
+    # 2. Same-case mirror logs must NOT trigger cross-case escalation
+    same_case = cluster_failures_from_texts(
+        ["integer bytepack", "integer bytepack", "integer bytepack"],
+        source_keys=["case:V03a", "case:V03a", "case:V03a"],
+    )
+    assert same_case["clusters"][0]["distinct_sources"] == 1
+    assert same_case["clusters"][0]["must_escalate_mechanical"] is False
+
+    # 3. Novel unclassified errors must land in UNCLASSIFIED_ERROR instead of being silently dropped
+    novel = cluster_failures_from_texts(
+        ["Traceback:\nUnboundLocalError: cannot access local variable 'fts5_fast_err'", "Traceback:\nZeroDivisionError: float division by zero"],
+        source_keys=["case:A", "case:B"],
+    )
+    sigs = {c["signature"]: c for c in novel["clusters"]}
+    assert "UNCLASSIFIED_ERROR" in sigs
+    assert sigs["UNCLASSIFIED_ERROR"]["distinct_sources"] == 2
+    assert sigs["UNCLASSIFIED_ERROR"]["must_escalate_mechanical"] is True
 
 
 def test_cases_feedback_ingests_wave_m1_summary_and_syncs_idempotently_to_fts5(tmp_path: Path) -> None:

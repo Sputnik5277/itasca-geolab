@@ -1,4 +1,4 @@
-"""Canonical dual-end static rule catalog mapping lu/main rea151_linter <-> Mac inspect_simulation_script (#1-#51)."""
+"""Canonical dual-end static rule catalog mapping itasca-geolab rea151_linter <-> Mac inspect_simulation_script (#1-#54)."""
 from __future__ import annotations
 
 from typing import Any
@@ -58,6 +58,7 @@ RULE_CATALOG: tuple[dict[str, Any], ...] = (
     {"rule": "PERF_EK_EEB_NEAR_ZERO_DENOM", "mac_alias": "PERF_EK_EEB_NEAR_ZERO_DENOM", "severity": "WARNING", "category": "physics_safety"},
     {"rule": "PFC9_WALL_DELETE_NO_WALLS", "mac_alias": "PFC9_WALL_DELETE_NO_WALLS", "severity": "CRITICAL", "category": "pfc9_syntax"},
     {"rule": "PFC9_RANGE_BARE_AXIS", "mac_alias": "PFC9_RANGE_BARE_AXIS", "severity": "CRITICAL", "category": "pfc9_syntax"},
+    {"rule": "PFC9_MISSING_MODEL_RANDOM", "mac_alias": "PFC9_MISSING_MODEL_RANDOM", "severity": "WARNING", "category": "physics_safety"},
 )
 
 

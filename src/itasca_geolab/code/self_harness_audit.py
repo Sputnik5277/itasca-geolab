@@ -1,15 +1,25 @@
-"""Read-only deterministic RSI self-harness audit (failure clustering + Signal Quality Gate + wall-clock ledger)."""
+"""Read-only Self-Optimizing Harness Audit (timing visibility + source-deduped RSI clustering + Signal Quality Gate)."""
 from __future__ import annotations
 
 import datetime
 import json
+import re
 from pathlib import Path
 from typing import Any, Sequence
 
+from ..bricks.pid_resolver import load_pid_registry
+from ..config import OWN_LIBRARY_ROOT, RECORDS_DIR
 from .failure_cluster_ledger import evaluate_signal_quality_gate, scan_paths_to_cluster_ledger
 
-DEFAULT_WORK_ROOT = Path(r"D:\CodexSidecars\work")
-DEFAULT_OWN_CASES_ROOT = Path(r"D:\CodexSidecars\itasca-mcp\own-library\cases")
+DEFAULT_OWN_CASES_ROOT = OWN_LIBRARY_ROOT / "cases"
+DEFAULT_ERRORS_ROOT = RECORDS_DIR / "errors"
+DEFAULT_FALSIFICATIONS_ROOT = OWN_LIBRARY_ROOT / "parity-bricks" / "falsifications"
+
+
+def _default_work_root() -> Path:
+    reg = load_pid_registry()
+    raw = reg.get("roots", {}).get("work")
+    return Path(raw) if raw else (OWN_LIBRARY_ROOT.parent.parent / "work")
 
 
 def _parse_iso_ts(raw: Any) -> float | None:
@@ -72,8 +82,9 @@ def _summarize_timing_ledgers(ledger_paths: Sequence[Path]) -> dict[str, Any]:
 
 
 def _auto_discover_artifacts(
-    roots: Path | Sequence[Path], *, limit: int = 16, log_limit: int = 24
+    roots: Path | Sequence[Path], *, limit: int = 16, log_limit: int = 24, max_logs_per_case: int = 3
 ) -> tuple[list[Path], list[Path]]:
+    """Discover timing ledgers and de-duplicated per-case logs/audits (excluding live_/trace_ mirrors)."""
     root_list = [roots] if isinstance(roots, Path) else list(roots)
     raw_ledgers: list[Path] = []
     raw_logs: list[Path] = []
@@ -84,10 +95,49 @@ def _auto_discover_artifacts(
         raw_ledgers.extend(rt.glob("*/outputs/**/timing-ledger.jsonl"))
         raw_logs.extend(rt.glob("*/evidence/*.log"))
         raw_logs.extend(rt.glob("*/evidence/*.tsv"))
-        raw_logs.extend(rt.glob("*/outputs/**/*.log"))
+        raw_logs.extend(rt.glob("*/evidence/verifier-audit.md"))
+        for lg in rt.glob("*/outputs/**/*.log"):
+            low = lg.name.lower()
+            if low.startswith(("live_", "trace_")):
+                continue
+            raw_logs.append(lg)
     ledgers = sorted(set(raw_ledgers), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]
-    logs = sorted(set(raw_logs), key=lambda p: p.stat().st_mtime, reverse=True)[:log_limit]
+
+    # Fair per-case cap so one busy case cannot crowd out all others
+    per_case: dict[str, int] = {}
+    logs: list[Path] = []
+    for lp in sorted(set(raw_logs), key=lambda p: p.stat().st_mtime, reverse=True):
+        # Identify owning case directory (first subdir under rt)
+        case_key = lp.parent.name
+        for rt in root_list:
+            try:
+                rel = lp.relative_to(rt)
+                if rel.parts:
+                    case_key = rel.parts[0]
+                    break
+            except ValueError:
+                continue
+        if per_case.get(case_key, 0) >= max_logs_per_case:
+            continue
+        per_case[case_key] = per_case.get(case_key, 0) + 1
+        logs.append(lp)
+        if len(logs) >= log_limit:
+            break
     return logs, ledgers
+
+
+def _discover_structured_error_records(
+    *, errors_root: Path = DEFAULT_ERRORS_ROOT, falsifications_root: Path = DEFAULT_FALSIFICATIONS_ROOT, limit: int = 30
+) -> tuple[list[Path], list[Path]]:
+    err_mds = (
+        sorted(errors_root.rglob("*.md"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]
+        if errors_root.is_dir() else []
+    )
+    pf_jsons = (
+        sorted(falsifications_root.glob("PF-*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]
+        if falsifications_root.is_dir() else []
+    )
+    return err_mds, pf_jsons
 
 
 def run_self_harness_audit(
@@ -96,55 +146,72 @@ def run_self_harness_audit(
     timing_ledgers: Sequence[str | Path] | None = None,
     proposal_text: str | None = None,
     auto_discover_work_root: str | Path | None = None,
+    include_structured_records: bool = True,
 ) -> dict[str, Any]:
-    """Pure read-only, deterministic RSI audit combining zero-FP clustering, Signal Quality Gate, and timing visibility."""
+    """Pure read-only, deterministic RSI audit combining source-deduped clustering, Signal Quality Gate, and timing."""
     logs: list[Path] = [Path(p) for p in (scan_paths or [])]
     ledgers: list[Path] = [Path(p) for p in (timing_ledgers or [])]
+    err_mds: list[Path] = []
+    pf_jsons: list[Path] = []
+
     if scan_paths is None and timing_ledgers is None:
-        roots = [Path(auto_discover_work_root)] if auto_discover_work_root else [DEFAULT_OWN_CASES_ROOT, DEFAULT_WORK_ROOT]
+        roots = [Path(auto_discover_work_root)] if auto_discover_work_root else [DEFAULT_OWN_CASES_ROOT, _default_work_root()]
         logs, ledgers = _auto_discover_artifacts(roots)
+        if include_structured_records and auto_discover_work_root is None:
+            err_mds, pf_jsons = _discover_structured_error_records()
 
-    ledger = scan_paths_to_cluster_ledger(logs)
-    import re as _re
-    _spin_roots = [Path(auto_discover_work_root)] if auto_discover_work_root else [DEFAULT_OWN_CASES_ROOT]
-    _spin_hits: list[str] = []
-    for _rt in _spin_roots:
-        if not _rt.is_dir():
+    all_scan_paths = [*logs, *err_mds, *pf_jsons]
+    ledger = scan_paths_to_cluster_ledger(all_scan_paths)
+
+    spin_roots = [Path(auto_discover_work_root)] if auto_discover_work_root else [DEFAULT_OWN_CASES_ROOT]
+    spin_hits: list[str] = []
+    for rt in spin_roots:
+        if not rt.is_dir():
             continue
-        for _tdir in _rt.glob("*/outputs/**/trials"):
-            if not _tdir.is_dir():
+        for tdir in rt.glob("*/outputs/**/trials"):
+            if not tdir.is_dir():
                 continue
-            _stems: dict[str, set[int]] = {}
-            for _sub in _tdir.iterdir():
-                if _sub.is_dir():
-                    _m = _re.match(r"^(.+?)_v(\d+)(?:_\d+)?$", _sub.name, _re.I)
-                    if _m:
-                        _stems.setdefault(f"{_tdir.parents[2].name}/{_m.group(1)}", set()).add(int(_m.group(2)))
-            for _k, _vs in _stems.items():
-                if len(_vs) >= 4:
-                    _spin_hits.append(f"{_k}(v{min(_vs)}..v{max(_vs)},n={len(_vs)})")
-    if _spin_hits:
-        _spin_cl = {
+            stems: dict[str, set[int]] = {}
+            for sub in tdir.iterdir():
+                if sub.is_dir():
+                    m = re.match(r"^(.+?)_v(\d+)(?:_\d+)?$", sub.name, re.I)
+                    if m:
+                        stems.setdefault(f"{tdir.parents[2].name}/{m.group(1)}", set()).add(int(m.group(2)))
+            for k, vs in stems.items():
+                if len(vs) >= 4:
+                    spin_hits.append(f"{k}(v{min(vs)}..v{max(vs)},n={len(vs)})")
+    if spin_hits:
+        spin_cl = {
             "signature": "UNKNOWN_TRIAL_SPIN",
-            "count": len(_spin_hits),
+            "count": len(spin_hits),
+            "distinct_sources": len({s.split("/", 1)[0] for s in spin_hits}),
             "must_escalate_mechanical": True,
-            "recommended_fix": f"Audit metric formula/premise on spinning trials: {', '.join(_spin_hits[:5])}",
+            "recommended_fix": (
+                f"Enforce sim_loop_fuse / formula-forensics gate after 2 failures on spinning trials: {', '.join(spin_hits[:5])}"
+            ),
         }
-        ledger["clusters"].append(_spin_cl)
+        ledger["clusters"].append(spin_cl)
         ledger["cluster_count"] = len(ledger["clusters"])
-        ledger["escalation_candidates"].append(_spin_cl)
-        ledger["total_hits"] = int(ledger.get("total_hits", 0)) + len(_spin_hits)
-    timing_vis = _summarize_timing_ledgers(ledgers)
+        ledger["escalation_candidates"].append(spin_cl)
+        ledger["total_hits"] = int(ledger.get("total_hits", 0)) + len(spin_hits)
 
-    proposals = []
-    for cl in ledger["clusters"]:
-        prop_txt = f"Mechanical pytest + src/ fix for {cl['signature']}: {cl['recommended_fix']}"
-        proposals.append({**cl, "signal_quality_gate": evaluate_signal_quality_gate(prop_txt)})
+    timing_vis = _summarize_timing_ledgers(ledgers)
+    # Honest Signal Quality Gate evaluation: evaluate cl["recommended_fix"] directly (NO rubber-stamp prefix!)
+    proposals = [
+        {**cl, "signal_quality_gate": evaluate_signal_quality_gate(str(cl.get("recommended_fix") or ""))}
+        for cl in ledger["clusters"]
+    ]
 
     out: dict[str, Any] = {
         "read_only": True,
         "deterministic": True,
         "merge_policy": "HUMAN_APPROVAL_REQUIRED_NO_AUTO_PUSH",
+        "sources_scanned": {
+            "case_logs_and_audits": len(logs),
+            "error_records_md": len(err_mds),
+            "physics_falsifications_json": len(pf_jsons),
+            "timing_ledgers": len(ledgers),
+        },
         "timing_visibility": timing_vis,
         "failure_ledger": ledger,
         "proposals": proposals,

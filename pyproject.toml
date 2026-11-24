@@ -23,3 +23,8 @@ packages = ["src/itasca_geolab", "src/itasca_personal"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 pythonpath = ["src"]
+markers = [
+    "legacy_fork: legacy tests written against pre-decoupling forked upstream hooks",
+    "live_port: tests requiring a live 9011-9014 Itasca bridge instance",
+    "slow: heavy integration tests excluded from default fast-rail CI",
+]

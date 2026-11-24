@@ -1,86 +1,67 @@
-"""Mechanical anti-bloat gate: enforces <=500 L on all new/sliced modules and freezes monolith high-water marks."""
+"""Auto-discovering anti-bloat gate: enforces <=500L across ALL src/itasca_geolab/**/*.py except frozen legacy monoliths."""
 from __future__ import annotations
 
 from pathlib import Path
 
 SRC_PKG = Path(__file__).resolve().parents[1] / "src" / "itasca_geolab"
+DEFAULT_MAX_LINES = 500
 
-# All new & P3-D sliced modules MUST stay <= 500 lines (poteto inverted-triangle Tier 2 gate)
-STRICT_500L_MODULES = (
-    "bricks/falsification.py",
-    "bricks/pid_resolver.py",
-    "closeout/asset_packager.py",
-    "bricks/promoter.py",
-    "bricks/tools.py",
-    "code/env_fingerprint.py",
-    "code/batch_scheduler.py",
-    "code/calibrate_tools.py",
-    "code/console_batch.py",
-    "code/console_fail_fast.py",
-    "code/case_feedback_ingestor.py",
-    "code/failure_cluster_ledger.py",
-    "code/self_harness_audit.py",
-    "code/rule_catalog.py",
-    "code/sav_extractor.py",
-    "execution/timing_ledger.py",
-    "gui/gui_job.py",
-    "gui/job_close.py",
-    "gui/job_helpers.py",
-    "gui/job_runner.py",
-    "gui/job_state.py",
-    "modules/manifest_admission.py",
-    "modules/manifest_composition.py",
-    "modules/module_manifest.py",
-    "plot/figure_presets.py",
-    "plot/figure_slots.py",
-    "plot/figure_spec.py",
-    "plot/figure_styles.py",
-    "plot/native_gui_curve.py",
-    "plot/panel_grid.py",
-    "plot/paper_archetypes.py",
-    "monitor/ae_statistics.py",
-    "monitor/contact_fabric_rose.py",
-    "monitor/contact_rose_3d.py",
-    "monitor/energy_budget.py",
-    "monitor/measure_crosshair.py",
-    "monitor/moment_tensor_ae.py",
-    "monitor/sff_anisotropy.py",
-    "monitor/continuity_runner.py",
-    "monitor/postprocess_presets.py",
-    "monitor/wave_m1_runner.py",
-    "code/pfc_script_hygiene.py",
-    "plot/ae_3d_bubble_plot.py",
-    "plot/ae_diagnostics_plot.py",
-    "plot/contact_rose_3d_plot.py",
-    "plot/contact_rose_plot.py",
-    "plot/crack_aperture_kde.py",
-    "plot/sff_anisotropy_plot.py",
-    "plot/stereonet_dfn.py",
-)
-
-# Remaining unsplit legacy monoliths frozen at current high-water mark (only allowed to shrink, never grow)
-MONOLITH_HIGH_WATER = {
-    "knowledge/indexer.py": 1430,
+# Frozen legacy monoliths (>500L as of 2026-11-25): only allowed to shrink, NEVER grow.
+MONOLITH_HIGH_WATER: dict[str, int] = {
     "knowledge/doc_loader.py": 1430,
+    "knowledge/indexer.py": 1425,
+    "gui/gui_workflow.py": 945,
+    "plot_composition.py": 940,
+    "version_profiles.py": 940,
+    "code/rea151_linter.py": 940,
+    "stage_tools.py": 935,
     "bricks/engine.py": 910,
+    "tools.py": 895,
+    "code/workflow_runner.py": 895,
+    "module_engine.py": 890,
+    "gui/udec_conpty.py": 865,
+    "rocktesting_adapter.py": 840,
+    "knowledge/search.py": 775,
+    "closeout/assertions.py": 700,
+    "module_runtime.py": 680,
+    "gui/gui_plot.py": 660,
+    "plot/figure_render.py": 600,
+    "pb_event_provider.py": 565,
+    "native_plot_verification.py": 550,
 }
 
 
-def _line_count(rel: str) -> int:
-    p = SRC_PKG / rel
-    assert p.is_file(), f"Missing tracked module: {rel}"
-    return len(p.read_text(encoding="utf-8", errors="replace").splitlines())
+def find_size_budget_violations(
+    pkg_root: Path,
+    *,
+    monolith_caps: dict[str, int] | None = None,
+    default_cap: int = DEFAULT_MAX_LINES,
+) -> list[tuple[str, int, int]]:
+    """Return list of (rel_posix, actual_lines, cap) for every .py exceeding its budget."""
+    caps = monolith_caps if monolith_caps is not None else MONOLITH_HIGH_WATER
+    violations: list[tuple[str, int, int]] = []
+    for p in sorted(pkg_root.rglob("*.py")):
+        if "__pycache__" in p.parts:
+            continue
+        rel = p.relative_to(pkg_root).as_posix()
+        n = len(p.read_text(encoding="utf-8", errors="replace").splitlines())
+        cap = caps.get(rel, default_cap)
+        if n > cap:
+            violations.append((rel, n, cap))
+    return violations
 
 
-def test_new_and_sliced_modules_stay_under_500_lines() -> None:
-    over = [(rel, _line_count(rel)) for rel in STRICT_500L_MODULES if _line_count(rel) > 500]
-    assert not over, f"Modules exceeded 500-line anti-bloat budget: {over}"
+def test_all_src_modules_respect_auto_discovered_500l_budget() -> None:
+    """Every existing non-monolith AND every future new .py under src/itasca_geolab/ must stay <= 500L."""
+    violations = find_size_budget_violations(SRC_PKG)
+    assert not violations, f"Modules exceeded size budget (slice instead of bloating): {violations}"
 
 
-def test_legacy_monoliths_never_grow_past_high_water_mark() -> None:
-    regressed = [
-        (rel, _line_count(rel), cap)
-        for rel, cap in MONOLITH_HIGH_WATER.items()
-        if (SRC_PKG / rel).is_file() and _line_count(rel) > cap
-    ]
-    assert not regressed, f"Monolith grew past frozen high-water mark (slice instead of appending): {regressed}"
+def test_auto_budget_gate_catches_501_line_new_module(tmp_path: Path) -> None:
+    """Red->Green proof: a brand-new 501-line module is rejected automatically without manual registration."""
+    bad = tmp_path / "new_bloated_module.py"
+    bad.write_text("# line\n" * 501, encoding="utf-8")
+    v = find_size_budget_violations(tmp_path, monolith_caps={})
+    assert v == [("new_bloated_module.py", 501, 500)]
+    bad.write_text("# line\n" * 500, encoding="utf-8")
+    assert find_size_budget_violations(tmp_path, monolith_caps={}) == []

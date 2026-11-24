@@ -46,8 +46,8 @@ def ingest_case_to_parity_feedback(
     for fp in script_paths:
         if fp.suffix.lower() == ".py":
             body = fp.read_text(encoding="utf-8", errors="replace")
-            plot_mods.update(_re.findall(r"itasca_geolab\.plot\.([a-zA-Z0-9_]+)", body))
-            mon_mods.update(_re.findall(r"itasca_geolab\.monitor\.([a-zA-Z0-9_]+)", body))
+            plot_mods.update(_re.findall(r"itasca_(?:geolab|personal)\.plot\.([a-zA-Z0-9_]+)", body))
+            mon_mods.update(_re.findall(r"itasca_(?:geolab|personal)\.monitor\.([a-zA-Z0-9_]+)", body))
     for wsum_p in sorted(cdir.rglob("wave_m1_analysis_summary.json"))[:8]:
         try:
             wsum = json.loads(wsum_p.read_text(encoding="utf-8", errors="replace"))
