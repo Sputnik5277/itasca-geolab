@@ -126,13 +126,31 @@ def _auto_discover_artifacts(
     return logs, ledgers
 
 
+_RESOLVED_ERR_RE = re.compile(r"(?im)^(?:status:\s*resolved_by_rule|resolved_in_commit:\s*\S+)")
+
+
 def _discover_structured_error_records(
-    *, errors_root: Path = DEFAULT_ERRORS_ROOT, falsifications_root: Path = DEFAULT_FALSIFICATIONS_ROOT, limit: int = 30
+    *,
+    errors_root: Path = DEFAULT_ERRORS_ROOT,
+    falsifications_root: Path = DEFAULT_FALSIFICATIONS_ROOT,
+    limit: int = 30,
+    window_days: int = 14,
+    include_resolved: bool = False,
 ) -> tuple[list[Path], list[Path]]:
-    err_mds = (
-        sorted(errors_root.rglob("*.md"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]
-        if errors_root.is_dir() else []
-    )
+    now_ts = datetime.datetime.now(datetime.timezone.utc).timestamp()
+    cutoff_ts = (now_ts - float(window_days) * 86400.0) if window_days > 0 else 0.0
+    err_mds: list[Path] = []
+    if errors_root.is_dir():
+        for p in sorted(errors_root.rglob("*.md"), key=lambda x: x.stat().st_mtime, reverse=True):
+            if cutoff_ts > 0.0 and p.stat().st_mtime < cutoff_ts:
+                continue
+            if not include_resolved:
+                head = p.read_text(encoding="utf-8", errors="ignore")[:800]
+                if _RESOLVED_ERR_RE.search(head):
+                    continue
+            err_mds.append(p)
+            if len(err_mds) >= limit:
+                break
     pf_jsons = (
         sorted(falsifications_root.glob("PF-*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]
         if falsifications_root.is_dir() else []
@@ -147,6 +165,8 @@ def run_self_harness_audit(
     proposal_text: str | None = None,
     auto_discover_work_root: str | Path | None = None,
     include_structured_records: bool = True,
+    window_days: int = 14,
+    include_resolved: bool = False,
 ) -> dict[str, Any]:
     """Pure read-only, deterministic RSI audit combining source-deduped clustering, Signal Quality Gate, and timing."""
     logs: list[Path] = [Path(p) for p in (scan_paths or [])]
@@ -158,7 +178,7 @@ def run_self_harness_audit(
         roots = [Path(auto_discover_work_root)] if auto_discover_work_root else [DEFAULT_OWN_CASES_ROOT, _default_work_root()]
         logs, ledgers = _auto_discover_artifacts(roots)
         if include_structured_records and auto_discover_work_root is None:
-            err_mds, pf_jsons = _discover_structured_error_records()
+            err_mds, pf_jsons = _discover_structured_error_records(window_days=window_days, include_resolved=include_resolved)
 
     all_scan_paths = [*logs, *err_mds, *pf_jsons]
     ledger = scan_paths_to_cluster_ledger(all_scan_paths)

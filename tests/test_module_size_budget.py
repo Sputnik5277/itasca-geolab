@@ -65,3 +65,17 @@ def test_auto_budget_gate_catches_501_line_new_module(tmp_path: Path) -> None:
     assert v == [("new_bloated_module.py", 501, 500)]
     bad.write_text("# line\n" * 500, encoding="utf-8")
     assert find_size_budget_violations(tmp_path, monolith_caps={}) == []
+
+
+LEGACY_EXCLUSIONS_RATCHET_CAP = 108
+
+
+def test_fast_ci_exclusions_ratchet_never_grows() -> None:
+    """Ratchet gate: scripts/run_fast_ci.py LEGACY_OR_SLOW_EXCLUSIONS may only shrink, NEVER grow."""
+    ci_path = Path(__file__).resolve().parents[1] / "scripts" / "run_fast_ci.py"
+    ns: dict = {"__file__": str(ci_path)}
+    exec(compile(ci_path.read_text(encoding="utf-8"), str(ci_path), "exec"), ns)
+    exclusions = ns["LEGACY_OR_SLOW_EXCLUSIONS"]
+    assert len(exclusions) <= LEGACY_EXCLUSIONS_RATCHET_CAP, (
+        f"LEGACY_OR_SLOW_EXCLUSIONS grew past ratchet cap ({len(exclusions)} > {LEGACY_EXCLUSIONS_RATCHET_CAP})"
+    )

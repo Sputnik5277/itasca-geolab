@@ -124,11 +124,12 @@ LEGACY_OR_SLOW_EXCLUSIONS: frozenset[str] = frozenset([
 ])
 
 
-def discover_fast_suites() -> list[str]:
+def discover_fast_suites(tests_dir: Path | None = None) -> list[str]:
     """Return all tests/test_*.py except frozen legacy/slow exclusions (auto-includes all future new tests)."""
+    tdir = tests_dir or (ROOT / "tests")
     return [
         f"tests/{p.name}"
-        for p in sorted((ROOT / "tests").glob("test_*.py"))
+        for p in sorted(tdir.glob("test_*.py"))
         if p.name not in LEGACY_OR_SLOW_EXCLUSIONS
     ]
 

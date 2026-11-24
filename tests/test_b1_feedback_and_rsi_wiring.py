@@ -262,3 +262,48 @@ def test_case_feedback_ingestor_rejects_empty_case_dir_without_evidence(tmp_path
     assert res["ok"] is False
     assert res["reason"] == "missing_case_evidence"
     assert not list(fb_dir.glob("CFC-*.json")) if fb_dir.exists() else True
+
+
+def test_auto_discovery_gates_and_rsi_window_filter_red_to_green(tmp_path: Path) -> None:
+    """Negative self-proofs: anti-island catches unwired module, fast-CI auto-picks new tests, RSI respects window & resolved status."""
+    import os
+    import time
+    from itasca_geolab.code.self_harness_audit import _discover_structured_error_records
+
+    # 1. Anti-island negative self-proof: synthetic unwired module in all_mods but not in seen is flagged RED
+    all_mods, seen = _strict_reachable_from_server()
+    fake_all = dict(all_mods)
+    fake_all["itasca_geolab.code._synthetic_orphan_probe"] = tmp_path / "_synthetic_orphan_probe.py"
+    guarded = ("itasca_geolab.bricks.", "itasca_geolab.closeout.", "itasca_geolab.code.")
+    missing = [
+        m for m in sorted(fake_all)
+        if m.startswith(guarded) and not m.endswith(".__init__") and m not in STANDALONE_DOMAIN_ALLOWLIST and m not in seen
+    ]
+    assert missing == ["itasca_geolab.code._synthetic_orphan_probe"]
+
+    # 2. Fast-CI auto-discovery negative self-proof: any brand-new test_*.py is auto-included without editing run_fast_ci.py
+    ci_path = Path(__file__).resolve().parents[1] / "scripts" / "run_fast_ci.py"
+    ns: dict = {"__file__": str(ci_path)}
+    exec(compile(ci_path.read_text(encoding="utf-8"), str(ci_path), "exec"), ns)
+    fake_tests = tmp_path / "tests"
+    fake_tests.mkdir()
+    (fake_tests / "test_brand_new_probe.py").write_text("def test_ok(): pass\n", encoding="utf-8")
+    discovered = ns["discover_fast_suites"](tests_dir=fake_tests)
+    assert "tests/test_brand_new_probe.py" in discovered
+
+    # 3. RSI active 14d window + status: resolved_by_rule filter
+    ed = tmp_path / "errors"
+    ed.mkdir()
+    active = ed / "recent_live.md"
+    active.write_text("---\ntitle: fresh active bug\n---\nError: boom\n", encoding="utf-8")
+    resolved = ed / "recent_resolved.md"
+    resolved.write_text("---\ntitle: old fixed bug\nstatus: resolved_by_rule\n---\nError: fixed\n", encoding="utf-8")
+    stale = ed / "ancient_30d.md"
+    stale.write_text("---\ntitle: 30d old bug\n---\nError: old\n", encoding="utf-8")
+    old_ts = time.time() - 30 * 86400
+    os.utime(stale, (old_ts, old_ts))
+
+    found_default, _ = _discover_structured_error_records(errors_root=ed, falsifications_root=tmp_path / "none", window_days=14, include_resolved=False)
+    assert [p.name for p in found_default] == ["recent_live.md"]
+    found_all, _ = _discover_structured_error_records(errors_root=ed, falsifications_root=tmp_path / "none", window_days=0, include_resolved=True)
+    assert len(found_all) == 3
