@@ -3,7 +3,7 @@
 > Independent Itasca geomechanics simulation, verification, and MCP orchestration repo (`Sputnik5277/itasca-geolab`, private). Zero vendored `itasca_mcp` source code.
 
 ## Architecture & Entrypoints
-- **Primary package**: `src/itasca_geolab/` (36 MCP tools via FastMCP 3.x + `GeolabExecutionMiddleware` + `VisibleGuiWorkflow`, 53-rule linter, dual-host lock, FTS5 knowledge store, dynamic thread budget, visual closeout gates, externalized `corpus/resources/`).
+- **Primary package**: `src/itasca_geolab/` (36 MCP tools via FastMCP 3.x + `GeolabExecutionMiddleware` + `VisibleGuiWorkflow`, 57-rule linter, dual-host lock, FTS5 knowledge store (104,676 rows), bridge `/health` capability negotiation, dynamic thread budget, visual closeout gates, externalized `corpus/resources/`).
 - **Backward-compat shim**: `src/itasca_personal/` transparently aliases `itasca_personal.*` -> `itasca_geolab.*` (including `python -m itasca_personal.server` and legacy tutorial/recovery scripts).
 - **Upstream consumer layer**: `D:\CodexSidecars\itasca-mcp\upstream-clean` tracks pristine `yusong652/itasca-mcp` `main` (`--ff-only`) + 4 DEP-3 patches in `patches/itasca-mcp/`.
 - **Bridge Patch Queue**: `patches/itasca-mcp-bridge/` (5 DEP-3 patches on `v0.6.16`; live candidate at `D:\CodexSidecars\itasca-mcp\runtime\candidates\bridge-0.6.16`, branch `lu/bridge-0.6.16`). Production route stays pinned via `runtime/MCP_PRIMARY_ROUTE.json`.
@@ -21,4 +21,4 @@
 2. **Never push upstream**: `yusong652/*` remotes must remain push `DISABLED`; push only to `Sputnik5277/*`.
 3. **Preserve `.pth` dual wiring**: Both `upstream\.venv` and `runtime\mcp-venv` must resolve `[D:\CodexSidecars\itasca-geolab\src, D:\CodexSidecars\itasca-mcp\upstream-clean\src]`.
 4. **No private monkey-patch regressions**: Keep `test_upstream_boundary_contract.py` 100% green before pushing.
-- **Fast-rail CI (auto-discovering)**: `D:\CodexSidecars\itasca-mcp\upstream\.venv\Scripts\python.exe scripts/run_fast_ci.py` (553+ passed in ~8s; auto-includes all new `tests/test_*.py`, enforces 200-file `<=500L` budget & `bricks/closeout/code` anti-island gate).
+- **Fast-rail CI (auto-discovering)**: `D:\CodexSidecars\itasca-mcp\upstream\.venv\Scripts\python.exe scripts/run_fast_ci.py` (111 suites, 1,843 passed; auto-includes all new `tests/test_*.py`, enforces `<=500L` budget, `bricks/closeout/code` anti-island gate & zero live FTS5 drift).
