@@ -195,3 +195,71 @@ def test_no_local_overlay_itasca_personal_cwd_shadowing() -> None:
         )
         resolved = Path(r.stdout.strip()).resolve()
         assert str(GEOLAB_ROOT.resolve()).lower() in str(resolved).lower(), f"Shadowed import from {resolved}"
+
+
+def test_zero_growth_private_monkey_patch_allowlist_on_upstream() -> None:
+    """RISK-05 ratchet: only audit.py is allowlisted to wrap ItascaBridgeClient; no new setattr monkey-patches."""
+    import ast
+
+    allowlisted = {"audit.py"}
+    offenders: list[str] = []
+    for py in sorted(GEOLAB_SRC.rglob("*.py")):
+        if "__pycache__" in py.parts:
+            continue
+        rel = py.relative_to(GEOLAB_SRC).as_posix()
+        txt = py.read_text(encoding="utf-8", errors="replace")
+        if "setattr" not in txt:
+            continue
+        tree = ast.parse(txt, filename=rel)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "setattr":
+                seg = ast.get_source_segment(txt, node) or ""
+                if any(tok in seg for tok in ("ItascaBridgeClient", "itasca_mcp", "_send_request", "_local_provider", "_tool_manager")):
+                    if rel not in allowlisted:
+                        offenders.append(f"{rel}:{node.lineno}: {seg}")
+    assert not offenders, f"Unauthorized upstream monkey-patch added outside allowlist: {offenders}"
+
+
+def test_bridge_capability_negotiation_across_versions() -> None:
+    """RISK-06: /health capability negotiation accurately classifies 0.6.3, 0.6.13, 0.6.16, and down bridges."""
+    from itasca_geolab.bridge_capabilities import negotiate_capabilities_from_health
+
+    down = negotiate_capabilities_from_health(None, bridge_url="http://127.0.0.1:9012")
+    assert down.reachable is False and down.has_instance_epoch is False
+
+    v63 = negotiate_capabilities_from_health({"status": "ok", "version": "0.6.3"}, bridge_url="http://127.0.0.1:9023")
+    assert v63.reachable is True and v63.has_instance_epoch is False and v63.has_plot_ast_guard is False
+
+    v613 = negotiate_capabilities_from_health(
+        {"status": "ok", "version": "0.6.13", "instance": {"instance_id": "abc", "pid": 1234}},
+        bridge_url="http://127.0.0.1:9012",
+    )
+    assert v613.has_instance_epoch is True and v613.has_plot_ast_guard is True
+    assert any("bridge_0_6_13_pinned" in w for w in v613.warnings)
+
+    v616 = negotiate_capabilities_from_health(
+        {"status": "ok", "version": "0.6.16", "instance": {"instance_id": "def", "pid": 5678}},
+        bridge_url="http://127.0.0.1:9012",
+    )
+    assert v616.has_instance_epoch is True and v616.has_structural_envelope is True and v616.warnings == ()
+
+
+def test_rsi_promoted_rules_55_56_57_and_catalog_57() -> None:
+    """RSI-promoted rules #55-#57 fire accurately and keep rule_catalog at 57/57."""
+    from itasca_geolab.code.rea151_linter import find_rea151_violations
+    from itasca_geolab.code.rule_catalog import RULE_CATALOG
+
+    assert len(RULE_CATALOG) == 57
+    v55 = find_rea151_violations("plot 'v1' view projection orthographic\n", filename="p.p3dat")
+    assert any(v["rule"] == "PFC9_PLOT_VIEW_ORTHOGRAPHIC_EXTRA" and v["severity"] == "CRITICAL" for v in v55)
+    assert not any(v["rule"] == "PFC9_PLOT_VIEW_ORTHOGRAPHIC_EXTRA" for v in find_rea151_violations("plot 'v1' view projection parallel\n", filename="p.p3dat"))
+
+    v56 = find_rea151_violations("model restore 'a.sav'\nplot item create chart-history title 'x'\n", filename="p.p3dat")
+    assert any(v["rule"] == "PFC9_RESTORE_CHART_HISTORY_EMPTY" for v in v56)
+    v56_ok = find_rea151_violations("model restore 'a.sav'\ntable 't' import 'x.tab'\nplot item create chart-table 't'\n", filename="p.p3dat")
+    assert not any(v["rule"] == "PFC9_RESTORE_CHART_HISTORY_EMPTY" for v in v56_ok)
+
+    v57 = find_rea151_violations("; freeze-thaw water expansion\ncontact property lin_mode 1\nball attribute radius multiply 1.03\n", filename="ft.p3dat")
+    assert any(v["rule"] == "PFC9_FREEZE_THAW_LIN_MODE_ONE" for v in v57)
+    v57_ok = find_rea151_violations("; freeze-thaw\ncontact property lin_mode 1 rgap 1e-4\nball attribute radius multiply 1.03\n", filename="ft.p3dat")
+    assert not any(v["rule"] == "PFC9_FREEZE_THAW_LIN_MODE_ONE" for v in v57_ok)

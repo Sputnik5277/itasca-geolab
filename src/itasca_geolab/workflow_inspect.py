@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .bridge_capabilities import probe_bridge_capabilities
+
 from copy import deepcopy
 from pathlib import Path
 from typing import Literal
@@ -157,3 +159,8 @@ def register(mcp):
                     "action": action, "dispatched": False,
                     "next_actions": [{"action": "correct_reference_or_selector", "automatic": False,
                                       "precondition": "use a supported feature or an explicit IT19/20 evidence root; no execution was sent"}]}}}
+
+
+def inspect_bridge_capabilities(bridge_url: str = "http://127.0.0.1:9012") -> dict:
+    """Read-only helper exposing negotiated bridge /health capabilities."""
+    return probe_bridge_capabilities(bridge_url).to_dict()

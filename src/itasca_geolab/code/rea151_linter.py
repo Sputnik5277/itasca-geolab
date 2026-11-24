@@ -915,6 +915,8 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
                         "msg": "Bare 'range x/y/z <num>' is invalid in PFC 9.0; coordinate ranges require 'position-x/y/z'.",
                         "fix_action": "Replace bare 'range z ...' with 'range position-z ...' (or position-x / position-y).",
                     })
+    from .rea151_rsi_rules import find_rsi_promoted_violations
+    violations.extend(find_rsi_promoted_violations(full_lower, code_lines))
     return violations
 
 

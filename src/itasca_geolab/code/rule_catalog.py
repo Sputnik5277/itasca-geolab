@@ -59,6 +59,9 @@ RULE_CATALOG: tuple[dict[str, Any], ...] = (
     {"rule": "PFC9_WALL_DELETE_NO_WALLS", "mac_alias": "PFC9_WALL_DELETE_NO_WALLS", "severity": "CRITICAL", "category": "pfc9_syntax"},
     {"rule": "PFC9_RANGE_BARE_AXIS", "mac_alias": "PFC9_RANGE_BARE_AXIS", "severity": "CRITICAL", "category": "pfc9_syntax"},
     {"rule": "PFC9_MISSING_MODEL_RANDOM", "mac_alias": "PFC9_MISSING_MODEL_RANDOM", "severity": "WARNING", "category": "physics_safety"},
+    {"rule": "PFC9_PLOT_VIEW_ORTHOGRAPHIC_EXTRA", "mac_alias": "PFC9_PLOT_VIEW_ORTHOGRAPHIC_EXTRA", "severity": "CRITICAL", "category": "pfc9_syntax"},
+    {"rule": "PFC9_RESTORE_CHART_HISTORY_EMPTY", "mac_alias": "PFC9_RESTORE_CHART_HISTORY_EMPTY", "severity": "WARNING", "category": "visual"},
+    {"rule": "PFC9_FREEZE_THAW_LIN_MODE_ONE", "mac_alias": "PFC9_FREEZE_THAW_LIN_MODE_ONE", "severity": "WARNING", "category": "physics_safety"},
 )
 
 
