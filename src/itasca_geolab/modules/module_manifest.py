@@ -81,7 +81,7 @@ def completed_checkpoint(plan):
                 or observed.get("source_plot_baseline") != receipt.get("source_plot_baseline")
                 or observed.get("checkpoint_sha256") != receipt["checkpoint_sha256"]):
             raise ModuleError("checkpoint_incomplete", "Need this call's current-state adoption proof and unchanged observation")
-        from ..rocktesting_adapter import validate_loading_migration
+        from itasca_geolab.rocktesting_adapter import validate_loading_migration
         validate_loading_migration(receipt["after"], plan["adoption_source_state"])
     elif plan.get("code_stage") in {"loading_stop", "bond_break_window"}:
         proof = receipt.get("tracked_execution_proof") or {}
@@ -105,7 +105,7 @@ def completed_checkpoint(plan):
 
 def register_granular_import(*, checkpoint_path, source_branch, work_dir, assembly_path,
                              restore_receipt, inspection_ref, historical_provenance_ref):
-    from .. import granular_adapter
+    from itasca_geolab import granular_adapter
 
     checkpoint = _clean_path(checkpoint_path, "checkpoint_path")
     root = _clean_path(work_dir, "work_dir")
@@ -361,7 +361,7 @@ def generated_variant_entry(plan: dict, variant: dict) -> str:
 
 
 # Re-export sliced submodules at bottom so module_manifest remains the single monkeypatch surface.
-from .manifest_composition import (  # noqa: E402, F401
+from itasca_geolab.modules.manifest_composition import (  # noqa: E402, F401
     _composition_entry,
     _composition_path,
     _composition_pins,
@@ -373,7 +373,7 @@ from .manifest_composition import (  # noqa: E402, F401
     register_composition,
     register_render_variant,
 )
-from .manifest_admission import (  # noqa: E402, F401
+from itasca_geolab.modules.manifest_admission import (  # noqa: E402, F401
     _build_official_recipe_plan,
     admission,
     authorize_render_entry_retry,

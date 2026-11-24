@@ -141,7 +141,7 @@ def log_evolution_event(case_id, trigger_type, attempts, problem, machine_action
     ``status`` is accepted only for backward compatibility and must be the
     default; anything else raises.
     """
-    from ..incident import record_incident
+    from itasca_geolab.incident import record_incident
 
     if status != "CANDIDATE":
         raise ValueError(

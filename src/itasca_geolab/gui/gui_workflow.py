@@ -860,7 +860,7 @@ class VisibleGuiWorkflow(Middleware):
             try:
                 from itasca_geolab.case_workflow import preflight
                 preflight(**{key: value for key, value in (context.message.arguments or {}).items()
-                             if key in {"entry_script", "code"}}, reserve_hops=False)
+                             if key in {"entry_script", "code", "code_type"}}, reserve_hops=False)
                 if self.job_active():
                     raise RuntimeError("Use the active GUI job; close it before using standalone execution tools")
                 if context.message.name == "itasca_execute_code":

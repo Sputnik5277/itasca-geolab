@@ -140,7 +140,8 @@ def render_ae_diagnostics_figure(
     ax_b.set_xlabel("归一化加载进程 τ (0→1)", fontsize=11)
     ax_b.set_ylabel("Aki MLE b 值（无量纲）", fontsize=11)
     ax_b.set_title("(b) 滑动窗 b 值前兆演化（Aki MLE + Shi-Bolt 解析误差）", fontsize=12, fontweight="bold")
-    ax_b.legend(loc="upper left", ncol=1, fontsize=8.4, frameon=True, framealpha=0.95)
+    if ax_b.get_legend_handles_labels()[0]:
+        ax_b.legend(loc="upper left", ncol=1, fontsize=8.4, frameon=True, framealpha=0.95)
     ax_b.grid(True, linestyle="--", alpha=0.35)
 
     # Panel (c): True waveform RA-AF if waveform data present; else true-physics Feignier-Young R vs Mw
@@ -205,7 +206,8 @@ def render_ae_diagnostics_figure(
     ax_d.set_xlabel(r"矩震级 $M_w$（Hanks-Kanamori）", fontsize=11)
     ax_d.set_ylabel(r"$\log_{10}\, N(\geq M_w)$", fontsize=11)
     ax_d.set_title("(d) Gutenberg-Richter 震级-频度幂律标度", fontsize=12, fontweight="bold")
-    ax_d.legend(loc="lower left", fontsize=9.0, frameon=True)
+    if ax_d.get_legend_handles_labels()[0]:
+        ax_d.legend(loc="lower left", fontsize=9.0, frameon=True)
     ax_d.grid(True, linestyle="--", alpha=0.35)
 
     fig.subplots_adjust(left=0.07, right=0.96, top=0.90, bottom=0.08, hspace=0.32, wspace=0.27)
