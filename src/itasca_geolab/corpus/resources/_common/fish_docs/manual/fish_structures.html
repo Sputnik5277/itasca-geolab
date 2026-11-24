@@ -1,0 +1,136 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>Structures &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../',
+        VERSION:     '9.0.184',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../search.html" />
+    <link rel="next" title="Arrays" href="fish_arrays.html" />
+    <link rel="prev" title="Maps" href="fish_maps.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="structures">
+<span id="fish-structdesc"></span><h1>Structures</h1>
+<p>Structures allow a single value to contain multiple named <span class="codename">FISH</span> variables.
+This is a programming data structure that can be used to compartmentalize <span class="codename">FISH</span> variables.</p>
+<p>See the <a class="reference internal" href="../../../../../fish/doc/fish_manual/fish_fish/fish_fish.html#fish-struct"><span class="std std-ref">Structure Utilities</span></a> for available methods.</p>
+<p>A structure may be defined either with the <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.structure.html#command:fish.structure" title="Define a new |FISH| structure..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">structure</span></code></a> command, or with the <span class="cmdkey">struct</span> or <span class="cmdkey">structure</span> statement as the first thing on a line of <span class="codename">FISH</span> input.</p>
+<p>An instance of a structure may be created anywhere in an expression by using the <span class="cmdkey">struct</span> or <span class="cmdkey">structure</span> keyword, followed by the name of the structure and optionally values to initialize structure members as arguments.
+If uninitialized, structure members have the default <span class="codename">FISH</span> value of <a class="reference internal" href="../../../../utilities/types.html#type:int" title="An integer ( i ), positive or negative. An integer *cannot* contain aÞdecimal.  Multiple instances in a command are numbered ( i1   i2 Þ i3  etc.)..."><span class="varint"><span class="sig-name descname null">0</span></span></a>.</p>
+<p>Structure members can contain any valid <span class="codename">FISH</span> values, including lists or other structures.</p>
+<p>Structure members can be accessed using the accessor <a class="reference internal" href="../../../../utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">-&gt;</span></span></a> operator followed by the member name.  Structure member access is much more efficient than in previous versions of <span class="codename">FISH</span>, only slightly slower than direct variable access.</p>
+<p>Structure types can be compared against each other with <span class="sig-name descname fishname">==</span>, <span class="sig-name descname fishname">&lt;</span>, <span class="sig-name descname fishname">&gt;</span> etc.  If the structures are of the same type name then each member is compared in order.</p>
+<p>The example below illustrates the use of structures.</p>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<p>As with most aggregate types, when the value is listed it will simply indicate that it is of type Structure and the structure name.  To see the contents of the structure use the <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.list.html#kwd:fish.list.contents" title="For |FISH| values of an aggregate type (arrays, matrices, structures, maps,Þetc.) this will list the contents of the type in a structured way..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">list</span> <span class="pre">contents</span></code></a> command.</p>
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../scripting.html" >Scripting</a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="fish.html" ><span class="codename">FISH</span> Scripting Reference</a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="fish_languagerules.html" ><span class="codename">FISH</span> Rules and Usage</a> &#187;</li>
+       <li class="nav-item nav-item-4"><a href="fish_datatypes.html" accesskey="U">Data Types</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_maps.html"
+                           title="previous chapter"> Maps</a> |    
+       <a href="fish_arrays.html"
+                           title="next chapter">Arrays</a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?Structures" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2024, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Dec 11, 2025
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../_static/icglogo.svg"><span id="subversion">9.0.184</span></p>
+     <iframe src="../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

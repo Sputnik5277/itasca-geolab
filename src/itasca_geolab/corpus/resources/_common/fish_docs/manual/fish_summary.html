@@ -1,0 +1,934 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>Index: Common FISH &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../',
+        VERSION:     '9.0.184',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../search.html" />
+    <link rel="next" title="FLAC (FLAC2D/FLAC3D)" href="../../../../../flac3d/docproject/source/flac3dhome.html" />
+    <link rel="prev" title="Index: Common Commands" href="command_summary.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../contents.html"><img id="cornerlogo" src="../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="index-common-fish">
+<span id="core-fish-summary"></span><h1>Index: Common <span class="codename">FISH</span></h1>
+<p>Below is a listing (by group) of <span class="codename">FISH</span> functions associated with common commands/model objects as used by all Itasca codes.</p>
+<table class="col1center col2center comfishtable docutils align-default" id="id1">
+<caption><span class="caption-text">Table 1: <span class="codename">FISH</span> Functions by Group</span></caption>
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#brick-fidx"><span class="std std-ref">brick</span></a> functions</p></td>
+<td><p><a class="reference internal" href="#global-fidx"><span class="std std-ref">global</span></a> functions</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#data-fidx"><span class="std std-ref">data</span></a> functions</p></td>
+<td><p><a class="reference internal" href="#measure-fidx"><span class="std std-ref">measure</span></a> functions</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dfn-fidx"><span class="std std-ref">dfn &amp; fracture</span></a> functions</p></td>
+<td><p><a class="reference internal" href="#mech-fidx"><span class="std std-ref">mech</span></a> functions</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#domain-fidx"><span class="std std-ref">domain</span></a> functions</p></td>
+<td><p><a class="reference internal" href="#range-fidx"><span class="std std-ref">range</span></a> functions</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#fragment-fidx"><span class="std std-ref">fragment</span></a> functions</p></td>
+<td><p><a class="reference internal" href="#table-fidx"><span class="std std-ref">table</span></a> functions</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#geometry-fidx"><span class="std std-ref">geometry</span></a> functions</p></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>There are, in addition, a number of functions built into the <span class="codename">FISH</span> language. See the topic <a class="reference internal" href="../../../../fish/doc/fish_manual/fish_fish/fish_fish.html#fish-fish"><span class="std std-ref">FISH Functions</span></a> in the <a class="reference internal" href="../scripting/fish_scripting/fish.html#fish-scripting"><span class="std std-ref">FISH Scripting Reference</span></a> section for those.</p>
+<p>The type specifiers used in the <span class="codename">FISH</span> function signatures are given in the “<a class="reference internal" href="../scripting/fish_scripting/fish_types.html#fish-variabletypes"><span class="std std-ref">FISH Type Index</span></a>” section.</p>
+<p class="h2 rubric" id="brick-fidx"><span class="cmdkey">brick</span> functions</p>
+<table class="comfishtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_brick.assemble.html#brick.assemble" title="Replicate a brick. The lowest corner of the brick is  vo , and the optionalÞarguments  i1 ,  i2 , and  i3  denote the number of copies in the  x -,  y -,Þand  z -directions..."><span class="fishcmd">brick.assemble</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">BR_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_brick.delete.html#brick.delete" title="Delete a brick..."><span class="fishcmd">brick.delete</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">BR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_brick.extent.html#brick.extent" title="Get the brick extent as a vector..."><span class="fishcmd">brick.extent</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">BR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_utilities/fish_brick.find.html#brick.find" title="Find a brick..."><span class="fishcmd">brick.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_brick.id.html#brick.id" title="Get the brick ID..."><span class="fishcmd">brick.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">BR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_utilities/fish_brick.list.html#brick.list" title="Get the global brick list. Use the  loop foreach  construct to iterate throughÞthe list..."><span class="fishcmd">brick.list</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_brick.lower.corner.html#brick.lower.corner" title="Get the brick lower corner position..."><span class="fishcmd">brick.lower.corner</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">BR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_utilities/fish_brick.maxid.html#brick.maxid" title="Get the maximum brick ID..."><span class="fishcmd">brick.maxid</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_utilities/fish_brick.num.html#brick.num" title="Get the number of bricks..."><span class="fishcmd">brick.num</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_utilities/fish_brick.typeid.html#brick.typeid" title="Get the brick type number. The type ID can be used to uniquely identify brickÞ FISH  pointers and distinguish them from any other type of  FISH  pointer..."><span class="fishcmd">brick.typeid</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_brick.upper.corner.html#brick.upper.corner" title="Get the brick upper corner position..."><span class="fishcmd">brick.upper.corner</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">BR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_inlet.active.html#inlet.active" title="Get/set the inlet activity status..."><span class="fishcmd">inlet.active</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INLET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_inlet.brick.html#inlet.brick" title="Get/set the inlet reference brick..."><span class="fishcmd">inlet.brick</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INLET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_inlet.delete.html#inlet.delete" title="Delete an inlet..."><span class="fishcmd">inlet.delete</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INLET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_utilities/fish_inlet.find.html#inlet.find" title="Find a brick..."><span class="fishcmd">inlet.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_inlet.flow.vel.html#inlet.flow.vel" title="Get/set the inlet flow velocity..."><span class="fishcmd">inlet.flow.vel</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INLET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_inlet.id.html#inlet.id" title="Get the inlet ID..."><span class="fishcmd">inlet.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INLET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_utilities/fish_inlet.list.html#inlet.list" title="Get the global inlet list. Use the  loop foreach  construct to iterate throughÞthe list..."><span class="fishcmd">inlet.list</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_utilities/fish_inlet.maxid.html#inlet.maxid" title="Get the maximum inlet ID..."><span class="fishcmd">inlet.maxid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_utilities/fish_inlet.num.html#inlet.num" title="Get the number of inlets..."><span class="fishcmd">inlet.num</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_inlet.orientation.html#inlet.orientation" title="Get/set the inlet orientation..."><span class="fishcmd">inlet.orientation</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INLET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_inlet.pos.html#inlet.pos" title="Get/set the inlet position..."><span class="fishcmd">inlet.pos</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INLET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_inlet.rotation.center.html#inlet.rotation.center" title="Get/set the inlet rotation center..."><span class="fishcmd">inlet.rotation.center</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INLET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_inlet.spin.html#inlet.spin" title="Get/set the inlet angular velocity..."><span class="fishcmd">inlet.spin</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INLET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_utilities/fish_inlet.typeid.html#inlet.typeid" title="Get the inlet type number. The type ID can be used to uniquely identify inletÞ FISH  pointers and distinguish them from any other type of  FISH  pointer..."><span class="fishcmd">inlet.typeid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/brick_manual/brick_fish/brick_intrinsics/fish_inlet.vel.html#inlet.vel" title="Get/set the inlet velocity..."><span class="fishcmd">inlet.vel</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INLET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+</tbody>
+</table>
+<p class="h2 rubric" id="data-fidx"><span class="cmdkey">data</span> functions</p>
+<table class="comfishtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.arrow.html#data.label.arrow" title="Get/set arrow status. If  b  is true, then the line associated with the labelÞ(if it exists) is drawn as an arrow. Otherwise, it is drawn as a simple line..."><span class="fishcmd">data.label.arrow</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.create.html#data.label.create" title="Create a label..."><span class="fishcmd">data.label.create</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">VEC</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT/STR</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.delete.html#data.label.delete" title="Delete a label..."><span class="fishcmd">data.label.delete</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.end.html#data.label.end" title="Get/set the end position. If the optional end position is different from theÞvalue returned by  data.label.pos , then an arrow is drawn with the label..."><span class="fishcmd">data.label.end</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.find.html#data.label.find" title="Find a label. If the label does not exist a new label is created..."><span class="fishcmd">data.label.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.group.html#data.label.group" title="Get/set the group name assigned to label  lp  in slot  slot , if provided. TheÞslot named  'Default'  is used by default if  slot  is not provided..."><span class="fishcmd">data.label.group</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDL_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.group.remove.html#data.label.group.remove" title="Remove the group  s  from the label in  any  slot. The removal of  s  will onlyÞoccur in  slot , if provided..."><span class="fishcmd">data.label.group.remove</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDL_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.head.html#data.label.head" title="Get the head of the global label list. Use the  data.label.next  construct toÞiterate through the list..."><span class="fishcmd">data.label.head</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.isgroup.html#data.label.isgroup" title="Check if the group  s  is associated with the label and return  true  if a matchÞis found in  any  slot. The check for  s  will only occur in  slot , if provided..."><span class="fishcmd">data.label.isgroup</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDL_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.list.html#data.label.list" title="Get the global label list. Use the  loop foreach  construct to iterate throughÞthe list..."><span class="fishcmd">data.label.list</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.maxid.html#data.label.maxid" title="Get the maximum label ID..."><span class="fishcmd">data.label.maxid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.name.html#data.label.name" title="Get the label name..."><span class="fishcmd">data.label.name</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.next.html#data.label.next" title="Get the next label. Returns null if there are no more labels in the global list..."><span class="fishcmd">data.label.next</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.num.html#data.label.num" title="Get the number of labels..."><span class="fishcmd">data.label.num</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.pos.html#data.label.pos" title="Get/set the position. The text and a line or arrow are drawn from this positionÞto the end position (specified with  data.label.end )..."><span class="fishcmd">data.label.pos</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.text.html#data.label.text" title="Get/set the label text. This is optional (e.g., if set to “”, no text will beÞdrawn), and will be drawn at the label position..."><span class="fishcmd">data.label.text</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.label_utilities/fish_data.label.typeid.html#data.label.typeid" title="Get the label type ID number. The type ID can be used to uniquely identify labelÞ FISH  pointers and distinguish them from any other type of  FISH  pointer..."><span class="fishcmd">data.label.typeid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.create.html#data.scalar.create" title="Create a scalar. The position of the scalar is  v , and the scalar value isÞset to 0.0..."><span class="fishcmd">data.scalar.create</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">VEC</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.delete.html#data.scalar.delete" title="Delete the scalar..."><span class="fishcmd">data.scalar.delete</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.extra.html#data.scalar.extra" title="Get/set a scalar extra variable..."><span class="fishcmd">data.scalar.extra</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDS_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.find.html#data.scalar.find" title="Find a scalar..."><span class="fishcmd">data.scalar.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.group.html#data.scalar.group" title="Get/set the group name assigned to scalar  sp  in slot  slot , if provided.ÞThe slot named  'Default'  is used by default if  slot  is not provided..."><span class="fishcmd">data.scalar.group</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDS_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.group.remove.html#data.scalar.group.remove" title="Remove the group  s  from the scalar in  any  slot. The removal of  s  willÞonly occur in  slot , if provided..."><span class="fishcmd">data.scalar.group.remove</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDS_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.head.html#data.scalar.head" title="Get the head of the global list of scalars. Use  data.scalar.next  to iterateÞthrough the list..."><span class="fishcmd">data.scalar.head</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.id.html#data.scalar.id" title="Get the scalar ID..."><span class="fishcmd">data.scalar.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.isgroup.html#data.scalar.isgroup" title="Check if the group  s  is associated with the scalar and return  true  if aÞmatch is found in  any  slot. The check for  s  will only occur in  slot , ifÞprovided..."><span class="fishcmd">data.scalar.isgroup</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDS_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.list.html#data.scalar.list" title="Get the global scalar list. Use the  loop foreach  construct to iterate throughÞthe list..."><span class="fishcmd">data.scalar.list</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.maxid.html#data.scalar.maxid" title="Get the maximum scalar ID..."><span class="fishcmd">data.scalar.maxid</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.near.html#data.scalar.near" title="Find the closest scalar to a point. If  f  is specified, then the search radiusÞis limited..."><span class="fishcmd">data.scalar.near</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">VEC</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">FLT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.next.html#data.scalar.next" title="Get the next scalar. Returns null if there are no more scalars..."><span class="fishcmd">data.scalar.next</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.num.html#data.scalar.num" title="Get the number of scalars..."><span class="fishcmd">data.scalar.num</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.pos.html#data.scalar.pos" title="Get/set the scalar position..."><span class="fishcmd">data.scalar.pos</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.typeid.html#data.scalar.typeid" title="Get the scalar type ID number. The type ID can be used to uniquely identifyÞscalar  FISH  pointers and distinguish them from any other type of  FISH  pointer..."><span class="fishcmd">data.scalar.typeid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.value.html#data.scalar.value" title="Get/set the scalar value..."><span class="fishcmd">data.scalar.value</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.create.html#data.tensor.create" title="Create a tensor. The position of the tensor is  v , and all components of theÞtensor value are set to 0.0..."><span class="fishcmd">data.tensor.create</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">VEC</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.delete.html#data.tensor.delete" title="Delete the tensor..."><span class="fishcmd">data.tensor.delete</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.extra.html#data.tensor.extra" title="Get/set a tensor extra variable..."><span class="fishcmd">data.tensor.extra</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDT_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.find.html#data.tensor.find" title="Find a tensor..."><span class="fishcmd">data.tensor.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.group.html#data.tensor.group" title="Get/set the group name assigned to tensor  tp  in slot  slot , if provided.ÞThe slot named  'Default'  is used by default if  slot  is not provided..."><span class="fishcmd">data.tensor.group</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDT_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.group.remove.html#data.tensor.group.remove" title="Remove the group  s  from the tensor in  any  slot. The removal of  s  willÞonly occur in  slot , if provided..."><span class="fishcmd">data.tensor.group.remove</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDT_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.head.html#data.tensor.head" title="Get the head of the global list of tensors. Use  data.tensor.next  to iterateÞthrough the list..."><span class="fishcmd">data.tensor.head</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.id.html#data.tensor.id" title="Get the tensor ID..."><span class="fishcmd">data.tensor.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.isgroup.html#data.tensor.isgroup" title="Check if the group  s  is associated with the tensor and return  true  if aÞmatch is found in  any  slot. The check for  s  will only occur in  slot , ifÞprovided..."><span class="fishcmd">data.tensor.isgroup</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDT_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.list.html#data.tensor.list" title="Get the global tensor list. Use the  loop foreach  construct to iterate throughÞthe list..."><span class="fishcmd">data.tensor.list</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.maxid.html#data.tensor.maxid" title="Get the maximum tensor ID..."><span class="fishcmd">data.tensor.maxid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.near.html#data.tensor.near" title="Find the closest tensor to a point. If  f  is specified, then the search radiusÞis limited..."><span class="fishcmd">data.tensor.near</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">VEC</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">FLT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.next.html#data.tensor.next" title="Get the next tensor. Returns null if there are no more scalars..."><span class="fishcmd">data.tensor.next</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.num.html#data.tensor.num" title="Get the number of tensors..."><span class="fishcmd">data.tensor.num</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.pos.html#data.tensor.pos" title="Get/set the tensor position..."><span class="fishcmd">data.tensor.pos</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.typeid.html#data.tensor.typeid" title="Get the tensor type ID number. The type ID can be used to uniquely identifyÞtensor  FISH  pointers and distinguish them from any other type of  FISH  pointer..."><span class="fishcmd">data.tensor.typeid</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.tensor_utilities/fish_data.tensor.value.html#data.tensor.value" title="Get/set the tensor value..."><span class="fishcmd">data.tensor.value</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.create.html#data.vector.create" title="Create a vector. The position of the vector is  v , and the vector value isÞset to {(0.0,0.0) in 2D; (0.0,0.0,0.0) in 3D}..."><span class="fishcmd">data.vector.create</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">VEC</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.ddir.html#data.vector.ddir" title="Get/set the vector dip direction. This can be modified without modifying theÞdip or the magnitude of the vector..."><span class="fishcmd">data.vector.ddir</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDV_PNT</span><big>)</big></span></a><span class="cmdextra">(<span class="cmdextraparam">3D only</span>)</span></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.delete.html#data.vector.delete" title="Delete the vector..."><span class="fishcmd">data.vector.delete</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDV_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.dip.html#data.vector.dip" title="Get/set the vector dip. This can be modified without modifying the dip directionÞor the magnitude of the vector..."><span class="fishcmd">data.vector.dip</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDV_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.extra.html#data.vector.extra" title="Get/set a vector extra variable..."><span class="fishcmd">data.vector.extra</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDV_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.find.html#data.vector.find" title="Find a vector..."><span class="fishcmd">data.vector.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.group.html#data.vector.group" title="Get/set the group name assigned to vector  vp  in slot  slot , if provided.ÞThe slot named  'Default'  is used by default if  slot  is not provided..."><span class="fishcmd">data.vector.group</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDV_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.group.remove.html#data.vector.group.remove" title="Remove the group  s  from the vector in  any  slot. The removal of  s  willÞonly occur in  slot , if provided..."><span class="fishcmd">data.vector.group.remove</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDV_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.head.html#data.vector.head" title="Get the head of the global list of vectors. Use  data.vector.next  to iterateÞthrough the list..."><span class="fishcmd">data.vector.head</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.id.html#data.vector.id" title="Get the vector ID..."><span class="fishcmd">data.vector.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDV_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.isgroup.html#data.vector.isgroup" title="Check if the group  s  is associated with the vector and return  true  if aÞmatch is found in  any  slot. The check for  s  will only occur in  slot , ifÞprovided..."><span class="fishcmd">data.vector.isgroup</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDV_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.list.html#data.vector.list" title="Get the global vector list. Use the  loop foreach  construct to iterate throughÞthe list..."><span class="fishcmd">data.vector.list</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.maxid.html#data.vector.maxid" title="Get the maximum vector ID..."><span class="fishcmd">data.vector.maxid</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.near.html#data.vector.near" title="Find the closest vector to a point. If  f  is specified, then the search radiusÞis limited..."><span class="fishcmd">data.vector.near</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">VEC</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">FLT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.next.html#data.vector.next" title="Get the next vector. Returns null if no more vectors exist in the global list..."><span class="fishcmd">data.vector.next</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDV_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.num.html#data.vector.num" title="Get the number of vectors..."><span class="fishcmd">data.vector.num</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.pos.html#data.vector.pos" title="Get/set the vector position..."><span class="fishcmd">data.vector.pos</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDV_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.typeid.html#data.vector.typeid" title="Get the vector type ID number. The type ID can be used to uniquely identifyÞvector  FISH  pointers and distinguish them from any other type of  FISH  pointer..."><span class="fishcmd">data.vector.typeid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.value.html#data.vector.value" title="Get/set the vector value..."><span class="fishcmd">data.vector.value</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">UDV_PNT</span><big>)</big></span></a></p></td>
+</tr>
+</tbody>
+</table>
+<p class="h2 rubric" id="dfn-fidx"><span class="cmdkey">dfn</span> &amp; <span class="cmdkey">fracture</span> functions</p>
+<table class="comfishtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.contact.list.html#dfn.contact.list" title="Get a list of active contacts associated with a DFN..."><span class="fishcmd">dfn.contact.list</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.contact.list.all.html#dfn.contact.list.all" title="Get all contacts associated with a DFN. Inactive contacts are included..."><span class="fishcmd">dfn.contact.list.all</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.contactmap.html#dfn.contactmap" title="Get active contacts associated with a DFN..."><span class="fishcmd">dfn.contactmap</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.contactmap.all.html#dfn.contactmap.all" title="Get all contacts associated with a DFN. Inactive contacts are included..."><span class="fishcmd">dfn.contactmap.all</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.create.html#dfn.create" title="Create a DFN. The DFN is empty, and its dominance value is set to the next availableÞdominance (see the  fracture contact-model  command and the  dfn.dominance Þ FISH  intrinsic for further details regarding the DFN dominance). If no  id Þor  s  is specified, then the next available ID is chosen and the name is setÞto  dfnXX , where  XX  is the ID..."><span class="fishcmd">dfn.create</span><span class="fishparamlist"><big>(</big><span class="cmdopt"><<span class="sig-name descname null">INT</span>></span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.delete.html#dfn.delete" title="Delete a DFN. All fractures and corresponding intersections are deleted..."><span class="fishcmd">dfn.delete</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.dominance.html#dfn.dominance" title="Get/set the DFN dominance. See the  fracture contact-model  command for furtherÞdetails..."><span class="fishcmd">dfn.dominance</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.extra.html#dfn.extra" title="Get/set a DFN extra variable..."><span class="fishcmd">dfn.extra</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.find.html#dfn.find" title="Find a DFN..."><span class="fishcmd">dfn.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.fracturelist.html#dfn.fracturelist" title="Get the fracture list of the DFN. Use the  loop foreach  construct to iterateÞthrough the list..."><span class="fishcmd">dfn.fracturelist</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.fracturenum.html#dfn.fracturenum" title="Get the number of fractures..."><span class="fishcmd">dfn.fracturenum</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.group.html#dfn.group" title="Get/set the group name assigned to DFN  d  in slot  slot , if provided. TheÞslot named  'Default'  is used by default if  slot  is not provided..."><span class="fishcmd">dfn.group</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.group.remove.html#dfn.group.remove" title="Remove the group  s  from the DFN in  any  slot. The removal of  s  will onlyÞoccur in  slot , if provided..."><span class="fishcmd">dfn.group.remove</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.id.html#dfn.id" title="Get the DFN ID..."><span class="fishcmd">dfn.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.isgroup.html#dfn.isgroup" title="Check if the group  s  is associated with the DFN and return  true  if a matchÞis found in  any  slot. The check for  s  will only occur in  slot , if provided..."><span class="fishcmd">dfn.isgroup</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.list.html#dfn.list" title="Get the global DFN list. Use the  loop foreach  construct to iterate throughÞthe list..."><span class="fishcmd">dfn.list</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.maxid.html#dfn.maxid" title="Get the maximum DFN ID..."><span class="fishcmd">dfn.maxid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.name.html#dfn.name" title="Get the DFN name..."><span class="fishcmd">dfn.name</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.num.html#dfn.num" title="Get the number of DFNs..."><span class="fishcmd">dfn.num</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.prop.html#dfn.prop" title="Set a property of all fractures in a DFN. The property  s  is created if itÞdoes not exist..."><span class="fishcmd">dfn.prop</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.template.html#dfn.template" title="Get the fracture template. This is the template used to generate this DFN. IfÞany fractures have been modified after generation, the return value will beÞ 0 ..."><span class="fishcmd">dfn.template</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn_utilities/fish_dfn.typeid.html#dfn.typeid" title="Get the DFN type number. The type ID can be used to uniquely identify DFN  FISH Þpointers and distinguish them from any other type of  FISH  pointer..."><span class="fishcmd">dfn.typeid</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.aperture.html#fracture.aperture" title="Get/set the fracture aperture..."><span class="fishcmd">fracture.aperture</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.area.html#fracture.area" title="Get/set the fracture area..."><span class="fishcmd">fracture.area</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a><span class="cmdextra">(<span class="cmdextraparam">3D only</span>)</span></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.centerdensity.html#fracture.centerdensity" title="Get the fracture center density. The fracture center density is defined as theÞ{P20 value in 2D; P30 value in 3D} as measured in the specified region. {P20Þin 2D; P30 in 3D} is the number of fracture centers in the specified region perÞunit area (volume). If  dfn  is not given the calculation is undertaken overÞall fractures of all DFNs..."><span class="fishcmd">fracture.centerdensity</span><span class="fishparamlist"><big>(</big><span class="cmdopt"><<span class="sig-name descname null">VEC</span>></span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span>></span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">D_PNT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.contact.list.html#fracture.contact.list" title="Get active contacts associated with a fracture.  Iterate over a  FISH  listÞusing the  loop foreach  construct..."><span class="fishcmd">fracture.contact.list</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.contact.list.all.html#fracture.contact.list.all" title="Get all contacts associated with a fracture. Inactive contacts are included.ÞIterate over a  FISH  list using the  loop foreach  construct..."><span class="fishcmd">fracture.contact.list.all</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.contactmap.html#fracture.contactmap" title="Get active contacts associated with a fracture.  Iterate over a  FISH  map usingÞthe  loop foreach  construct..."><span class="fishcmd">fracture.contactmap</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.contactmap.all.html#fracture.contactmap.all" title="Get all contacts associated with a fracture. Inactive contacts are included.ÞIterate over a  FISH  map using the  loop foreach  construct..."><span class="fishcmd">fracture.contactmap.all</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.copy.html#fracture.copy" title="Copy a fracture..."><span class="fishcmd">fracture.copy</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">D_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.create.html#fracture.create" title="Create a fracture. The fracture is added to  dfn ..."><span class="fishcmd">fracture.create</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">ARR_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.ddir.html#fracture.ddir" title="Get/set the fracture dip direction..."><span class="fishcmd">fracture.ddir</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a><span class="cmdextra">(<span class="cmdextraparam">3D only</span>)</span></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.decimate.html#fracture.decimate" title="Get a list of fracture vertex positions. If a disk shaped fracture then theÞlast argument (default 20) is used to decimate the disk shape. Iterate overÞa  FISH  list using the  loop foreach  construct..."><span class="fishcmd">fracture.decimate</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.delete.html#fracture.delete" title="Delete a fracture. All intersections that refer to this fracture are also deleted..."><span class="fishcmd">fracture.delete</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.density.html#fracture.density" title="Get the fracture mass density. The fracture mass density is defined as the {P21Þvalue in 2D; P32 value in 3D} as measured in the specified region. {P21 in 2D;ÞP32 in 3D} is the cumulated fracture length (surface) in the specified regionÞper unit area (volume). If  dfn  is not given the calculation is undertakenÞover all fractures of all DFNs..."><span class="fishcmd">fracture.density</span><span class="fishparamlist"><big>(</big><span class="cmdopt"><<span class="sig-name descname null">VEC</span>></span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span>></span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">D_PNT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.dfn.html#fracture.dfn" title="Get the fracture’s DFN..."><span class="fishcmd">fracture.dfn</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.diameter.html#fracture.diameter" title="Get/set the fracture diameter..."><span class="fishcmd">fracture.diameter</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a><span class="cmdextra">(<span class="cmdextraparam">3D only</span>)</span></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.dip.html#fracture.dip" title="Get/set the fracture dip..."><span class="fishcmd">fracture.dip</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.extra.html#fracture.extra" title="Get/set a fracture extra variable..."><span class="fishcmd">fracture.extra</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.find.html#fracture.find" title="Find a fracture..."><span class="fishcmd">fracture.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.from.contact.html#fracture.from.contact" title="Create a fracture from a contact. The fracture is added to  dfn . The shapeÞis planar and composed of the vertices returned by  contact.joint . This canÞbe useful for tracking breakage events..."><span class="fishcmd">fracture.from.contact</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">D_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">C_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.genpos.html#fracture.genpos" title="Get the fracture generation position..."><span class="fishcmd">fracture.genpos</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.gensize.html#fracture.gensize" title="Get the fracture generation {length in 2D; diameter in 3D}. This correspondsÞwith the fracture size prior to clipping at the tolerance extent..."><span class="fishcmd">fracture.gensize</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.geomp10.html#fracture.geomp10" title="Get the P10 of edges. The P10 (i.e., the number of fracture intersections withÞa transect per unit length) of each edge in the geometry set  gset  is calculated,Þand the average over all edges is returned. If  dfn  is not given the calculationÞis undertaken over all fractures of all DFNs..."><span class="fishcmd">fracture.geomp10</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">D_PNT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.geomp20.html#fracture.geomp20" title="Get the P20 of polygons. The P20 is the number of fracture intersections withÞthe geometry polygons per unit area of the geometry polygons. If  dfn  is notÞgiven the calculation is undertaken over all fractures of all DFNs..."><span class="fishcmd">fracture.geomp20</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">D_PNT</span>></span><big>)</big></span></a><span class="cmdextra">(<span class="cmdextraparam">3D only</span>)</span></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.geomp21.html#fracture.geomp21" title="Get the P21 of polygons. The P21 is the cumulative sum of intersection lengthsÞwith the geometry polygons per unit area of the geometry polygons. If  dfn Þis not given the calculation is undertaken over all fractures of all DFNs..."><span class="fishcmd">fracture.geomp21</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">D_PNT</span>></span><big>)</big></span></a><span class="cmdextra">(<span class="cmdextraparam">3D only</span>)</span></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.geomtrace.html#fracture.geomtrace" title="Get polygon average trace length. This length corresponds to the total lengthÞof fracture intersections with the geometry polygons divided by the number ofÞpolygons. If  dfn  is not given the calculation is undertaken over all fracturesÞof all DFNs..."><span class="fishcmd">fracture.geomtrace</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">D_PNT</span>></span><big>)</big></span></a><span class="cmdextra">(<span class="cmdextraparam">3D only</span>)</span></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.gintersect.html#fracture.gintersect" title="Get the fracture/geometry intersection status..."><span class="fishcmd">fracture.gintersect</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">GSET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.id.html#fracture.id" title="Get the fracture ID..."><span class="fishcmd">fracture.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.inbox.html#fracture.inbox" title="Get fractures intersecting or contained within a box. If  dfn  is not givenÞthe calculation is undertaken over all fractures of all DFNs. Iterate over aÞ FISH  array using the  loop  and  array.size  constructs..."><span class="fishcmd">fracture.inbox</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">VEC</span><span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">D_PNT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.interarray.html#fracture.interarray" title="Get an array of fracture intersections.  Iterate over a  FISH  array using theÞ loop  and  array.size  constructs..."><span class="fishcmd">fracture.interarray</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">D_PNT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.intersect.html#fracture.intersect" title="Get the fracture/fracture intersection status..."><span class="fishcmd">fracture.intersect</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.inter_utilities/fish_dfn.inter.end1.html#fracture.intersect.end1" title="Get the first fracture in an intersection..."><span class="fishcmd">fracture.intersect.end1</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FI_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.inter_utilities/fish_dfn.inter.end2.html#fracture.intersect.end2" title="Get the second intersecting object. If the intersection is with a geometry object,Þthen a geometry set pointer is returned..."><span class="fishcmd">fracture.intersect.end2</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FI_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.inter_utilities/fish_dfn.inter.find.html#fracture.intersect.find" title="Find a fracture intersection..."><span class="fishcmd">fracture.intersect.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.inter_utilities/fish_dfn.inter.len.html#fracture.intersect.len" title="Get the intersection length..."><span class="fishcmd">fracture.intersect.len</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FI_PNT</span><big>)</big></span></a><span class="cmdextra">(<span class="cmdextraparam">3D only</span>)</span></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.inter_utilities/fish_dfn.inter.list.html#fracture.intersect.list" title="Get the fracture intersection list. Use the  loop foreach  construct to iterateÞthrough the list..."><span class="fishcmd">fracture.intersect.list</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.inter_utilities/fish_dfn.inter.maxid.html#fracture.intersect.maxid" title="Get the maximum fracture intersection ID..."><span class="fishcmd">fracture.intersect.maxid</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.inter_utilities/fish_dfn.inter.npolylinept.html#fracture.intersect.npolylinept" title="Get the number of polyline points in an intersection. Polyline intersectionsÞmay result when intersections between fractures and geometry sets are delineated.ÞSee the  fracture intersections compute  command for further details..."><span class="fishcmd">fracture.intersect.npolylinept</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FI_PNT</span><big>)</big></span></a><span class="cmdextra">(<span class="cmdextraparam">3D only</span>)</span></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.inter_utilities/fish_dfn.inter.num.html#fracture.intersect.num" title="Get the number of fracture intersections..."><span class="fishcmd">fracture.intersect.num</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.inter_utilities/fish_dfn.inter.polylinept.html#fracture.intersect.polylinept" title="Get the position of polyline point  i  in an intersection. Polyline intersectionsÞmay result when intersections between fractures and geometry sets are delineated.ÞSee the  fracture intersections compute  command for further details..."><span class="fishcmd">fracture.intersect.polylinept</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FI_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a><span class="cmdextra">(<span class="cmdextraparam">3D only</span>)</span></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.inter_utilities/fish_dfn.inter.pos1.html#fracture.intersect.pos1" title="Get the first fracture intersection end position..."><span class="fishcmd">fracture.intersect.pos1</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.inter_utilities/fish_dfn.inter.pos2.html#fracture.intersect.pos2" title="Get the second fracture intersection end position..."><span class="fishcmd">fracture.intersect.pos2</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a><span class="cmdextra">(<span class="cmdextraparam">3D only</span>)</span></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.inter_utilities/fish_dfn.inter.set.html#fracture.intersect.set" title="Get the intersection set..."><span class="fishcmd">fracture.intersect.set</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FI_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.setinter_utilities/fish_dfn.setinter.delete.html#fracture.intersect.set.delete" title="Delete a fracture intersection set. All intersections in this set are deleted..."><span class="fishcmd">fracture.intersect.set.delete</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FIS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.setinter_utilities/fish_dfn.setinter.find.html#fracture.intersect.set.find" title="Find a fracture intersection set..."><span class="fishcmd">fracture.intersect.set.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.setinter_utilities/fish_dfn.setinter.id.html#fracture.intersect.set.id" title="Get the fracture intersection set ID..."><span class="fishcmd">fracture.intersect.set.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FIS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.setinter_utilities/fish_dfn.setinter.interlist.html#fracture.intersect.set.interlist" title="Get the fracture intersection list. Use the  loop foreach  construct to iterateÞthrough the list..."><span class="fishcmd">fracture.intersect.set.interlist</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FIS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.setinter_utilities/fish_dfn.setinter.internum.html#fracture.intersect.set.internum" title="Get the number of intersections in the set..."><span class="fishcmd">fracture.intersect.set.internum</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FIS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.setinter_utilities/fish_dfn.setinter.list.html#fracture.intersect.set.list" title="Get the fracture intersection set list. Use the  loop foreach  construct toÞiterate through the list..."><span class="fishcmd">fracture.intersect.set.list</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.setinter_utilities/fish_dfn.setinter.maxid.html#fracture.intersect.set.maxid" title="Get the maximum fracture intersection set ID..."><span class="fishcmd">fracture.intersect.set.maxid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.setinter_utilities/fish_dfn.setinter.name.html#fracture.intersect.set.name" title="Get the fracture intersection set name..."><span class="fishcmd">fracture.intersect.set.name</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FIS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.setinter_utilities/fish_dfn.setinter.num.html#fracture.intersect.set.num" title="Get the number of fracture intersection sets..."><span class="fishcmd">fracture.intersect.set.num</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.setinter_utilities/fish_dfn.setinter.path.html#fracture.intersect.set.path" title="Get the path between fractures. The fractures connecting  frac1  to  frac2 Þare held in the array. Iterate over a  FISH  array using the  loop  and  array.size Þconstructs..."><span class="fishcmd">fracture.intersect.set.path</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FIS_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">FR_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.setinter_utilities/fish_dfn.setinter.typeid.html#fracture.intersect.set.typeid" title="Get the fracture intersection set type number. The type ID can be used to uniquelyÞidentify fracture intersection set  FISH  pointers and distinguish them fromÞany other type of  FISH  pointer..."><span class="fishcmd">fracture.intersect.set.typeid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.inter_utilities/fish_dfn.inter.typeid.html#fracture.intersect.typeid" title="Get the fracture intersection type number. The type ID can be used to uniquelyÞidentify fracture intersection  FISH  pointers and distinguish them from anyÞother type of  FISH  pointer..."><span class="fishcmd">fracture.intersect.typeid</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.isdisk.html#fracture.isdisk" title="Get the fracture disk status..."><span class="fishcmd">fracture.isdisk</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a><span class="cmdextra">(<span class="cmdextraparam">3D only</span>)</span></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.isprop.html#fracture.isprop" title="Query the existence of a property..."><span class="fishcmd">fracture.isprop</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.len.html#fracture.len" title="Get/set the fracture length..."><span class="fishcmd">fracture.len</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a><span class="cmdextra">(<span class="cmdextraparam">2D only</span>)</span></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.list.html#fracture.list" title="Get the global fracture list. Use the  loop foreach  construct to iterate throughÞthe list..."><span class="fishcmd">fracture.list</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.maxid.html#fracture.maxid" title="Get the maximum fracture ID..."><span class="fishcmd">fracture.maxid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.near.html#fracture.near" title="Find the closest fracture to a point. If  frad  is specified, then the searchÞradius is limited. If  dfn  is not given the calculation is undertaken overÞall fractures of all DFNs..."><span class="fishcmd">fracture.near</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">VEC</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">FLT</span>></span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">D_PNT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.normal.html#fracture.normal" title="Get/set the fracture normal..."><span class="fishcmd">fracture.normal</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.num.html#fracture.num" title="Get the total number of fractures..."><span class="fishcmd">fracture.num</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.p10.html#fracture.p10" title="Get the P10 along a transect. The P10 is the number of fracture intersectionsÞwith a transect per unit length. If  dfn  is not given then the P10 is calculatedÞover all fractures of all DFNs..."><span class="fishcmd">fracture.p10</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">VEC</span><span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">D_PNT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.percolation.html#fracture.percolation" title="Get the fracture percolation. The fracture percolation is defined in 2D andÞ3D, as measured in the specified region. In 2D,  p  is the sum of the squaredÞfracture lengths per unit volume. In 3D,  p  is the sum of {\pi}^2(area/\pi)^{1.5} Þper unit volume, where  area  is the fracture area. If  dfn  is not given theÞcalculation is undertaken over all fractures of all DFNs..."><span class="fishcmd">fracture.percolation</span><span class="fishparamlist"><big>(</big><span class="cmdopt"><<span class="sig-name descname null">VEC</span>></span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span>></span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">D_PNT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.pointnear.html#fracture.pointnear" title="Get the closest point on a fracture..."><span class="fishcmd">fracture.pointnear</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.pos.html#fracture.pos" title="Get/set the fracture position..."><span class="fishcmd">fracture.pos</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.prop.html#fracture.prop" title="Get/set a fracture property..."><span class="fishcmd">fracture.prop</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.ddirmax.html#fracture.template.ddirmax" title="Get/set the maximum dip direction..."><span class="fishcmd">fracture.template.ddirmax</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><big>)</big></span></a><span class="cmdextra">(<span class="cmdextraparam">3D only</span>)</span></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.ddirmin.html#fracture.template.ddirmin" title="Get/set the minimum dip direction..."><span class="fishcmd">fracture.template.ddirmin</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><big>)</big></span></a><span class="cmdextra">(<span class="cmdextraparam">3D only</span>)</span></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.dipmax.html#fracture.template.dipmax" title="Get/set the maximum dip..."><span class="fishcmd">fracture.template.dipmax</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.dipmin.html#fracture.template.dipmin" title="Get/set the minimum dip..."><span class="fishcmd">fracture.template.dipmin</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.find.html#fracture.template.find" title="Find a DFN template..."><span class="fishcmd">fracture.template.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.id.html#fracture.template.id" title="Get the DFN template ID..."><span class="fishcmd">fracture.template.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.list.html#fracture.template.list" title="Get the DFN template list. Use the  loop foreach  construct to iterate throughÞthe list..."><span class="fishcmd">fracture.template.list</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.maxid.html#fracture.template.maxid" title="Get the maximum DFN template ID..."><span class="fishcmd">fracture.template.maxid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.name.html#fracture.template.name" title="Get the DFN template name..."><span class="fishcmd">fracture.template.name</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.norientparam.html#fracture.template.norientparam" title="Get the number of orientation parameters. The parameters can be set with theÞ fracture.template.orientparam  intrinsic. See the  fracture template create Þcommand for further details..."><span class="fishcmd">fracture.template.norientparam</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.nposparam.html#fracture.template.nposparam" title="Get the number of position parameters. The parameters can be set with the  fracture.template.posparam Þintrinsic. See the  fracture template create  command for further details..."><span class="fishcmd">fracture.template.nposparam</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.nsizeparam.html#fracture.template.nsizeparam" title="Get the number of size parameters. The parameters can be set with the  fracture.template.sizeparam Þintrinsic. See the  fracture template create  command for further details..."><span class="fishcmd">fracture.template.nsizeparam</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.num.html#fracture.template.num" title="Get the number of DFN templates..."><span class="fishcmd">fracture.template.num</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.orientparam.html#fracture.template.orientparam" title="Get/set an orientation parameter. The number of parameters can be assessed withÞthe  fracture.template.norientparam  intrinsic. See the  fracture template create Þcommand for further details..."><span class="fishcmd">fracture.template.orientparam</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.orienttype.html#fracture.template.orienttype" title="Get/set the DFN template orientation type name. Acceptable values are  uniform ,Þ gauss ,  powerlaw ,  bootstrapped ,  fish ,  fisher  (3D only), and  dips Þ(3D only). See the  fracture template create  command for further details..."><span class="fishcmd">fracture.template.orienttype</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.posparam.html#fracture.template.posparam" title="Get/set a position parameter. The number of parameters can be assessed withÞthe  fracture.template.nposparam  intrinsic. See the  fracture template create Þcommand for further details..."><span class="fishcmd">fracture.template.posparam</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.postype.html#fracture.template.postype" title="Get/set the DFN template position type name. Acceptable values are  uniform ,Þ gauss ,  bootstrapped , and  fish . See the  fracture template create  commandÞfor further details..."><span class="fishcmd">fracture.template.postype</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.sizemax.html#fracture.template.sizemax" title="Get/set the maximum size. The fracture size is defined as the {fracture lengthÞin 2D; disk diameter in 3D}..."><span class="fishcmd">fracture.template.sizemax</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.sizemin.html#fracture.template.sizemin" title="Get/set the minimum size. The fracture size is defined as the {fracture lengthÞin 2D; disk diameter in 3D}..."><span class="fishcmd">fracture.template.sizemin</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.sizeparam.html#fracture.template.sizeparam" title="Get/set a size parameter. The number of parameters can be assessed with theÞ fracture.template.nsizeparam  intrinsic. See the  fracture template create Þcommand for further details..."><span class="fishcmd">fracture.template.sizeparam</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.sizetype.html#fracture.template.sizetype" title="Get/set the DFN template size type name. Acceptable values are  uniform ,  gauss ,Þ powerlaw ,  bootstrapped , and  fish . See the  fracture template create  commandÞfor further details..."><span class="fishcmd">fracture.template.sizetype</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">DT_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.template_utilities/fish_dfn.template.typeid.html#fracture.template.typeid" title="Get the DFN template type number. The type ID can be used to uniquely identifyÞDFN template  FISH  pointers and distinguish them from any other type of  FISH Þpointer..."><span class="fishcmd">fracture.template.typeid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.typeid.html#fracture.typeid" title="Get the fracture type number. The type ID can be used to uniquely identify fractureÞ FISH  pointers and distinguish them from any other type of  FISH  pointer..."><span class="fishcmd">fracture.typeid</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.vertex_utilities/fish_dfn.vertex.find.html#fracture.vertex.find" title="Find a fracture vertex..."><span class="fishcmd">fracture.vertex.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.vertex_utilities/fish_dfn.vertex.list.html#fracture.vertex.list" title="Get the fracture vertex list. Use the  loop foreach  construct to iterate throughÞthe list..."><span class="fishcmd">fracture.vertex.list</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.vertex_utilities/fish_dfn.vertex.maxid.html#fracture.vertex.maxid" title="Get the maximum fracture vertex ID..."><span class="fishcmd">fracture.vertex.maxid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.vertex_utilities/fish_dfn.vertex.num.html#fracture.vertex.num" title="Get the number of fracture vertices..."><span class="fishcmd">fracture.vertex.num</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.vertex_utilities/fish_dfn.vertex.pos.html#fracture.vertex.pos" title="Get the fracture vertex position..."><span class="fishcmd">fracture.vertex.pos</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FV_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.vertex_utilities/fish_dfn.vertex.typeid.html#fracture.vertex.typeid" title="Get the fracture vertex type number. The type ID can be used to uniquely identifyÞfracture vertex  FISH  pointers and distinguish them from any other type ofÞ FISH  pointer..."><span class="fishcmd">fracture.vertex.typeid</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.vertexarray.html#fracture.vertexarray" title="Get an array of fracture vertices. Iterate over a  FISH  array using the  loop Þand  array.size  constructs..."><span class="fishcmd">fracture.vertexarray</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../dfn/doc/dfn_manual/dfn_fish/dfn.fracture_utilities/fish_dfn.fracture.vertexlist.html#fracture.vertexlist" title="Get a list of fracture vertices. Iterate over a  FISH  list using the  loopÞforeach  construct..."><span class="fishcmd">fracture.vertexlist</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FR_PNT</span><big>)</big></span></a></p></td>
+</tr>
+</tbody>
+</table>
+<p class="h2 rubric" id="domain-fidx"><span class="cmdkey">domain</span> functions</p>
+<table class="comfishtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/domain_manual/fish_reference/domain_utilities/fish_domain.condition.html#domain.condition" title="Get/set the domain conditions. The domain conditions govern the behavior ofÞobjects that meet or intersect the model domain..."><span class="fishcmd">domain.condition</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">STR</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/domain_manual/fish_reference/domain_utilities/fish_domain.max.html#domain.max" title="Get/set the upper domain corner..."><span class="fishcmd">domain.max</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/domain_manual/fish_reference/domain_utilities/fish_domain.min.html#domain.min" title="Get/set the lower domain corner..."><span class="fishcmd">domain.min</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/domain_manual/fish_reference/domain_utilities/fish_domain.strain.rate.html#domain.strain.rate" title="Get/set the domain strain rate..."><span class="fishcmd">domain.strain.rate</span></a></p></td>
+</tr>
+</tbody>
+</table>
+<p class="h2 rubric" id="fragment-fidx"><span class="cmdkey">fragment</span> functions</p>
+<table class="comfishtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_intrinsics/fish_fragment.bodylist.html#fragment.bodylist" title="Get the bodies of a fragment. The list of bodies is reconstructed, but the bodiesÞare not modified and, as a result, may not reflect the configuration when theÞfragment was created. If  i  is not provided, the last body count is returned.ÞOtherwise, the body count in catalog  i  is returned where  i  ranges from 1Þto the total number of catalogs. Use the  fragment.catalog  function or theÞ fragment list  command to obtain the..."><span class="fishcmd">fragment.bodylist</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FG_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_intrinsics/fish_fragment.bodymap.html#fragment.bodymap" title="Get the bodies of a fragment. The list of bodies is reconstructed, but the bodiesÞare not modified and, as a result, may not reflect the configuration when theÞfragment was created. If  i  is not provided, the last body count is returned.ÞOtherwise, the body count in catalog  i  is returned where  i  ranges from 1Þto the total number of catalogs. Use the  fragment.catalog  function or theÞ fragment list  command to obtain the..."><span class="fishcmd">fragment.bodymap</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FG_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_intrinsics/fish_fragment.bodynum.html#fragment.bodynum" title="Get the fragment body count. If  i  is not provided, the last body count isÞreturned. Otherwise, the body count in catalog  i  is returned where  i  rangesÞfrom 1 to the total number of catalogs. Use the  fragment.catalog  functionÞor the  fragment list  command to obtain the catalog information. The  fragment.catalog Þfunction can be used to obtain the catalog number closest to a specified time..."><span class="fishcmd">fragment.bodynum</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FG_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_utilities/fish_fragment.catalog.html#fragment.catalog" title="Get the fragment catalog. The keys are the cycle numbers, and the values areÞthe mechanical times..."><span class="fishcmd">fragment.catalog</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_utilities/fish_fragment.catalog.num.html#fragment.catalog.num" title="Get the fragment catalog number. If  f  is not specified, then the last catalogÞnumber is returned. If  f  is specified, then the catalog number at the mechanicalÞtime closest to  f  is returned..."><span class="fishcmd">fragment.catalog.num</span><span class="fishparamlist"><big>(</big><span class="cmdopt"><<span class="sig-name descname null">flt</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_intrinsics/fish_fragment.childlist.html#fragment.childlist" title="Get the children fragment IDs. When fragments are calculated, a fragment mayÞbe broken into different fragments. In this case, one of the new fragments willÞkeep the fragment ID, and the others will become “children” of this fragment..."><span class="fishcmd">fragment.childlist</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FG_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_intrinsics/fish_fragment.childmap.html#fragment.childmap" title="Get the children fragment IDs. When fragments are calculated, a fragment mayÞbe broken into different fragments. In this case, one of the new fragments willÞkeep the fragment ID, and the others will become “children” of this fragment..."><span class="fishcmd">fragment.childmap</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FG_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_utilities/fish_fragment.find.html#fragment.find" title="Find a fragment..."><span class="fishcmd">fragment.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_utilities/fish_fragment.history.html#fragment.history" title="Get the body fragment history.  b  may be a ball, clump, or wall pointer. TheÞmap keys are the catalog numbers, and the values are the fragment IDs..."><span class="fishcmd">fragment.history</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">BODY_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_intrinsics/fish_fragment.id.html#fragment.id" title="Get the fragment ID..."><span class="fishcmd">fragment.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FG_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_utilities/fish_fragment.index.html#fragment.index" title="Get the body fragment ID.  b  may be a ball, clump, or wall pointer. If  i Þis not provided, the last fragment ID is returned. Otherwise, the fragment IDÞin catalog  i  is returned where  i  ranges from 1 to the total number of catalogs.ÞUse the  fragment.catalog  function or the  fragment list  command to obtainÞthe catalog information. The  fragment.catalog  function can be used to obtainÞthe catalog number closest to a specified time..."><span class="fishcmd">fragment.index</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">BODY_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_utilities/fish_fragment.list.html#fragment.list" title="Get a list of fragments. If no argument is provided, the last fragment catalogÞis returned. Otherwise, the fragments in catalog  i  are returned where  i Þranges from 1 to the total number of catalogs. Only fragments active at theÞgiven state are returned. Use the  fragment.catalog  function or the  fragmentÞlist  command to obtain the catalog information..."><span class="fishcmd">fragment.list</span><span class="fishparamlist"><big>(</big><span class="cmdopt"><<span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_utilities/fish_fragment.map.html#fragment.map" title="Get a map of fragments. If no argument is provided, the last fragment catalogÞis returned. Otherwise, the fragments in catalog  i  are returned where  i Þranges from 1 to the total number of catalogs. Only fragments active at theÞgiven state are returned. Use the  fragment.catalog  function or the  fragmentÞlist  command to obtain the catalog information..."><span class="fishcmd">fragment.map</span><span class="fishparamlist"><big>(</big><span class="cmdopt"><<span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_utilities/fish_fragment.num.html#fragment.num" title="Get the fragment count. If no argument is provided, the last fragment countÞis returned. Otherwise, the fragment count of catalog  i  is returned whereÞ i  ranges from 1 to the total number of catalogs. Use the  fragment.catalog Þfunction or the  fragment list  command to obtain the catalog information. TheÞ fragment.catalog.num  function can be used to obtain the catalog number closestÞto a specified time..."><span class="fishcmd">fragment.num</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_intrinsics/fish_fragment.parent.html#fragment.parent" title="Get the parent fragment ID. When fragments are calculated, a fragment may beÞbroken into different fragments. In this case, one of the new fragments willÞkeep the fragment ID and become the “parent” of the other fragments..."><span class="fishcmd">fragment.parent</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FG_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_intrinsics/fish_fragment.pos.html#fragment.pos" title="Get the fragment position. The fragment position is taken as the average positionÞof the bodies..."><span class="fishcmd">fragment.pos</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FG_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_intrinsics/fish_fragment.pos.catalog.html#fragment.pos.catalog" title="Get the fragment position at a state. The fragment position is taken as theÞaverage position of the bodies. The fragment position in catalog  ic  is returned,Þwhere  ic  ranges from 1 to the total number of catalogs. Use the  fragment.catalog Þfunction or the  fragment list  command to obtain the catalog information. TheÞ fragment.catalog  function can be used to obtain the catalog number closestÞto a specified time..."><span class="fishcmd">fragment.pos.catalog</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FG_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../contact/doc/fragment_manual/fragment_fish/fragment_intrinsics/fish_fragment.vol.html#fragment.vol" title="Get the fragment volume. The fragment volume is taken as the sum of body volumes.ÞIf  i  is not provided, the last fragment volume is returned. Otherwise, theÞfragment volume in catalog  i  is returned where  i  ranges from 1 to the totalÞnumber of catalogs. Use the  fragment.catalog  function or the  fragment list Þcommand to obtain the catalog information. The  fragment.catalog  function canÞbe used to obtain the catalog number closest to a specified..."><span class="fishcmd">fragment.vol</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">FG_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">int</span>></span><big>)</big></span></a></p></td>
+</tr>
+</tbody>
+</table>
+<p class="h2 rubric" id="geometry-fidx"><span class="cmdkey">geometry</span> functions</p>
+<table class="comfishtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_intrinsics/fish_geom.edge.create.html#geom.edge.create" title="Create an edge. The nodes can either be specified by their IDs or as node pointers.ÞThe nodes must already exist..."><span class="fishcmd">geom.edge.create</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT/GN_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT/GN_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_intrinsics/fish_geom.edge.delete.html#geom.edge.delete" title="Delete an edge. Any object (e.g., a polygon) connected to the edge is also deleted..."><span class="fishcmd">geom.edge.delete</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">GE_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_intrinsics/fish_geom.edge.dir.html#geom.edge.dir" title="Get the edge direction. The edge direction is defined the vector from node 1Þto node 2. Its magnitude is the length from node 1 to node 2..."><span class="fishcmd">geom.edge.dir</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GE_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_intrinsics/fish_geom.edge.extra.html#geom.edge.extra" title="Get/set edge extra variable..."><span class="fishcmd">geom.edge.extra</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GE_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_utilities/fish_geom.edge.find.html#geom.edge.find" title="Find an edge..."><span class="fishcmd">geom.edge.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_intrinsics/fish_geom.edge.group.html#geom.edge.group" title="Get/set the group name assigned to edge  e  in slot  slot , if provided. TheÞslot named  'Default'  is used by default if  slot  is not provided..."><span class="fishcmd">geom.edge.group</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GE_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_intrinsics/fish_geom.edge.id.html#geom.edge.id" title="Get the edge ID..."><span class="fishcmd">geom.edge.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GE_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_utilities/fish_geom.edge.list.html#geom.edge.list" title="Get the edge list of a geometry set. Use the  loop foreach  construct to iterateÞthrough the list..."><span class="fishcmd">geom.edge.list</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_utilities/fish_geom.edge.near.html#geom.edge.near" title="Find the closest edge to a point. If  f  is specified, then the search radiusÞis limited..."><span class="fishcmd">geom.edge.near</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">FLT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_intrinsics/fish_geom.edge.next.edge.html#geom.edge.next.edge" title="Get the next edge connected to the node with local index  i  within the sourceÞedge  e . This can be used to iterate through all edges connected to a nodeÞusing the  geom.edge.next.index  function..."><span class="fishcmd">geom.edge.next.edge</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GE_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_intrinsics/fish_geom.edge.next.index.html#geom.edge.next.index" title="Get local index  ir  of a point within the next edge attached to this pointÞ(note: the same point has local index  i  within the source edge  e ). ThisÞcan be used to iterate through all edges connected to a node with the  geom.edge.next.edge Þfunction..."><span class="fishcmd">geom.edge.next.index</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GE_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_intrinsics/fish_geom.edge.node.html#geom.edge.node" title="Get an edge node..."><span class="fishcmd">geom.edge.node</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GE_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_intrinsics/fish_geom.edge.node.pos.html#geom.edge.node.pos" title="Get/set the node position..."><span class="fishcmd">geom.edge.node.pos</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GE_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_intrinsics/fish_geom.edge.pos.html#geom.edge.pos" title="Get the edge position. The edge position is the center of the edge..."><span class="fishcmd">geom.edge.pos</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GE_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_intrinsics/fish_geom.edge.remove.html#geom.edge.remove" title="Delete an edge. Any object (e.g., a polygon) connected to the edge is also deleted..."><span class="fishcmd">geom.edge.remove</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">GE_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_intrinsics/fish_geom.edge.start.index.html#geom.edge.start.index" title="Get local index  i  of edge  e  within the first polygon attached to the edge.ÞThis can be used to iterate through all polygons attached to an edge using Þthe  geom.edge.start.poly ,  geom.poly.next.poly  and  geom.poly.next.index Þfunctions..."><span class="fishcmd">geom.edge.start.index</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GE_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_intrinsics/fish_geom.edge.start.poly.html#geom.edge.start.poly" title="Get the first polygon attached to edge  e . This is used to iterate throughÞall polygons attached to an edge using the  geom.edge.start.index ,  geom.poly.next.poly Þand  geom.poly.next.index  functions..."><span class="fishcmd">geom.edge.start.poly</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GE_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.edge_utilities/fish_geom.edge.typeid.html#geom.edge.typeid" title="Get the edge type number. The type ID can be used to uniquely identify edgeÞ FISH  pointers, and distinguish them from any other type of  FISH  pointer..."><span class="fishcmd">geom.edge.typeid</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.node_intrinsics/fish_geom.node.create.html#geom.node.create" title="Create a node. The node is located at  v ..."><span class="fishcmd">geom.node.create</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.node_intrinsics/fish_geom.node.delete.html#geom.node.delete" title="Delete a node. All dependent objects connected to the node are deleted..."><span class="fishcmd">geom.node.delete</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">GN_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.node_intrinsics/fish_geom.node.extra.html#geom.node.extra" title="Get/set node extra variable..."><span class="fishcmd">geom.node.extra</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GN_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.node_utilities/fish_geom.node.find.html#geom.node.find" title="Find a node..."><span class="fishcmd">geom.node.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.node_intrinsics/fish_geom.node.group.html#geom.node.group" title="Get/set the group name assigned to node  n  in slot  slot , if provided. TheÞslot named  'Default'  is used by default if  slot  is not provided..."><span class="fishcmd">geom.node.group</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GN_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.node_intrinsics/fish_geom.node.group.remove.html#geom.node.group.remove" title="Remove the group  s  from the node in  any  slot. The removal of  s  will onlyÞoccur in  slot , if provided..."><span class="fishcmd">geom.node.group.remove</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GN_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.node_intrinsics/fish_geom.node.id.html#geom.node.id" title="Get the node ID..."><span class="fishcmd">geom.node.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GN_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.node_intrinsics/fish_geom.node.isgroup.html#geom.node.isgroup" title="Check if the group  s  is associated with the node and return  true  if a matchÞis found in  any  slot. The check for  s  will only occur in  slot , if provided..."><span class="fishcmd">geom.node.isgroup</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GN_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.node_utilities/fish_geom.node.list.html#geom.node.list" title="Get the node list of a geometry set. Use the  loop foreach  construct to iterateÞthrough the list..."><span class="fishcmd">geom.node.list</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.node_utilities/fish_geom.node.near.html#geom.node.near" title="Find the closest node to a point. If  f  is specified, then the search radiusÞis limited..."><span class="fishcmd">geom.node.near</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">FLT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.node_intrinsics/fish_geom.node.pos.html#geom.node.pos" title="Get/set the node position..."><span class="fishcmd">geom.node.pos</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GN_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.node_intrinsics/fish_geom.node.remove.html#geom.node.remove" title="Delete a node. All dependent objects connected to the node are deleted..."><span class="fishcmd">geom.node.remove</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">GN_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.node_intrinsics/fish_geom.node.start.edge.html#geom.node.start.edge" title="Get the first edge connected to a node. This can be used to iterate throughÞall edges attached to a node with the  geom.node.start.index ,  geom.edge.next.edge Þand   geom.edge.next.index  functions..."><span class="fishcmd">geom.node.start.edge</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GN_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.node_intrinsics/fish_geom.node.start.index.html#geom.node.start.index" title="Get local index  i  of point  n  within the first edge attached to the point.ÞThis can be used to iterate through all edges attached to a node with the  geom.node.start.edge ,Þ geom.edge.next.edge  and   geom.edge.next.index  functions..."><span class="fishcmd">geom.node.start.index</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GN_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.node_utilities/fish_geom.node.typeid.html#geom.node.typeid" title="Get the node type number. The type ID can be used to uniquely identify nodeÞ FISH  pointers, and distinguish them from any other type of  FISH  pointer..."><span class="fishcmd">geom.node.typeid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.add.edge.html#geom.poly.add.edge" title="Add an edge to a polygon. The edges must be in order so that each edge connectsÞvia a node to the edge before it. An error results if this is not true..."><span class="fishcmd">geom.poly.add.edge</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GPOL_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">GE_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.add.node.html#geom.poly.add.node" title="Add an edge via a node addition. The first node in the created edge is whicheverÞunconnected node remains from the last edge added to the polygon. A node pointerÞor a vector or an integer must be specified as the third argument to identifyÞthe second node to complete the edge. If a vector is specified, then that positionÞis queried for a node. If an integer is specified, then the nodes in this..."><span class="fishcmd">geom.poly.add.node</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">GPOL_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">GN_PNT</span>></span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span>></span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.area.html#geom.poly.area" title="Get the polygon area. The polygon must be valid..."><span class="fishcmd">geom.poly.area</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GPOL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.check.html#geom.poly.check" title="Get the validity status. A polygon is valid if: 1) it has at least 3 edges;Þ2) the edges are all connected; and 3) the polygon is closed..."><span class="fishcmd">geom.poly.check</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GPOL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.close.html#geom.poly.close" title="Close a polygon. An edge is created between the first node of the first edgeÞand the last node of the last edge. If an edge already exists between the nodes,Þthen the preexisting edge will be used by the polygon and returned..."><span class="fishcmd">geom.poly.close</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">GPOL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.create.html#geom.poly.create" title="Create a polygon. The newly created polygon has no edges, so is in an invalidÞstate. Edges may be added with  geom.poly.add.edge  or  geom.poly.add.node Þbefore the polygon is in a valid state..."><span class="fishcmd">geom.poly.create</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.delete.html#geom.poly.delete" title="Delete a polygon. The polygon must belong to  g ..."><span class="fishcmd">geom.poly.delete</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">GPOL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.edge.html#geom.poly.edge" title="Get a polygon edge. A null pointer may be returned..."><span class="fishcmd">geom.poly.edge</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GPOL_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.extra.html#geom.poly.extra" title="Get/set polygon extra variable..."><span class="fishcmd">geom.poly.extra</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GPOL_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_utilities/fish_geom.poly.find.html#geom.poly.find" title="Find a polygon..."><span class="fishcmd">geom.poly.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.group.html#geom.poly.group" title="Get/set the group name assigned to polygon  p  in slot  slot , if provided.ÞThe slot named  'Default'  is used by default if  slot  is not provided..."><span class="fishcmd">geom.poly.group</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GPOL_PNT</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.group.remove.html#geom.poly.group.remove" title="Remove the group  s  from the polygon in  any  slot. The removal of  s  willÞonly occur in  slot , if provided..."><span class="fishcmd">geom.poly.group.remove</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GPOL_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.id.html#geom.poly.id" title="Get the polygon ID..."><span class="fishcmd">geom.poly.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GPOL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.isgroup.html#geom.poly.isgroup" title="Check if the group  s  is associated with the polygon and return  true  if aÞmatch is found in  any  slot. The check for  s  will only occur in  slot , ifÞprovided..."><span class="fishcmd">geom.poly.isgroup</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GPOL_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">STR/IND</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_utilities/fish_geom.poly.list.html#geom.poly.list" title="Get the polygon list of a geometry set. Use the  loop foreach  construct toÞiterate through the list..."><span class="fishcmd">geom.poly.list</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_utilities/fish_geom.poly.near.html#geom.poly.near" title="Find the closest polygon to a point. If  f  is specified, then the search radiusÞis limited..."><span class="fishcmd">geom.poly.near</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">FLT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.near.map.html#geom.poly.near.map" title="Finds all polygons in the geometry set with centroids within  f  distance toÞposition  v , and returns all of them in a map..."><span class="fishcmd">geom.poly.near.map</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">VEC+</span><span class="sig-name descname null">,</span><span class="sig-name descname null">FLT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.next.index.html#geom.poly.next.index" title="Get local index  ir  of an edge within the next polygon attached to this edgeÞ(note: the same edge has local index  i  within the source polygon  p ). ThisÞcan be used to iterate through all polygons connected to an edge using the  geom.poly.next.poly Þfunction..."><span class="fishcmd">geom.poly.next.index</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GPOL_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.next.poly.html#geom.poly.next.poly" title="Get the next polygon connected to the edge with local index  i  within the sourceÞpolygon  p . This can be used to iterate through all polygons connected to anÞedge using the  geom.poly.next.index  function..."><span class="fishcmd">geom.poly.next.poly</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GPOL_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.node.html#geom.poly.node" title="Get a node..."><span class="fishcmd">geom.poly.node</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GPOL_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.normal.html#geom.poly.normal" title="Get the polygon normal. If not planar, this is the average of each vertex..."><span class="fishcmd">geom.poly.normal</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GPOL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.pos.html#geom.poly.pos" title="Get the polygon position..."><span class="fishcmd">geom.poly.pos</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GPOL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.remove.html#geom.poly.remove" title="Delete a polygon. The polygon must belong to  g ..."><span class="fishcmd">geom.poly.remove</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">GPOL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_intrinsics/fish_geom.poly.size.html#geom.poly.size" title="Get the number of edges..."><span class="fishcmd">geom.poly.size</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GPOL_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.poly_utilities/fish_geom.poly.typeid.html#geom.poly.typeid" title="Get the polygon type number. The type ID can be used to uniquely identify polygonÞ FISH  pointers, and distinguish them from any other type of  FISH  pointer..."><span class="fishcmd">geom.poly.typeid</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_intrinsics/fish_geom.set.closest.html#geom.set.closest" title="Get closest node coordinate vector from the position supplied..."><span class="fishcmd">geom.set.closest</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">FLT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_utilities/fish_geom.set.create.html#geom.set.create" title="Creates a new geometry set with the provided name..."><span class="fishcmd">geom.set.create</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">STR</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_intrinsics/fish_geom.set.delete.html#geom.set.delete" title="Delete a geometry set. All associated edges/nodes are deleted..."><span class="fishcmd">geom.set.delete</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_intrinsics/fish_geom.set.edge.maxid.html#geom.set.edge.maxid" title="Get the maximum edge ID..."><span class="fishcmd">geom.set.edge.maxid</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_intrinsics/fish_geom.set.edge.num.html#geom.set.edge.num" title="Get the number of edges..."><span class="fishcmd">geom.set.edge.num</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_utilities/fish_geom.set.find.html#geom.set.find" title="Find a geometry set..."><span class="fishcmd">geom.set.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_intrinsics/fish_geom.set.id.html#geom.set.id" title="Get the geometry set ID..."><span class="fishcmd">geom.set.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_utilities/fish_geom.set.list.html#geom.set.list" title="Get the global geometry set list. Use the  loop foreach  construct to iterateÞthrough the list..."><span class="fishcmd">geom.set.list</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_utilities/fish_geom.set.maxid.html#geom.set.maxid" title="Get the maximum geometry set ID..."><span class="fishcmd">geom.set.maxid</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_intrinsics/fish_geom.set.name.html#geom.set.name" title="Get the geometry set name..."><span class="fishcmd">geom.set.name</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_intrinsics/fish_geom.set.node.maxid.html#geom.set.node.maxid" title="Get the maximum node ID..."><span class="fishcmd">geom.set.node.maxid</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_intrinsics/fish_geom.set.node.num.html#geom.set.node.num" title="Get/set the number of nodes..."><span class="fishcmd">geom.set.node.num</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_utilities/fish_geom.set.num.html#geom.set.num" title="Get the number of geometry sets..."><span class="fishcmd">geom.set.num</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_intrinsics/fish_geom.set.poly.closest.html#geom.set.poly.closest" title="Get closest node coordinate vector on polygons from the position supplied..."><span class="fishcmd">geom.set.poly.closest</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span><span class="cmdopt"><<span class="sig-name descname null">,</span><span class="sig-name descname null">FLT</span>></span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_intrinsics/fish_geom.set.poly.maxid.html#geom.set.poly.maxid" title="Get the maximum polygon ID..."><span class="fishcmd">geom.set.poly.maxid</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_intrinsics/fish_geom.set.poly.num.html#geom.set.poly.num" title="Get the number of polygons..."><span class="fishcmd">geom.set.poly.num</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_intrinsics/fish_geom.set.raydist.html#geom.set.raydist" title="Get the distance from a point to the set along a ray..."><span class="fishcmd">geom.set.raydist</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span><span class="sig-name descname null">,</span><span class="sig-name descname null">VEC</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_intrinsics/fish_geom.set.remove.html#geom.set.remove" title="Delete a geometry set. All associated edges/nodes are deleted..."><span class="fishcmd">geom.set.remove</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">GSET_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../geometry/doc/manual/fish/geom.set_utilities/fish_geom.set.typeid.html#geom.set.typeid" title="Get the geometry set type number. The type ID can be used to uniquely identifyÞgeometry set  FISH  pointers, and distinguish them from any other type of  FISH Þpointer..."><span class="fishcmd">geom.set.typeid</span></a></p></td>
+</tr>
+</tbody>
+</table>
+<p class="h2 rubric" id="global-fidx"><span class="cmdkey">global</span> functions</p>
+<table class="comfishtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/global_manual/global_fish/global_utilities/fish_global.cycle.html#global.cycle" title="Get the cycle/step number. This value corresponds to the total number of cycles/stepsÞtaken..."><span class="fishcmd">global.cycle</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/global_manual/global_fish/global_utilities/fish_global.deterministic.html#global.deterministic" title="Get/set deterministic mode. In deterministic mode, all model runs starting withÞidentical initial conditions result in identical solutions at the cost of aÞ&gt; 20% reduction in performance. In nondeterministic mode, on the other hand,Þidentical initial conditions may lead to divergent solutions. The divergenceÞis due only to the order of summation, and all solutions are equally valid toÞmachine precision..."><span class="fishcmd">global.deterministic</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/global_manual/global_fish/global_utilities/fish_global.dim.html#global.dim" title="Get the program dimensionality..."><span class="fishcmd">global.dim</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/global_manual/global_fish/global_utilities/fish_global.fos.html#global.fos" title="Get the global factor of safety..."><span class="fishcmd">global.fos</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/global_manual/global_fish/global_utilities/fish_global.gravity.html#global.gravity" title="Get/set the gravity..."><span class="fishcmd">global.gravity</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/global_manual/global_fish/global_utilities/fish_global.step.html#global.step" title="Get the cycle/step number. This value corresponds to the total number of cycles/stepsÞtaken..."><span class="fishcmd">global.step</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/global_manual/global_fish/global_utilities/fish_global.threads.html#global.threads" title="Get/set the number of threads used during calculations. By default, the programÞdetermines the optimal number of threads for maximum performance..."><span class="fishcmd">global.threads</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/global_manual/global_fish/global_utilities/fish_global.timestep.html#global.timestep" title="Get the global timestep. This is the minimum timestep of all processes..."><span class="fishcmd">global.timestep</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/global_manual/global_fish/global_utilities/fish_global.title.html#global.title" title="Get/set the job title of the model..."><span class="fishcmd">global.title</span></a></p></td>
+</tr>
+</tbody>
+</table>
+<p class="h2 rubric" id="measure-fidx"><span class="cmdkey">measure</span> functions</p>
+<table class="comfishtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/measure_manual/fish_reference/measure_intrinsics/fish_measure.coordination.html#measure.coordination" title="Get the measurement coordination number..."><span class="fishcmd">measure.coordination</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">MEAS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/measure_manual/fish_reference/measure_intrinsics/fish_measure.delete.html#measure.delete" title="Delete a measurement object..."><span class="fishcmd">measure.delete</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">MEAS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/measure_manual/fish_reference/measure_utilities/fish_measure.find.html#measure.find" title="Find a measurement object..."><span class="fishcmd">measure.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/measure_manual/fish_reference/measure_intrinsics/fish_measure.id.html#measure.id" title="Get the measurement ID..."><span class="fishcmd">measure.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">MEAS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/measure_manual/fish_reference/measure_utilities/fish_measure.list.html#measure.list" title="Get the list of measurement objects.  Use the  loop foreach  construct to iterateÞthrough the list..."><span class="fishcmd">measure.list</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/measure_manual/fish_reference/measure_utilities/fish_measure.maxid.html#measure.maxid" title="Get the maximum measurement ID..."><span class="fishcmd">measure.maxid</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/measure_manual/fish_reference/measure_utilities/fish_measure.num.html#measure.num" title="Get the number of measurement objects..."><span class="fishcmd">measure.num</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/measure_manual/fish_reference/measure_intrinsics/fish_measure.porosity.html#measure.porosity" title="Get the porosity..."><span class="fishcmd">measure.porosity</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">MEAS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/measure_manual/fish_reference/measure_intrinsics/fish_measure.pos.html#measure.pos" title="Get/set the position..."><span class="fishcmd">measure.pos</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">MEAS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/measure_manual/fish_reference/measure_intrinsics/fish_measure.radius.html#measure.radius" title="Get/set the radius of the measurement object..."><span class="fishcmd">measure.radius</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">MEAS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/measure_manual/fish_reference/measure_intrinsics/fish_measure.size.html#measure.size" title="Get the cumulative size distribution..."><span class="fishcmd">measure.size</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">MEAS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/measure_manual/fish_reference/measure_intrinsics/fish_measure.strain.rate.html#measure.strain.rate" title="Get the strain rate tensor..."><span class="fishcmd">measure.strain.rate</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">MEAS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/measure_manual/fish_reference/measure_intrinsics/fish_measure.stress.html#measure.stress" title="Get the stress tensor..."><span class="fishcmd">measure.stress</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">MEAS_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../../pfc/pfcmodule/doc/manual/measure_manual/fish_reference/measure_utilities/fish_measure.typeid.html#measure.typeid" title="Get the measurement type ID. The type ID can be used to uniquely identify clumpÞ FISH  pointers and distinguish them from any other type of  FISH  pointer..."><span class="fishcmd">measure.typeid</span></a></p></td>
+</tr>
+</tbody>
+</table>
+<p class="h2 rubric" id="mech-fidx"><span class="cmdkey">mech</span> (mechanical process) functions</p>
+<table class="comfishtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../module/doc/manual/process_manual/mech_fish/mech_utilities/fish_mech.active.html#mech.active" title="Get the status of mechanical calculations in the current cycle..."><span class="fishcmd">mech.active</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../module/doc/manual/process_manual/mech_fish/mech_utilities/fish_mech.cycle.html#mech.cycle" title="Get the current step/cycle number..."><span class="fishcmd">mech.cycle</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../module/doc/manual/process_manual/mech_fish/mech_utilities/fish_mech.safety.factor.html#mech.safety.factor" title="Get the factor of safety. (This is not used in  PFC 5.0 .)..."><span class="fishcmd">mech.safety.factor</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../module/doc/manual/process_manual/mech_fish/mech_utilities/fish_mech.solve.html#mech.solve" title="Get the current value of a solve limit. Refer to the  model solve  command forÞa comprehensive list of available solve limits..."><span class="fishcmd">mech.solve</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">STR</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../module/doc/manual/process_manual/mech_fish/mech_utilities/fish_mech.step.html#mech.step" title="Get the current step/cycle number..."><span class="fishcmd">mech.step</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../module/doc/manual/process_manual/mech_fish/mech_utilities/fish_mech.time.total.html#mech.time.total" title="Get the accumulated age..."><span class="fishcmd">mech.time.total</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../module/doc/manual/process_manual/mech_fish/mech_utilities/fish_mech.timestep.html#mech.timestep" title="Get the mechanical timestep. This is the minimum timestep for all bodies orÞmechanical operations in the model..."><span class="fishcmd">mech.timestep</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../module/doc/manual/process_manual/mech_fish/mech_utilities/fish_mech.timestep.given.html#mech.timestep.given" title="Get the given timestep. This value is the value specified by the user..."><span class="fishcmd">mech.timestep.given</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../module/doc/manual/process_manual/mech_fish/mech_utilities/fish_mech.timestep.max.html#mech.timestep.max" title="Get the maximum allowed timestep..."><span class="fishcmd">mech.timestep.max</span></a></p></td>
+</tr>
+</tbody>
+</table>
+<p class="h2 rubric" id="range-fidx"><span class="cmdkey">range</span> functions</p>
+<table class="comfishtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../module/doc/manual/range_manual/range_fish/range_utilities/fish_range.find.html#range.find" title="Find a named range..."><span class="fishcmd">range.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">STR</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../module/doc/manual/range_manual/range_fish/range_utilities/fish_range.isin.html#range.isin" title="Determine range inclusion status..."><span class="fishcmd">range.isin</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">RAN_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">IND/PNT/VEC</span><big>)</big></span></a></p></td>
+</tr>
+</tbody>
+</table>
+<p class="h2 rubric" id="table-fidx"><span class="cmdkey">table</span> functions</p>
+<table class="comfishtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.html#table" title="Get/set a table entry..."><span class="fishcmd">table</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR/TAB_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">FLT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.as.list.html#table.as.list" title="Get/set a table converted to/from a list of 2d vectors..."><span class="fishcmd">table.as.list</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR/TAB_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.clear.html#table.clear" title="Clear a table..."><span class="fishcmd">table.clear</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR/TAB_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.create.html#table.create" title="Create an empty table..."><span class="fishcmd">table.create</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.delete.html#table.delete" title="Delete a table..."><span class="fishcmd">table.delete</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR/TAB_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.derivative.html#table.derivative" title="Returns a list of 2D vectors representing the derivative of the curve representedÞby the table  t ..."><span class="fishcmd">table.derivative</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR/TAB_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.fft.html#table.fft" title="Get a list of 2D vectors representing the Fast Fourier Transform of the tableÞentries in  t ..."><span class="fishcmd">table.fft</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR/TAB_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.find.html#table.find" title="Find a table. A null pointer may be returned if the table does not exist. ThisÞdiffers from  table.get  where a table is created if the specified table doesÞnot exist..."><span class="fishcmd">table.find</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.get.html#table.get" title="Get a table. If the table does not exist, a new table is created. This differsÞfrom table.find  where a null pointer is returned if the table does not exist..."><span class="fishcmd">table.get</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.id.html#table.id" title="Get the table ID. A new table is created if a unique integer or string nameÞis given..."><span class="fishcmd">table.id</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR/TAB_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.integrate.html#table.integrate" title="Returns a list of 2D vectors representing the integration of the table  t ..."><span class="fishcmd">table.integrate</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR/TAB_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.label.html#table.label" title="Get/set the table label. The label is assigned to the table name when the tableÞis created and can be subsequently modified. The table label is used duringÞoutput and plotting for a more verbose description of the table contents. AÞnew table is created if a unique integer or string name is given as an argument..."><span class="fishcmd">table.label</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR/TAB_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.name.html#table.name" title="Get the table name. The table name cannot be modified and is assigned when the tableÞis created. A new table is created if a unique integer or string name is givenÞas an argument. The table label can be modified, on the other hand (see  table.label )..."><span class="fishcmd">table.name</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR/TAB_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.size.html#table.size" title="Get the table size. A new table is created if a unique integer or string nameÞis given as an argument..."><span class="fishcmd">table.size</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR/TAB_PNT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.spectrum.html#table.spectrum" title="Get the displacement response spectrum, the pseudo-velocity response spectrum,Þand the pseudo-acceleration spectrum from an input acceleration stored in tableÞ t ..."><span class="fishcmd">table.spectrum</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR/TAB_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">FLT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">FLT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">FLT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.value.html#table.value" title="Get/set a table entry. A 2D vector must be supplied, or it is returned and entriesÞare created if  i  is greater than  table.size . A new table is created if aÞunique integer or string name is given as the first argument..."><span class="fishcmd">table.value</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR/TAB_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.x.html#table.x" title="Get/set the  x -value of a table entry.  i  is the index of the table entryÞto be read or modified. Entries are created if  i  is greater than  table.size ..."><span class="fishcmd">table.x</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR/TAB_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../../../../kernel/doc/manual/table_manual/table_fish/table_utilities/fish_table.y.html#table.y" title="Get/set the  y -value of a table entry.  i  is the index of the table entryÞto be read or modified. Entries are created if  i  is greater than  table.size ..."><span class="fishcmd">table.y</span><span class="fishparamlist"><big>(</big><span class="sig-name descname null">INT/STR/TAB_PNT</span><span class="sig-name descname null">,</span><span class="sig-name descname null">INT</span><big>)</big></span></a></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="program_guide.html" accesskey="U">Itasca Software Guide</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="command_summary.html"
+                           title="previous chapter"> Index: Common Commands</a> |    
+       <a href="../../../../../flac3d/docproject/source/flac3dhome.html"
+                           title="next chapter"><span class="codename">FLAC</span> (<span class="codename">FLAC2D</span>/<span class="codename">FLAC3D</span>)</a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?Index: Common FISH" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2024, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Dec 11, 2025
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../_static/icglogo.svg"><span id="subversion">9.0.184</span></p>
+     <iframe src="../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

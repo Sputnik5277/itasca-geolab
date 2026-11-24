@@ -1,0 +1,305 @@
+"""MCP closeout registration, bundle runner & lazy facade over recovery/repair/audit/evidence."""
+from __future__ import annotations
+
+from typing import Annotated
+
+import importlib
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+from pydantic import Field
+from itasca_geolab.contracts import build_error, build_ok
+from mcp.types import ToolAnnotations
+
+from .assertions import (
+    _CASE_ID_PATTERN,
+    _co_call,
+    _next_actions_on_reject,
+    _own_product,
+    _validate_results_summary,
+    catalog,
+    closeout,
+    closeout_own_case,
+)
+from .contracts import CloseoutBundle, CloseoutInput
+from .writeback import emit_closeout_writeback
+
+LAZY_CLOSEOUT_MODULES = (
+    "audit",
+    "case_repair",
+    "evidence",
+    "workflow_evidence",
+    "workflow_recovery",
+)
+
+def _case_ids() -> list[str]:
+    return sorted(catalog())
+
+
+def _case_summary(case_id: str, spec: dict) -> dict:
+    """The facts an agent needs to pick a case and find its entry scripts.
+
+    Before this existed the only way to learn all 16 registered case ids (15 legacy + brazilian), their
+    solve/render entry paths and their work directories was to read
+    case_entrypoints.json off disk - which the agent could not do, because that
+    path is outside every approved knowledge root.
+    """
+    evidence = Path(spec['work']).parent / 'evidence'
+    return {
+        'case_id': case_id,
+        'product': spec.get('product'),
+        'solve': spec.get('solve'),
+        'render': spec.get('render'),
+        'work': spec.get('work'),
+        'figures': len(spec.get('figures') or []),
+        'stages': len(spec.get('stages') or []),
+        'human_note': spec.get('human_note'),
+        'accepted': (evidence / 'autoloop-closeout.json').is_file(),
+    }
+
+
+def register(mcp):
+    @mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False,
+    idempotentHint=True, openWorldHint=False))
+    def itasca_case_list(
+        action: Annotated[str, Field(description="Action: 'list' (registered workspace cases), 'catalog_browse' or 'catalog_query' (460 official example cases).")] = "list",
+        software: Annotated[str, Field(description="Target software bucket for catalog actions: 'pfc', 'flac', '3dec', '_common', or 'coupling'.")] = "pfc",
+        query: Annotated[str, Field(description="Keyword query when action='catalog_query' (supports optional bucket:<name>).")] = "",
+        path: Annotated[str, Field(description="Optional bucket/case path when action='catalog_browse'.")] = "",
+        limit: Annotated[int, Field(ge=1, le=50, description="Maximum number of results when action='catalog_query'.")] = 10,
+    ) -> dict:
+        """List registered workspace cases (action='list') or browse/query the 460 official Itasca example cases.
+
+        - action='list' (default): list registered workspace cases and entry scripts before gui_job/closeout.
+        - action='catalog_browse': browse official example case buckets (pfc, flac, 3dec, _common, coupling; software, path).
+        - action='catalog_query': search official example cases by keywords (software, query, limit).
+        """
+        if action in ("catalog_browse", "catalog_query"):
+            from ..corpus import cases_query
+
+            try:
+                if action == "catalog_browse":
+                    env = cases_query.browse(software, path or None, "9.0")
+                    if isinstance(env, dict) and env.get("ok") and isinstance(env.get("data"), dict):
+                        summary = env["data"].setdefault("summary", {})
+                        summary.setdefault("catalog_version", "9.0")
+                    return env
+                if not query.strip():
+                    return build_error("invalid_query", "query is required when action='catalog_query'")
+                entries, extras = cases_query.search(software, query, limit, "9.0")
+                for e in entries:
+                    e.setdefault("source", "cases")
+                summary = {"count": len(entries), "catalog_version": "9.0", **extras}
+                return build_ok({"source": "cases", "action": "query", "entries": entries, "summary": summary})
+            except cases_query.CasesQueryError as exc:
+                return exc.envelope
+        entries = _co_call('catalog', catalog)
+        return build_ok({
+            'count': len(entries),
+            'cases': [_case_summary(case_id, spec) for case_id, spec in sorted(entries.items())],
+        })
+
+    def _infer_closeout_product(case_id: str | None, case_dir: str | None, assertions: dict[str, Any] | None = None) -> str:
+        for key in ("product", "software"):
+            val = str((assertions or {}).get(key) or "").strip().lower()
+            if val in {"flac3d", "pfc3d", "pfc2d", "3dec", "udec"}:
+                return val
+        if case_id:
+            try:
+                spec = (_co_call('catalog', catalog) or {}).get(case_id) or {}
+                prod = str(spec.get("product") or "").strip().lower()
+                if prod in {"flac3d", "pfc3d", "pfc2d", "3dec", "udec"}:
+                    return prod
+            except Exception:
+                pass
+        if case_dir:
+            cpath = Path(case_dir)
+            sum_p = cpath / "outputs" / "results_summary.json"
+            if sum_p.is_file():
+                try:
+                    sdata = json.loads(sum_p.read_text(encoding="utf-8"))
+                    for key in ("product", "software"):
+                        val = str(sdata.get(key) or "").strip().lower()
+                        if val in {"flac3d", "pfc3d", "pfc2d", "3dec", "udec"}:
+                            return val
+                except Exception:
+                    pass
+            plots_p = cpath / "outputs" / "plots"
+            if plots_p.is_dir():
+                for ext, prod in ((".p3prj", "pfc3d"), (".f3prj", "flac3d"), (".p2prj", "pfc2d"), (".3dprj", "3dec")):
+                    if any(plots_p.glob(f"*{ext}")):
+                        return prod
+        own = (_own_product() or "").strip().lower()
+        return own if own in {"flac3d", "pfc3d", "pfc2d", "3dec", "udec"} else "unknown"
+
+    def _emit_wb(case_id: str | None, case_dir: str | None, verdict: str, summary_text: str, assertions: dict[str, Any] | None, write_back: bool) -> list[dict[str, Any]]:
+        req = CloseoutInput(
+            case_id=case_id,
+            case_dir=case_dir,
+            product=_infer_closeout_product(case_id, case_dir, assertions),
+            version="9.0",
+            write_back=write_back,
+        )
+        receipts = _co_call('emit_closeout_writeback', emit_closeout_writeback, req, verdict=verdict, summary_text=summary_text, assertions=assertions)
+        return [r.to_dict() if hasattr(r, "to_dict") else dict(r) for r in (receipts or [])]
+
+    @mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=False, destructiveHint=False,
+    idempotentHint=False, openWorldHint=False))
+    def itasca_case_closeout(
+        case_id: str | None = Field(
+            default=None,
+            description=(
+                "Registered case id, e.g. softbonded. Use itasca_case_list to see "
+                "every valid id with its entry scripts and work directory. Letters, "
+                "digits, dot, underscore and hyphen only. Omit when passing case_dir."
+            ),
+        ),
+        case_dir: str | None = Field(
+            default=None,
+            description=(
+                "Optional absolute directory path for a custom or own-library case "
+                "(e.g. D:\\ItascaRuns\\S03_...); validates outputs/results_summary.json, "
+                "paired .png+.p3prj plots, and evidence/autoloop-closeout.json via closeout_own_case."
+            ),
+        ),
+        write_back: bool = Field(
+            default=True,
+            description=(
+                "Emit Block 5 bidirectional PASS/FAIL writeback receipts to patterns, errors, "
+                "and evolution_runs (auto-skipped for unisolated pytest calls)."
+            ),
+        ),
+        require_render_review: bool = Field(
+            default=False,
+            description="Require evidence/render-review.json even for minimal summaries (auto-enforced on full simulation summaries).",
+        ),
+    ) -> dict:
+        """Reject incomplete image review, stale dual records or an open engine port.
+
+        render-review.json must identify every current PNG by hash and record
+        object, quantity, stage, SI unit, Chinese labels and official composition
+        checks. The per-figure render budget (TTL) never accepts a wrong physical
+        quantity or stage, and the cn/en pair must differ in bytes - a declared
+        'chinese: true' is not proof that the figure carries any Chinese.
+
+        On rejection the response carries next_actions naming the exact file to
+        fix or entry to run.
+        """
+        if write_back:
+            from ..code.dual_host_lock import DualHostLockConflict, assert_host_lock_available
+            try:
+                assert_host_lock_available(scope="case_closeout")
+            except DualHostLockConflict as exc:
+                return build_error("dual_host_lock_conflict", str(exc), {"case_id": case_id, "case_dir": case_dir})
+        if case_dir:
+            cdir = Path(case_dir)
+            if not cdir.is_absolute():
+                msg = f'case_dir must be an absolute path: {case_dir}'
+                wb = _emit_wb(None, case_dir, 'FAIL', msg, None, write_back)
+                return build_error(
+                    'case_closeout_rejected',
+                    msg,
+                    None,
+                    data={'accepted': False, 'writeback_receipts': wb, 'next_actions': ['Pass an existing absolute case directory path.']},
+                )
+            try:
+                req_rev = require_render_review is True
+                result = _co_call('closeout_own_case', closeout_own_case, cdir, require_render_review=req_rev)
+                summary_p = cdir / 'outputs' / 'results_summary.json'
+                s_data = json.loads(summary_p.read_text(encoding='utf-8'))
+                if 'peak_stress_mpa' in s_data or 'crack_total' in s_data:
+                    _validate_results_summary(summary_p)
+                wb = _emit_wb(None, str(cdir), 'PASS', f"Accepted own-case {cdir}: {result.get('png_count', 0)} PNGs.", result, write_back)
+                return build_ok({
+                    **result,
+                    'writeback_receipts': wb,
+                    'next_actions': ['Record the own-library case in ledger and archive final outputs.'],
+                })
+            except (OSError, ValueError) as exc:
+                wb = _emit_wb(None, str(cdir), 'FAIL', str(exc), None, write_back)
+                return build_error(
+                    'case_closeout_rejected',
+                    str(exc),
+                    None,
+                    data={'accepted': False, 'writeback_receipts': wb, 'next_actions': [str(exc)]},
+                )
+        if not _CASE_ID_PATTERN.fullmatch(case_id or ''):
+            msg = 'case_id must contain only letters, digits, dot, underscore and hyphen'
+            wb = _emit_wb(case_id, None, 'FAIL', msg, None, write_back)
+            return build_error(
+                'case_closeout_rejected',
+                msg,
+                {'valid_case_ids': _case_ids()},
+                data={'accepted': False, 'writeback_receipts': wb, 'next_actions': [
+                    'Pick a case_id from valid_case_ids, or call itasca_case_list for the entry scripts.',
+                ]},
+            )
+        try:
+            result = _co_call('closeout', closeout, case_id)
+        except (OSError, ValueError, KeyError) as exc:
+            message = str(exc)
+            wb = _emit_wb(case_id, None, 'FAIL', message, None, write_back)
+            return build_error(
+                'case_closeout_rejected',
+                message,
+                None,
+                data={'accepted': False, 'writeback_receipts': wb, 'next_actions': _next_actions_on_reject(message)},
+            )
+        wb = _emit_wb(case_id, None, 'PASS', f"Accepted registered case {case_id}.", result, write_back)
+        return build_ok({
+            **result,
+            'writeback_receipts': wb,
+            'next_actions': [
+                'Record the case in the human note index and the machine ledger',
+                'Move to the next case; do not re-run an accepted case',
+            ],
+        })
+
+
+
+
+def run_closeout_bundle(req: CloseoutInput) -> CloseoutBundle:
+    """Execute closeout assertions and emit Block 5 PASS/FAIL writeback receipts."""
+    try:
+        if req.case_dir:
+            res = closeout_own_case(req.case_dir)
+            receipt_p = str(Path(req.case_dir) / "evidence" / "autoloop-closeout.json")
+            summary = f"Accepted own-case {req.case_dir}: {res.get('png_count', 0)} PNGs."
+            wbs = emit_closeout_writeback(req, verdict="PASS", summary_text=summary, assertions=res)
+            return CloseoutBundle(
+                verdict="PASS",
+                assertions=res,
+                autoloop_closeout_json=receipt_p,
+                writeback_receipts=wbs,
+                next_actions=["Move to next case; do not re-run accepted case."],
+            )
+        if not req.case_id:
+            raise ValueError("CloseoutInput requires case_id or case_dir.")
+        res = closeout(req.case_id)
+        summary = f"Accepted registered case {req.case_id}."
+        wbs = emit_closeout_writeback(req, verdict="PASS", summary_text=summary, assertions=res)
+        return CloseoutBundle(
+            verdict="PASS",
+            assertions=res,
+            writeback_receipts=wbs,
+            next_actions=["Record in human note & machine ledger."],
+        )
+    except Exception as exc:
+        msg = str(exc)
+        wbs = emit_closeout_writeback(req, verdict="FAIL", summary_text=msg)
+        return CloseoutBundle(
+            verdict="FAIL",
+            assertions={"accepted": False, "error": msg},
+            writeback_receipts=wbs,
+            next_actions=_next_actions_on_reject(msg),
+        )
+
+
+def __getattr__(name: str):
+    if name in LAZY_CLOSEOUT_MODULES:
+        return importlib.import_module(f"..{name}", __package__)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

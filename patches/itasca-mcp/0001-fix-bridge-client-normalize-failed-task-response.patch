@@ -1,0 +1,42 @@
+Description: Surface nested data.error/output at top level on failed bridge responses
+Origin: downstream, lu/main
+Forwarded: not-yet
+
+---
+diff --git a/src/itasca_mcp/bridge/client.py b/src/itasca_mcp/bridge/client.py
+index 0dc522e8..14abee84 100644
+--- a/src/itasca_mcp/bridge/client.py
++++ b/src/itasca_mcp/bridge/client.py
+@@ -222,10 +222,11 @@ class ItascaBridgeClient:
+         }
+         if filter_text is not None:
+             payload["filter_text"] = filter_text
+-        return await self._request(
++        resp = await self._request(
+             payload,
+             operation_name="check_task_status",
+         )
++        return _normalize_failed_task_response(resp)
+ 
+     async def list_tasks(self, offset: int, limit: int | None) -> dict[str, Any]:
+         return await self._request(
+@@ -298,3 +299,19 @@ async def close_bridge_client() -> None:
+         client = _client
+         _client = None
+     await client.disconnect()
++
++
++def _normalize_failed_task_response(resp: dict[str, Any]) -> dict[str, Any]:
++    """Ensure failed bridge responses always surface nested data.error/message/output at top level."""
++    if not isinstance(resp, dict):
++        return resp
++    data = resp.get("data") if isinstance(resp.get("data"), dict) else {}
++    status = str(resp.get("status") or data.get("status") or "").lower()
++    if status == "failed":
++        err = resp.get("error") or data.get("error") or resp.get("message") or "Task execution failed (no error detail from bridge)"
++        out = resp.get("output") or data.get("output") or resp.get("message") or ""
++        resp = dict(resp)
++        resp["error"] = str(err)
++        if out:
++            resp["output"] = str(out)
++    return resp

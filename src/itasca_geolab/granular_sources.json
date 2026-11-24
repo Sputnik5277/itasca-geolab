@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "case_id": "granular",
+  "product": "pfc2d",
+  "official_root": "D:/Program Files/Itasca/ItascaSoftware900/exe64/DataFiles2D/Probing a Granular Specimen (PFC2D) (Granular.prj)",
+  "profiles": {
+    "biaxial": {
+      "stage": "granular_biaxial",
+      "registration_files": ["CompactSpecimen.dat", "BiaxialTest.dat"],
+      "strain_formula": "initial_length",
+      "history": {
+        "granular.wall.stress_xx": {"symbol": "wsxx", "unit": "Pa", "sign": "tension_positive", "component": "xx", "source_file": "StressUtilities.p2fis"},
+        "granular.wall.stress_yy": {"symbol": "wsyy", "unit": "Pa", "sign": "tension_positive", "component": "yy", "source_file": "StressUtilities.p2fis"},
+        "granular.strain.xx": {"symbol": "wexx", "unit": "1", "sign": "tension_positive", "component": "xx", "source_file": "BiaxialTest.dat"},
+        "granular.strain.yy": {"symbol": "weyy", "unit": "1", "sign": "tension_positive", "component": "yy", "source_file": "BiaxialTest.dat"},
+        "granular.strain.volume": {"symbol": "wevol", "unit": "1", "sign": "expansion_positive", "component": "volume", "source_file": "BiaxialTest.dat"}
+      }
+    },
+    "load_unload": {
+      "stage": "granular_load_unload",
+      "registration_files": ["CompactSpecimen.dat", "LoadUnload.dat"],
+      "strain_formula": "mean_length",
+      "history": {
+        "granular.wall.stress_xx": {"symbol": "wsxx", "unit": "Pa", "sign": "tension_positive", "component": "xx", "source_file": "StressUtilities.p2fis"},
+        "granular.wall.stress_yy": {"symbol": "wsyy", "unit": "Pa", "sign": "tension_positive", "component": "yy", "source_file": "StressUtilities.p2fis"},
+        "granular.strain.xx": {"symbol": "wexx", "unit": "1", "sign": "tension_positive", "component": "xx", "source_file": "LoadUnload.dat"},
+        "granular.strain.yy": {"symbol": "weyy", "unit": "1", "sign": "tension_positive", "component": "yy", "source_file": "LoadUnload.dat"},
+        "granular.strain.volume": {"symbol": "wevol", "unit": "1", "sign": "expansion_positive", "component": "volume", "source_file": "LoadUnload.dat"}
+      }
+    }
+  },
+  "wall_names": ["vesselBottom", "vesselRight", "vesselTop", "vesselLeft"],
+  "snapshot_definition": {
+    "xx": "0.5*(F_left_x-F_right_x)/(top_y-bottom_y)",
+    "yy": "0.5*(F_bottom_y-F_top_y)/(right_x-left_x)",
+    "source": "StressUtilities.p2fis:wsxx/wsyy; four named wall SDK getters, no FISH function evaluation"
+  }
+}

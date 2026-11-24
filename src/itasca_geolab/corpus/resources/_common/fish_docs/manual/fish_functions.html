@@ -1,0 +1,198 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>Functions: Structure, Evaluation and Calling Scheme &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../',
+        VERSION:     '9.0.184',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../search.html" />
+    <link rel="next" title="Operators in FISH" href="fish_arithmetic.html" />
+    <link rel="prev" title="Scope of Variables" href="fish_scopeofvariables.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="functions-structure-evaluation-and-calling-scheme">
+<span id="fish-functionsbasics"></span><h1>Functions: Structure, Evaluation and Calling Scheme</h1>
+<p>There are only two user-created objects in the <span class="codename">FISH</span> language that can be executed: functions and <a class="reference internal" href="fish_splitting.html#fish-operators"><span class="std std-ref">operators</span></a>.
+The name of a function follows the <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.define.html#command:fish.define" title="Define a new |FISH| function.   The function will be named  s , and mustÞbe a valid symbol name.  Tokens following are assumed to be arguments that theÞfunction will take.  Please see  fish-scripting  and the  wadfishtutorial ..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">define</span></code></a> command, can be followed by an optional list of arguments, and its scope terminates with the <span class="cmdkey">end</span> statement.
+The <span class="cmdkey">end</span> statement also serves to return control to the caller when the function is executed.
+(Note that the <a class="reference internal" href="statements/exit.html#fish-statement-exit"><span class="std std-ref">exit</span></a> statement returns control prior to an <a class="reference internal" href="../../../../../../flac3d/zone/doc/manual/zone_manual/zone_commands/cmd_zone.list.html#kwd:end" title="Specify the ending point of the profile line..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">end</span></code></a> statement.)
+Consider this example that shows function construction and use.</p>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<p>The value of <span class="sig-name descname fishname">xxx</span> is changed when the function is executed. The variable <span class="sig-name descname fishname">aa</span> is computed locally, but the existing value of <span class="sig-name descname fishname">bb</span> is used in the computation of <span class="sig-name descname fishname">xxx</span>. If values are not explicitly given to variables, they default to zero (integer). It is not necessary for a function to assign a value to the variable corresponding to its name.</p>
+<p>An alternative method of returning a value is to use the <span class="sig-name descname fishname">return</span> statement, as shown in the following example:</p>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<p>In this case, the value <span class="sig-name descname fishname">aa+bb</span> is returned whenever <span class="sig-name descname fishname">yyy</span> is called, but the actual <span class="codename">FISH</span> parameter associated with <span class="sig-name descname fishname">yyy</span> is not changed.</p>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<p>A function may be invoked in a variety of ways, which include:</p>
+<ol class="arabic">
+<li><p>as the single word <span class="cmdkey">xxx</span> inside a <span class="codename">FISH</span> function;</p></li>
+<li><p>as the variable <span class="cmdkey">xxx</span> in a <span class="codename">FISH</span> formula — e.g.,:</p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="n">new_var </span><span class="p">=</span><span class="n"> </span><span class="p">(</span><span class="n">math</span><span class="p">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">xxx</span><span class="p">)</span><span class="n"> </span><span class="o">/</span><span class="n"> </span><span class="m m-Double">5.6</span><span class="p">)</span><span class="o">^</span><span class="m m-Double">4</span><span class="c">;</span>
+</pre></div>
+</div>
+</li>
+<li><p>as a single word [<span class="cmdkey">xxx</span>] enclosed in brackets as outlined <a class="reference internal" href="fish_inline.html#fish-inline"><span class="std std-ref">here</span></a>;</p></li>
+<li><p>as a symbolic replacement for a number in a <span class="codename">FLAC3D</span> input line; or</p></li>
+<li><p>as a parameter to a command that accept <span class="codename">FISH</span> functions as options (for example, <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.history.html#command:fish.history" title="Create a history of the |fish| variable  sym .  A  name  can be assignedÞfor later reference.  If not assigned, a name will be generated automaticallyÞbased on the internally assigned ID number.  The value of the history will beÞtaken at the history interval, the return value is assumed to be a number..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">history</span></code></a>.).  In this case the function will generally be invoked as a callback at a later time.</p></li>
+<li><p>as a special case of (5), a function may be executing <em>during cycling</em> by using the <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.callback.html#command:fish.callback" title="Add/remove functions to be executed in response to callback events..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">callback</span></code></a> command or the <span class="cmdkey">fish-call</span> keyword to the <a class="reference internal" href="../../../../../kernel/doc/manual/model/commands/cmd_model.solve.html#command:model.solve" title="Solve to a specified limit. The solve logic provides a mechanism to continueÞcycling a model until specified criteria are met, oftentimes resulting in aÞmodel that is in..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">model</span> <span class="pre">solve</span></code></a> command.  Although in this case we recommend using <a class="reference internal" href="fish_splitting.html#fish-operators"><span class="std std-ref">operators</span></a> for runtime efficiency.</p></li>
+</ol>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<p><span class="codename">FISH</span> functions may also take an arbitrary number of arguments.
+When the function is defined these are indicated by including the arguments in the function definition.
+For instance:</p>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<p>A function may be referenced in another function before it is defined; the <span class="codename">FISH</span> compiler
+simply creates a symbol at the time of first mention, and then links all references to the
+function when it is defined by a <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.define.html#command:fish.define" title="Define a new |FISH| function.   The function will be named  s , and mustÞbe a valid symbol name.  Tokens following are assumed to be arguments that theÞfunction will take.  Please see  fish-scripting  and the  wadfishtutorial ..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">define</span></code></a> command. A function cannot be deleted, but
+it can be redefined.</p>
+<p>Function calls may be nested to any level (i.e., functions may refer to other functions, which may refer to others, ad infinitum).
+Function calls <em>may</em> be recursive (i.e., execution of a function can invoke that same function), however a function call nesting limit of 64 is enforced.
+The next example shows an unbounded recursive function call, which is not allowed, because the name of the defining function is used in such a way that the function will try to call itself without limit.
+The example will produce an error on execution:</p>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<p>In general, the rule is that a function should avoid retrieving its own value.
+The same function should be coded as shown:</p>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<p>The difference between variables and functions is that a function is always executed whenever its name is mentioned, while a variable simply conveys its current value. However, the execution of a function may cause other variables (as opposed to functions) to be evaluated. This effect is useful, for example, when several histories of <span class="codename">FISH</span> variables are required: only one function is necessary in order to evaluate several quantities, as below:</p>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<p>The <span class="codename">FLAC3D</span> commands to request <a class="reference internal" href="../../../../../kernel/doc/manual/history_manual/history.html#history-manual"><span class="std std-ref">histories</span></a> might be:</p>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<p>The function <span class="sig-name descname fishname">h_var_1</span> would be executed by <span class="codename">FLAC3D</span>’s <a class="reference internal" href="../../../../../kernel/doc/manual/history_manual/history.html#history-manual"><span class="std std-ref">history</span></a> logic at a specified interval.
+But as a side effect, the values of <span class="sig-name descname fishname">h_var_2</span> through <span class="sig-name descname fishname">h_var_6</span> would also be updated.</p>
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../scripting.html" >Scripting</a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="fish.html" ><span class="codename">FISH</span> Scripting Reference</a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="fish_languagerules.html" accesskey="U"><span class="codename">FISH</span> Rules and Usage</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_scopeofvariables.html"
+                           title="previous chapter"> Scope of Variables</a> |    
+       <a href="fish_arithmetic.html"
+                           title="next chapter">Operators in FISH</a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?Functions: Structure, Evaluation and Calling Scheme" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2024, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Dec 11, 2025
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../_static/icglogo.svg"><span id="subversion">9.0.184</span></p>
+     <iframe src="../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

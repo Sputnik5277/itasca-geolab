@@ -1,0 +1,98 @@
+{
+ "name": "structure-beam",
+ "search_keywords": [
+  "beam",
+  "structure",
+  "structural",
+  "plot",
+  "item",
+  "create",
+  "contour",
+  "label",
+  "color",
+  "legend",
+  "moment",
+  "force-shear",
+  "force-axial",
+  "area-plastic"
+ ],
+ "description": "Structural beam elements. Same Color By structure as cable with beam-specific force attributes.",
+ "syntax": "plot item create structure-beam <keywords...>",
+ "modes": [
+  {
+   "name": "contour",
+   "syntax": "plot item create structure-beam contour <value-attribute>",
+   "attributes": [
+    "acceleration",
+    "axial-force",
+    "axial-stress",
+    "convergence",
+    "displacement",
+    "extra-element",
+    "extra-node",
+    "force-element",
+    "force-link",
+    "gap-1",
+    "gap-2",
+    "grout-confinement",
+    "grout-displacement",
+    "grout-stress",
+    "property",
+    "ratio-local",
+    "ratio-target",
+    "velocity",
+    "yield-state-link",
+    "moment",
+    "force-shear",
+    "force-axial",
+    "area-plastic"
+   ]
+  },
+  {
+   "name": "label",
+   "syntax": "plot item create structure-beam label <label-attribute>",
+   "attributes": [
+    "attach-condition",
+    "collection-id",
+    "density",
+    "group-element",
+    "group-node",
+    "state-element",
+    "state-grout",
+    "target-link"
+   ]
+  }
+ ],
+ "keywords": [
+  {
+   "name": "legend active on",
+   "syntax": "legend active on",
+   "group": "legend"
+  },
+  {
+   "name": "legend active off",
+   "syntax": "legend active off",
+   "group": "legend"
+  },
+  {
+   "name": "legend title text '<text>'",
+   "syntax": "legend title text '<text>'",
+   "group": "legend"
+  }
+ ],
+ "examples": [
+  {
+   "command": "plot item create structure-beam contour moment",
+   "description": "Verified structure-beam plot command."
+  },
+  {
+   "command": "plot item create structure-beam contour force-shear",
+   "description": "Verified structure-beam plot command."
+  }
+ ],
+ "notes": [
+  "The FIRST attribute is 'Color By' and it must be either 'label' or 'contour'. Everything else is contingent on that choice.",
+  "Beneath Title the Legend block provides only Shrink, Labels, Map and Def-Fac. There is no 'legend count' and no 'legend scaled' on structural items.",
+  "Rejected legend keywords: legend count active on, legend scaled labels active on."
+ ]
+}

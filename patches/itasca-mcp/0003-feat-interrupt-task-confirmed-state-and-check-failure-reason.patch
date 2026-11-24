@@ -1,0 +1,157 @@
+Description: Distinguish INTERRUPTED/PENDING/UNKNOWN in interrupt_task and expose failure_reason in check_task_status
+Origin: downstream, lu/main
+Forwarded: not-yet
+
+---
+diff --git a/src/itasca_mcp/tools/check_task_status.py b/src/itasca_mcp/tools/check_task_status.py
+index 0535384d..4f7c7160 100644
+--- a/src/itasca_mcp/tools/check_task_status.py
++++ b/src/itasca_mcp/tools/check_task_status.py
+@@ -17,11 +17,15 @@ from itasca_mcp.formatting import (
+ )
+ from itasca_mcp.utils import FilterText, OutputLimit, SkipNewestLines, TaskId, WaitSeconds
+ 
++from mcp.types import ToolAnnotations
++
+ 
+ def register(mcp: FastMCP) -> None:
+     """Register itasca_check_task_status tool."""
+ 
+-    @mcp.tool()
++    @mcp.tool(annotations=ToolAnnotations(
++        readOnlyHint=True, destructiveHint=False,
++        idempotentHint=True, openWorldHint=False))
+     @with_context
+     async def itasca_check_task_status(
+         task_id: TaskId,
+@@ -117,7 +121,11 @@ def register(mcp: FastMCP) -> None:
+         if data.get("result") is not None:
+             result["result"] = data["result"]
+         if data.get("error"):
+-            result["error"] = data["error"]
++            # A failed task is still a successful query, so this stays inside
++            # `data` - but naming the field `error` made a caller that branches
++            # on `error` read a completed lookup as a failed call. `failure_reason`
++            # says what it is, and the status field already carries "failed".
++            result["failure_reason"] = data["error"]
+             action = engine_error_action(str(data["error"]))
+             if action:
+                 result["action"] = action
+diff --git a/src/itasca_mcp/tools/interrupt_task.py b/src/itasca_mcp/tools/interrupt_task.py
+index 0e037ae1..4d6a95a2 100644
+--- a/src/itasca_mcp/tools/interrupt_task.py
++++ b/src/itasca_mcp/tools/interrupt_task.py
+@@ -10,11 +10,46 @@ from itasca_mcp.contracts import build_ok
+ from itasca_mcp.formatting import build_bridge_error, build_operation_error
+ from itasca_mcp.utils import TaskId
+ 
++from mcp.types import ToolAnnotations
++
++
++def _confirmed_state(response: dict[str, Any]) -> tuple[bool, str, dict[str, Any]]:
++    """Whether a bridge response proves the task actually stopped, and why not.
++
++    ``requested`` is what the caller asked for; ``confirmed`` is what the
++    bridge can prove.  A bridge that accepted the interrupt request is not
++    evidence that the engine stopped, so the two are kept apart and a third
++    state is available when the bridge cannot even be asked about the result.
++
++    Returns ``(confirmed, state, evidence)`` where ``state`` is one of
++    ``INTERRUPTED`` (bridge reports the terminal interrupted state),
++    ``PENDING`` (bridge accepted the request but the task is not yet terminal)
++    or ``UNKNOWN`` (the bridge did not return a usable state).
++    """
++    evidence: dict[str, Any] = {"bridge_status": response.get("status")}
++    status = response.get("status")
++    if status != "success":
++        return False, "UNKNOWN", {**evidence, "reason": "bridge_rejected_interrupt", "message": response.get("message")}
++    data = response.get("data") or {}
++    task_status = data.get("task_status") if isinstance(data, dict) else None
++    if not isinstance(task_status, str):
++        return False, "UNKNOWN", {**evidence, "reason": "no_task_state_returned"}
++    if task_status == "interrupted":
++        return True, "INTERRUPTED", {**evidence, "reason": "bridge_reports_interrupted", "task_status": task_status}
++    if task_status in {"pending", "running"}:
++        return False, "PENDING", {**evidence, "reason": "task_not_terminal", "task_status": task_status}
++    # A terminal state that is not "interrupted" means the task ended for some
++    # other reason (completed/failed) or the bridge reported an unreadable
++    # state.  Neither confirms the interrupt took effect.
++    return False, "UNKNOWN", {**evidence, "reason": "interrupt_not_confirmed", "task_status": task_status}
++
+ 
+ def register(mcp: FastMCP) -> None:
+     """Register itasca_interrupt_task tool."""
+ 
+-    @mcp.tool()
++    @mcp.tool(annotations=ToolAnnotations(
++        readOnlyHint=False, destructiveHint=True,
++        idempotentHint=False, openWorldHint=False))
+     @with_context
+     async def itasca_interrupt_task(task_id: TaskId) -> dict[str, Any]:
+         """Request interruption of a pending or running Itasca task.
+@@ -27,6 +62,23 @@ def register(mcp: FastMCP) -> None:
+         itasca_execute_task. Tasks already completed, failed or
+         interrupted return an error. If the task_id is unknown, find it
+         with itasca_list_tasks.
++
++        The response separates what was asked from what was proven:
++
++        * ``requested`` - the bridge accepted the interrupt signal. This is
++          NOT proof the task stopped.
++        * ``confirmed`` - the bridge reports the task in the terminal
++          ``interrupted`` state, which is the only accepted proof. A signal
++          can be accepted while the engine is still running the script.
++        * ``state`` - ``INTERRUPTED`` (confirmed), ``PENDING`` (accepted but
++          not yet terminal) or ``UNKNOWN`` (the bridge returned no usable
++          task state, so the outcome cannot be established from this call).
++        * ``evidence`` - the bridge's raw status, the reason for the verdict
++          and the task state it reported.
++
++        Treat ``requested=True, confirmed=False`` as "still running until
++        proven otherwise": re-read itasca_check_task_status before assuming
++        the stop took effect.
+         """
+         try:
+             client = await get_bridge_client()
+@@ -37,19 +89,39 @@ def register(mcp: FastMCP) -> None:
+         status = response.get("status", "unknown")
+         message = response.get("message", "")
+ 
++        confirmed, state, evidence = _confirmed_state(response)
++
+         if status == "success":
++            # ``interrupt_requested`` is kept as the legacy spelling of
++            # ``requested`` so an existing caller keeps working; the two are
++            # the same fact and are never a claim that the stop was confirmed.
+             return build_ok(
+                 {
+                     "task_id": task_id,
++                    "requested": True,
+                     "interrupt_requested": True,
+-                    "message": message or "signal sent",
++                    "confirmed": confirmed,
++                    "state": state,
++                    "evidence": evidence,
++                    "message": message or (
++                        "interrupt signal accepted; task state is " + state.lower()
++                        if not confirmed
++                        else "task interrupted"
++                    ),
+                     "next_action": f'call itasca_check_task_status(task_id="{task_id}")',
+                 }
+             )
+ 
++        # "Check task status and bridge logs" told a caller that had just been
++        # refused nothing it could act on. The refusal usually means the task is
++        # already in a terminal state, which it can confirm in one call.
+         return build_operation_error(
+             status or "interrupt_failed",
+             message or "Interrupt request failed",
+             task_id=task_id,
+-            action="Check task status and bridge logs",
++            action=(
++                "Confirm the task's state with itasca_check_task_status; a task already "
++                "completed, failed or interrupted cannot be interrupted, and an unknown "
++                "id can be recovered with itasca_list_tasks."
++            ),
+         )

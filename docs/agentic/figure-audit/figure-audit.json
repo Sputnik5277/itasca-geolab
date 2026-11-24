@@ -1,0 +1,4069 @@
+{
+  "rockslide": {
+    "figures": [
+      {
+        "id": "settle-overview-cn",
+        "stage": "settle",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "settle-detail-cn",
+        "stage": "settle",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "settle-blocks-closeup-cn",
+        "stage": "settle",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "settle-official-en",
+        "stage": "settle",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "settle-official-cn",
+        "stage": "settle",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-2-overview-cn",
+        "stage": "collapse-2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-2-detail-cn",
+        "stage": "collapse-2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-2-blocks-closeup-cn",
+        "stage": "collapse-2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-2-official-en",
+        "stage": "collapse-2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-2-official-cn",
+        "stage": "collapse-2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-4-overview-cn",
+        "stage": "collapse-4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-4-detail-cn",
+        "stage": "collapse-4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-4-blocks-closeup-cn",
+        "stage": "collapse-4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-4-official-en",
+        "stage": "collapse-4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-4-official-cn",
+        "stage": "collapse-4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-6-overview-cn",
+        "stage": "collapse-6",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-6-detail-cn",
+        "stage": "collapse-6",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-6-blocks-closeup-cn",
+        "stage": "collapse-6",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-6-official-en",
+        "stage": "collapse-6",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-6-official-cn",
+        "stage": "collapse-6",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-8-overview-cn",
+        "stage": "collapse-8",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-8-detail-cn",
+        "stage": "collapse-8",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-8-blocks-closeup-cn",
+        "stage": "collapse-8",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-8-official-en",
+        "stage": "collapse-8",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-8-official-cn",
+        "stage": "collapse-8",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-10-overview-cn",
+        "stage": "collapse-10",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-10-detail-cn",
+        "stage": "collapse-10",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-10-blocks-closeup-cn",
+        "stage": "collapse-10",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-10-official-en",
+        "stage": "collapse-10",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-10-official-cn",
+        "stage": "collapse-10",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-20-overview-cn",
+        "stage": "collapse-20",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-20-detail-cn",
+        "stage": "collapse-20",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-20-blocks-closeup-cn",
+        "stage": "collapse-20",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-20-official-en",
+        "stage": "collapse-20",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-20-official-cn",
+        "stage": "collapse-20",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-30-overview-cn",
+        "stage": "collapse-30",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-30-detail-cn",
+        "stage": "collapse-30",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-30-blocks-closeup-cn",
+        "stage": "collapse-30",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-30-official-en",
+        "stage": "collapse-30",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "collapse-30-official-cn",
+        "stage": "collapse-30",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      }
+    ],
+    "declared_total": 40,
+    "image_sizes": [
+      34,
+      40
+    ],
+    "export_size_in_recipe": [
+      [
+        2400,
+        1600
+      ]
+    ],
+    "legend_font_sizes": [
+      34,
+      40
+    ],
+    "legend_font_sources": {
+      "rockslide.py": [
+        34,
+        40
+      ],
+      "common.py": [
+        34,
+        40
+      ]
+    },
+    "shared_font_offenders": {},
+    "en_cn_identical": [],
+    "orphan_pngs": [],
+    "official_plots": [
+      "templates",
+      "Perspective_10",
+      "Perspective_20",
+      "slope"
+    ],
+    "official_drawn": [
+      "Perspective_10",
+      "Perspective_20",
+      "slope"
+    ],
+    "official_renamed_or_rebuilt": [],
+    "official_gaps": [
+      "templates"
+    ]
+  },
+  "tunnelbbm": {
+    "figures": [
+      {
+        "id": "BBM_Geometry-geometry-en",
+        "stage": "BBM_Geometry",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "BBM_Geometry-geometry-cn",
+        "stage": "BBM_Geometry",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "BBM_Equil-stress-en",
+        "stage": "BBM_Equil",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "BBM_Equil-stress-cn",
+        "stage": "BBM_Equil",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate1-stress-en",
+        "stage": "excavate1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate1-stress-cn",
+        "stage": "excavate1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate1-disp-en",
+        "stage": "excavate1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate1-disp-cn",
+        "stage": "excavate1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate1-fragment-en",
+        "stage": "excavate1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate1-fragment-cn",
+        "stage": "excavate1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate1-slip-en",
+        "stage": "excavate1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate1-slip-cn",
+        "stage": "excavate1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate1-failure-en",
+        "stage": "excavate1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate1-failure-cn",
+        "stage": "excavate1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate2-stress-en",
+        "stage": "excavate2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate2-stress-cn",
+        "stage": "excavate2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate2-disp-en",
+        "stage": "excavate2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate2-disp-cn",
+        "stage": "excavate2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate2-fragment-en",
+        "stage": "excavate2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate2-fragment-cn",
+        "stage": "excavate2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate2-slip-en",
+        "stage": "excavate2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate2-slip-cn",
+        "stage": "excavate2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate2-failure-en",
+        "stage": "excavate2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate2-failure-cn",
+        "stage": "excavate2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate3-stress-en",
+        "stage": "excavate3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate3-stress-cn",
+        "stage": "excavate3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate3-disp-en",
+        "stage": "excavate3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate3-disp-cn",
+        "stage": "excavate3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate3-fragment-en",
+        "stage": "excavate3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate3-fragment-cn",
+        "stage": "excavate3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate3-slip-en",
+        "stage": "excavate3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate3-slip-cn",
+        "stage": "excavate3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate3-failure-en",
+        "stage": "excavate3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate3-failure-cn",
+        "stage": "excavate3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate4-stress-en",
+        "stage": "excavate4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate4-stress-cn",
+        "stage": "excavate4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate4-disp-en",
+        "stage": "excavate4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate4-disp-cn",
+        "stage": "excavate4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate4-fragment-en",
+        "stage": "excavate4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate4-fragment-cn",
+        "stage": "excavate4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate4-slip-en",
+        "stage": "excavate4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate4-slip-cn",
+        "stage": "excavate4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate4-failure-en",
+        "stage": "excavate4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "excavate4-failure-cn",
+        "stage": "excavate4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      }
+    ],
+    "declared_total": 44,
+    "image_sizes": [
+      34,
+      40
+    ],
+    "export_size_in_recipe": [
+      [
+        2400,
+        1600
+      ]
+    ],
+    "legend_font_sizes": [
+      34,
+      40
+    ],
+    "legend_font_sources": {
+      "tunnelbbm.py": [
+        40
+      ],
+      "common.py": [
+        34,
+        40
+      ]
+    },
+    "shared_font_offenders": {},
+    "en_cn_identical": [],
+    "orphan_pngs": [],
+    "official_plots": [
+      "slip",
+      "disp",
+      "failure",
+      "fragment",
+      "geometry",
+      "stress"
+    ],
+    "official_drawn": [
+      "slip",
+      "disp",
+      "failure",
+      "fragment",
+      "geometry",
+      "stress"
+    ],
+    "official_renamed_or_rebuilt": [],
+    "official_gaps": []
+  },
+  "buttress": {
+    "figures": [
+      {
+        "id": "buttress_initial-system-en",
+        "stage": "buttress_initial",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "buttress_initial-system-cn",
+        "stage": "buttress_initial",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "buttress_initial-contacts-en",
+        "stage": "buttress_initial",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "buttress_initial-contacts-cn",
+        "stage": "buttress_initial",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "buttress_settled-system-en",
+        "stage": "buttress_settled",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "buttress_settled-system-cn",
+        "stage": "buttress_settled",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "buttress_failing-system-en",
+        "stage": "buttress_failing",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "buttress_failing-system-cn",
+        "stage": "buttress_failing",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      }
+    ],
+    "declared_total": 8,
+    "image_sizes": [
+      34,
+      40
+    ],
+    "export_size_in_recipe": [
+      [
+        2400,
+        1600
+      ]
+    ],
+    "legend_font_sizes": [
+      34,
+      40
+    ],
+    "legend_font_sources": {
+      "buttress.py": [
+        34,
+        40
+      ]
+    },
+    "shared_font_offenders": {},
+    "en_cn_identical": [],
+    "orphan_pngs": [],
+    "official_plots": [
+      "the_system"
+    ],
+    "official_drawn": [
+      "the_system"
+    ],
+    "official_renamed_or_rebuilt": [],
+    "official_gaps": []
+  },
+  "slidingwedge": {
+    "figures": [
+      {
+        "id": "ini-system-en",
+        "stage": "ini",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ini-system-cn",
+        "stage": "ini",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "last_stable-system-en",
+        "stage": "last_stable",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "last_stable-system-cn",
+        "stage": "last_stable",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "last_unstable-system-en",
+        "stage": "last_unstable",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "last_unstable-system-cn",
+        "stage": "last_unstable",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      }
+    ],
+    "declared_total": 6,
+    "image_sizes": [
+      40
+    ],
+    "export_size_in_recipe": [
+      [
+        2400,
+        1600
+      ]
+    ],
+    "legend_font_sizes": [
+      40
+    ],
+    "legend_font_sources": {
+      "slidingwedge.py": [
+        40
+      ]
+    },
+    "shared_font_offenders": {},
+    "en_cn_identical": [],
+    "orphan_pngs": [],
+    "official_plots": [
+      "the_system"
+    ],
+    "official_drawn": [
+      "the_system"
+    ],
+    "official_renamed_or_rebuilt": [],
+    "official_gaps": []
+  },
+  "pullout": {
+    "figures": [
+      {
+        "id": "pullout-ini-grout-en",
+        "stage": "pullout-ini",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout-ini-grout-cn",
+        "stage": "pullout-ini",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout1-grout-en",
+        "stage": "pullout1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout1-grout-cn",
+        "stage": "pullout1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout1-axial-en",
+        "stage": "pullout1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout1-axial-cn",
+        "stage": "pullout1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout1-grout-history-en",
+        "stage": "pullout1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout1-grout-history-cn",
+        "stage": "pullout1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout1-force-history-en",
+        "stage": "pullout1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout1-force-history-cn",
+        "stage": "pullout1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout2-grout-en",
+        "stage": "pullout2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout2-grout-cn",
+        "stage": "pullout2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout2-axial-en",
+        "stage": "pullout2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout2-axial-cn",
+        "stage": "pullout2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout2-grout-history-en",
+        "stage": "pullout2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout2-grout-history-cn",
+        "stage": "pullout2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout2-force-history-en",
+        "stage": "pullout2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout2-force-history-cn",
+        "stage": "pullout2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout3-grout-en",
+        "stage": "pullout3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout3-grout-cn",
+        "stage": "pullout3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout3-axial-en",
+        "stage": "pullout3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout3-axial-cn",
+        "stage": "pullout3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout3-grout-history-en",
+        "stage": "pullout3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout3-grout-history-cn",
+        "stage": "pullout3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout3-force-history-en",
+        "stage": "pullout3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pullout3-force-history-cn",
+        "stage": "pullout3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      }
+    ],
+    "declared_total": 26,
+    "image_sizes": [
+      40
+    ],
+    "export_size_in_recipe": [
+      [
+        2400,
+        1600
+      ]
+    ],
+    "legend_font_sizes": [
+      40
+    ],
+    "legend_font_sources": {
+      "pullout.py": [
+        40
+      ]
+    },
+    "shared_font_offenders": {},
+    "en_cn_identical": [],
+    "orphan_pngs": [],
+    "official_plots": [
+      "Grout Stress",
+      "Grout Stress History",
+      "Axial Force",
+      "Force History"
+    ],
+    "official_drawn": [
+      "Grout Stress",
+      "Grout Stress History",
+      "Axial Force",
+      "Force History"
+    ],
+    "official_renamed_or_rebuilt": [],
+    "official_gaps": []
+  },
+  "arraystrength": {
+    "figures": [
+      {
+        "id": "ini-ball-en",
+        "stage": "ini",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ini-ball-cn",
+        "stage": "ini",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "as-ball-en",
+        "stage": "as",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "as-ball-cn",
+        "stage": "as",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ps-ball-en",
+        "stage": "ps",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ps-ball-cn",
+        "stage": "ps",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      }
+    ],
+    "declared_total": 6,
+    "image_sizes": [
+      34,
+      40
+    ],
+    "export_size_in_recipe": [
+      [
+        2400,
+        1600
+      ]
+    ],
+    "legend_font_sizes": [
+      34,
+      40
+    ],
+    "legend_font_sources": {
+      "arraystrength.py": [
+        34,
+        40
+      ]
+    },
+    "shared_font_offenders": {},
+    "en_cn_identical": [],
+    "orphan_pngs": [],
+    "official_plots": [
+      "system2",
+      "system1"
+    ],
+    "official_drawn": [],
+    "official_renamed_or_rebuilt": [
+      "system2",
+      "system1"
+    ],
+    "official_gaps": []
+  },
+  "granulometry": {
+    "figures": [
+      {
+        "id": "sample-psd-en",
+        "stage": "sample",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "sample-psd-cn",
+        "stage": "sample",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      }
+    ],
+    "declared_total": 2,
+    "image_sizes": [
+      40
+    ],
+    "export_size_in_recipe": [
+      [
+        2400,
+        1600
+      ]
+    ],
+    "legend_font_sizes": [
+      40
+    ],
+    "legend_font_sources": {
+      "granulometry.py": [
+        40
+      ]
+    },
+    "shared_font_offenders": {},
+    "en_cn_identical": [],
+    "orphan_pngs": [],
+    "official_plots": [
+      "system"
+    ],
+    "official_drawn": [
+      "system"
+    ],
+    "official_renamed_or_rebuilt": [],
+    "official_gaps": []
+  },
+  "restitution": {
+    "figures": [
+      {
+        "id": "ini-system-en",
+        "stage": "ini",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ini-system-cn",
+        "stage": "ini",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-system-en",
+        "stage": "final",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-system-cn",
+        "stage": "final",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-dtfix-system-en",
+        "stage": "final-dtfix",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-dtfix-system-cn",
+        "stage": "final-dtfix",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-rest-coeff-en",
+        "stage": "final",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-rest-coeff-cn",
+        "stage": "final",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-dp-mode0-en",
+        "stage": "final",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-dp-mode0-cn",
+        "stage": "final",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-dp-mode1-en",
+        "stage": "final",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-dp-mode1-cn",
+        "stage": "final",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-dtfix-rest-coeff-en",
+        "stage": "final-dtfix",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-dtfix-rest-coeff-cn",
+        "stage": "final-dtfix",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-dtfix-dp-mode0-en",
+        "stage": "final-dtfix",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-dtfix-dp-mode0-cn",
+        "stage": "final-dtfix",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-dtfix-dp-mode1-en",
+        "stage": "final-dtfix",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final-dtfix-dp-mode1-cn",
+        "stage": "final-dtfix",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      }
+    ],
+    "declared_total": 18,
+    "image_sizes": [
+      34,
+      40
+    ],
+    "export_size_in_recipe": [
+      [
+        2400,
+        1600
+      ]
+    ],
+    "legend_font_sizes": [
+      34,
+      40
+    ],
+    "legend_font_sources": {
+      "restitution.py": [
+        34,
+        40
+      ]
+    },
+    "shared_font_offenders": {},
+    "en_cn_identical": [],
+    "orphan_pngs": [],
+    "official_plots": [
+      "Plot06",
+      "dp_mode1",
+      "Plot05",
+      "rest_coeff",
+      "dp_mode0",
+      "system"
+    ],
+    "official_drawn": [
+      "dp_mode1",
+      "rest_coeff",
+      "dp_mode0",
+      "system"
+    ],
+    "official_renamed_or_rebuilt": [
+      "Plot06",
+      "Plot05"
+    ],
+    "official_gaps": []
+  },
+  "shearpull": {
+    "figures": [
+      {
+        "id": "shear-90-system-en",
+        "stage": "shear-90",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "shear-90-system-cn",
+        "stage": "shear-90",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "shear-90-shear-chart-en",
+        "stage": "shear-90",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "shear-90-shear-chart-cn",
+        "stage": "shear-90",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "shear-70-system-en",
+        "stage": "shear-70",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "shear-70-system-cn",
+        "stage": "shear-70",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "shear-70-shear-chart-en",
+        "stage": "shear-70",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "shear-70-shear-chart-cn",
+        "stage": "shear-70",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pull-90-system-en",
+        "stage": "pull-90",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pull-90-system-cn",
+        "stage": "pull-90",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pull-90-pull-chart-en",
+        "stage": "pull-90",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "pull-90-pull-chart-cn",
+        "stage": "pull-90",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      }
+    ],
+    "declared_total": 12,
+    "image_sizes": [
+      40
+    ],
+    "export_size_in_recipe": [
+      [
+        2400,
+        1600
+      ]
+    ],
+    "legend_font_sizes": [
+      40
+    ],
+    "legend_font_sources": {
+      "shearpull.py": [
+        40
+      ]
+    },
+    "shared_font_offenders": {},
+    "en_cn_identical": [],
+    "orphan_pngs": [],
+    "official_plots": [
+      "Pullout",
+      "Blocks",
+      "Shear"
+    ],
+    "official_drawn": [
+      "Pullout",
+      "Shear"
+    ],
+    "official_renamed_or_rebuilt": [],
+    "official_gaps": [
+      "Blocks"
+    ]
+  },
+  "softbonded": {
+    "figures": [
+      {
+        "id": "tt-sr1-stress-strain-en",
+        "stage": "tt-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "tt-sr1-stress-strain-cn",
+        "stage": "tt-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "tt-sr1-system-en",
+        "stage": "tt-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "tt-sr1-system-cn",
+        "stage": "tt-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "tt-sr1-poiss-en",
+        "stage": "tt-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "tt-sr1-poiss-cn",
+        "stage": "tt-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "tt-sr1-emod-secant-en",
+        "stage": "tt-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "tt-sr1-emod-secant-cn",
+        "stage": "tt-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "tt-sr1-strain-history-en",
+        "stage": "tt-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "tt-sr1-strain-history-cn",
+        "stage": "tt-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "tt-sr1-stress-history-en",
+        "stage": "tt-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "tt-sr1-stress-history-cn",
+        "stage": "tt-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "tt-sr01-stress-strain-en",
+        "stage": "tt-sr01",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "tt-sr01-stress-strain-cn",
+        "stage": "tt-sr01",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "tt2-sr1-stress-strain-en",
+        "stage": "tt2-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "tt2-sr1-stress-strain-cn",
+        "stage": "tt2-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-sr1-stress-strain-en",
+        "stage": "ucs-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-sr1-stress-strain-cn",
+        "stage": "ucs-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-sr1-system-en",
+        "stage": "ucs-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-sr1-system-cn",
+        "stage": "ucs-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-sr1-poiss-en",
+        "stage": "ucs-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-sr1-poiss-cn",
+        "stage": "ucs-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-sr1-emod-secant-en",
+        "stage": "ucs-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-sr1-emod-secant-cn",
+        "stage": "ucs-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-sr1-strain-history-en",
+        "stage": "ucs-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-sr1-strain-history-cn",
+        "stage": "ucs-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-sr1-stress-history-en",
+        "stage": "ucs-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-sr1-stress-history-cn",
+        "stage": "ucs-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-sr01-stress-strain-en",
+        "stage": "ucs-sr01",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-sr01-stress-strain-cn",
+        "stage": "ucs-sr01",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs2-sr1-stress-strain-en",
+        "stage": "ucs2-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs2-sr1-stress-strain-cn",
+        "stage": "ucs2-sr1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-overlay-stress-strain-en",
+        "stage": "triax-overlay",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-overlay-stress-strain-cn",
+        "stage": "triax-overlay",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-overlay-system-en",
+        "stage": "triax-overlay",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-overlay-system-cn",
+        "stage": "triax-overlay",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-overlay-poiss-en",
+        "stage": "triax-overlay",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-overlay-poiss-cn",
+        "stage": "triax-overlay",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-overlay-emod-secant-en",
+        "stage": "triax-overlay",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-overlay-emod-secant-cn",
+        "stage": "triax-overlay",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-overlay-aratio-en",
+        "stage": "triax-overlay",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-overlay-aratio-cn",
+        "stage": "triax-overlay",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-overlay-strain-history-en",
+        "stage": "triax-overlay",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-overlay-strain-history-cn",
+        "stage": "triax-overlay",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-overlay-stress-history-en",
+        "stage": "triax-overlay",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-overlay-stress-history-cn",
+        "stage": "triax-overlay",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "s10-tt-stress-strain-en",
+        "stage": "s10-tt",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "s10-tt-stress-strain-cn",
+        "stage": "s10-tt",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "s10-ucs-stress-strain-en",
+        "stage": "s10-ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "s10-ucs-stress-strain-cn",
+        "stage": "s10-ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "s20-tt-stress-strain-en",
+        "stage": "s20-tt",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "s20-tt-stress-strain-cn",
+        "stage": "s20-tt",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "s20-ucs-stress-strain-en",
+        "stage": "s20-ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "s20-ucs-stress-strain-cn",
+        "stage": "s20-ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      }
+    ],
+    "declared_total": 54,
+    "image_sizes": [
+      40
+    ],
+    "export_size_in_recipe": [
+      [
+        2400,
+        1600
+      ]
+    ],
+    "legend_font_sizes": [
+      40
+    ],
+    "legend_font_sources": {
+      "softbonded.py": [
+        40
+      ]
+    },
+    "shared_font_offenders": {},
+    "en_cn_identical": [],
+    "orphan_pngs": [],
+    "official_plots": [
+      "poiss",
+      "triax",
+      "stress vs strain",
+      "strain",
+      "emod_secant",
+      "system",
+      "stress",
+      "aratio"
+    ],
+    "official_drawn": [
+      "poiss",
+      "strain",
+      "emod_secant",
+      "system",
+      "stress",
+      "aratio"
+    ],
+    "official_renamed_or_rebuilt": [
+      "triax",
+      "stress vs strain"
+    ],
+    "official_gaps": []
+  },
+  "sleevedtriaxial": {
+    "figures": [
+      {
+        "id": "ucs-geometry-en",
+        "stage": "ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-geometry-cn",
+        "stage": "ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-contact-forces-en",
+        "stage": "ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-contact-forces-cn",
+        "stage": "ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-displacements-en",
+        "stage": "ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-displacements-cn",
+        "stage": "ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-test-results-en",
+        "stage": "ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "ucs-test-results-cn",
+        "stage": "ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e4-geometry-en",
+        "stage": "triax-1e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e4-geometry-cn",
+        "stage": "triax-1e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e4-contact-forces-en",
+        "stage": "triax-1e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e4-contact-forces-cn",
+        "stage": "triax-1e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e4-displacements-en",
+        "stage": "triax-1e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e4-displacements-cn",
+        "stage": "triax-1e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e4-test-results-en",
+        "stage": "triax-1e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e4-test-results-cn",
+        "stage": "triax-1e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-5e4-geometry-en",
+        "stage": "triax-5e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-5e4-geometry-cn",
+        "stage": "triax-5e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-5e4-contact-forces-en",
+        "stage": "triax-5e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-5e4-contact-forces-cn",
+        "stage": "triax-5e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-5e4-displacements-en",
+        "stage": "triax-5e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-5e4-displacements-cn",
+        "stage": "triax-5e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-5e4-test-results-en",
+        "stage": "triax-5e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-5e4-test-results-cn",
+        "stage": "triax-5e4",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e5-geometry-en",
+        "stage": "triax-1e5",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e5-geometry-cn",
+        "stage": "triax-1e5",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e5-contact-forces-en",
+        "stage": "triax-1e5",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e5-contact-forces-cn",
+        "stage": "triax-1e5",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e5-displacements-en",
+        "stage": "triax-1e5",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e5-displacements-cn",
+        "stage": "triax-1e5",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e5-test-results-en",
+        "stage": "triax-1e5",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "triax-1e5-test-results-cn",
+        "stage": "triax-1e5",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      }
+    ],
+    "declared_total": 32,
+    "image_sizes": [
+      40
+    ],
+    "export_size_in_recipe": [
+      [
+        2400,
+        1600
+      ]
+    ],
+    "legend_font_sizes": [
+      40
+    ],
+    "legend_font_sources": {
+      "sleevedtriaxial.py": [
+        40
+      ]
+    },
+    "shared_font_offenders": {},
+    "en_cn_identical": [],
+    "orphan_pngs": [],
+    "official_plots": [
+      "Displacements",
+      "ModelGeometry",
+      "ContactForces",
+      "TestResults"
+    ],
+    "official_drawn": [
+      "Displacements",
+      "ModelGeometry",
+      "ContactForces",
+      "TestResults"
+    ],
+    "official_renamed_or_rebuilt": [],
+    "official_gaps": []
+  },
+  "fragmentation": {
+    "figures": [
+      {
+        "id": "case0-system-en",
+        "stage": "case0",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case0-system-cn",
+        "stage": "case0",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case0-wall-forces-en",
+        "stage": "case0",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case0-wall-forces-cn",
+        "stage": "case0",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case0-largest-fragment-volume-en",
+        "stage": "case0",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case0-largest-fragment-volume-cn",
+        "stage": "case0",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case1-system-en",
+        "stage": "case1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case1-system-cn",
+        "stage": "case1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case1-wall-forces-en",
+        "stage": "case1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case1-wall-forces-cn",
+        "stage": "case1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case1-largest-fragment-volume-en",
+        "stage": "case1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case1-largest-fragment-volume-cn",
+        "stage": "case1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case2-system-en",
+        "stage": "case2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case2-system-cn",
+        "stage": "case2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case2-wall-forces-en",
+        "stage": "case2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case2-wall-forces-cn",
+        "stage": "case2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case2-largest-fragment-volume-en",
+        "stage": "case2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "case2-largest-fragment-volume-cn",
+        "stage": "case2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      }
+    ],
+    "declared_total": 18,
+    "image_sizes": [
+      40
+    ],
+    "export_size_in_recipe": [
+      [
+        2400,
+        1600
+      ]
+    ],
+    "legend_font_sizes": [
+      40
+    ],
+    "legend_font_sources": {
+      "fragmentation.py": [
+        40
+      ]
+    },
+    "shared_font_offenders": {},
+    "en_cn_identical": [],
+    "orphan_pngs": [],
+    "official_plots": [
+      "volfrag",
+      "wall forces",
+      "system"
+    ],
+    "official_drawn": [
+      "volfrag",
+      "wall forces",
+      "system"
+    ],
+    "official_renamed_or_rebuilt": [],
+    "official_gaps": []
+  },
+  "bondedassembly": {
+    "figures": [
+      {
+        "id": "balls-system-en",
+        "stage": "balls",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "balls-system-cn",
+        "stage": "balls",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "initial-system-en",
+        "stage": "initial",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "initial-system-cn",
+        "stage": "initial",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "initial-system2-en",
+        "stage": "initial",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "initial-system2-cn",
+        "stage": "initial",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final1-force-chains-en",
+        "stage": "final1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final1-force-chains-cn",
+        "stage": "final1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final1-forces-en",
+        "stage": "final1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final1-forces-cn",
+        "stage": "final1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final1-stresses-en",
+        "stage": "final1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final1-stresses-cn",
+        "stage": "final1",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final2-force-chains-en",
+        "stage": "final2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final2-force-chains-cn",
+        "stage": "final2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final2-forces-en",
+        "stage": "final2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final2-forces-cn",
+        "stage": "final2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final2-stresses-en",
+        "stage": "final2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final2-stresses-cn",
+        "stage": "final2",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final3-forces-en",
+        "stage": "final3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "final3-forces-cn",
+        "stage": "final3",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      }
+    ],
+    "declared_total": 20,
+    "image_sizes": [
+      40
+    ],
+    "export_size_in_recipe": [
+      [
+        2400,
+        1600
+      ]
+    ],
+    "legend_font_sizes": [
+      40
+    ],
+    "legend_font_sources": {
+      "bondedassembly.py": [
+        40
+      ]
+    },
+    "shared_font_offenders": {},
+    "en_cn_identical": [],
+    "orphan_pngs": [],
+    "official_plots": [
+      "forces",
+      "stresses",
+      "the_system",
+      "the_system2",
+      "force_chains"
+    ],
+    "official_drawn": [
+      "forces",
+      "stresses",
+      "the_system",
+      "the_system2",
+      "force_chains"
+    ],
+    "official_renamed_or_rebuilt": [],
+    "official_gaps": []
+  },
+  "rocktesting": {
+    "figures": [
+      {
+        "id": "unbonded-system-en",
+        "stage": "unbonded",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "unbonded-system-cn",
+        "stage": "unbonded",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "parallel_bonded-system-en",
+        "stage": "parallel_bonded",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "parallel_bonded-system-cn",
+        "stage": "parallel_bonded",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "parallel_ucs-main-en",
+        "stage": "parallel_ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "parallel_ucs-main-cn",
+        "stage": "parallel_ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "parallel_tension-grips-en",
+        "stage": "parallel_tension",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "parallel_tension-grips-cn",
+        "stage": "parallel_tension",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "parallel_tension-main-en",
+        "stage": "parallel_tension",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "parallel_tension-main-cn",
+        "stage": "parallel_tension",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "flatjoint-system-en",
+        "stage": "flatjoint",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "flatjoint-system-cn",
+        "stage": "flatjoint",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "fj_ucs-main-en",
+        "stage": "fj_ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "fj_ucs-main-cn",
+        "stage": "fj_ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "fj_tension-main-en",
+        "stage": "fj_tension",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "fj_tension-main-cn",
+        "stage": "fj_tension",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      }
+    ],
+    "declared_total": 16,
+    "image_sizes": [
+      40
+    ],
+    "export_size_in_recipe": [
+      [
+        2400,
+        1600
+      ]
+    ],
+    "legend_font_sizes": [
+      40
+    ],
+    "legend_font_sources": {
+      "rocktesting.py": [
+        40
+      ]
+    },
+    "shared_font_offenders": {},
+    "en_cn_identical": [],
+    "orphan_pngs": [],
+    "official_plots": [
+      "the system"
+    ],
+    "official_drawn": [],
+    "official_renamed_or_rebuilt": [
+      "the system"
+    ],
+    "official_gaps": []
+  },
+  "rocktesting3d": {
+    "figures": [
+      {
+        "id": "unbonded-system-en",
+        "stage": "unbonded",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "unbonded-system-cn",
+        "stage": "unbonded",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "parallel_bonded-system-en",
+        "stage": "parallel_bonded",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "parallel_bonded-system-cn",
+        "stage": "parallel_bonded",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "parallel_ucs-system-en",
+        "stage": "parallel_ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "parallel_ucs-system-cn",
+        "stage": "parallel_ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "parallel_tension-system-en",
+        "stage": "parallel_tension",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "parallel_tension-system-cn",
+        "stage": "parallel_tension",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "flatjoint-system-en",
+        "stage": "flatjoint",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "flatjoint-system-cn",
+        "stage": "flatjoint",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "fj_ucs-system-en",
+        "stage": "fj_ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "fj_ucs-system-cn",
+        "stage": "fj_ucs",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "fj_tension-system-en",
+        "stage": "fj_tension",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      },
+      {
+        "id": "fj_tension-system-cn",
+        "stage": "fj_tension",
+        "exists": true,
+        "size": [
+          2400,
+          1600
+        ],
+        "review_all_six": true,
+        "review_sha_ok": true
+      }
+    ],
+    "declared_total": 14,
+    "image_sizes": [
+      40
+    ],
+    "export_size_in_recipe": [
+      [
+        2400,
+        1600
+      ]
+    ],
+    "legend_font_sizes": [
+      40
+    ],
+    "legend_font_sources": {
+      "rocktesting3d.py": [
+        40
+      ]
+    },
+    "shared_font_offenders": {},
+    "en_cn_identical": [],
+    "orphan_pngs": [],
+    "official_plots": [
+      "system"
+    ],
+    "official_drawn": [
+      "system"
+    ],
+    "official_renamed_or_rebuilt": [],
+    "official_gaps": []
+  }
+}

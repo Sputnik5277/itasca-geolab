@@ -1,0 +1,303 @@
+{
+  "schema_version": 1,
+  "status": "source_reviewed_adapter_declarations_runtime_availability_requires_observation",
+  "review": "official-capability-review.md",
+  "candidates": [
+    {
+      "id": "rt.wall.top.disp_y",
+      "family": "rocktesting",
+      "official_source": {
+        "case_root": "D:/Program Files/Itasca/ItascaSoftware900/exe64/DataFiles2D/Rock Testing (PFC2D-PFC3D) (rock_testing.prj)",
+        "file": "ss_wall.fis",
+        "anchors": [
+          "setup_wall: wall.find(1)",
+          "axial_strain_wall: 2.0*wall.disp(wp_top,vertical_direction)/sample_height"
+        ],
+        "api": "common/docproject/source/manual/scripting/python/doc/itasca.wall.Wall.html#itasca.wall.Wall.disp_y"
+      },
+      "object": {
+        "family": "wall",
+        "id": 1
+      },
+      "component": "y",
+      "unit": "m",
+      "sign": "global_y_positive",
+      "stage": [
+        "pfc2d.parallel_bonded.ucs.initialized",
+        "pfc2d.parallel_bonded.ucs.loading"
+      ],
+      "sampling_kind": "snapshot",
+      "availability": {
+        "requires": [
+          "pfc2d",
+          "wall_id_1",
+          "bound_ucs_stage"
+        ],
+        "errors": [
+          "missing_object",
+          "stage_mismatch",
+          "unsupported_provider",
+          "invalid_value"
+        ]
+      },
+      "provider": {
+        "id": "wall_getter",
+        "parameters": {
+          "wall_id": 1,
+          "getter": "disp_y"
+        }
+      },
+      "history_status": "not_registered_no_retrospective_history"
+    },
+    {
+      "id": "rt.wall.bottom.disp_y",
+      "family": "rocktesting",
+      "official_source": {
+        "file": "Rock Testing/ss_wall.fis",
+        "anchors": [
+          "setup_wall: wall.find(2)"
+        ],
+        "api": "itasca.wall.Wall.disp_y"
+      },
+      "object": {
+        "family": "wall",
+        "id": 2
+      },
+      "component": "y",
+      "unit": "m",
+      "sign": "global_y_positive",
+      "stage": [
+        "pfc2d.parallel_bonded.ucs.initialized",
+        "pfc2d.parallel_bonded.ucs.loading"
+      ],
+      "sampling_kind": "snapshot",
+      "availability": {
+        "requires": [
+          "wall_id_2",
+          "bound_ucs_stage"
+        ],
+        "errors": [
+          "missing_object",
+          "stage_mismatch"
+        ]
+      },
+      "provider": {
+        "id": "wall_getter",
+        "parameters": {
+          "wall_id": 2,
+          "getter": "disp_y"
+        }
+      },
+      "history_status": "not_registered_no_retrospective_history"
+    },
+    {
+      "id": "rt.wall.top.force_contact_y",
+      "family": "rocktesting",
+      "official_source": {
+        "file": "Rock Testing/ss_wall.fis",
+        "anchors": [
+          "axial_stress_wall: force1 = -wall.force.contact(wp_top,vertical_direction)"
+        ],
+        "api": "itasca.wall.Wall.force_contact_y"
+      },
+      "object": {
+        "family": "wall",
+        "id": 1
+      },
+      "component": "y",
+      "unit": "N",
+      "unit_note": "SI and 2D unit thickness convention",
+      "sign": "global_y_positive",
+      "stage": [
+        "pfc2d.parallel_bonded.ucs.loading"
+      ],
+      "sampling_kind": "snapshot",
+      "availability": {
+        "requires": [
+          "wall_id_1",
+          "bound_ucs_stage"
+        ],
+        "errors": [
+          "missing_object",
+          "stage_mismatch"
+        ]
+      },
+      "provider": {
+        "id": "wall_getter",
+        "parameters": {
+          "wall_id": 1,
+          "getter": "force_contact_y"
+        }
+      },
+      "history_status": "not_registered_no_retrospective_history"
+    },
+    {
+      "id": "rt.fracture.tension.count",
+      "family": "rocktesting",
+      "official_source": {
+        "file": "Rock Testing/fracture.p2fis",
+        "anchors": [
+          "add_crack mode=1: dfn_label crack_tension",
+          "track_init resets fracture observation"
+        ],
+        "api": "itasca.dfn.list / DFN.name / DFN.fracture_count"
+      },
+      "object": {
+        "family": "dfn",
+        "name": "crack_tension"
+      },
+      "component": "not_applicable",
+      "unit": "count",
+      "sign": "not_applicable",
+      "stage": [
+        "pfc2d.parallel_bonded.ucs.loading"
+      ],
+      "sampling_kind": "snapshot",
+      "availability": {
+        "requires": [
+          "verified_track_init_observation_system"
+        ],
+        "missing_named_dfn": "zero_only_with_verified_observation_system",
+        "errors": [
+          "unverified_observation_system",
+          "unsupported_provider"
+        ]
+      },
+      "provider": {
+        "id": "dfn_fracture_count_by_name",
+        "parameters": {
+          "name": "crack_tension",
+          "lookup": "enumerate_dfn_list"
+        }
+      },
+      "history_status": "no_official_separate_history_or_crack_num_tension_global"
+    },
+    {
+      "id": "rt.fracture.shear.count",
+      "family": "rocktesting",
+      "official_source": {
+        "file": "Rock Testing/fracture.p2fis",
+        "anchors": [
+          "add_crack mode=2: dfn_label crack_shear"
+        ],
+        "api": "itasca.dfn.list / DFN.name / DFN.fracture_count"
+      },
+      "object": {
+        "family": "dfn",
+        "name": "crack_shear"
+      },
+      "component": "not_applicable",
+      "unit": "count",
+      "sign": "not_applicable",
+      "stage": [
+        "pfc2d.parallel_bonded.ucs.loading"
+      ],
+      "sampling_kind": "snapshot",
+      "availability": {
+        "requires": [
+          "verified_track_init_observation_system"
+        ],
+        "missing_named_dfn": "zero_only_with_verified_observation_system",
+        "errors": [
+          "unverified_observation_system",
+          "unsupported_provider"
+        ]
+      },
+      "provider": {
+        "id": "dfn_fracture_count_by_name",
+        "parameters": {
+          "name": "crack_shear",
+          "lookup": "enumerate_dfn_list"
+        }
+      },
+      "history_status": "no_official_separate_history_or_crack_num_shear_global"
+    },
+    {
+      "id": "granular.wall.stress_yy",
+      "family": "granular",
+      "official_source": {
+        "case_root": "D:/Program Files/Itasca/ItascaSoftware900/exe64/DataFiles2D/Probing a Granular Specimen (PFC2D) (Granular.prj)",
+        "file": "StressUtilities.p2fis",
+        "function": "wsyy",
+        "definition": "0.5*(wall.force.contact.y(wp_bot)-wall.force.contact.y(wp_top))/wlx",
+        "history_registration": "CompactSpecimen.dat history42"
+      },
+      "object": {
+        "family": "four_wall_vessel"
+      },
+      "component": "yy",
+      "unit": "Pa",
+      "sign": "tension_positive",
+      "stage": [
+        "granular.compacted",
+        "granular.biaxial",
+        "granular.load_unload"
+      ],
+      "sampling_kind": "history_if_registered_else_snapshot_candidate",
+      "availability": {
+        "requires": [
+          "granular_four_wall_stage",
+          "wp_bot",
+          "wp_top",
+          "wlx_positive",
+          "bound_history42_definition"
+        ],
+        "errors": [
+          "stage_mismatch",
+          "missing_object",
+          "history_not_registered"
+        ]
+      },
+      "provider": {
+        "id": "official_fish_or_history_binding",
+        "parameters": {
+          "fish": "wsyy",
+          "history_if_verified": "42"
+        }
+      },
+      "current_rt_4467": "not_applicable_two_walls_not_four"
+    },
+    {
+      "id": "granular.strain.volume",
+      "family": "granular",
+      "official_source": {
+        "file": "Granular/BiaxialTest.dat and LoadUnload.dat",
+        "function": "wevol",
+        "definition": "wexx + weyy",
+        "branch_difference": "Biaxial uses delta/L0; LoadUnload uses 2delta/(L+L0). history51/52 swap xx/yy across branches"
+      },
+      "object": {
+        "family": "four_wall_vessel"
+      },
+      "component": "volumetric",
+      "unit": "1",
+      "sign": "expansion_positive",
+      "stage": [
+        "granular.biaxial",
+        "granular.load_unload"
+      ],
+      "sampling_kind": "history_if_registered_else_snapshot_candidate",
+      "availability": {
+        "requires": [
+          "known_granular_branch",
+          "preserved_lx0_ly0",
+          "bound_history53_definition"
+        ],
+        "errors": [
+          "stage_mismatch",
+          "unknown_reference",
+          "history_not_registered"
+        ]
+      },
+      "provider": {
+        "id": "official_fish_or_history_binding",
+        "parameters": {
+          "fish": "wevol",
+          "history_if_verified": "53"
+        }
+      },
+      "current_rt_4467": "not_applicable"
+    }
+  ],
+  "source_review_reference": "D:\\CodexSidecars\\work\\itasca-module-runtime-20261113\\reusable-modules\\official-monitor-candidates.json"
+}

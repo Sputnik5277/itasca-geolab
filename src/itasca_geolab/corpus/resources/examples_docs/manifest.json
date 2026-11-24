@@ -1,0 +1,21 @@
+{
+  "generated_at": "2026-11-10T23:24:20+08:00",
+  "install_root": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\doc",
+  "examples_subdir": "docDataFiles",
+  "map_file": "out_examples.txt",
+  "map_sha256": "AECA3B64AB33292CDB47567610F6B0353A27470BA330385A144B18CB25B9D722",
+  "catalog_index": "src/itasca_mcp/knowledge/resources/examples_docs/index.json",
+  "catalog_sha256": "EFE6BAB24D2E1253344128F438668A0E1663071B0C4ED02FC70B0FAA03969CC8",
+  "files_on_disk": 896,
+  "catalog_entries": 896,
+  "distinct_files": 896,
+  "by_engine": {
+    "3dec": 238,
+    "_common": 44,
+    "coupling": 8,
+    "flac": 427,
+    "massflow": 7,
+    "mpoint": 3,
+    "pfc": 169
+  }
+}

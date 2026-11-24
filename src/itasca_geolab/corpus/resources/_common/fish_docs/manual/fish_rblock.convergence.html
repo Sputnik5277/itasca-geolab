@@ -1,0 +1,137 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>rblock.convergence &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../',
+        VERSION:     '9.0.184',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../search.html" />
+    <link rel="next" title="rblock.copy" href="fish_rblock.copy.html" />
+    <link rel="prev" title="rblock.contactnum.all" href="fish_rblock.contactnum.all.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="rblock-convergence">
+<h1><code class="docutils literal notranslate"><span class="pre">rblock.convergence</span></code></h1>
+<p class="h2 rubric">Syntax</p>
+<dl>
+<dt class="sig sig-object fish" id="function:rblock.convergence">
+<a class="reference internal" href="../../../../../../common/docproject/utilities/types.html#type:flt" title="A real number ( f ), positive or negative. It may be written in scientificÞe notation. Multiple instances in a command are numbered ( f1   f2 Þ f3  etc.)..."><span class="varfloat"><span class="sig-name descname null"><span class="pre">f</span></span></span></a><span class="sig-name descname null"> <span class="pre">=</span> </span><span class="sig-name descname fishname"><span class="pre">rblock.convergence</span></span><span class="fishparamlist"><big>(</big><span class="varfishsym"><span class="pre">p</span></span><big>)</big></span></dt>
+<dd><p>Return the rigid block convergence. The convergence is the ratio of the current local force ratio (<a class="reference internal" href="fish_rblock.ratio.html#function:rblock.ratio" title="Return the rigid block convergence ratio. This is the ratio of unbalanced forceÞto force applied to the rigid block..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">rblock.ratio</span></code></a>) to the target force ratio (<a class="reference internal" href="fish_rblock.ratio.target.html#function:rblock.ratio.target" title="Get/set the target mechanical force ratio. The default value is 1e-4. A localÞforce ratio ( rblock.ratio ) below this value is considered converged.Þ See  rblock.convergence ..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">rblock.ratio.target</span></code></a>). A value of 1 or less is considered “converged”.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="../../../../../../common/docproject/utilities/types.html#type:flt" title="A real number ( f ), positive or negative. It may be written in scientificÞe notation. Multiple instances in a command are numbered ( f1   f2 Þ f3  etc.)..."><span class="varfloat"><span class="sig-name descname null">f</span></span></a> - local mechanical convergence</p>
+</dd>
+<dt class="field-even">Arguments<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="../../../../../../common/docproject/utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">p</span></span></a>  - rigid block pointer</p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../../../../../docproject/source/manual/pfchome.html" ><span class="codename">PFC</span></a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="../../../../../docproject/source/manual/pfc_model_components/pfc_model_objects.html" ><span class="codename">PFC</span> Model Objects</a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="../../../../../docproject/source/manual/pfc_model_components/blocks/blocks.html" >Rigid Blocks</a> &#187;</li>
+       <li class="nav-item nav-item-4"><a href="../rblock_fish.html" accesskey="U"><span class="codename">FISH</span> Functions</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_rblock.contactnum.all.html"
+                           title="previous chapter"> <code class="docutils literal notranslate"><span class="pre">rblock.contactnum.all</span></code></a> |    
+       <a href="fish_rblock.copy.html"
+                           title="next chapter"><code class="docutils literal notranslate"><span class="pre">rblock.copy</span></code></a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?rblock.convergence" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../../../common/docproject/utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2024, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Dec 11, 2025
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../_static/icglogo.svg"><span id="subversion">9.0.184</span></p>
+     <iframe src="../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

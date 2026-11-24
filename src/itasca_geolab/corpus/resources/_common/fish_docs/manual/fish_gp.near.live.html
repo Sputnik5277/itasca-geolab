@@ -1,0 +1,143 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>gp.near.live &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../../',
+        VERSION:     '9.0.185',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../../search.html" />
+    <link rel="next" title="gp.next" href="fish_gp.next.html" />
+    <link rel="prev" title="gp.near.all" href="fish_gp.near.all.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="gp-near-live">
+<h1><code class="docutils literal notranslate"><span class="pre">gp.near.live</span></code></h1>
+<p class="h2 rubric">Syntax</p>
+<dl>
+<dt class="sig sig-object fish" id="function:gp.near.live">
+<span class="varfishsym"><span class="pre">gp</span></span><span class="sig-name descname null"> <span class="pre">:=</span> </span><span class="sig-name descname fishname"><span class="pre">gp.near.live</span></span><span class="fishparamlist"><big>(</big><span class="varfishsym"><span class="pre">v</span></span><span class="sig-name descname null"><span class="pre">,</span></span><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null"><span class="pre">bmech</span></span></span></a><span class="sig-name descname null"><span class="pre">,</span></span><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null"><span class="pre">bfluid</span></span></span></a><span class="sig-name descname null"><span class="pre">,</span></span><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null"><span class="pre">btherm</span></span></span></a><span class="sig-name descname null"><span class="pre">,</span></span><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null"><span class="pre">s</span></span></span></a><big>)</big></span></dt>
+<dd><p>Get the gridpoint nearest point <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:vec" title="A vector ( v  or  v2  or  v3 ) expressed as a matrix with oneÞrow.   v2  and  v3  denote that a 2D or 3D vector, respectively, isÞrequired.  A plain &quot; v &quot; indicates that a vector of the same dimensionalityÞas the code is required, that is, a 3D vector is required if the code is a 3DÞcode, and a 2D vector is required if the code is a 2D code. In |flac3d|,  v..."><span class="varvec"><span class="sig-name descname null">v</span></span></a>.  Which gridpoints are to be considered is controlled by the four arguments following.
+If <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">bmech</span></span></a>, <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">bfluid</span></span></a>, or <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">btherm</span></span></a> is <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null">true</span></span></a>, then gridpoints connected to zones containing non-null constitutive models in those processes are considered.
+The fourth argument <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">s</span></span></a> must be either <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">and</span></span></a> or <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">or</span></span></a>, indicating whether the models are <em>all</em> required or if any one of them is sufficient.</p>
+<dl class="field-list">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">gp</span></span></a> - the pointer to the gridpoint matching the criteria nearest <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:vec" title="A vector ( v  or  v2  or  v3 ) expressed as a matrix with oneÞrow.   v2  and  v3  denote that a 2D or 3D vector, respectively, isÞrequired.  A plain &quot; v &quot; indicates that a vector of the same dimensionalityÞas the code is required, that is, a 3D vector is required if the code is a 3DÞcode, and a 2D vector is required if the code is a 2D code. In |flac3d|,  v..."><span class="varvec"><span class="sig-name descname null">v</span></span></a></p>
+</dd>
+<dt class="field-even">Arguments<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:vec" title="A vector ( v  or  v2  or  v3 ) expressed as a matrix with oneÞrow.   v2  and  v3  denote that a 2D or 3D vector, respectively, isÞrequired.  A plain &quot; v &quot; indicates that a vector of the same dimensionalityÞas the code is required, that is, a 3D vector is required if the code is a 3DÞcode, and a 2D vector is required if the code is a 2D code. In |flac3d|,  v..."><span class="varvec"><span class="sig-name descname null">v</span></span></a> - a point in space</p>
+<p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null">bmech</span></span></a> - indicates if mechanically non-null zones are to be considered</p>
+<p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null">bfluid</span></span></a> - indicates if fluid non-null zones are to be considered</p>
+<p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null">btherm</span></span></a> - indicates if thermal non-null zones are to be considered</p>
+<p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">s</span></span></a> - must be either <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">and</span></span></a> or <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">or</span></span></a>, indicates whether one or all of the non-null models must be present</p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../../../../../../docproject/source/flac3dhome.html" ><span class="codename">FLAC</span> (<span class="codename">FLAC2D</span>/<span class="codename">FLAC3D</span>)</a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="../../../../../../docproject/source/elements/flac3d_model_objects.html" ><span class="codename">FLAC</span> Commands, <span class="codename">FISH</span>, and Workspaces</a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="../../../../../../docproject/source/elements/zones/zones.html" >Zone</a> &#187;</li>
+       <li class="nav-item nav-item-4"><a href="../zone_fish.html" accesskey="U"><span class="codename">FISH</span> Functions</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_gp.near.all.html"
+                           title="previous chapter"> <code class="docutils literal notranslate"><span class="pre">gp.near.all</span></code></a> |    
+       <a href="fish_gp.next.html"
+                           title="next chapter"><code class="docutils literal notranslate"><span class="pre">gp.next</span></code></a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?gp.near.live" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../../../../common/docproject/utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2026, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Oct 23, 2026
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../../_static/icglogo.svg"><span id="subversion">9.0.185</span></p>
+     <iframe src="../../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

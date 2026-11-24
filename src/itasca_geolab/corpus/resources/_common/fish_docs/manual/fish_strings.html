@@ -1,0 +1,223 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>Strings &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../',
+        VERSION:     '9.0.184',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../search.html" />
+    <link rel="next" title="Pointers" href="fish_pointers.html" />
+    <link rel="prev" title="Data Types" href="fish_datatypes.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="strings">
+<span id="fish-stringdesc"></span><h1>Strings</h1>
+<p>Strings are collections of printable characters.  String values in the code can be delimited by either the single quote or double quote character, although the character used to close must match the character used to open.</p>
+<p>The only arithmetic operation that is valid for string variables is addition, which causes two strings to be concatenated.</p>
+<p>The backslash <a class="reference internal" href="../../../../utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">\</span></span></a> character is used as a special escape to indicate special non-printable characters.  The table below identifies characters available following a backslash and what they mean.</p>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<table class="icg1 docutils align-default" id="string-manipulation-characters">
+<caption><span class="caption-text">Table 1: String Manipulation Characters</span></caption>
+<colgroup>
+<col style="width: 21%" />
+<col style="width: 79%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p>‘</p></td>
+<td><p>place single quote in string</p></td>
+</tr>
+<tr class="row-even"><td><p>“</p></td>
+<td><p>place double quote in string</p></td>
+</tr>
+<tr class="row-odd"><td><p>b</p></td>
+<td><p>backspace</p></td>
+</tr>
+<tr class="row-even"><td><p>t</p></td>
+<td><p>tab</p></td>
+</tr>
+<tr class="row-odd"><td><p>r</p></td>
+<td><p>carriage return</p></td>
+</tr>
+<tr class="row-even"><td><p>n</p></td>
+<td><p>CR/LF</p></td>
+</tr>
+<tr class="row-odd"><td><p>\</p></td>
+<td><p>single backslash</p></td>
+</tr>
+</tbody>
+</table>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<p>An arithmetic operation cannot have only one argument that is a string variable. The intrinsic function
+<a class="reference internal" href="../../../../../fish/doc/fish_manual/fish_fish/constructors/fish_string.html#function:string" title="Creates a string type..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">string()</span></code></a> must be used if a number is to be included as part of a string variable
+(see variable <a class="reference internal" href="../../../../utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">xx</span></span></a> in the example shown above).  Also note the use of intrinsic function
+<a class="reference internal" href="../../../../../fish/doc/fish_manual/fish_fish/type_utilities/fish_type.html#function:type" title="Get the type. The  type.name  is an alternative that returns a stringÞindicating the type (i.e., integer, double, string, Boolean, etc.). This isÞan integer that is one of following values..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">type()</span></code></a>, which identifies the type of argument.</p>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<dl>
+<dt>The contents of a string may be accessed with parenthesis ().</dt><dd><p>A single argument must be a non-zero integer indicating the position of the character in the string and will return a one-character length string.</p>
+<p>A negative value can be used to index from the back of the string, with <a class="reference internal" href="../../../../utilities/types.html#type:int" title="An integer ( i ), positive or negative. An integer *cannot* contain aÞdecimal.  Multiple instances in a command are numbered ( i1   i2 Þ i3  etc.)..."><span class="varint"><span class="sig-name descname null">-1</span></span></a> used to indicate the last character, <a class="reference internal" href="../../../../utilities/types.html#type:int" title="An integer ( i ), positive or negative. An integer *cannot* contain aÞdecimal.  Multiple instances in a command are numbered ( i1   i2 Þ i3  etc.)..."><span class="varint"><span class="sig-name descname null">-2</span></span></a> the next character to the left, and so on.</p>
+<p>These same rules apply to a two argument access, in which case a substring from the first to the second index is returned.  If the second is less than the first, a null string is returned.</p>
+<p>On get, referring outside the string bounds returns a null string.</p>
+<p>Either a single or double index may be used to assign a string of any length, in which case the single character or substring is replaced with the new string.
+If on assignment the second index is less than the first, then the index order is implicitly reversed.</p>
+<p>Examples of this follow:</p>
+</dd>
+</dl>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<p>A common use of strings in <span class="codename">FISH</span> functions is to control
+interactive input and output. The following example illustrates this for user-supplied input parameters for Young’s modulus and Poisson’s ratio.</p>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="nb">model new</span>
+
+<span class="nb">fish define</span><span class="ni"> in_def</span><span class="p">(</span><span class="ni">msg</span><span class="p">,</span><span class="ni">default</span><span class="p">)</span>
+<span class="ni">  </span><span class="k">local</span><span class="ni"> xx </span><span class="p">=</span><span class="ni"> </span><span class="k">io.in</span><span class="p">(</span><span class="ni">msg</span><span class="o">+</span><span class="s">&#39;(&#39;</span><span class="o">+</span><span class="s">&#39;default:&#39;</span><span class="o">+</span><span class="ni">string</span><span class="p">(</span><span class="ni">default</span><span class="p">)</span><span class="o">+</span><span class="s">&#39;):&#39;</span><span class="p">)</span>
+<span class="ni">  </span><span class="k">if</span><span class="ni"> type</span><span class="p">(</span><span class="ni">xx</span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ni"> </span><span class="m m-Double">3</span>
+<span class="ni">    in_def </span><span class="p">=</span><span class="ni"> default</span>
+<span class="ni">  </span><span class="k">else</span>
+<span class="ni">    in_def </span><span class="p">=</span><span class="ni"> xx</span>
+<span class="ni">  </span><span class="k">endif</span>
+<span class="nb">end</span>
+
+<span class="nb">def</span><span class="ni"> moduli_data</span>
+<span class="ni">  </span><span class="k">global</span><span class="ni"> y_mod </span><span class="p">=</span><span class="ni"> in_def</span><span class="p">(</span><span class="s">&#39;Input Young`s modulus &#39;</span><span class="p">,</span><span class="m m-Double">1.0e9</span><span class="p">)</span>
+<span class="ni">  </span><span class="k">global</span><span class="ni"> p_ratio </span><span class="p">=</span><span class="ni"> in_def</span><span class="p">(</span><span class="s">&#39;Input Poisson`s ratio &#39;</span><span class="p">,</span><span class="m m-Double">0.25</span><span class="p">)</span>
+<span class="ni">  </span><span class="k">if</span><span class="ni"> p_ratio </span><span class="p">=</span><span class="ni"> </span><span class="m m-Double">0.5</span><span class="ni"> </span><span class="k">then</span>
+<span class="ni">    </span><span class="k">io.out</span><span class="p">(</span><span class="s">&#39; Bulk mod is undefined at Poisson`s ratio = 0.5&#39;</span><span class="p">)</span>
+<span class="ni">    </span><span class="k">io.out</span><span class="p">(</span><span class="s">&#39; Select a different value --&#39;</span><span class="p">)</span>
+<span class="ni">    p_ratio </span><span class="p">=</span><span class="ni"> in_def</span>
+<span class="ni">  </span><span class="k">endif</span>
+<span class="ni">  </span><span class="k">global</span><span class="ni"> s_mod </span><span class="p">=</span><span class="ni"> y_mod </span><span class="o">/</span><span class="ni"> </span><span class="p">(</span><span class="m m-Double">2.0</span><span class="ni"> </span><span class="o">*</span><span class="ni"> </span><span class="p">(</span><span class="m m-Double">1.0</span><span class="ni"> </span><span class="o">+</span><span class="ni"> p_ratio</span><span class="p">))</span>
+<span class="ni">  </span><span class="k">global</span><span class="ni"> b_mod </span><span class="p">=</span><span class="ni"> y_mod </span><span class="o">/</span><span class="ni"> </span><span class="p">(</span><span class="m m-Double">3.0</span><span class="ni"> </span><span class="o">*</span><span class="ni"> </span><span class="p">(</span><span class="m m-Double">1.0</span><span class="ni"> </span><span class="o">-</span><span class="ni"> </span><span class="m m-Double">2.0</span><span class="ni"> </span><span class="o">*</span><span class="ni"> p_ratio</span><span class="p">))</span>
+<span class="nb">end</span>
+<span class="ni">[moduli_data]</span>
+<span class="ni">[y_mod]</span>
+<span class="ni">[p_ratio]</span>
+<span class="ni">[s_mod]</span>
+<span class="ni">[b_mod]</span>
+</pre></div>
+</div>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<p>All string <span class="codename">FISH</span> functions are <a class="reference internal" href="../../../../../fish/doc/fish_manual/fish_fish/fish_fish.html#fish-string"><span class="std std-ref">indexed</span></a>  in the <span class="codename">FISH</span> <em>Reference</em>.</p>
+<div class="line-block">
+<div class="line"><br /></div>
+</div>
+<p>Strings are an iterable type.  This means you can use it as the target of a <span class="cmdkey">loop foreach</span> statement (see <a class="reference internal" href="statements/loopendloop.html#fish-statement-loopforeach"><span class="std std-ref">Loop ForEach</span></a> and can be split (see <a class="reference internal" href="fish_splitting.html#fish-splitting"><span class="std std-ref">Splitting</span></a>).  Each character in the string is iterated in order as a string of length <a class="reference internal" href="../../../../utilities/types.html#type:int" title="An integer ( i ), positive or negative. An integer *cannot* contain aÞdecimal.  Multiple instances in a command are numbered ( i1   i2 Þ i3  etc.)..."><span class="varint"><span class="sig-name descname null">1</span></span></a>.</p>
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../scripting.html" >Scripting</a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="fish.html" ><span class="codename">FISH</span> Scripting Reference</a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="fish_languagerules.html" ><span class="codename">FISH</span> Rules and Usage</a> &#187;</li>
+       <li class="nav-item nav-item-4"><a href="fish_datatypes.html" accesskey="U">Data Types</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_datatypes.html"
+                           title="previous chapter"> Data Types</a> |    
+       <a href="fish_pointers.html"
+                           title="next chapter">Pointers</a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?Strings" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2024, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Dec 11, 2025
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../_static/icglogo.svg"><span id="subversion">9.0.184</span></p>
+     <iframe src="../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

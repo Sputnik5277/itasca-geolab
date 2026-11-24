@@ -1,0 +1,60 @@
+Description: Add has_more and next_offset pagination metadata to itasca_list_tasks
+Origin: downstream, lu/main
+Forwarded: not-yet
+
+---
+diff --git a/src/itasca_mcp/tools/list_tasks.py b/src/itasca_mcp/tools/list_tasks.py
+index fe438fc7..252273e0 100644
+--- a/src/itasca_mcp/tools/list_tasks.py
++++ b/src/itasca_mcp/tools/list_tasks.py
+@@ -15,11 +15,15 @@ from itasca_mcp.formatting import (
+ )
+ from itasca_mcp.utils import SkipNewestTasks, TaskListLimit
+ 
++from mcp.types import ToolAnnotations
++
+ 
+ def register(mcp: FastMCP) -> None:
+     """Register itasca_list_tasks tool."""
+ 
+-    @mcp.tool()
++    @mcp.tool(annotations=ToolAnnotations(
++        readOnlyHint=True, destructiveHint=False,
++        idempotentHint=True, openWorldHint=False))
+     @with_context
+     async def itasca_list_tasks(
+         skip_newest: SkipNewestTasks = 0,
+@@ -50,10 +54,16 @@ def register(mcp: FastMCP) -> None:
+ 
+         status = response.get("status", "unknown")
+         if status != "success":
++            # The old action ("Check bridge state and retry") did not say what a
++            # retry would need to succeed, so a caller could only spin on it.
+             return build_operation_error(
+                 status or "list_failed",
+                 response.get("message", "Failed to list tasks"),
+-                action="Check bridge state and retry",
++                action=(
++                    "Read the bridge state before retrying: start itasca-mcp-bridge in "
++                    "the engine GUI if nothing is listening, and confirm the configured "
++                    "bridge URL matches this product's port."
++                ),
+             )
+ 
+         tasks = response.get("data") or []
+@@ -74,9 +84,15 @@ def register(mcp: FastMCP) -> None:
+             }
+             normalized_tasks.append(normalized_task)
+ 
++        # Callers had to compute "is there an older page?" from total_count minus
++        # what they happened to receive. has_more states it, and next_offset says
++        # where the next page starts without the caller redoing the arithmetic.
++        offset = skip_newest
+         return build_ok(
+             {
+                 "total_count": total_count,
+                 "tasks": normalized_tasks,
++                "has_more": (offset + len(normalized_tasks)) < total_count,
++                "next_offset": offset + len(normalized_tasks),
+             }
+         )

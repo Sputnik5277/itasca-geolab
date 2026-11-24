@@ -1,0 +1,144 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>zone.thermal.prop &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../../',
+        VERSION:     '9.0.185',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../../search.html" />
+    <link rel="next" title="zone.thermal.prop.index" href="fish_zone.thermal.prop.index.html" />
+    <link rel="prev" title="zone.thermal.model" href="fish_zone.thermal.model.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="zone-thermal-prop">
+<h1><code class="docutils literal notranslate"><span class="pre">zone.thermal.prop</span></code></h1>
+<p class="h2 rubric">Syntax</p>
+<dl>
+<dt class="sig sig-object fish" id="function:zone.thermal.prop">
+<a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:any" title="A catch-all for any ( a ) of the other types, excepting  sym , shownÞhere. Multiple instances in a command are numbered ( a1   a2   a3 Þetc.).  This type is also indicated when a specific combination of types isÞacceptable (for instance, the common case where a string  s  or an integerÞ i  may be supplied). When this is the case, the specific acceptable typesÞare indicated in the explanatory text..."><span class="varany"><span class="sig-name descname null"><span class="pre">a</span></span></span></a><span class="sig-name descname null"> <span class="pre">:=</span> </span><span class="sig-name descname fishname"><span class="pre">zone.thermal.prop</span></span><span class="fishparamlist"><big>(</big><span class="varfishsym"><span class="pre">z</span></span><span class="sig-name descname null"><span class="pre">,</span></span><span class="varfishsym"><span class="pre">s</span></span><big>)</big></span></dt>
+<dt class="sig sig-object fish">
+<span class="sig-name descname fishname"><span class="pre">zone.thermal.prop</span></span><span class="fishparamlist"><big>(</big><span class="varfishsym"><span class="pre">z</span></span><span class="sig-name descname null"><span class="pre">,</span></span><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null"><span class="pre">s</span></span></span></a><big>)</big></span><span class="sig-name descname null"> <span class="pre">:=</span> </span><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:any" title="A catch-all for any ( a ) of the other types, excepting  sym , shownÞhere. Multiple instances in a command are numbered ( a1   a2   a3 Þetc.).  This type is also indicated when a specific combination of types isÞacceptable (for instance, the common case where a string  s  or an integerÞ i  may be supplied). When this is the case, the specific acceptable typesÞare indicated in the explanatory text..."><span class="varany"><span class="sig-name descname null"><span class="pre">a</span></span></span></a></dt>
+<dd><p>Get/set the value for thermal property <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">s</span></span></a> in zone <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">z</span></span></a>.  Note that the string <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">s</span></span></a> must match a property name in the current thermal constitutive model.   Keyword matching rules are used.  If the string does not match any property in the model, an error occurs.  See the list of property names listed in the <a class="reference internal" href="../../zone_commands/cmd_zone.thermal.html#kwd:zone.thermal.cmodel.assign" title="Assign a thermal model to all zones in the  range . This keyword may onlyÞbe given if the model is configured for thermal calculations (see  model.configure.thermal Þand  Mathematical Model Description &lt;thermal-math-model&gt; )..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">zone</span> <span class="pre">thermal</span> <span class="pre">cmodel</span> <span class="pre">assign</span></code></a> command.</p>
+<p>For efficiency, a property index may be given instead of a string name.  See the <a class="reference internal" href="fish_zone.thermal.prop.index.html#function:zone.thermal.prop.index" title="Returns the index of thermal property  s  in the thermal material modelÞused by zone  z .  This index can be used to retrieve a property valueÞlater more efficiently than by using a string property name..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">zone.thermal.prop.index</span></code></a> function.</p>
+<dl class="field-list">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:any" title="A catch-all for any ( a ) of the other types, excepting  sym , shownÞhere. Multiple instances in a command are numbered ( a1   a2   a3 Þetc.).  This type is also indicated when a specific combination of types isÞacceptable (for instance, the common case where a string  s  or an integerÞ i  may be supplied). When this is the case, the specific acceptable typesÞare indicated in the explanatory text..."><span class="varany"><span class="sig-name descname null">a</span></span></a> - the value of the thermal constitutive model property that matches to <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">s</span></span></a></p>
+</dd>
+<dt class="field-even">Accepts<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:any" title="A catch-all for any ( a ) of the other types, excepting  sym , shownÞhere. Multiple instances in a command are numbered ( a1   a2   a3 Þetc.).  This type is also indicated when a specific combination of types isÞacceptable (for instance, the common case where a string  s  or an integerÞ i  may be supplied). When this is the case, the specific acceptable typesÞare indicated in the explanatory text..."><span class="varany"><span class="sig-name descname null">a</span></span></a> - the new value of the thermal constitutive model property that matches to <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">s</span></span></a></p>
+</dd>
+<dt class="field-odd">Arguments<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">z</span></span></a> - a zone pointer</p>
+<p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">s</span></span></a> - the name of the thermal constitutive model property</p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../../../../../../docproject/source/flac3dhome.html" ><span class="codename">FLAC</span> (<span class="codename">FLAC2D</span>/<span class="codename">FLAC3D</span>)</a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="../../../../../../docproject/source/elements/flac3d_model_objects.html" ><span class="codename">FLAC</span> Commands, <span class="codename">FISH</span>, and Workspaces</a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="../../../../../../docproject/source/elements/zones/zones.html" >Zone</a> &#187;</li>
+       <li class="nav-item nav-item-4"><a href="../zone_fish.html" accesskey="U"><span class="codename">FISH</span> Functions</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_zone.thermal.model.html"
+                           title="previous chapter"> <code class="docutils literal notranslate"><span class="pre">zone.thermal.model</span></code></a> |    
+       <a href="fish_zone.thermal.prop.index.html"
+                           title="next chapter"><code class="docutils literal notranslate"><span class="pre">zone.thermal.prop.index</span></code></a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?zone.thermal.prop" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../../../../common/docproject/utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2026, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Oct 23, 2026
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../../_static/icglogo.svg"><span id="subversion">9.0.185</span></p>
+     <iframe src="../../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

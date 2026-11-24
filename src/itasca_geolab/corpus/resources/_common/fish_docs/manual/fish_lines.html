@@ -1,0 +1,139 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>Lines &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../',
+        VERSION:     '9.0.184',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../search.html" />
+    <link rel="next" title="Data Types" href="fish_datatypes.html" />
+    <link rel="prev" title="FISH Rules and Usage" href="fish_languagerules.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="lines">
+<span id="fish-lines"></span><h1>Lines</h1>
+<p><span class="codename">FISH</span> programs can be embedded in a <span class="codename">FLAC3D</span> data file, or may be entered directly into the console. Lines following the word <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.define.html#command:fish.define" title="Define a new |FISH| function.   The function will be named  s , and mustÞbe a valid symbol name.  Tokens following are assumed to be arguments that theÞfunction will take.  Please see  fish-scripting  and the  wadfishtutorial ..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">define</span></code></a> are taken to be statements of a <span class="codename">FISH</span> function. The function stops when the statement <span class="cmdkey">end</span> is encountered. A valid line of <span class="codename">FISH</span> code must take one of the following forms:</p>
+<ol class="arabic simple">
+<li><p>The line starts with a statement, such as <span class="sig-name descname fishname">if</span>, <span class="sig-name descname fishname">loop</span>, etc. (see the <a class="reference internal" href="fish_statements.html#fish-statements"><span class="std std-ref">FISH statements</span></a>).</p></li>
+<li><p>The line contains one or more names of built-in or user-defined <span class="codename">FISH</span> functions, separated by spaces (for example,
+<span class="sig-name descname fishname">fun_1 fun_2 fun_3</span>).</p></li>
+<li><p>The line consists of an assignment statement (i.e., the expression on the right of the = sign is evaluated, and the value
+is given to the variable or function name on the left of the = sign).</p></li>
+<li><p>The line consists of a <span class="codename">FLAC3D</span> command, provided that the line is embedded in a section of <span class="codename">FISH</span> code delimited by
+<a class="reference internal" href="statements/commandendcommand.html#fish-statement-commandendcommand"><span class="std std-ref">command - endcommand</span></a>.</p></li>
+<li><p>The line is blank or starts with a semicolon.</p></li>
+</ol>
+<p><span class="codename">FISH</span> variables and statements must be spelled out in full: they cannot be truncated, unlike <span class="codename">FLAC3D</span> commands.</p>
+<p><span class="codename">FISH</span> built-in library functions may use abbreviations if the name contains a ‘.’ and the result is unambiguous.</p>
+<p>Continuation lines are allowed with the <span class="varstring"><span class="sig-name descname null">...</span></span> control statement at the end of the line.</p>
+<p><span class="codename">FISH</span> is “case-insensitive” at all times. Spaces are significant (unlike in FORTRAN) and serve to separate variables, keywords, etc.; no embedded blanks are allowed in variable or function names. Extra spaces may be used to improve readability (for example, by indenting loops and conditional clauses).</p>
+<p>Any characters following a semicolon ( ; ) are ignored; comments may be embedded in a <span class="codename">FISH</span> program by preceding them with a semicolon. Blank lines may be embedded in a <span class="codename">FISH</span> program.</p>
+<p class="h2 rubric">Inline <span class="codename">FISH</span></p>
+<p>In addition to the typical insertion of <span class="codename">FISH</span> via <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.define.html#command:fish.define" title="Define a new |FISH| function.   The function will be named  s , and mustÞbe a valid symbol name.  Tokens following are assumed to be arguments that theÞfunction will take.  Please see  fish-scripting  and the  wadfishtutorial ..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">define</span></code></a>, valid <span class="codename">FISH</span> statements may be included as their own lines as <span class="codename">FISH</span> fragments or <em>within</em> a command using the inline <span class="codename">FISH</span> facility.  Anything found inside square brackets ( [ ] ) is interpreted in-place and immediately evaluated.  This can be an efficient and preferable mechanism for simple, shorthand <span class="codename">FISH</span> operations. See <a class="reference internal" href="fish_inline.html#fish-inline"><span class="std std-ref">Executing FISH:  Inline FISH or FISH Fragments</span></a> for further information.</p>
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../scripting.html" >Scripting</a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="fish.html" ><span class="codename">FISH</span> Scripting Reference</a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="fish_languagerules.html" accesskey="U"><span class="codename">FISH</span> Rules and Usage</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_languagerules.html"
+                           title="previous chapter"> <span class="codename">FISH</span> Rules and Usage</a> |    
+       <a href="fish_datatypes.html"
+                           title="next chapter">Data Types</a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?Lines" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2024, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Dec 11, 2025
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../_static/icglogo.svg"><span id="subversion">9.0.184</span></p>
+     <iframe src="../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

@@ -1,0 +1,146 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>FISH Callback Events &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../',
+        VERSION:     '9.0.184',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../search.html" />
+    <link rel="next" title="FISH Debugging" href="fish_debugging.html" />
+    <link rel="prev" title="FISH Error Handling" href="fish_errorhandling.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="fish-callback-events">
+<span id="fish-fishcallback"></span><h1><span class="codename">FISH</span> Callback Events</h1>
+<p><span class="codename">FISH</span> functions may be called from several places in the <span class="codename">FLAC3D</span> program while it is executing.
+The <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.callback.html#command:fish.callback" title="Add/remove functions to be executed in response to callback events..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">callback</span></code></a> is used to manage registering <span class="codename">FISH</span> functions with specific callback events.
+There are also various commands that allow <span class="codename">FISH</span> callbacks to be registered in order to customize the command operation.</p>
+<p>Attaching a <span class="codename">FISH</span> function to a callback event causes the <span class="codename">FISH</span> function to be executed by <span class="codename">FLAC3D</span>, either at a fixed point in the cycle sequence or in response to a specific event.
+The cycle points can be listed with the <a class="reference internal" href="../../../../../kernel/doc/manual/program/commands/cmd_program.list.html#kwd:program.list.cycle-sequence" title="List the doubles indicating the cycle point and names of the cycle entries inÞthe cycle sequence..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">program</span> <span class="pre">list</span> <span class="pre">cycle-sequence</span></code></a> command, and a subset of the available events is given <a class="reference internal" href="../../../../../../pfc/docproject/source/manual/examples/tutorials/callbacks/callbacks.html#list-callbackevents"><span class="std std-ref">here</span></a>.</p>
+<p>One can list the set of <span class="codename">FISH</span> functions registered with callback events via the <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.list.html#kwd:fish.list.callbacks" title="List the |fish| functions that have been added to be executed as callbacks (i.e.,Þwith the  fish.callback  command)..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">list</span> <span class="pre">callbacks</span></code></a> command.</p>
+<p>There are two ways to create a <span class="codename">FISH</span> execution.  The preferred way is to use the standard <a class="reference internal" href="fish_inline.html#fish-inline"><span class="std std-ref">in-line</span></a> <span class="codename">FISH</span> square bracket syntax:</p>
+<p>Or you can directly give the name of the function on the command line, along with any arguments it requires when it is called in parenthesis:</p>
+<p>Please note that arguments are handled differently in these two cases.
+In the first case everything between the square brackets is parsed as <span class="codename">FISH</span>, a small function is created automatically that executes the content deliminated there.  This means that the arguments are evaluated every time the function is called.
+In the second case the function and the arguments are parsed and stored by the command processor, so the argument is evaluated once and the results stored and used every time the function is called.</p>
+<p>Some callback events and locations require that the function take an argument that is provided by the call.
+An example of this is when the <a class="reference internal" href="../../../../../../flac3d/zone/doc/manual/zone_manual/zone_commands/zoneface/cmd_zone.face.apply.html#kwd:fish-local" title="Specify a multiplier that is a |fish| function named  s , which is appliedÞseparately to each..."><code class="xref fish fish-kwd docutils literal notranslate"><span class="pre">fish-local</span></code></a> keyword is used as a <span class="codename">FLAC3D</span> apply logic multiplier.
+In this case to use the square brackets requires that the inline <span class="codename">FISH</span> function created take an argument.
+The syntax for this is [[arg]xxxxx], where ‘arg’ is the argument being provided to the inline fish function.
+An example of this is below:</p>
+<p>In the example above the local value <a class="reference internal" href="../../../../utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">gp</span></span></a> is provided as an argument when the callback is executed.  The value can be used in the inline <span class="codename">FISH</span> contents just like a local argument to a <span class="codename">FISH</span> function.</p>
+<p>The <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.callback.html#command:fish.callback" title="Add/remove functions to be executed in response to callback events..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">callback</span></code></a> command can be given with the <span class="cmdkey">remove</span> keyword to un-register <span class="codename">FISH</span> functions. For example:</p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="nb">fish callback</span><span class="n"> remove xxx </span><span class="m m-Double">11.0</span>
+</pre></div>
+</div>
+<p>removes the association between function <a class="reference internal" href="../../../../utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">xxx</span></span></a> and cycle point 11.0.
+Note that a <span class="codename">FISH</span> function may be associated twice (or more) with the same cycle point.
+In this case, it will be called twice (or more).
+The <span class="cmdkey">remove</span> keyword will remove only one instance of the <span class="codename">FISH</span> function.</p>
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../scripting.html" >Scripting</a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="fish.html" ><span class="codename">FISH</span> Scripting Reference</a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="fish_languagerules.html" accesskey="U"><span class="codename">FISH</span> Rules and Usage</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_errorhandling.html"
+                           title="previous chapter"> <span class="codename">FISH</span> Error Handling</a> |    
+       <a href="fish_debugging.html"
+                           title="next chapter"><span class="codename">FISH</span> Debugging</a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?FISH Callback Events" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2024, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Dec 11, 2025
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../_static/icglogo.svg"><span id="subversion">9.0.184</span></p>
+     <iframe src="../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

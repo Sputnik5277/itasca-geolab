@@ -1,0 +1,192 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>FISH Statements &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../',
+        VERSION:     '9.0.184',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../search.html" />
+    <link rel="next" title="Caseof - Case - Endcase" href="statements/caseof.html" />
+    <link rel="prev" title="FISH Debugging" href="fish_debugging.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="fish-statements">
+<span id="id1"></span><h1><span class="codename">FISH</span> Statements</h1>
+<table class="icg2 docutils align-default" id="tableoffishstatements">
+<colgroup>
+<col style="width: 42%" />
+<col style="width: 58%" />
+</colgroup>
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="statements/caseof.html#fish-statement-caseof"><span class="std std-ref">caseof - case - endcase</span></a></p></td>
+<td><p>Conditionally pass control to a code block.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="statements/commandendcommand.html#fish-statement-commandendcommand"><span class="std std-ref">command - endcommand</span></a></p></td>
+<td><p>Start/end a section of <span class="codename">FLAC3D</span> commands.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="statements/defineend.html#fish-statement-defineend"><span class="std std-ref">define - end</span></a></p></td>
+<td><p>Start/end of function definition.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="statements/exit.html#fish-statement-exit"><span class="std std-ref">exit</span></a></p></td>
+<td><p>Exit function.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="statements/global.html#fish-statement-global"><span class="std std-ref">global</span></a></p></td>
+<td><p>Create a global variable.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="statements/ifendif.html#fish-statement-ifendif"><span class="std std-ref">if - else if - else - endif</span></a></p></td>
+<td><p>Conditional statements.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="statements/local.html#fish-statement-local"><span class="std std-ref">local</span></a></p></td>
+<td><p>Create a local variable.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="statements/lock.html#fish-statement-lock"><span class="std std-ref">lock</span></a></p></td>
+<td><p>Allow safe write access to a global symbol in a <span class="codename">FISH</span> operator.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="statements/loopendloop.html#fish-statement-loopendloop"><span class="std std-ref">loop - endloop - exit loop - continue</span></a></p></td>
+<td><p>Loop through code (four forms in all).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="statements/return.html#fish-statement-return"><span class="std std-ref">return</span></a></p></td>
+<td><p>Exit function and return a value.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="statements/section.html#fish-statement-section"><span class="std std-ref">section - endsection - exit section</span></a></p></td>
+<td><p>Start/end a defined, discrete section of code.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="statements/struct.html#fish-statement-struct"><span class="std std-ref">struct - structure</span></a></p></td>
+<td><p>Define or create a structure type.</p></td>
+</tr>
+</tbody>
+</table>
+<style>
+a.internal {
+   font-family: 'Consolas','Deja Vu Sans Mono','Bitstream Vera Sans Mono',monospace;
+   font-weight: bold;
+}
+</style><div class="toctree-wrapper hide compound">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="statements/caseof.html">Caseof - Case - Endcase</a></li>
+<li class="toctree-l1"><a class="reference internal" href="statements/commandendcommand.html">Command - EndCommand</a></li>
+<li class="toctree-l1"><a class="reference internal" href="statements/defineend.html">Define - End</a></li>
+<li class="toctree-l1"><a class="reference internal" href="statements/exit.html">Exit</a></li>
+<li class="toctree-l1"><a class="reference internal" href="statements/global.html">Global</a></li>
+<li class="toctree-l1"><a class="reference internal" href="statements/ifendif.html">If - Else If - Else - EndIf</a></li>
+<li class="toctree-l1"><a class="reference internal" href="statements/local.html">Local</a></li>
+<li class="toctree-l1"><a class="reference internal" href="statements/lock.html">Lock</a></li>
+<li class="toctree-l1"><a class="reference internal" href="statements/loopendloop.html">Loop - EndLoop</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="statements/loopendloop.html#indexed-loop">Indexed Loop</a></li>
+<li class="toctree-l2"><a class="reference internal" href="statements/loopendloop.html#while-loop">While Loop</a></li>
+<li class="toctree-l2"><a class="reference internal" href="statements/loopendloop.html#for-loop">For Loop</a></li>
+<li class="toctree-l2"><a class="reference internal" href="statements/loopendloop.html#foreach-loop">ForEach Loop</a></li>
+<li class="toctree-l2"><a class="reference internal" href="statements/loopendloop.html#loop-control-statements">Loop Control Statements</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="statements/return.html">Return</a></li>
+<li class="toctree-l1"><a class="reference internal" href="statements/section.html">Section - EndSection</a></li>
+<li class="toctree-l1"><a class="reference internal" href="statements/struct.html">Struct - Structure</a></li>
+</ul>
+</div>
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../scripting.html" >Scripting</a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="fish.html" accesskey="U"><span class="codename">FISH</span> Scripting Reference</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_debugging.html"
+                           title="previous chapter"> <span class="codename">FISH</span> Debugging</a> |    
+       <a href="statements/caseof.html"
+                           title="next chapter">Caseof - Case - Endcase</a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?FISH Statements" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2024, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Dec 11, 2025
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../_static/icglogo.svg"><span id="subversion">9.0.184</span></p>
+     <iframe src="../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

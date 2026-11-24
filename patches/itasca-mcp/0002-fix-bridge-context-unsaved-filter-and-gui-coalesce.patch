@@ -1,0 +1,74 @@
+Description: Keep only unsaved keys in bridge context and fix closed/renamed view coalescing
+Origin: downstream, lu/main
+Forwarded: not-yet
+
+---
+diff --git a/src/itasca_mcp/bridge/context.py b/src/itasca_mcp/bridge/context.py
+index 523bf588..6f1eb913 100644
+--- a/src/itasca_mcp/bridge/context.py
++++ b/src/itasca_mcp/bridge/context.py
+@@ -49,7 +49,10 @@ async def fetch_bridge_context() -> dict[str, Any] | None:
+         entries = data.get("entries") or []
+         console = [_format_entry(e) for e in entries if e.get("source", "python") in _CONSOLE_SOURCES]
+         gui = _coalesce_gui([_format_gui_entry(e) for e in entries if e.get("source") in _GUI_SOURCES])
+-        state = data.get("state") or {}
++        # Only the keys this server reads survive; a bridge may send more (0.6.9's
++        # ``selection``), and a state carrying none of them is not worth a block.
++        unsaved = [name for name in (data.get("state") or {}).get("unsaved") or [] if isinstance(name, str)]
++        state = {"unsaved": unsaved} if unsaved else {}
+         if console:
+             context["user_console"] = {"entries": console}
+         if gui or state:
+@@ -151,18 +154,28 @@ def _coalesce_gui(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+     """The GUI entries reduced to where things ended up, not every click.
+ 
+     The agent needs the view now in front and what each plot holds now. So
+-    only the last view brought to the front stays marked as such, and the
+-    item changes of one plot become a single entry carrying the net change,
++    only the last view brought to the front stays marked as such, unless
++    it closed; a rename carries that marker only for the active view.
++    The item changes of one plot become a single entry carrying the net change,
+     placed where the last of them was -- or nothing, when they cancel out.
+     """
+-    last_active = max(
+-        (i for i, e in enumerate(entries) if e.get("event") == "active" or e.get("active")),
+-        default=-1,
+-    )
++    last_active = -1
++    active_view = None
+     item_changes: dict[str, list[int]] = {}
+     for i, entry in enumerate(entries):
+         if "plot" in entry:
+             item_changes.setdefault(entry["plot"], []).append(i)
++        if "event" not in entry:
++            continue
++        event = entry["event"]
++        view = (entry.get("kind"), entry.get("name"))
++        if event == "closed":
++            if view == active_view:
++                active_view, last_active = None, -1
++        elif event == "renamed" and (entry.get("kind"), entry.get("previous")) == active_view:
++            active_view, last_active = view, i
++        elif event == "active" or entry.get("active"):
++            active_view, last_active = view, i
+ 
+     merged: dict[int, dict[str, Any] | None] = {}
+     for plot, indices in item_changes.items():
+@@ -179,10 +192,13 @@ def _coalesce_gui(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+             if replacement is not None:
+                 result.append(replacement)
+             continue
+-        if "event" in entry and i < last_active:
+-            if entry["event"] == "active":
+-                continue
+-            entry = {k: v for k, v in entry.items() if k != "active"}
++        if "event" in entry:
++            if i != last_active:
++                if entry["event"] == "active":
++                    continue
++                entry = {k: v for k, v in entry.items() if k != "active"}
++            elif entry["event"] == "renamed":
++                entry = {**entry, "active": True}
+         result.append(entry)
+     return result
+ 

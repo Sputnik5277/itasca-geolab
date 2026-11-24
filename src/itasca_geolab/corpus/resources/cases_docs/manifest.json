@@ -1,0 +1,23 @@
+{
+  "version": "1.0",
+  "description": "Catalog of the install's official example projects. Projects are not vendored; each entry points at the install.",
+  "install_root": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64",
+  "total_cases": 460,
+  "by_dimension": {
+    "2D": 63,
+    "3D": 397
+  },
+  "by_software": {
+    "pfc": 65,
+    "flac": 218,
+    "_common": 22,
+    "3dec": 132,
+    "coupling": 6,
+    "massflow": 14,
+    "mpoint": 3
+  },
+  "with_project_file": 460,
+  "with_hidden_plots": 392,
+  "cases_with_multiple_prj": 4,
+  "with_empty_hidden_plots": 68
+}

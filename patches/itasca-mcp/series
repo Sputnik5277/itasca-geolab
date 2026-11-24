@@ -1,0 +1,4 @@
+0001-fix-bridge-client-normalize-failed-task-response.patch
+0002-fix-bridge-context-unsaved-filter-and-gui-coalesce.patch
+0003-feat-interrupt-task-confirmed-state-and-check-failure-reason.patch
+0004-feat-list-tasks-pagination-has-more-next-offset.patch

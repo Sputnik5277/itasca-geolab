@@ -1,0 +1,136 @@
+
+
+
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
+  "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    
+    <title>ball.zone.ball.list &#8212; 3DEC 7.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../../../../_static/pygments.css" type="text/css"/>
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 720){
+       document.write('<link rel="stylesheet" href="../../../../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../../../../',
+        VERSION:     '7.0',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../../../../_static/doctools.js"></script>
+    <script type="text/javascript" src="../../../../../../../../../_static/MathJax/MathJax.js?config=TeX-AMS_SVG"></script>
+    <link rel="shortcut icon" href="../../../../../../../../../_static/3dec_win.ico"/>
+    <link rel="index" title="Index" href="../../../../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../../../../search.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <div class="section" id="ball-zone-ball-list">
+<h1><code class="docutils literal"><span class="pre">ball.zone.ball.list</span></code></h1>
+<p class="h2 rubric">Syntax</p>
+<dl class="ballzone utility function">
+<dt id="function:ball.zone.ball.list">
+<a class="reference internal" href="../../../../../../../utilities/types.html#type:list" title="A list ( l ), which is a changeable, ordered sequence of elements or items.&#013;&#010;Lists items are accessed by index.  See  fish_listdesc  for more information..."><span class="varany"><span class="null">l</span></span></a><span class="null"> = </span><span class="fishname">ball.zone.ball.list</span></dt>
+<dd><p>Get the global list of ball-zone coupled balls. Use the <a class="reference internal" href="../../../../../scripting/fish_scripting/statements/loopendloop.html#fish-statement-loopendloop"><span class="std std-ref">loop foreach</span></a> construct to iterate through the list.</p>
+<table class="docutils field-list" frame="void" rules="none">
+<col class="field-name" />
+<col class="field-body" />
+<tbody valign="top">
+<tr class="field-odd field"><th class="field-name">Returns:</th><td class="field-body"><a class="reference internal" href="../../../../../../../utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|&#013;&#010;variable or a |FISH| function..."><span class="varfishsym"><span class="null">l</span></span></a> - ball list</td>
+</tr>
+</tbody>
+</table>
+</dd></dl>
+
+<p class="h2 rubric">Usage Example</p>
+<p>The following example illustrates how <a class="reference internal" href="../../../../../scripting/fish_scripting/statements/loopendloop.html#fish-statement-loopendloop"><span class="std std-ref">loop foreach</span></a> statement <a class="reference internal" href="#function:ball.zone.ball.list" title="Get the global list of ball-zone coupled balls. Use the  loop foreach &lt;fish_statement_loopendloop&gt; &#013;&#010;construct to iterate through the list..."><code class="xref fish fish-func docutils literal"><span class="pre">ball.zone.ball.list</span></code></a> can be used to iterate
+through the list of ball-zone coupled balls in the system.</p>
+<div class="highlight-fish"><div class="highlight"><pre><span></span><span class="nb">model </span><span class="ss">solve</span><span class="n"> calm </span><span class="m m-Double">500</span><span class="n"> time </span><span class="m m-Double">1.0</span>
+
+<span class="nb">fish define</span><span class="ni"> ball_</span><span class="k">loop</span>
+<span class="ni">  </span><span class="c">; loop over balls</span>
+<span class="ni">  </span><span class="k">global</span><span class="ni"> nballs </span><span class="p">=</span><span class="ni"> </span><span class="m m-Double">0</span>
+<span class="ni">  </span><span class="k">loop</span><span class="ni"> </span><span class="k">foreach</span><span class="ni"> </span><span class="k">local</span><span class="ni"> b </span><span class="k">ball.list</span>
+<span class="ni">    nballs </span><span class="p">=</span><span class="ni"> nballs </span><span class="o">+</span><span class="ni"> </span><span class="m m-Double">1</span>
+<span class="ni">  </span><span class="k">endloop</span>
+</pre></div>
+</div>
+</div>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../../../../contents.html">3DEC 7.0 documentation</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?3DEC 7.0?ball.zone.ball.list" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/3dec">3DEC</a>
+         <a href="../../../../../../../utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2019, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Oct 08, 2020
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <iframe src="../../../../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

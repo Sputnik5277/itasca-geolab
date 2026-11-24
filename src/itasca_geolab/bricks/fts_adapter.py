@@ -1,0 +1,169 @@
+"""FTS5 sync adapter for Theory-Simulation Parity Bricks + Pipe-3 cases_feedback (zero DDL changes to fts_store.py)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from ..config import OWN_LIBRARY_ROOT
+from ..knowledge.fts_store import bulk_upsert, upsert_entry
+from .engine import BrickRepository, _cjk_bigram_tokens, build_fts_entries
+
+DEFAULT_PARITY_BRICKS_ROOT = OWN_LIBRARY_ROOT / "parity-bricks"
+
+
+def format_case_feedback_fts_entry(fp: Path, doc: dict[str, Any]) -> dict[str, Any]:
+    """Convert a Pipe-3 CFC-*.json case feedback card into an fts_store-compatible row."""
+    card_id = fp.stem
+    case_id = str(doc.get("case_id") or card_id)
+    title = str(doc.get("title") or case_id)
+    coupling = str(doc.get("coupling_mode") or "unknown")
+    scripts = " ".join(str(x) for x in (doc.get("known_good_scripts") or []))
+    mon_mods = " ".join(str(x) for x in (doc.get("monitor_modules_used") or []))
+    plot_mods = " ".join(str(x) for x in (doc.get("plot_modules_used") or []))
+    metrics = " ".join(f"{k}={v}" for k, v in (doc.get("key_metrics") or {}).items())
+    raw_text = " ".join([card_id, case_id, title, coupling, scripts, mon_mods, plot_mods, metrics])
+    row = dict(doc)
+    row.update({
+        "id": card_id,
+        "title": title,
+        "software": "pfc3d",
+        "version": "9.0",
+        "collection": "parity_bricks",
+        "kind": "case_feedback",
+        "evidence_status": "verified",
+        "path": str(fp),
+        "search_text": _cjk_bigram_tokens(raw_text)[:16000],
+    })
+    return row
+
+
+def collect_parity_brick_entries(parity_bricks_root: Path | None = None) -> list[dict[str, Any]]:
+    """Build fts_store.bulk_upsert()-compatible entry dicts for all parity bricks and Pipe-3 case feedback cards."""
+    root = Path(parity_bricks_root) if parity_bricks_root else DEFAULT_PARITY_BRICKS_ROOT
+    if not root.exists():
+        return []
+    repo = BrickRepository(root)
+    formatted: list[dict[str, Any]] = []
+    for e in build_fts_entries(repo):
+        row = dict(e["payload"])
+        row.update({
+            "id": e["id"],
+            "title": e["title"],
+            "software": e["software"],
+            "version": e["version"],
+            "collection": e["collection"],
+            "kind": e["kind"],
+            "evidence_status": e["evidence_status"],
+            "path": e["path"],
+            "search_text": e["search_text"],
+        })
+        formatted.append(row)
+
+    fb_dir = root / "cases_feedback"
+    if fb_dir.is_dir():
+        for fp in sorted(fb_dir.glob("CFC-*.json")):
+            try:
+                doc = json.loads(fp.read_text(encoding="utf-8", errors="replace"))
+                if isinstance(doc, dict):
+                    formatted.append(format_case_feedback_fts_entry(fp, doc))
+            except Exception:
+                continue
+    from ..plot.paper_archetypes import ARCHETYPE_CATALOG
+    from ..plot.flow_archetypes import FLOW_ARCHETYPE_CATALOG
+    merged_archetypes = {**ARCHETYPE_CATALOG, **FLOW_ARCHETYPE_CATALOG}
+    for tid, meta in sorted(merged_archetypes.items()):
+        raw = " ".join([tid, meta["title"], meta["layout"], meta["gui_atom"], meta["renderer"], " ".join(meta.get("tags", []))])
+        row = dict(meta)
+        row.update({
+            "id": tid,
+            "title": meta["title"],
+            "software": "pfc3d",
+            "version": "9.0",
+            "collection": "figure_templates",
+            "kind": "paper_archetype",
+            "evidence_status": "verified",
+            "path": str(Path(__file__).resolve().parent.parent / "plot" / "paper_archetypes.py"),
+            "search_text": _cjk_bigram_tokens(raw)[:16000],
+        })
+        formatted.append(row)
+    pkg_root = Path(__file__).resolve().parent.parent
+    code_capabilities = (
+        {
+            "id": "MON-01-3D",
+            "title": "MON-01-3D MATLAB-parity 3D AE Solid-Sphere Bubble & 1x4 Evolution Renderer",
+            "software": "pfc3d",
+            "rel_path": "plot/ae_3d_bubble_plot.py",
+            "tags": "MON-01-3D ae_3d_bubble_plot render_ae_3d_bubble_cylinder render_ae_3d_evolution_board 3D AE bubble sphere MATLAB M0 wetting front",
+        },
+        {
+            "id": "CAP-PFC-HYGIENE",
+            "title": "PFC3D 9.0 CRLF Hygiene, 40-Ball Full-Height Dilatancy Gauge & FLAC3D Smooth 3/4 Cutaway",
+            "software": "pfc3d",
+            "rel_path": "code/pfc_script_hygiene.py",
+            "tags": "pfc_script_hygiene write_p3dat_crlf normalize_p3dat_crlf 40-ball surface dilatancy volumetric strain build_full_height_radial_gauge_fish build_flac3d_smooth_contour_cmd method average 3quarter",
+        },
+        {
+            "id": "CAP-AE-R-MW",
+            "title": "True-Physics Feignier-Young R-Mw Moment Tensor Source Mechanism Diagnostics (No Fake RA-AF)",
+            "software": "pfc3d",
+            "rel_path": "plot/ae_diagnostics_plot.py",
+            "tags": "R-Mw Feignier-Young r_regime ae_diagnostics_plot ae_statistics moment_tensor_ae Hanks-Kanamori Mw no fake ms/V",
+        },
+        {
+            "id": "CAP-THEORY-ORACLE",
+            "title": "Top-5 Analytical Theory Oracles & PFC9 .tab Exporter (Newman/XRD/Ding/Hondros/Fang)",
+            "software": "pfc3d",
+            "rel_path": "bricks/theory_oracle.py",
+            "tags": "theory_oracle export_oracle_pfc9_tab newman_2d_3d_diffusion xrd_4x4_cohesion_mean ding2026_imbibition_props hondros_brazilian_bts fang2026_triaxial_damage",
+        },
+        {
+            "id": "CAP-WAVE-M1-IN-MEMORY",
+            "title": "Pre-Exit In-Memory Wave M1 Flush Snippet (Bypass PFC9 9.00.184 Console Bytepack .sav Bug)",
+            "software": "pfc3d",
+            "rel_path": "code/sav_extractor.py",
+            "tags": "build_wave_m1_in_memory_flush_script sav_extractor console_fail_fast run_console_fail_fast bytepack Wave M1",
+        },
+    )
+    for cap in code_capabilities:
+        raw = " ".join([cap["id"], cap["title"], cap["rel_path"], cap["tags"]])
+        formatted.append({
+            "id": cap["id"],
+            "title": cap["title"],
+            "software": cap["software"],
+            "version": "9.0",
+            "collection": "code_capabilities",
+            "kind": "code_capability",
+            "evidence_status": "verified",
+            "path": str(pkg_root / cap["rel_path"]),
+            "search_text": _cjk_bigram_tokens(raw)[:16000],
+        })
+    return formatted
+
+
+def upsert_case_feedback_card_to_fts(
+    card_path: str | Path,
+    *,
+    db_path: Path | None = None,
+) -> int:
+    """Incrementally upsert a single CFC-*.json feedback card into knowledge_fts.sqlite3 (idempotent)."""
+    fp = Path(card_path)
+    if not fp.is_file():
+        return 0
+    doc = json.loads(fp.read_text(encoding="utf-8", errors="replace"))
+    if not isinstance(doc, dict):
+        return 0
+    upsert_entry(format_case_feedback_fts_entry(fp, doc), db_path=db_path)
+    return 1
+
+
+def sync_parity_bricks_to_fts(
+    *,
+    db_path: Path | None = None,
+    parity_bricks_root: Path | None = None,
+) -> int:
+    """Incrementally upsert all parity bricks (including Pipe-3 cases_feedback) into knowledge_fts.sqlite3."""
+    entries = collect_parity_brick_entries(parity_bricks_root=parity_bricks_root)
+    if not entries:
+        return 0
+    return bulk_upsert(entries, db_path=db_path)

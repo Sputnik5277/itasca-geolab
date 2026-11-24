@@ -1,0 +1,111 @@
+{
+ "name": "structure-hybrid",
+ "search_keywords": [
+  "hybrid",
+  "structure",
+  "structural",
+  "bolt",
+  "anchor",
+  "dowel",
+  "cable",
+  "plot",
+  "item",
+  "create",
+  "contour",
+  "label",
+  "color",
+  "legend",
+  "force-axial",
+  "stress-axial",
+  "grout-stress",
+  "grout-confinement"
+ ],
+ "description": "Structural hybrid elements (cable segment plus dowel segment, used for rockbolts that resist both axial tension and transverse shear). Same Color By structure as cable and beam, with a smaller attribute set. NOT listed in the upstream reference tree before 2026-11-07; the attribute lists below were established by direct engine probing, not copied from a manual.",
+ "syntax": "plot item create structure-hybrid <keywords...>",
+ "modes": [
+  {
+   "name": "contour",
+   "syntax": "plot item create structure-hybrid contour <value-attribute>",
+   "attributes": [
+    "force-axial",
+    "stress-axial",
+    "grout-stress",
+    "grout-confinement",
+    "displacement",
+    "velocity",
+    "property"
+   ]
+  },
+  {
+   "name": "label",
+   "syntax": "plot item create structure-hybrid label <label-attribute>",
+   "attributes": [
+    "group-node",
+    "state-element",
+    "state-grout",
+    "id",
+    "group"
+   ]
+  }
+ ],
+ "keywords": [
+  {
+   "name": "legend active on",
+   "syntax": "legend active on",
+   "group": "legend"
+  },
+  {
+   "name": "legend active off",
+   "syntax": "legend active off",
+   "group": "legend"
+  },
+  {
+   "name": "legend title text '<text>'",
+   "syntax": "legend title text '<text>'",
+   "group": "legend"
+  },
+  {
+   "name": "legend labels active on",
+   "syntax": "legend labels active on",
+   "group": "legend"
+  },
+  {
+   "name": "legend labels-maximum <n>",
+   "syntax": "legend labels-maximum <n>",
+   "group": "legend"
+  }
+ ],
+ "examples": [
+  {
+   "command": "plot item create structure-hybrid contour force-axial",
+   "description": "Verified structure-hybrid plot command."
+  },
+  {
+   "command": "plot item create structure-hybrid contour force-axial legend active on",
+   "description": "Verified structure-hybrid plot command."
+  },
+  {
+   "command": "plot item create structure-hybrid contour force-axial legend title text 'Axial force (N)'",
+   "description": "Verified structure-hybrid plot command."
+  },
+  {
+   "command": "plot item create structure-hybrid contour force-axial legend labels active on",
+   "description": "Verified structure-hybrid plot command."
+  },
+  {
+   "command": "plot item create structure-hybrid label group",
+   "description": "Verified structure-hybrid plot command."
+  }
+ ],
+ "notes": [
+  "The FIRST attribute is 'Color By' and it must be either 'label' or 'contour'. Everything else is contingent on that choice. 'color-options' must NOT be added to the same command as 'contour': contour already selects the colour mapping and the extra clause is rejected.",
+  "Structural items expose a smaller legend set than ball/contact/rblock. The scaled-label form is spelled 'labels', NOT 'scaled labels' — 'scaled' is rejected outright.",
+  "Rejected legend keywords: legend count active on, legend scaled labels active on.",
+  "Rejected contour attributes (refused by engine): axial-force, axial-stress, moment, force-shear, yield-state-link, state-element, dowel-force, dowel-strain.",
+  "Rejected label attributes (refused by engine): group-element, attach-condition, collection-id, density, target-link.",
+  "These were each submitted to the engine and refused. They are listed so a later session does not re-probe them. Note that 'axial-force' fails while 'force-axial' succeeds — the word order matters and is the opposite of what the cable documentation suggests."
+ ],
+ "verification": [
+  "PFC3D 9.00.184 (2026-11-07): direct engine probing with 'plot item create structure-hybrid ...' on PFC3D 9.00.184. The plot item keyword 'structure-hybrid' is absent from the upstream plot-items tree, which listed only structure-cable and structure-beam. A case (shear_pull_pfc3d) needed it, and without a reference entry every session had to rediscover the attribute set by trial, burning TTL budget."
+ ]
+}

@@ -1,0 +1,132 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>Scope of Variables &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../',
+        VERSION:     '9.0.184',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../search.html" />
+    <link rel="next" title="Functions: Structure, Evaluation and Calling Scheme" href="fish_functions.html" />
+    <link rel="prev" title="Reserved Names for Functions and Variables" href="fish_reservednames.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="scope-of-variables">
+<h1>Scope of Variables</h1>
+<p>By default, variable and function names are recognized globally (as in the BASIC language).
+Once a name is mentioned in a valid <span class="codename">FISH</span> statement, it is thereafter recognized globally, both in <span class="codename">FISH</span> code and in <span class="codename">FLAC3D</span> commands (for example, using <a class="reference internal" href="fish_inline.html#fish-inline"><span class="std std-ref">inline FISH</span></a> in place of a number).
+A variable also appears in the list of variables displayed when the <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.list.html#kwd:fish.list.symbols" title="List all |fish| symbols..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">list</span> <span class="pre">symbols</span></code></a> command is given, and in the user interface in the FISH Global Symbols control set.</p>
+<p>If the <span class="cmdkey">local</span> identifier is used to declare a variable, the variable is considered local to that function and is not available once the function has been executed.
+Local variables supersede global variables in a function.</p>
+<p>If the <span class="codename">FISH</span> variable automatic creation option is disabled (see the <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.automatic-create.html#command:fish.automatic-create" title="Set the |FISH| symbol automatic creation status. If true, new global variablesÞare created when unrecognized strings (that are valid possible symbol names)Þare found during code interpretation of |FISH| expressions. Otherwise, all variablesÞmust be declared using  local  and  global  keywords in |FISH|. ByÞdefault, automatic creation is  on ..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">automatic-create</span></code></a> command), all global variables must be declared with the <span class="cmdkey">global</span> keyword.
+A global variable may be given a value in one <span class="codename">FISH</span> function, and used in another function or in a <span class="codename">FLAC3D</span> command.
+The value is retained until it is changed.
+The values of all global variables are also saved by the <a class="reference internal" href="../../../../../kernel/doc/manual/model/commands/cmd_model.save.html#command:model.save" title="Save all model-state information. The file  s  is created and, if no extensionÞis provided, the extension is set to &quot;.sav&quot;. This information includes any definedÞ|FISH| functions/variables, histories, tables, and other model components..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">model</span> <span class="pre">save</span></code></a> command and restored by the <a class="reference internal" href="../../../../../kernel/doc/manual/model/commands/cmd_model.restore.html#command:model.restore" title="Restore program-state information. The state information, resulting from a previous..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">model</span> <span class="pre">restore</span></code></a> command.</p>
+<p>We strongly recommend that once the user has become comfortable with <span class="codename">FISH</span>, and has begin writing functions of even moderate complexity, they set <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.automatic-create.html#command:fish.automatic-create" title="Set the |FISH| symbol automatic creation status. If true, new global variablesÞare created when unrecognized strings (that are valid possible symbol names)Þare found during code interpretation of |FISH| expressions. Otherwise, all variablesÞmust be declared using  local  and  global  keywords in |FISH|. ByÞdefault, automatic creation is  on ..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">automatic-create</span></code></a> to <a class="reference internal" href="../../../../utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null">off</span></span></a> for all data files.   Accidentally creating a new global <span class="codename">FISH</span> symbol (with a default value of <a class="reference internal" href="../../../../utilities/types.html#type:int" title="An integer ( i ), positive or negative. An integer *cannot* contain aÞdecimal.  Multiple instances in a command are numbered ( i1   i2 Þ i3  etc.)..."><span class="varint"><span class="sig-name descname null">0</span></span></a>) by mistyping a variable name can be the cause subtle and difficult to find bugs.</p>
+<p>The following is a brief example of declaring <span class="cmdkey">global</span> symbols and <span class="cmdkey">local</span> variables in <span class="codename">FISH</span>:</p>
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../scripting.html" >Scripting</a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="fish.html" ><span class="codename">FISH</span> Scripting Reference</a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="fish_languagerules.html" accesskey="U"><span class="codename">FISH</span> Rules and Usage</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_reservednames.html"
+                           title="previous chapter"> Reserved Names for Functions and Variables</a> |    
+       <a href="fish_functions.html"
+                           title="next chapter">Functions: Structure, Evaluation and Calling Scheme</a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?Scope of Variables" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2024, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Dec 11, 2025
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../_static/icglogo.svg"><span id="subversion">9.0.184</span></p>
+     <iframe src="../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

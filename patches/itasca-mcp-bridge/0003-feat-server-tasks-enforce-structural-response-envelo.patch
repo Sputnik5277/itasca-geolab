@@ -1,0 +1,119 @@
+From 0f04468529eb284c1172007fa5dab11d79108189 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Sputnik5277-=E6=A8=A1=E6=8B=9F?=
+ <85722934+Sputnik5277@users.noreply.github.com>
+Date: Tue, 24 Nov 2026 22:18:03 +0800
+Subject: [PATCH 3/5] feat(server,tasks): enforce structural response envelope,
+ refusal request_id salvage, and interrupt task_status
+
+Origin: downstream, lu/main (a6db79d, db8a104, 62a50cc)
+Forwarded: not-yet
+---
+ src/itasca_mcp_bridge/handlers/tasks.py |  6 +++-
+ src/itasca_mcp_bridge/server.py         | 41 +++++++++++++++++++++++++
+ 2 files changed, 46 insertions(+), 1 deletion(-)
+
+diff --git a/src/itasca_mcp_bridge/handlers/tasks.py b/src/itasca_mcp_bridge/handlers/tasks.py
+index 464efc1..b942ee4 100644
+--- a/src/itasca_mcp_bridge/handlers/tasks.py
++++ b/src/itasca_mcp_bridge/handlers/tasks.py
+@@ -199,5 +199,9 @@ def handle_interrupt_task(ctx, data):
+         "request_id": request_id,
+         "status": "success",
+         "message": "Interrupt requested for task: {}".format(task_id),
+-        "data": {"task_id": task_id, "interrupt_requested": True}
++        "data": {
++            "task_id": task_id,
++            "interrupt_requested": True,
++            "task_status": task.status,
++        }
+     }
+diff --git a/src/itasca_mcp_bridge/server.py b/src/itasca_mcp_bridge/server.py
+index 6214b32..e90a054 100644
+--- a/src/itasca_mcp_bridge/server.py
++++ b/src/itasca_mcp_bridge/server.py
+@@ -19,6 +19,7 @@ Python 3.6 compatible implementation (the 6.0/7.0 products' embedded interpreter
+ import http.server
+ import json
+ import logging
++import re
+ import os
+ import queue
+ import socketserver
+@@ -59,6 +60,19 @@ _MAX_RESPONSE_BYTES = 50 * 2 ** 20  # 50 MiB
+ _TRUNCATED_TAIL_CHARS = 10000
+ 
+ 
++def _salvage_request_id(raw):
++    # type: (bytes) -> str
++    """Best-effort recovery of request_id from raw bytes on refusal paths."""
++    if not raw:
++        return "unknown"
++    try:
++        text = raw.decode("utf-8", errors="replace")
++    except Exception:
++        return "unknown"
++    match = re.search(r'"request_id"\s*:\s*"([^"]*)"', text)
++    return match.group(1) if match else "unknown"
++
++
+ def _json_bytes(obj):
+     # type: (object) -> bytes
+     return json.dumps(obj).encode("utf-8")
+@@ -140,6 +154,7 @@ class _BridgeRequestHandler(http.server.BaseHTTPRequestHandler):
+                 _json_bytes({
+                     "type": "error",
+                     "status": "error",
++                    "request_id": _salvage_request_id(raw),
+                     "message": "Unknown command: {}".format(command),
+                     "error": {
+                         "code": "unknown_command",
+@@ -158,6 +173,7 @@ class _BridgeRequestHandler(http.server.BaseHTTPRequestHandler):
+                 _json_bytes({
+                     "type": "error",
+                     "status": "error",
++                    "request_id": _salvage_request_id(raw),
+                     "message": "Invalid JSON format",
+                     "error": {
+                         "code": "invalid_json",
+@@ -192,6 +208,30 @@ class _BridgeRequestHandler(http.server.BaseHTTPRequestHandler):
+                 }),
+             )
+             return
++        if not isinstance(response, dict):
++            logger.error(
++                "[%s] handler %s returned %s, not a mapping",
++                str(request_id)[:8], command, type(response).__name__,
++            )
++            self._write_json(
++                500,
++                _json_bytes({
++                    "type": "error",
++                    "request_id": request_id,
++                    "status": "error",
++                    "message": "Handler returned a non-mapping response",
++                    "error": {
++                        "code": "handler_return_type",
++                        "message": "Handler returned a non-mapping response",
++                        "details": {
++                            "command": command,
++                            "returned_type": type(response).__name__,
++                        },
++                    },
++                }),
++            )
++            return
++
+         elapsed_ms = (time.time() - t0) * 1000
+ 
+         status = response.get("status", "unknown")
+@@ -401,6 +441,7 @@ class ItascaHttpServer:
+     def serialize_response(self, response, request_id="unknown"):
+         if isinstance(response, dict):
+             response["bridge_instance"] = self.instance
++            response.setdefault("request_id", request_id)
+         payload = json.dumps(response)
+         if len(payload) > _MAX_RESPONSE_BYTES:
+             logger.warning(
+-- 
+2.54.0.windows.1
+

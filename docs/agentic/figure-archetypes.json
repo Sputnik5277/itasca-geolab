@@ -1,0 +1,746 @@
+[
+  {
+    "source": "rockslide",
+    "registered": true,
+    "plot": "templates",
+    "bucket": "Plots",
+    "items": 12,
+    "composition": "ball,ball,ball,ball,ball,ball,ball,ball,ball,ball,ball,ball",
+    "camera_eye": {
+      "x": -2.214613151853391,
+      "y": -8.342608246218544,
+      "z": 1.020100943353411
+    },
+    "charts": []
+  },
+  {
+    "source": "rockslide",
+    "registered": true,
+    "plot": "Perspective_10",
+    "bucket": "HiddenPlots",
+    "items": 2,
+    "composition": "geometry,ball",
+    "camera_eye": {
+      "x": -556.2457247648808,
+      "y": 596.1410116644734,
+      "z": 531.6066276443361
+    },
+    "charts": []
+  },
+  {
+    "source": "rockslide",
+    "registered": true,
+    "plot": "Perspective_20",
+    "bucket": "HiddenPlots",
+    "items": 2,
+    "composition": "geometry,ball",
+    "camera_eye": {
+      "x": 213.4998192613978,
+      "y": -187.0054292489195,
+      "z": 147.4653702572988
+    },
+    "charts": []
+  },
+  {
+    "source": "rockslide",
+    "registered": true,
+    "plot": "slope",
+    "bucket": "HiddenPlots",
+    "items": 2,
+    "composition": "geometry,ball",
+    "camera_eye": {
+      "x": 1647.964231992433,
+      "y": -1434.918310731897,
+      "z": 268.7671179322593
+    },
+    "charts": []
+  },
+  {
+    "source": "tunnelbbm",
+    "registered": true,
+    "plot": "slip",
+    "bucket": "HiddenPlots",
+    "items": 2,
+    "composition": "ball,fracture",
+    "camera_eye": {
+      "x": -2.927565918841204e-16,
+      "y": -13.59533564991329,
+      "z": -3.552713678800501e-15
+    },
+    "charts": []
+  },
+  {
+    "source": "tunnelbbm",
+    "registered": true,
+    "plot": "disp",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "ball",
+    "camera_eye": {
+      "x": -1.901604757463575,
+      "y": -36.25135769979482,
+      "z": 3.804582287004418
+    },
+    "charts": []
+  },
+  {
+    "source": "tunnelbbm",
+    "registered": true,
+    "plot": "failure",
+    "bucket": "HiddenPlots",
+    "items": 5,
+    "composition": "chart,fracture,fracture,fracture,fracture",
+    "camera_eye": {
+      "x": 7.528282983763311,
+      "y": -28.96115435358009,
+      "z": 6.330550128320462
+    },
+    "charts": [
+      "chart / 1 series / X \"Step\" / Y \"Y-Axis\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "tunnelbbm",
+    "registered": true,
+    "plot": "fragment",
+    "bucket": "HiddenPlots",
+    "items": 4,
+    "composition": "ball,ball,ball,ball",
+    "camera_eye": {
+      "x": 4.668282341863228,
+      "y": -23.50833174492786,
+      "z": 5.471247375219527
+    },
+    "charts": []
+  },
+  {
+    "source": "tunnelbbm",
+    "registered": true,
+    "plot": "geometry",
+    "bucket": "HiddenPlots",
+    "items": 3,
+    "composition": "ball,ball,ball",
+    "camera_eye": {
+      "x": -13.50827689107376,
+      "y": -109.1195950213344,
+      "z": -0.5330342254357834
+    },
+    "charts": []
+  },
+  {
+    "source": "tunnelbbm",
+    "registered": true,
+    "plot": "stress",
+    "bucket": "HiddenPlots",
+    "items": 2,
+    "composition": "ball,ball",
+    "camera_eye": {
+      "x": 25.00000210740126,
+      "y": -106.8153061642076,
+      "z": 2.777202254833355e-06
+    },
+    "charts": []
+  },
+  {
+    "source": "buttress",
+    "registered": true,
+    "plot": "the_system",
+    "bucket": "Plots",
+    "items": 3,
+    "composition": "ball,ball,ball",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -67.51616434957234,
+      "z": 15.70539744225236
+    },
+    "charts": []
+  },
+  {
+    "source": "slidingwedge",
+    "registered": true,
+    "plot": "the_system",
+    "bucket": "Plots",
+    "items": 2,
+    "composition": "ball,chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -4.201904101882601,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 1 series / X \"Step\" / Y \"Y-Axis\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "pullout",
+    "registered": true,
+    "plot": "Grout Stress",
+    "bucket": "Plots",
+    "items": 5,
+    "composition": "unknown,ball,geometry,ball,geometry",
+    "camera_eye": {
+      "x": 1.000214082003737,
+      "y": -8.662824051936456,
+      "z": -1.239999267526318
+    },
+    "charts": []
+  },
+  {
+    "source": "pullout",
+    "registered": true,
+    "plot": "Grout Stress History",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.743782226240391,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 2 series / X \"z-displacement of cable top node [m] \" / Y \"Grout Stress [Pa]\" / fixed axes [True, False]"
+    ]
+  },
+  {
+    "source": "pullout",
+    "registered": true,
+    "plot": "Axial Force",
+    "bucket": "HiddenPlots",
+    "items": 5,
+    "composition": "ball,geometry,unknown,ball,geometry",
+    "camera_eye": {
+      "x": 1.000214082003737,
+      "y": -8.662824051936456,
+      "z": -1.239999267526318
+    },
+    "charts": []
+  },
+  {
+    "source": "pullout",
+    "registered": true,
+    "plot": "Force History",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.743782226240391,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 1 series / X \"z-dsplacement of cable top node [m] \" / Y \"Pull Force [N]\" / fixed axes [True, False]"
+    ]
+  },
+  {
+    "source": "arraystrength",
+    "registered": true,
+    "plot": "system2",
+    "bucket": "Plots",
+    "items": 2,
+    "composition": "ball,unknown",
+    "camera_eye": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 275.9261389387539
+    },
+    "charts": []
+  },
+  {
+    "source": "arraystrength",
+    "registered": true,
+    "plot": "system1",
+    "bucket": "HiddenPlots",
+    "items": 2,
+    "composition": "ball,unknown",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -275.9261389387539,
+      "z": 0.0
+    },
+    "charts": []
+  },
+  {
+    "source": "granulometry",
+    "registered": true,
+    "plot": "system",
+    "bucket": "Plots",
+    "items": 2,
+    "composition": "ball,chart",
+    "camera_eye": {
+      "x": 1.879846318420677,
+      "y": -3.327435253329618,
+      "z": 2.024927681975897
+    },
+    "charts": [
+      "chart / 3 series / X \"Diameter [m]\" / Y \"Fraction Passing [%]\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "restitution",
+    "registered": true,
+    "plot": "Plot06",
+    "bucket": "Plots",
+    "items": 0,
+    "composition": "empty",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.743782226240391,
+      "z": 0.0
+    },
+    "charts": []
+  },
+  {
+    "source": "restitution",
+    "registered": true,
+    "plot": "dp_mode1",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.743782226240391,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 16 series / X \"Mechanical Age [time]\" / Y \"Z-Position [length]\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "restitution",
+    "registered": true,
+    "plot": "Plot05",
+    "bucket": "HiddenPlots",
+    "items": 0,
+    "composition": "empty",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.743782226240391,
+      "z": 0.0
+    },
+    "charts": []
+  },
+  {
+    "source": "restitution",
+    "registered": true,
+    "plot": "rest_coeff",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.743782226240391,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 3 series / X \"Critical Damping Ratio [-]\" / Y \"Restitution Coefficient [-]\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "restitution",
+    "registered": true,
+    "plot": "dp_mode0",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.743782226240391,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 16 series / X \"Mechanical Age [time]\" / Y \"Z-Position [length]\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "restitution",
+    "registered": true,
+    "plot": "system",
+    "bucket": "HiddenPlots",
+    "items": 2,
+    "composition": "geometry,ball",
+    "camera_eye": {
+      "x": 0.8,
+      "y": -2.476919000216414,
+      "z": 0.4817000692710281
+    },
+    "charts": []
+  },
+  {
+    "source": "shearpull",
+    "registered": true,
+    "plot": "Pullout",
+    "bucket": "Plots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -3.501838666865815,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 1 series / X \"Normal Displacement (m)\" / Y \"Bolt Contribution (N)\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "shearpull",
+    "registered": true,
+    "plot": "Blocks",
+    "bucket": "HiddenPlots",
+    "items": 2,
+    "composition": "ball,geometry",
+    "camera_eye": {
+      "x": -0.8373982882032591,
+      "y": -2.584918824908908,
+      "z": 1.375432816520185
+    },
+    "charts": []
+  },
+  {
+    "source": "shearpull",
+    "registered": true,
+    "plot": "Shear",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.743782226240391,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 1 series / X \"Shear Displacement (m)\" / Y \"Bolt contribution (N)\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "softbonded",
+    "registered": true,
+    "plot": "poiss",
+    "bucket": "Plots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.743782226240391,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 1 series / X \"Strain [-]\" / Y \"Secant Poisson Ratio [-]\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "softbonded",
+    "registered": true,
+    "plot": "triax",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.743782226240391,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 5 series / X \"Axial Strain [-]\" / Y \"Axial Stress [MPa]\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "softbonded",
+    "registered": true,
+    "plot": "stress vs strain",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.728208474354857,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 3 series / X \"Axial Strain [-]\" / Y \"Axial Stress [MPa]\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "softbonded",
+    "registered": true,
+    "plot": "strain",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -4.7523702207528,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 3 series / X \"Step\" / Y \"Strain [%]\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "softbonded",
+    "registered": true,
+    "plot": "emod_secant",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.743782226240391,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 1 series / X \"Strain [-]\" / Y \"Secant Modulus [GPa]\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "softbonded",
+    "registered": true,
+    "plot": "system",
+    "bucket": "HiddenPlots",
+    "items": 6,
+    "composition": "geometry,ball,ball,ball,geometry,unknown",
+    "camera_eye": {
+      "x": 0.03997349141566038,
+      "y": -0.1629313318233775,
+      "z": 2.687975142614402e-05
+    },
+    "charts": []
+  },
+  {
+    "source": "softbonded",
+    "registered": true,
+    "plot": "stress",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.763936323201643,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 3 series / X \"Step\" / Y \"Stress [MPa]\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "softbonded",
+    "registered": true,
+    "plot": "aratio",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.743782226240391,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 1 series / X \"Axial Strain [-]\" / Y \"average ratio\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "sleevedtriaxial",
+    "registered": true,
+    "plot": "Displacements",
+    "bucket": "HiddenPlots",
+    "items": 2,
+    "composition": "ball,geometry",
+    "camera_eye": {
+      "x": 1.996198728540249,
+      "y": -9.626715774254297,
+      "z": -0.0002062581479549408
+    },
+    "charts": []
+  },
+  {
+    "source": "sleevedtriaxial",
+    "registered": true,
+    "plot": "ModelGeometry",
+    "bucket": "HiddenPlots",
+    "items": 3,
+    "composition": "ball,geometry,geometry",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -6.529978040291781,
+      "z": -0.0002549551427364349
+    },
+    "charts": []
+  },
+  {
+    "source": "sleevedtriaxial",
+    "registered": true,
+    "plot": "ContactForces",
+    "bucket": "HiddenPlots",
+    "items": 2,
+    "composition": "ball,geometry",
+    "camera_eye": {
+      "x": -0.001589659445762615,
+      "y": -6.233397602785992,
+      "z": 0.0003003329463519
+    },
+    "charts": []
+  },
+  {
+    "source": "sleevedtriaxial",
+    "registered": true,
+    "plot": "TestResults",
+    "bucket": "HiddenPlots",
+    "items": 3,
+    "composition": "chart,geometry,ball",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -10.69135456799159,
+      "z": -0.9183155525355434
+    },
+    "charts": [
+      "chart / 1 series / X \"% Strain\" / Y \"Stress (Pa)\" / fixed axes [True, True]"
+    ]
+  },
+  {
+    "source": "fragmentation",
+    "registered": true,
+    "plot": "volfrag",
+    "bucket": "Plots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.743782226240391,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 1 series / X \"Total Mechanical Time\" / Y \"Largest fragment volume\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "fragmentation",
+    "registered": true,
+    "plot": "wall forces",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.743782226240391,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 2 series / X \"Total Mechanical Time\" / Y \"Force on Platens\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "fragmentation",
+    "registered": true,
+    "plot": "system",
+    "bucket": "HiddenPlots",
+    "items": 4,
+    "composition": "geometry,ball,ball,fracture",
+    "camera_eye": {
+      "x": 4.802795815014933,
+      "y": -31.4882742248732,
+      "z": 0.1090250313282013
+    },
+    "charts": []
+  },
+  {
+    "source": "bondedassembly",
+    "registered": true,
+    "plot": "forces",
+    "bucket": "Plots",
+    "items": 2,
+    "composition": "ball,ball",
+    "camera_eye": {
+      "x": 6.251402981939645,
+      "y": -34.2722862121791,
+      "z": 0.001571455756060658
+    },
+    "charts": []
+  },
+  {
+    "source": "bondedassembly",
+    "registered": true,
+    "plot": "stresses",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "chart",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -2.743782226240391,
+      "z": 0.0
+    },
+    "charts": [
+      "chart / 3 series / X \"Step\" / Y \"Stress\" / fixed axes [False, False]"
+    ]
+  },
+  {
+    "source": "bondedassembly",
+    "registered": true,
+    "plot": "the_system",
+    "bucket": "HiddenPlots",
+    "items": 2,
+    "composition": "geometry,ball",
+    "camera_eye": {
+      "x": 0.0,
+      "y": -20.90770275176028,
+      "z": 0.0
+    },
+    "charts": []
+  },
+  {
+    "source": "bondedassembly",
+    "registered": true,
+    "plot": "the_system2",
+    "bucket": "HiddenPlots",
+    "items": 3,
+    "composition": "geometry,ball,geometry",
+    "camera_eye": {
+      "x": 6.248962640762329,
+      "y": -36.46564901934471,
+      "z": 0.0003498494625091553
+    },
+    "charts": []
+  },
+  {
+    "source": "bondedassembly",
+    "registered": true,
+    "plot": "force_chains",
+    "bucket": "HiddenPlots",
+    "items": 1,
+    "composition": "ball",
+    "camera_eye": {
+      "x": 0.4129823616407904,
+      "y": -18.51905440057963,
+      "z": 3.288505263388507
+    },
+    "charts": []
+  },
+  {
+    "source": "srm",
+    "registered": false,
+    "plot": "system",
+    "bucket": "Plots",
+    "items": 3,
+    "composition": "ball,ball,fracture",
+    "camera_eye": {
+      "x": 9.926831267774105,
+      "y": -46.0509178439976,
+      "z": -0.0008610785007476807
+    },
+    "charts": []
+  },
+  {
+    "source": "rocktest",
+    "registered": false,
+    "plot": "system",
+    "bucket": "Plots",
+    "items": 3,
+    "composition": "chart,ball,fracture",
+    "camera_eye": {
+      "x": 0.03850893258102452,
+      "y": -0.2327265921199236,
+      "z": -0.003347381575796761
+    },
+    "charts": [
+      "chart / 1 series / X \"Axial Strain [-]\" / Y \"Axial Stress [MPa]\" / fixed axes [False, False]"
+    ]
+  }
+]

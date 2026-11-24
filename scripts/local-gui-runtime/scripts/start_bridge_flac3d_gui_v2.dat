@@ -1,0 +1,1 @@
+python exec(open(r"D:\CodexSidecars\itasca-mcp\runtime\scripts\start_bridge_flac3d_gui_v2.py", encoding="utf-8").read())

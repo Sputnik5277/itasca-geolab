@@ -1,0 +1,104 @@
+{
+ "name": "structure-cable",
+ "search_keywords": [
+  "cable",
+  "structure",
+  "structural",
+  "plot",
+  "item",
+  "create",
+  "contour",
+  "label",
+  "color",
+  "legend",
+  "force-axial",
+  "grout-confinement",
+  "grout-displacement",
+  "grout-stress"
+ ],
+ "description": "Structural cable elements rendered as lines. Contour or label colouring, cut planes, markers, legend.",
+ "syntax": "plot item create structure-cable <keywords...>",
+ "modes": [
+  {
+   "name": "contour",
+   "syntax": "plot item create structure-cable contour <value-attribute>",
+   "attributes": [
+    "acceleration",
+    "axial-force",
+    "axial-stress",
+    "convergence",
+    "displacement",
+    "extra-element",
+    "extra-node",
+    "force-element",
+    "force-link",
+    "gap-1",
+    "gap-2",
+    "grout-confinement",
+    "grout-displacement",
+    "grout-stress",
+    "property",
+    "ratio-local",
+    "ratio-target",
+    "velocity",
+    "yield-state-link",
+    "force-axial",
+    "grout-confinement",
+    "grout-displacement",
+    "grout-stress",
+    "plastic-tensile-strain",
+    "stress-axial"
+   ]
+  },
+  {
+   "name": "label",
+   "syntax": "plot item create structure-cable label <label-attribute>",
+   "attributes": [
+    "attach-condition",
+    "collection-id",
+    "density",
+    "group-element",
+    "group-node",
+    "state-element",
+    "state-grout",
+    "target-link"
+   ]
+  }
+ ],
+ "keywords": [
+  {
+   "name": "legend active on",
+   "syntax": "legend active on",
+   "group": "legend"
+  },
+  {
+   "name": "legend active off",
+   "syntax": "legend active off",
+   "group": "legend"
+  },
+  {
+   "name": "legend title text '<text>'",
+   "syntax": "legend title text '<text>'",
+   "group": "legend"
+  }
+ ],
+ "examples": [
+  {
+   "command": "plot item create structure-cable contour grout-stress",
+   "description": "Verified structure-cable plot command."
+  },
+  {
+   "command": "plot item create structure-cable contour grout-confinement",
+   "description": "Verified structure-cable plot command."
+  },
+  {
+   "command": "plot item create structure-cable contour force-axial",
+   "description": "Verified structure-cable plot command."
+  }
+ ],
+ "notes": [
+  "The FIRST attribute is 'Color By' and it must be either 'label' or 'contour'. Everything else is contingent on that choice.",
+  "Beneath Title the Legend block provides only Shrink, Labels, Map and Def-Fac. There is no 'legend count' and no 'legend scaled' on structural items.",
+  "Rejected legend keywords: legend count active on, legend scaled labels active on."
+ ]
+}

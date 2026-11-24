@@ -1,0 +1,204 @@
+"""Five-term dynamic mechanical energy budget (W_b / E_strain / E_slip / E_break / E_k) & closure audit."""
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Any, Sequence
+
+
+def compute_energy_budget(
+    *,
+    w_boundary: float,
+    e_strain: float,
+    e_slip: float,
+    e_break: float | None = None,
+    e_kinetic: float = 0.0,
+    e_damp: float = 0.0,
+    quasi_static_limit_pct: float = 5.0,
+) -> dict[str, Any]:
+    """Audit 5-term mechanical energy balance & quasi-static criterion E_k / E_strain < 5%."""
+    wb = float(w_boundary)
+    es = max(0.0, float(e_strain))
+    eslip = abs(float(e_slip))
+    ek = max(0.0, float(e_kinetic))
+    ed = abs(float(e_damp))
+
+    e_break_tracked = e_break is not None
+    ebrk = max(0.0, float(e_break)) if e_break_tracked else max(0.0, abs(wb) - (es + eslip + ek + ed))
+    total_accounted = es + eslip + ebrk + ek + ed
+    wb_abs = abs(wb)
+    residual = wb_abs - total_accounted if e_break_tracked else 0.0
+    closure_err_pct = (100.0 * abs(residual) / max(wb_abs, 1e-12)) if wb_abs > 1e-12 else 0.0
+    ekin_estrain_pct = (100.0 * ek / es) if es > 1e-12 else None
+    qs_ok = (ekin_estrain_pct is not None and ekin_estrain_pct <= quasi_static_limit_pct)
+
+    denom = max(wb_abs, total_accounted, 1e-12)
+    fractions = {
+        "E_strain": 100.0 * es / denom,
+        "E_slip": 100.0 * eslip / denom,
+        "E_break": 100.0 * ebrk / denom,
+        "E_k": 100.0 * ek / denom,
+        "E_damp": 100.0 * ed / denom,
+    }
+    return {
+        "unit": "J",
+        "W_b": wb,
+        "W_b_abs": wb_abs,
+        "E_strain": es,
+        "E_slip": eslip,
+        "E_break": ebrk,
+        "E_break_source": "direct_bond_break" if e_break_tracked else "balance_residual_untracked",
+        "E_k": ek,
+        "E_damp": ed,
+        "total_accounted": total_accounted,
+        "closure_residual_J": residual,
+        "closure_error_pct": closure_err_pct,
+        "ekin_estrain_pct": ekin_estrain_pct,
+        "quasi_static_limit_pct": quasi_static_limit_pct,
+        "quasi_static_ok": qs_ok,
+        "fractions_pct": fractions,
+    }
+
+
+def compute_quasistatic_ek_eeb(
+    stress: Sequence[float],
+    ek: Sequence[float],
+    eb: Sequence[float],
+    *,
+    main_load_frac: float = 0.20,
+    min_eb_frac: float = 0.05,
+    limit_pct: float = 1.0,
+) -> dict[str, Any]:
+    """Dual-window quasi-static Ek/Eeb(%) audit immune to 0/0 near-zero-denominator artifacts."""
+    n = min(len(stress), len(ek), len(eb))
+    if n == 0:
+        return {"ok": False, "peak_stress": 0.0, "max_ek_eeb_main_load_pct": 0.0, "max_ek_eeb_full_pct": 0.0, "near_zero_denom_artifact": False}
+    s_vals = [float(stress[i]) for i in range(n)]
+    pk_idx = max(range(n), key=lambda i: s_vals[i])
+    pk_s = s_vals[pk_idx]
+    eb_vals = [abs(float(eb[i])) for i in range(pk_idx + 1)]
+    eb_pk = max(eb_vals) if eb_vals else 0.0
+    full_r: list[float] = []
+    main_r: list[float] = []
+    for i in range(pk_idx + 1):
+        eb_i = abs(float(eb[i]))
+        ek_i = max(0.0, float(ek[i]))
+        if eb_i <= 1e-12:
+            continue
+        pct = 100.0 * ek_i / eb_i
+        if s_vals[i] >= 0.05 * pk_s:
+            full_r.append(pct)
+        if s_vals[i] >= main_load_frac * pk_s and eb_i >= min_eb_frac * eb_pk:
+            main_r.append(pct)
+    m_main = round(max(main_r), 5) if main_r else 0.0
+    m_full = round(max(full_r), 5) if full_r else 0.0
+    artifact = bool(m_full > limit_pct and m_main <= limit_pct)
+    return {
+        "ok": m_main <= limit_pct and bool(main_r),
+        "peak_stress": round(pk_s, 5),
+        "max_ek_eeb_main_load_pct": m_main,
+        "max_ek_eeb_full_pct": m_full,
+        "limit_pct": limit_pct,
+        "near_zero_denom_artifact": artifact,
+        "n_main_points": len(main_r),
+    }
+
+
+def summarize_energy_suite(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """Aggregate five-term energy budgets across multiple real .sav snapshots."""
+    items = []
+    for r in records:
+        b = compute_energy_budget(
+            w_boundary=float(r.get("boundary_work", r.get("W_b", 0.0))),
+            e_strain=float(r.get("strain_energy", r.get("E_strain", 0.0))),
+            e_slip=float(r.get("slip_energy", r.get("E_slip", 0.0))),
+            e_break=r.get("break_energy", r.get("E_break")),
+            e_kinetic=float(r.get("kinetic_energy", r.get("E_k", 0.0))),
+            e_damp=float(r.get("damp_energy", r.get("E_damp", 0.0))),
+        )
+        b["case_label"] = str(r.get("case_label", "unknown"))
+        items.append(b)
+    return {
+        "n_cases": len(items),
+        "all_quasi_static_ok": all(it["quasi_static_ok"] for it in items) if items else False,
+        "max_ekin_estrain_pct": max((it["ekin_estrain_pct"] or 0.0 for it in items), default=0.0),
+        "max_closure_error_pct": max((it["closure_error_pct"] for it in items), default=0.0),
+        "items": items,
+    }
+
+
+def render_energy_budget_figure(
+    suite: dict[str, Any],
+    out_png: str | Path,
+    *,
+    title: str = "五项动态机械能收支账本与准静态守恒诊断（真实 .sav 独立 Console 抽数）",
+) -> dict[str, Any]:
+    """Render 2400x1600 2-panel five-term energy budget & E_k/E_strain quasi-static diagnostic plot."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
+
+    items = suite["items"]
+    labels = [it["case_label"] for it in items]
+    xs = list(range(len(items)))
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.0, 8.0), dpi=200)
+    fig.suptitle(title, fontsize=15, fontweight="bold", y=0.96)
+
+    # Panel A: Normalized 100% stacked 5-term mechanical energy shares
+    terms = [
+        ("E_strain", "弹性能 E_strain", "#1565C0"),
+        ("E_slip", "滑移耗能 E_slip", "#EF6C00"),
+        ("E_break", "断裂/残差能 E_break", "#8E24AA"),
+        ("E_damp", "阻尼耗能 E_damp", "#2E7D32"),
+        ("E_k", "动能 E_k", "#C62828"),
+    ]
+    bottoms = [0.0] * len(items)
+    for key, leg, col in terms:
+        vals = [it["fractions_pct"][key] for it in items]
+        ax1.bar(xs, vals, bottom=bottoms, width=0.58, label=leg, color=col, edgecolor="white", linewidth=0.6)
+        bottoms = [b + v for b, v in zip(bottoms, vals)]
+    for i, it in enumerate(items):
+        val_wb = it["W_b_abs"]
+        tag = f"{val_wb:.0f} J" if val_wb >= 50 else f"{val_wb:.2f} J"
+        ax1.text(i, 101.8, tag, ha="center", va="bottom", fontsize=8.8, fontweight="bold", color="#222222")
+    ax1.set_xticks(xs)
+    ax1.set_xticklabels(labels, rotation=20, ha="right", fontsize=10.5)
+    ax1.set_ylim(0, 114)
+    ax1.set_ylabel(r"能量占比 (% of $|W_b|$)", fontsize=11.5)
+    ax1.set_title(r"(a) 五项机械能分项收支占比（顶注 $|W_b|$ 绝对量）", fontsize=12.5, pad=8)
+    ax1.legend(loc="upper center", bbox_to_anchor=(0.5, -0.20), ncol=3, frameon=True, fontsize=9.5)
+    ax1.grid(axis="y", linestyle="--", alpha=0.35)
+
+    # Panel B: Quasi-static ratio E_k / E_strain (%) vs 5% hard gate (log scale)
+    ek_ratios = [max(it["ekin_estrain_pct"] or 1e-6, 1e-6) for it in items]
+    colors = ["#2E7D32" if it["quasi_static_ok"] else "#C62828" for it in items]
+    bars = ax2.bar(xs, ek_ratios, width=0.55, color=colors, edgecolor="#222222", linewidth=0.7)
+    ax2.axhline(5.0, color="#C62828", linestyle="--", linewidth=1.8, label="准静态硬门禁 5.0%")
+    ax2.set_yscale("log")
+    y_top = max(max(ek_ratios) * 35.0, 50.0)
+    ax2.set_ylim(1e-6, y_top)
+    for bar, it in zip(bars, items):
+        val = it["ekin_estrain_pct"]
+        txt = f"{val:.4f}%" if val is not None and val < 0.1 else (f"{val:.3f}%" if val is not None else "N/A")
+        ax2.text(bar.get_x() + bar.get_width() / 2.0, bar.get_height() * 1.25, txt,
+                 ha="center", va="bottom", fontsize=9.5, fontweight="bold")
+    ax2.set_xticks(xs)
+    ax2.set_xticklabels(labels, rotation=20, ha="right", fontsize=10.5)
+    ax2.set_ylabel(r"准静态动能比 $E_k / E_{\mathrm{strain}}$ (% · 对数轴)", fontsize=11.5)
+    ax2.set_title(
+        f"(b) 准静态守恒审计（最大 $E_k/E_s$ = {suite['max_ekin_estrain_pct']:.3f}%）",
+        fontsize=13, pad=8,
+    )
+    ax2.legend(loc="upper right", frameon=True, fontsize=10.5)
+    ax2.grid(axis="y", which="both", linestyle="--", alpha=0.35)
+
+    fig.subplots_adjust(left=0.08, right=0.97, top=0.87, bottom=0.25, wspace=0.25)
+    out_p = Path(out_png)
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_p, dpi=200)
+    plt.close(fig)
+    return {"path": str(out_p), "size_bytes": out_p.stat().st_size, "n_cases": len(items)}

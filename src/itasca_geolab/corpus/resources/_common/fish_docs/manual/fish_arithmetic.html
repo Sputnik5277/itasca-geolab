@@ -1,0 +1,565 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+<meta content="Operators available in the FISH language" name="description" />
+<meta content="*=, /=, ::, =::, +=::, *=::, /=::" name="keywords" />
+
+    <title>Operators in FISH &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../',
+        VERSION:     '9.0.184',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../search.html" />
+    <link rel="next" title="Executing FISH: Inline FISH or FISH Fragments" href="fish_inline.html" />
+    <link rel="prev" title="Functions: Structure, Evaluation and Calling Scheme" href="fish_functions.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="operators-in-fish">
+<span id="fish-arithmetic"></span><h1>Operators in FISH</h1>
+<p>Arithmetic performed with operators follows the conventions used in most languages. The five kinds of operators found in <span class="codename">FISH</span> are the following.</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#binary-math-operators">binary math operators</a></p></li>
+<li><p><a class="reference internal" href="#unary-math-operators">unary math operators</a></p></li>
+<li><p><a class="reference internal" href="#assignment-operators">assignment operators</a></p></li>
+<li><p>the <a class="reference internal" href="#member-access-operator">member access operator</a></p></li>
+<li><p><a class="reference internal" href="#splitting-operators">splitting operators</a></p></li>
+</ul>
+<section id="binary-math-operators">
+<h2>Binary Math Operators</h2>
+<p>The following <em>binary</em> operators are listed in order of precedence.</p>
+<table class="icg1 docutils align-default" id="operatornametable">
+<caption><span class="caption-text">Table 1: <span class="codename">FISH</span> Binary Operators</span></caption>
+<colgroup>
+<col style="width: 23%" />
+<col style="width: 77%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Operator</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>^</p></td>
+<td><p>Exponent</p></td>
+</tr>
+<tr class="row-odd"><td><p>/</p></td>
+<td><p>Division  (always promotes to float)</p></td>
+</tr>
+<tr class="row-even"><td><p>//</p></td>
+<td><p>Floor Division floor(i/j)</p></td>
+</tr>
+<tr class="row-odd"><td><p>*</p></td>
+<td><p>Multiply</p></td>
+</tr>
+<tr class="row-even"><td><p>%</p></td>
+<td><p>Modulus</p></td>
+</tr>
+<tr class="row-odd"><td><p>-</p></td>
+<td><p>Subtract</p></td>
+</tr>
+<tr class="row-even"><td><p>+</p></td>
+<td><p>Add</p></td>
+</tr>
+<tr class="row-odd"><td><p>==</p></td>
+<td><p>Equals-Test</p></td>
+</tr>
+<tr class="row-even"><td><p>&gt;</p></td>
+<td><p>Greater</p></td>
+</tr>
+<tr class="row-odd"><td><p>&lt;</p></td>
+<td><p>Lesser</p></td>
+</tr>
+<tr class="row-even"><td><p>#</p></td>
+<td><p>Not Equals</p></td>
+</tr>
+<tr class="row-odd"><td><p>&gt;=</p></td>
+<td><p>GreaterEq</p></td>
+</tr>
+<tr class="row-even"><td><p>&lt;=</p></td>
+<td><p>LessEq</p></td>
+</tr>
+<tr class="row-odd"><td><p>&amp; (and)</p></td>
+<td><p>And</p></td>
+</tr>
+<tr class="row-even"><td><p>| (or)</p></td>
+<td><p>Or</p></td>
+</tr>
+</tbody>
+</table>
+<p>Note that the keywords <code class="xref fish fish-kwd docutils literal notranslate"><span class="pre">and</span></code>, <code class="xref fish fish-kwd docutils literal notranslate"><span class="pre">or</span></code>, and <code class="xref fish fish-kwd docutils literal notranslate"><span class="pre">not</span></code> can be used as well as the single character operators &amp;, |, and ~ respectively.</p>
+<table class="icg1 docutils align-default" id="operatortypesupport">
+<caption><span class="caption-text">Table 2: <span class="codename">FISH</span> Binary Operator Type Supported</span></caption>
+<colgroup>
+<col style="width: 10%" />
+<col style="width: 7%" />
+<col style="width: 12%" />
+<col style="width: 12%" />
+<col style="width: 7%" />
+<col style="width: 8%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 8%" />
+<col style="width: 5%" />
+<col style="width: 8%" />
+<col style="width: 4%" />
+<col style="width: 4%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Left Type</p></th>
+<th class="head"><p>Boolean</p></th>
+<th class="head"><p>Integer</p></th>
+<th class="head"><p>Real</p></th>
+<th class="head"><p>String</p></th>
+<th class="head"><p>Vector</p></th>
+<th class="head"><p>Pointer</p></th>
+<th class="head"><p>Index</p></th>
+<th class="head"><p>Tensor</p></th>
+<th class="head"><p>List</p></th>
+<th class="head"><p>Matrix</p></th>
+<th class="head"><p>Map</p></th>
+<th class="head"><p>Structure</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Boolean</p></td>
+<td><p>==&lt;&amp;</p></td>
+<td><p>==&lt;&amp;</p></td>
+<td><p>==&amp;</p></td>
+<td></td>
+<td></td>
+<td><p>==&amp;</p></td>
+<td><p>==&amp;</p></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p>Integer</p></td>
+<td><p>==&lt;&amp;</p></td>
+<td><p>+-*/^//==&lt;&amp;%</p></td>
+<td><p>+\-*/^//==&lt;&amp;%</p></td>
+<td></td>
+<td><p>*</p></td>
+<td><p>&amp;</p></td>
+<td><p>+-*==&lt;&amp;</p></td>
+<td></td>
+<td><p>*</p></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p>Real</p></td>
+<td><p>==&amp;</p></td>
+<td><p>+-*/^//==&lt;&amp;%</p></td>
+<td><p>+-*/^//==&lt;&amp;%</p></td>
+<td></td>
+<td><p>*</p></td>
+<td><p>&amp;</p></td>
+<td><p>==&lt;&amp;</p></td>
+<td></td>
+<td><p>*</p></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p>String</p></td>
+<td></td>
+<td></td>
+<td></td>
+<td><p>+==&lt;</p></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p>Vector</p></td>
+<td></td>
+<td><p>/*//</p></td>
+<td><p>/*//</p></td>
+<td></td>
+<td><p>+-/*//==</p></td>
+<td></td>
+<td></td>
+<td></td>
+<td><p>*</p></td>
+<td><p>+-/*//==</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p>Pointer</p></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><p>==&lt;</p></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p>Index</p></td>
+<td><p>&amp;</p></td>
+<td><p>+-*==&lt;&amp;</p></td>
+<td><p>&amp;</p></td>
+<td></td>
+<td></td>
+<td><p>&amp;</p></td>
+<td><p>+==&lt;&amp;</p></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p>Tensor</p></td>
+<td></td>
+<td><p>*/</p></td>
+<td><p>*/</p></td>
+<td></td>
+<td><p>*</p></td>
+<td></td>
+<td></td>
+<td><p>+-*==</p></td>
+<td><p>*</p></td>
+<td><p>+-*</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p>List</p></td>
+<td><p>ALL</p></td>
+<td><p>ALL</p></td>
+<td><p>ALL</p></td>
+<td><p>ALL</p></td>
+<td><p>ALL</p></td>
+<td><p>ALL</p></td>
+<td><p>ALL</p></td>
+<td><p>ALL</p></td>
+<td><p>ALL</p></td>
+<td><p>ALL</p></td>
+<td><p>ALL</p></td>
+<td><p>ALL</p></td>
+</tr>
+<tr class="row-odd"><td><p>Matrix</p></td>
+<td></td>
+<td><p>*/</p></td>
+<td><p>*/</p></td>
+<td></td>
+<td><p>+-*==</p></td>
+<td></td>
+<td></td>
+<td><p>+-*==</p></td>
+<td><p>*</p></td>
+<td><p>+-*==</p></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="row-even"><td><p>Map</p></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><p>==</p></td>
+<td></td>
+</tr>
+<tr class="row-odd"><td><p>Structure</p></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td><p>==</p></td>
+</tr>
+</tbody>
+</table>
+<ol class="arabic simple">
+<li><p>&lt; indicates support for comparison operators in general (&lt;, &gt;, &lt;=, and &gt;=).</p></li>
+<li><p>== implies support for #.</p></li>
+<li><p>&amp; implies support for |.</p></li>
+<li><p>Lists are special, in that ALL operators apply to lists, but their effects are applied to the elements of the list.</p></li>
+</ol>
+<section id="notes-on-binary-operators">
+<h3>Notes on Binary Operators</h3>
+<p>Binary operators are always applied in the order of precedence given (see <a class="reference internal" href="#operatornametable"><span class="std std-ref">table</span></a> above). Arbitrary numbers of parenthesis may be used to make the order of evaluation explicit; expressions within parenthesis are evaluated before anything else, and inner parenthesis are evaluated first. As an example, <span class="codename">FISH</span> evaluates the variable <a class="reference internal" href="../../../../utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">xx</span></span></a> as <a class="reference internal" href="../../../../utilities/types.html#type:int" title="An integer ( i ), positive or negative. An integer *cannot* contain aÞdecimal.  Multiple instances in a command are numbered ( i1   i2 Þ i3  etc.)..."><span class="varint"><span class="sig-name descname null">133</span></span></a>:</p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="n">xx </span><span class="p">=</span><span class="n"> </span><span class="m m-Double">6</span><span class="o">/</span><span class="m m-Double">3</span><span class="o">*</span><span class="m m-Double">4</span><span class="o">^</span><span class="m m-Double">3</span><span class="o">+</span><span class="m m-Double">5</span>
+</pre></div>
+</div>
+<p>The expression is equivalent to:</p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="n">xx </span><span class="p">=</span><span class="n"> </span><span class="p">(</span><span class="n"> </span><span class="p">(</span><span class="m m-Double">6</span><span class="o">/</span><span class="m m-Double">3</span><span class="p">)</span><span class="n"> </span><span class="o">*</span><span class="n"> </span><span class="p">(</span><span class="m m-Double">4</span><span class="o">^</span><span class="m m-Double">3</span><span class="p">)</span><span class="n"> </span><span class="p">)</span><span class="n"> </span><span class="o">+</span><span class="n"> </span><span class="m m-Double">5</span>
+</pre></div>
+</div>
+<p>If there is any doubt about the order in which arithmetic operators are applied, then parentheses should be used for clarification.</p>
+<p>If either of the two arguments in an arithmetic operation is of floating-point type, then the result will be floating-point. If <em>both</em> of the arguments are integers, then the result will be integer, except for the division operator which will always promote to float.</p>
+<p>Tensors are automatically promoted to matrices using the same rules.</p>
+<p>The division operator will always promote to float.</p>
+<p>The floor division operator is define as floor(i/j) - this means that -1//3 will return -1.</p>
+</section>
+</section>
+<section id="unary-math-operators">
+<h2>Unary Math Operators</h2>
+<table class="icg1 docutils align-default" id="unaryoperatortable">
+<caption><span class="caption-text">Table 3: List of <span class="codename">FISH</span> Unary Operators</span></caption>
+<colgroup>
+<col style="width: 7%" />
+<col style="width: 23%" />
+<col style="width: 70%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Operator</p></th>
+<th class="head"><p>Description</p></th>
+<th class="head"><p>Types Supported</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>-</p></td>
+<td><p>Negation</p></td>
+<td><p>Integer, Real, Vector, List, Matrix, Tensor</p></td>
+</tr>
+<tr class="row-odd"><td><p>~ (not)</p></td>
+<td><p>Logical Not</p></td>
+<td><p>Boolean, Integer, Real, Pointer, Index</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="assignment-operators">
+<h2>Assignment Operators</h2>
+<table class="icg1 docutils align-default" id="operatortable">
+<caption><span class="caption-text">Table 4: List of <span class="codename">FISH</span> Assignment Operators</span></caption>
+<colgroup>
+<col style="width: 7%" />
+<col style="width: 23%" />
+<col style="width: 70%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Operator</p></th>
+<th class="head"><p>Description</p></th>
+<th class="head"><p>Types Supported</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>=</p></td>
+<td><p>Assignment</p></td>
+<td><p>All types, and intrinsic on left</p></td>
+</tr>
+<tr class="row-odd"><td><p>+=</p></td>
+<td><p>Add and Assign</p></td>
+<td><p>Same as + <a class="reference internal" href="#operatortypesupport"><span class="std std-ref">binary operator</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>-=</p></td>
+<td><p>Subtract and Assign</p></td>
+<td><p>Same as - <a class="reference internal" href="#operatortypesupport"><span class="std std-ref">binary operator</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>/=</p></td>
+<td><p>Divide and Assign</p></td>
+<td><p>Same as / <a class="reference internal" href="#operatortypesupport"><span class="std std-ref">binary operator</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>*=</p></td>
+<td><p>Multiply and Assign</p></td>
+<td><p>Same as * <a class="reference internal" href="#operatortypesupport"><span class="std std-ref">binary operator</span></a></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="member-access-operator">
+<span id="typememberaccess"></span><h2>Member Access Operator</h2>
+<p>The last operator available is the member access operator (<code class="docutils literal notranslate"><span class="pre">-&gt;</span></code>).  This operator is available to access components of vector, tensor, and structure types.</p>
+<p>The structure type allows the user to define their own access symbols, as the names of the structure members.</p>
+<p>The member access operator can be used on the left or right hand side of an assignment, as is a convenient way to access the individual components of a vector or a tensor. It may be used directly on a symbol or local value, or as part of an extended expression.</p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="n">local a </span><span class="p">=</span><span class="n"> vector</span><span class="p">(</span><span class="m m-Double">1</span><span class="p">,</span><span class="m m-Double">2</span><span class="p">,</span><span class="m m-Double">3</span><span class="p">)</span>
+<span class="n">local b </span><span class="p">=</span><span class="n"> a</span><span class="o">-&gt;</span><span class="n">x</span>
+<span class="n">a</span><span class="o">-&gt;</span><span class="n">y </span><span class="p">=</span><span class="n"> </span><span class="m m-Double">4</span>
+<span class="n">gp</span><span class="p">.</span><span class="n">pos</span><span class="p">(</span><span class="n">pnt</span><span class="p">)</span><span class="o">-&gt;</span><span class="n">x </span><span class="p">=</span><span class="n"> </span><span class="m m-Double">3.0</span>
+<span class="n">local c </span><span class="p">=</span><span class="n"> zone</span><span class="p">.</span><span class="n">strain</span><span class="p">.</span><span class="n">rate</span><span class="p">(</span><span class="n">pnt</span><span class="p">)</span><span class="o">-&gt;</span><span class="n">zz</span>
+</pre></div>
+</div>
+<table class="icg1 docutils align-default" id="memberaccesstable">
+<caption><span class="caption-text">Table 5: List of member access operators</span></caption>
+<thead>
+<tr class="row-odd"><th class="head"><p>Type</p></th>
+<th class="head"><p>Access</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Vector</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">y</span></code>, <code class="docutils literal notranslate"><span class="pre">z</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Tensor</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xx</span></code>, <code class="docutils literal notranslate"><span class="pre">xy</span></code>, <code class="docutils literal notranslate"><span class="pre">xz</span></code>, <code class="docutils literal notranslate"><span class="pre">yy</span></code>, <code class="docutils literal notranslate"><span class="pre">yz</span></code>, <code class="docutils literal notranslate"><span class="pre">zz</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Structure</p></td>
+<td><p>defined by user</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="splitting-operators">
+<span id="splittingoperators"></span><h2>Splitting Operators</h2>
+<p>The splitting logic is invoked when <code class="docutils literal notranslate"><span class="pre">::</span></code> is applied to an argument of a function that will support splitting. The reference document for a function supporting splitting will use the notation <code class="docutils literal notranslate"><span class="pre">:=</span></code> for its read and/or write operations (see <a class="reference internal" href="../../../../../../flac3d/zone/doc/manual/zone_manual/zone_fish/zone_intrinsics/fish_zone.maxid.html#function:zone.maxid" title="Get the maximum ID number assigned to any zone in this model.  The next zoneÞcreated will be assigned this value plus one..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">zone.maxid</span></code></a> or <a class="reference internal" href="../../../../../kernel/doc/manual/data/fish/data.vector_utilities/fish_data.vector.value.html#function:data.vector.value" title="Get/set the vector value..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">data.vector.value</span></code></a>, for instance).</p>
+<p>In addition, the assignment operators shown above may be used with splitting, but require appending <code class="docutils literal notranslate"><span class="pre">::</span></code> to the operator to signal use in a splitting context.</p>
+<p>See the topic <a class="reference internal" href="fish_splitting.html#fish-splitting"><span class="std std-ref">Splitting: Using Multiple Threads in FISH</span></a> for a complete discussion.</p>
+<table class="icg1 docutils align-default" id="splittingoperatortable">
+<caption><span class="caption-text">Table 6: List of Splitting Operators</span></caption>
+<colgroup>
+<col style="width: 7%" />
+<col style="width: 23%" />
+<col style="width: 70%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Operator</p></th>
+<th class="head"><p>Description</p></th>
+<th class="head"><p>Types Supported</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>::</p></td>
+<td><p>Split Argument</p></td>
+<td><p>Iterative types as function arguments</p></td>
+</tr>
+<tr class="row-odd"><td><p>=::</p></td>
+<td><p>Assignment</p></td>
+<td><p>All types, and intrinsic on left</p></td>
+</tr>
+<tr class="row-even"><td><p>+=::</p></td>
+<td><p>Add and Assign</p></td>
+<td><p>Same as + <a class="reference internal" href="#operatortypesupport"><span class="std std-ref">binary operator</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>-=::</p></td>
+<td><p>Subtract and Assign</p></td>
+<td><p>Same as - <a class="reference internal" href="#operatortypesupport"><span class="std std-ref">binary operator</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>/=::</p></td>
+<td><p>Divide and Assign</p></td>
+<td><p>Same as / <a class="reference internal" href="#operatortypesupport"><span class="std std-ref">binary operator</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>*=::</p></td>
+<td><p>Multiply and Assign</p></td>
+<td><p>Same as * <a class="reference internal" href="#operatortypesupport"><span class="std std-ref">binary operator</span></a></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../scripting.html" >Scripting</a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="fish.html" ><span class="codename">FISH</span> Scripting Reference</a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="fish_languagerules.html" accesskey="U"><span class="codename">FISH</span> Rules and Usage</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_functions.html"
+                           title="previous chapter"> Functions: Structure, Evaluation and Calling Scheme</a> |    
+       <a href="fish_inline.html"
+                           title="next chapter">Executing <span class="codename">FISH</span>:  Inline <span class="codename">FISH</span> or <span class="codename">FISH</span> Fragments</a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?Operators in FISH" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2024, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Dec 11, 2025
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../_static/icglogo.svg"><span id="subversion">9.0.184</span></p>
+     <iframe src="../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

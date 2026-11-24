@@ -1,0 +1,156 @@
+"""Bidirectional PASS/FAIL experience & error writeback loop for Block 6 Closeout."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any
+
+from .. import errors, patterns
+from ..bricks.fts_adapter import upsert_case_feedback_card_to_fts
+from ..code.case_feedback_ingestor import DEFAULT_FEEDBACK_DIR, ingest_case_to_parity_feedback
+from ..config import OWN_LIBRARY_ROOT, RECORDS_DIR
+from ..history import HistoryFacade, HistoryRecord
+from ..knowledge.fts_store import DEFAULT_FTS_DB_PATH
+from .contracts import CloseoutInput, WritebackReceipt
+
+
+def _is_unisolated_pytest_live_target() -> bool:
+    """Prevent unisolated pytest runs from writing to live local-overlay/knowledge/records/."""
+    if not os.environ.get("PYTEST_CURRENT_TEST"):
+        return False
+    if os.environ.get("ITASCA_ALLOW_PYTEST_LIVE_WRITEBACK") == "1":
+        return False
+    live_root = RECORDS_DIR.resolve()
+    def _inside_live(p: Path) -> bool:
+        return p == live_root or live_root in p.parents
+    return _inside_live(Path(patterns.PATTERNS_DIR).resolve()) or _inside_live(Path(errors.ERRORS_DIR).resolve())
+
+
+def _is_unisolated_pytest_feedback_target() -> bool:
+    """Prevent pytest runs from polluting live own-library/parity-bricks/cases_feedback or live FTS5 DB."""
+    if not os.environ.get("PYTEST_CURRENT_TEST"):
+        return False
+    if os.environ.get("ITASCA_ALLOW_PYTEST_LIVE_WRITEBACK") == "1":
+        return False
+    own_root = OWN_LIBRARY_ROOT.resolve()
+    fb_p = Path(DEFAULT_FEEDBACK_DIR).resolve()
+    fts_p = Path(DEFAULT_FTS_DB_PATH).resolve()
+    live_fts_root = RECORDS_DIR.resolve().parent
+    return (fb_p == own_root or own_root in fb_p.parents) or (fts_p == live_fts_root or live_fts_root in fts_p.parents)
+
+
+def emit_closeout_writeback(
+    req: CloseoutInput,
+    *,
+    verdict: str,
+    summary_text: str,
+    assertions: dict[str, Any] | None = None,
+) -> list[WritebackReceipt]:
+    """Close the feedback loop: PASS -> patterns, FAIL -> errors + evolution_runs incident."""
+    if not req.write_back:
+        return [WritebackReceipt(substore="none", status="SKIPPED")]
+    if _is_unisolated_pytest_live_target():
+        return [WritebackReceipt(substore="isolated_test", status="SKIPPED")]
+    facade = HistoryFacade()
+    receipts: list[WritebackReceipt] = []
+    case_label = Path(req.case_id or req.case_dir or req.run_id or "unnamed_case").name
+    if verdict == "PASS":
+        try:
+            res = facade.write_record(
+                HistoryRecord(
+                    substore="patterns",
+                    title=f"closeout_verified_{case_label}".replace("-", "_").replace(".", "_"),
+                    content=summary_text,
+                    software=req.product,
+                    version=req.version,
+                    evidence_status="runtime_evidence",
+                    extra={
+                        "sim_type": "closeout_verified",
+                        "model_setup": summary_text,
+                        "code": str((assertions or {}).get("case_dir") or case_label),
+                    },
+                )
+            )
+            receipts.append(
+                WritebackReceipt(
+                    substore="patterns",
+                    status="PASS_PATTERN",
+                    record_id=res.get("entry_id") or res.get("pattern_id"),
+                    record_path=res.get("path") or res.get("pattern_path"),
+                )
+            )
+        except Exception as exc:
+            receipts.append(WritebackReceipt(substore="patterns", status="ERROR", error=str(exc)))
+        if req.case_dir and Path(req.case_dir).is_dir() and not _is_unisolated_pytest_feedback_target():
+            try:
+                fb_res = ingest_case_to_parity_feedback(req.case_dir, feedback_dir=DEFAULT_FEEDBACK_DIR)
+                if fb_res.get("ok") and fb_res.get("card_path"):
+                    upsert_case_feedback_card_to_fts(fb_res["card_path"], db_path=DEFAULT_FTS_DB_PATH)
+                    receipts.append(
+                        WritebackReceipt(
+                            substore="cases_feedback",
+                            status="PASS_CASE_FEEDBACK",
+                            record_id=Path(fb_res["card_path"]).stem,
+                            record_path=fb_res["card_path"],
+                        )
+                    )
+                else:
+                    receipts.append(
+                        WritebackReceipt(
+                            substore="cases_feedback",
+                            status="SKIPPED",
+                            error=str(fb_res.get("reason") or "missing_case_evidence"),
+                        )
+                    )
+            except Exception as exc:
+                receipts.append(WritebackReceipt(substore="cases_feedback", status="ERROR", error=str(exc)))
+    else:
+        try:
+            res_err = facade.write_record(
+                HistoryRecord(
+                    substore="errors",
+                    title=f"closeout_rejected_{case_label}",
+                    content=summary_text,
+                    software=req.product,
+                    version=req.version,
+                    evidence_status="runtime_evidence",
+                    extra={
+                        "error_type": "error",
+                        "error_message": summary_text,
+                        "symptom": summary_text,
+                        "cause": summary_text,
+                    },
+                )
+            )
+            receipts.append(
+                WritebackReceipt(
+                    substore="errors",
+                    status="FAIL_ERROR",
+                    record_id=res_err.get("entry_id") or res_err.get("record_id"),
+                    record_path=res_err.get("record_path"),
+                )
+            )
+        except Exception as exc:
+            receipts.append(WritebackReceipt(substore="errors", status="ERROR", error=str(exc)))
+        try:
+            res_inc = facade.write_record(
+                HistoryRecord(
+                    substore="evolution_runs",
+                    title=case_label,
+                    content=summary_text,
+                    software=req.product,
+                    version=req.version,
+                    extra={"case_id": case_label, "trigger_type": "closeout_rejection", "machine_action": "CANDIDATE"},
+                )
+            )
+            receipts.append(
+                WritebackReceipt(
+                    substore="evolution_runs",
+                    status="CANDIDATE",
+                    record_id=str(res_inc.get("incident_id") or case_label),
+                    record_path=res_inc.get("ledger_path"),
+                )
+            )
+        except Exception as exc:
+            receipts.append(WritebackReceipt(substore="evolution_runs", status="ERROR", error=str(exc)))
+    return receipts

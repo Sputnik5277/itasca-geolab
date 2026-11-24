@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "case_id": "softbonded",
+  "product": "pfc3d",
+  "dimension": "3d",
+  "official_root": "D:/Program Files/Itasca/ItascaSoftware900/exe64/DataFiles3D/Genesis and Testing of a Soft Bonded Material (PFC3D) (SoftBonded.prj)",
+  "profiles": {
+    "triax-p10000": {
+      "stage": "softbonded_triax_p10000_final",
+      "material_group": "first_material_group_G1_in_historical_runner_not_official_gap_G0",
+      "tag": "A10_G0_E50_KR25_S0_C1_P10000_SR1",
+      "pc": -10000000.0,
+      "strain_rate": 1.0,
+      "phase": "final",
+      "code_phase": "restore_existing_final",
+      "new_solve_allowed": false,
+      "source_anchors": {
+        "doall_A10.dat": ["[pc = -10000.0e3]", "[tag = tag + '_P10000_SR1']"],
+        "servo.fis": ["local stress = measure.stress(m) *mv/vol", "local vol = Lx*Ly*Lz"],
+        "triax.dat": ["e_xx = (Lx - Lx0) / Lx0", "e_yy = (Ly - Ly0) / Ly0", "e_zz = (Lz - Lz0) / Lz0"]
+      },
+      "stress_object": "periodic_domain_volume_average_stress",
+      "stress_definition": "s_ij = measure.stress(1)_ij * (4*pi*R^3/3) / (Lx*Ly*Lz); R=sqrt((Lx/2)^2+(Ly/2)^2+(Lz/2)^2)",
+      "reference_state": {
+        "status": "source_defined_not_measured",
+        "definition": "post_confinement_domain_lengths",
+        "symbols": ["Lx0", "Ly0", "Lz0"],
+        "source_file": "triax.dat",
+        "physical_lines": [45, 49, 50, 51],
+        "reset_only_at_new_loading_origin": true
+      },
+      "quantities": {
+        "softbonded.stress.xx": {"history_name": "s_xx", "component": "xx", "unit": "Pa", "sign": "tension_positive", "object": "periodic_domain_volume_average_stress", "definition_file": "servo.fis", "registration_file": "make_brick.dat", "physical_lines": [13, 17, 18]},
+        "softbonded.stress.yy": {"history_name": "s_yy", "component": "yy", "unit": "Pa", "sign": "tension_positive", "object": "periodic_domain_volume_average_stress", "definition_file": "servo.fis", "registration_file": "make_brick.dat", "physical_lines": [13, 17, 22]},
+        "softbonded.stress.zz": {"history_name": "s_zz", "component": "zz", "unit": "Pa", "sign": "tension_positive", "object": "periodic_domain_volume_average_stress", "definition_file": "servo.fis", "registration_file": "make_brick.dat", "physical_lines": [13, 17, 26]},
+        "softbonded.strain.xx": {"history_name": "e_xx", "component": "xx", "unit": "1", "sign": "tension_positive", "object": "periodic_domain", "formula": "(Lx-Lx0)/Lx0", "definition_file": "triax.dat", "registration_file": "triax.dat", "physical_lines": [12, 13, 14, 27, 49]},
+        "softbonded.strain.yy": {"history_name": "e_yy", "component": "yy", "unit": "1", "sign": "tension_positive", "object": "periodic_domain", "formula": "(Ly-Ly0)/Ly0", "definition_file": "triax.dat", "registration_file": "triax.dat", "physical_lines": [16, 17, 18, 28, 50]},
+        "softbonded.strain.zz": {"history_name": "e_zz", "component": "zz", "unit": "1", "sign": "tension_positive", "object": "periodic_domain", "formula": "(Lz-Lz0)/Lz0", "definition_file": "triax.dat", "registration_file": "triax.dat", "physical_lines": [20, 21, 22, 29, 51]}
+      }
+    }
+  }
+}

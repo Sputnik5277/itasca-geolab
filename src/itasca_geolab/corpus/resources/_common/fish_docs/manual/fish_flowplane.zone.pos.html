@@ -1,0 +1,170 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>flowplane.zone.pos &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../../',
+        VERSION:     '9.0.185',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/doctools.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/MathJax/MathJax.js?config=TeX-AMS_SVG"></script>
+    <link rel="shortcut icon" href="../../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../../search.html" />
+    <link rel="next" title="flowplane.zone.velocity" href="fish_flowplane.zone.velocity.html" />
+    <link rel="prev" title="flowplane.zone.next" href="fish_flowplane.zone.next.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="flowplane-zone-pos">
+<h1><code class="docutils literal notranslate"><span class="pre">flowplane.zone.pos</span></code></h1>
+<p class="h2 rubric">Syntax</p>
+<dl>
+<dt class="sig sig-object fish" id="function:flowplane.zone.pos">
+<a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:vec" title="A vector ( v  or  v2  or  v3 ) expressed as a matrix with oneÞrow.   v2  and  v3  denote that a 2D or 3D vector, respectively, isÞrequired.  A plain &quot; v &quot; indicates that a vector of the same dimensionalityÞas the code is required, that is, a 3D vector is required if the code is a 3DÞcode, and a 2D vector is required if the code is a 2D code. In |flac3d|,  v..."><span class="varvec"><span class="sig-name descname null"><span class="pre">v</span></span></span></a><span class="sig-name descname null"> <span class="pre">:=</span> </span><span class="sig-name descname fishname"><span class="pre">flowplane.zone.pos</span></span><span class="fishparamlist"><big>(</big><span class="varfishsym"><span class="pre">fpzp</span></span><big>)</big></span></dt>
+<dd><p>Get the position of a flow plane zone.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:vec" title="A vector ( v  or  v2  or  v3 ) expressed as a matrix with oneÞrow.   v2  and  v3  denote that a 2D or 3D vector, respectively, isÞrequired.  A plain &quot; v &quot; indicates that a vector of the same dimensionalityÞas the code is required, that is, a 3D vector is required if the code is a 3DÞcode, and a 2D vector is required if the code is a 2D code. In |flac3d|,  v..."><span class="varvec"><span class="sig-name descname null">v</span></span></a> - position</p>
+</dd>
+<dt class="field-even">Arguments<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">fpzp</span></span></a> - flow plane zone pointer</p>
+</dd>
+</dl>
+</dd></dl>
+
+<p class="h2 rubric">Component Access</p>
+<p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:flt" title="A real number ( f ), positive or negative. It may be written in scientificÞe notation. Multiple instances in a command are numbered ( f1   f2 Þ f3  etc.)..."><span class="varfloat"><span class="sig-name descname null">f</span></span></a> := <code class="docutils literal notranslate"><span class="pre">flowplane.zone.pos</span></code> <span class="lc">(</span><span class="varfishsym">fpzp</span><span class="rc">)</span><code class="docutils literal notranslate"><span class="pre">-&gt;x</span></code> <br></p>
+<dl>
+<dt class="sig sig-object fish" id="function:flowplane.zone.pos.x">
+<a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:flt" title="A real number ( f ), positive or negative. It may be written in scientificÞe notation. Multiple instances in a command are numbered ( f1   f2 Þ f3  etc.)..."><span class="varfloat"><span class="sig-name descname null"><span class="pre">f</span></span></span></a><span class="sig-name descname null"> <span class="pre">:=</span> </span><span class="sig-name descname fishname"><span class="pre">flowplane.zone.pos.x</span></span><span class="fishparamlist"><big>(</big><span class="varfishsym"><span class="pre">fpzp</span></span><big>)</big></span></dt>
+<dd><p>Get the <span class="math notranslate nohighlight">\(x\)</span>-component of the position of a flow plane zone.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:flt" title="A real number ( f ), positive or negative. It may be written in scientificÞe notation. Multiple instances in a command are numbered ( f1   f2 Þ f3  etc.)..."><span class="varfloat"><span class="sig-name descname null">f</span></span></a> - <span class="math notranslate nohighlight">\(x\)</span>-component of position</p>
+</dd>
+<dt class="field-even">Arguments<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">fpzp</span></span></a> - flow plane zone pointer</p>
+</dd>
+</dl>
+</dd></dl>
+
+<p>Access other vector components (<span class="math notranslate nohighlight">\(y\)</span>, <span class="math notranslate nohighlight">\(z\)</span>) by substituting the component name where <span class="math notranslate nohighlight">\(x\)</span> appears above. See <a class="reference internal" href="../../../../../../../common/docproject/source/manual/scripting/fish_scripting/fish_arithmetic.html#typememberaccess"><span class="std std-ref">Member Access Operator</span></a> for information about accessing members from data types using <code class="docutils literal notranslate"><span class="pre">-&gt;</span></code>.</p>
+<p class="h3 rubric">Deprecated Component Access</p>
+<p>Component access by adding an optional integer in the function arguments (<code class="docutils literal notranslate"><span class="pre">flowplane.zone.pos(fpzp,&lt;int&gt;)</span></code>) is deprecated. It remains available but will not be supported in future versions. See <a class="reference internal" href="../../../../../../../common/docproject/source/manual/program_guide/deprecatedfish.html#deprecatedcomponentaccess"><span class="std std-ref">Component Access with Integers in FISH</span></a> on the <a class="reference internal" href="../../../../../../../common/docproject/source/manual/program_guide/deprecatedfish.html#deprecatedfishpage"><span class="std std-ref">Deprecated Commands and FISH</span></a> page for details.</p>
+<div class="hide docutils container">
+<p>This is hidden. Added to include remaining vector component access functions for inline help.</p>
+<dl>
+<dt class="sig sig-object fish" id="function:flowplane.zone.pos.y">
+<a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:flt" title="A real number ( f ), positive or negative. It may be written in scientificÞe notation. Multiple instances in a command are numbered ( f1   f2 Þ f3  etc.)..."><span class="varfloat"><span class="sig-name descname null"><span class="pre">f</span></span></span></a><span class="sig-name descname null"> <span class="pre">:=</span> </span><span class="sig-name descname fishname"><span class="pre">flowplane.zone.pos.y</span></span><span class="fishparamlist"><big>(</big><span class="varfishsym"><span class="pre">fpzp</span></span><big>)</big></span></dt>
+<dd></dd></dl>
+
+<dl>
+<dt class="sig sig-object fish" id="function:flowplane.zone.pos.z">
+<a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:flt" title="A real number ( f ), positive or negative. It may be written in scientificÞe notation. Multiple instances in a command are numbered ( f1   f2 Þ f3  etc.)..."><span class="varfloat"><span class="sig-name descname null"><span class="pre">f</span></span></span></a><span class="sig-name descname null"> <span class="pre">:=</span> </span><span class="sig-name descname fishname"><span class="pre">flowplane.zone.pos.z</span></span><span class="fishparamlist"><big>(</big><span class="varfishsym"><span class="pre">fpzp</span></span><big>)</big></span></dt>
+<dd></dd></dl>
+
+</div>
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../../../../../../docproject/source/3dechome.html" ><span class="codename">3DEC</span></a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="../../../../../../docproject/source/commandsandfish/3deccommandsandfish.html" ><span class="codename">3DEC</span> Commands and <span class="codename">FISH</span></a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="../../../../../../docproject/source/commandsandfish/flow/flow.html" >Flow</a> &#187;</li>
+       <li class="nav-item nav-item-4"><a href="../flow_fish.html" accesskey="U"><span class="codename">FISH</span> Functions</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_flowplane.zone.next.html"
+                           title="previous chapter"> <code class="docutils literal notranslate"><span class="pre">flowplane.zone.next</span></code></a> |    
+       <a href="fish_flowplane.zone.velocity.html"
+                           title="next chapter"><code class="docutils literal notranslate"><span class="pre">flowplane.zone.velocity</span></code></a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?flowplane.zone.pos" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../../../../common/docproject/utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2026, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Oct 23, 2026
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../../_static/icglogo.svg"><span id="subversion">9.0.185</span></p>
+     <iframe src="../../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

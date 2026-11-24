@@ -1,0 +1,154 @@
+
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
+  "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    
+    <title>comp &#8212; UDEC 7.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../_static/pygments.css" type="text/css"/>
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 720){
+       document.write('<link rel="stylesheet" href="../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../',
+        VERSION:     '7.0',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/doctools.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/MathJax/MathJax.js?config=TeX-AMS_SVG"></script>
+    <link rel="shortcut icon" href="../../../../../../_static/ICG15-ICN-UDEC.ico"/>
+    <link rel="index" title="Index" href="../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../search.html" />
+    <link rel="next" title="comp.x" href="fish_comp.x.html" />
+    <link rel="prev" title="vector" href="../constructors/fish_vector.html" />
+    <link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../_static/udec32.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename">UDEC</span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <div class="line-block">
+<div class="line"><br /></div>
+</div>
+<div class="section" id="comp">
+<h1><code class="docutils literal"><span class="pre">comp</span></code></h1>
+<p class="h2 rubric">Syntax</p>
+<dl class="comp utility function">
+<dt id="function:comp">
+<a class="reference internal" href="../../../../../docproject/utilities/types.html#type:flt" title="type:flt"><span class="varintfloat"><span class="null">f</span></span></a><span class="null"> = </span><span class="fishname">comp</span><span class="fishparamlist"><big>(</big><span class="varintfloat"><span class="null">v</span></span><span class="null">,</span><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i1</span></span></a><span class="cmdopt"><<span class="null">,</span><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i2</span></span></a>></span><big>)</big></span></dt>
+<dt>
+<span class="fishname">comp</span><span class="fishparamlist"><big>(</big><span class="varintfloat"><span class="null">v</span></span><span class="null">,</span><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i1</span></span></a><span class="cmdopt"><<span class="null">,</span><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i2</span></span></a>></span><big>)</big></span><span class="null"> = </span><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:flt" title="type:flt"><span class="varintfloat"><span class="null">f</span></span></a></dt>
+<dd><p>Get/set the vector/tensor component.</p>
+<p>For vectors, the optional <a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i2</span></span></a> cannot be given, and <a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i1</span></span></a> refers to the vector component from 1 to the size of the vector (i.e., 1 to 2 for a 2D vector, 1 to 3 for a 3D vector).</p>
+<p>For matrices, the <a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i1</span></span></a> and <a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i2</span></span></a> values correspond with the row/column position.</p>
+<p>For tensors, if <a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i1</span></span></a> is given alone, then this is an integer from 1 to 6 accessing the <span class="math">\(xx\)</span>, <span class="math">\(yy\)</span>, <span class="math">\(zz\)</span>, <span class="math">\(xy\)</span>, <span class="math">\(xz\)</span>, and <span class="math">\(yz\)</span> components (in that order). If the optional <a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i2</span></span></a> is given, then these values are used as row/column indices in the tensor (i.e., <a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i1</span></span></a> = 2 and <a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i2</span></span></a> = 3 retrieves the <span class="math">\(yz\)</span> component).</p>
+<table class="docutils field-list" frame="void" rules="none">
+<col class="field-name" />
+<col class="field-body" />
+<tbody valign="top">
+<tr class="field-odd field"><th class="field-name">Returns:</th><td class="field-body"><p class="first"><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:flt" title="type:flt"><span class="varintfloat"><span class="null">f</span></span></a> - vector or tensor value</p>
+</td>
+</tr>
+<tr class="field-even field"><th class="field-name">Accepts:</th><td class="field-body"><p class="first"><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:flt" title="type:flt"><span class="varintfloat"><span class="null">f</span></span></a> - vector or tensor value</p>
+</td>
+</tr>
+<tr class="field-odd field"><th class="field-name">Arguments:</th><td class="field-body"><p class="first"><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:vec" title="type:vec"><span class="varintfloat"><span class="null">v</span></span></a> - vector, matrix pointer, or tensor pointer</p>
+<p><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i1</span></span></a> - vector, matrix, or tensor component. For vectors, the admissible values are {1 or 2 for 2D vectors; 1, 2, or 3 for 3D vectors}. For matrices, this is the row position and must be given with <a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i2</span></span></a> for multidimensional matrices. For tensors, in the absence of <a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i2</span></span></a>, the following values are admissible:</p>
+<blockquote>
+<div><ul class="simple">
+<li>1 <span class="math">\(xx\)</span> component</li>
+<li>2 <span class="math">\(yy\)</span> component</li>
+<li>3 <span class="math">\(zz\)</span> component</li>
+<li>4 <span class="math">\(xy\)</span> component</li>
+<li>5 <span class="math">\(xz\)</span> component</li>
+<li>6 <span class="math">\(zz\)</span> component</li>
+</ul>
+</div></blockquote>
+<p class="last"><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">i2</span></span></a> - Optional matrix/tensor component that is used as the column index.</p>
+</td>
+</tr>
+</tbody>
+</table>
+</dd></dl>
+
+</div>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../contents.html">UDEC 7.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../../../../../docproject/source/manual/scripting/fish_scripting/fish_scripting.html" ><span class="codename">FISH</span> Scripting</a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="../fish_fish.html" accesskey="U"><span class="codename">FISH</span> Functions</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="../constructors/fish_vector.html"
+                           title="previous chapter"> <code class="docutils literal"><span class="pre">vector</span></code></a> |    
+       <a href="fish_comp.x.html"
+                           title="next chapter"><code class="docutils literal"><span class="pre">comp.x</span></code></a> &#8658;
+      </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?UDEC 7.0?comp" target="_blank"> Was this helpful? ...</a></td>
+      <td><a href="https://www.itascacg.com/software/udec">UDEC</a>
+         <a href="../../../../../docproject/utilities/sphinxhelp.html" id="docdoor">&copy;</a>  2018, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Jul 21, 2020
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <iframe src="../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

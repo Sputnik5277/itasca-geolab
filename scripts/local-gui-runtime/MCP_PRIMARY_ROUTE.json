@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "effective_date": "2026-10-28",
+  "status": "authoritative",
+  "primary_method": "visible-gui",
+  "transport": {
+    "mcp_to_bridge": "http",
+    "event_stream": "sse",
+    "health_endpoint": "/health",
+    "events_endpoint": "/events",
+    "execute_endpoint": "/execute_code"
+  },
+  "bridge_version": "0.6.12",
+  "dispatcher": "runtime/scripts/start_itasca_mcp_gui.ps1",
+  "products": {
+    "FLAC3D": {
+      "version": "9.0",
+      "port": 9011,
+      "launcher": "runtime/scripts/start_flac3d_mcp_gui_v2.ps1",
+      "plot_item": "zone"
+    },
+    "PFC3D": {
+      "version": "9.0",
+      "port": 9012,
+      "launcher": "runtime/scripts/start_pfc3d_mcp_gui_v2.ps1",
+      "plot_item": "ball"
+    },
+    "3DEC": {
+      "version": "9.0",
+      "port": 9013,
+      "launcher": "runtime/scripts/start_3dec_mcp_gui_v3.ps1",
+      "plot_item": "block"
+    },
+    "PFC2D": {
+      "version": "9.0",
+      "port": 9014,
+      "launcher": "runtime/scripts/start_pfc2d_mcp_gui_v2.ps1",
+      "plot_item": "ball"
+    }
+  },
+  "fallback_bridge_version": "0.6.3",
+  "fallbacks": {
+    "3DEC7": "runtime/scripts/start_3dec700_mcp_gui_v2.ps1",
+    "FLAC3D7": "runtime/scripts/start_flac3d700_mcp_gui_v1.ps1",
+    "FLAC2D7": "runtime/scripts/start_flac2d700_mcp_gui_v1.ps1"
+  },
+  "legacy_policy": {
+    "active_console_launchers": false,
+    "active_sendkeys_or_computer_use": false,
+    "archive": "runtime/scripts/archive/legacy-launchers-2026-10-28",
+    "rule": "Do not use archived entry points for new work."
+  }
+}

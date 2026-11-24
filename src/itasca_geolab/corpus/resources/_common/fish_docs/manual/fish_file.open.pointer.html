@@ -1,0 +1,152 @@
+
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
+  "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    
+    <title>file.open.pointer &#8212; UDEC 7.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../_static/pygments.css" type="text/css"/>
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 720){
+       document.write('<link rel="stylesheet" href="../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../',
+        VERSION:     '7.0',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/doctools.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/MathJax/MathJax.js?config=TeX-AMS_SVG"></script>
+    <link rel="shortcut icon" href="../../../../../../_static/ICG15-ICN-UDEC.ico"/>
+    <link rel="index" title="Index" href="../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../search.html" />
+    <link rel="next" title="file.pos" href="fish_file.pos.html" />
+    <link rel="prev" title="file.open" href="fish_file.open.html" />
+    <link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../_static/udec32.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename">UDEC</span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <div class="line-block">
+<div class="line"><br /></div>
+</div>
+<div class="section" id="file-open-pointer">
+<h1><code class="docutils literal"><span class="pre">file.open.pointer</span></code></h1>
+<p class="h2 rubric">Syntax</p>
+<dl class="file utility function">
+<dt id="function:file.open.pointer">
+<span class="varfishsym">f</span><span class="null"> = </span><span class="fishname">file.open.pointer</span><span class="fishparamlist"><big>(</big><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:str" title="type:str"><span class="varstringbool"><span class="null">s</span></span></a><span class="null">,</span><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">irw</span></span></a><span class="null">,</span><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">im</span></span></a><big>)</big></span></dt>
+<dd><p>Open a file for reading/writing. A file pointer is returned, allowing for one to have multiple files open simultaneously.
+The file pointer may be passed to the <a class="reference internal" href="fish_file.read.html#function:file.read" title="function:file read"><code class="xref fish fish-func docutils literal"><span class="pre">file.read</span></code></a>, <a class="reference internal" href="fish_file.write.html#function:file.write" title="function:file write"><code class="xref fish fish-func docutils literal"><span class="pre">file.write</span></code></a>, and <a class="reference internal" href="fish_file.close.html#function:file.close" title="function:file close"><code class="xref fish fish-func docutils literal"><span class="pre">file.close</span></code></a> functions. The
+file may be opened in a state to read/write/append information and may either be in <span class="codename">FISH</span>, ASCII, or binary mode.</p>
+<table class="docutils field-list" frame="void" rules="none">
+<col class="field-name" />
+<col class="field-body" />
+<tbody valign="top">
+<tr class="field-odd field"><th class="field-name">Returns:</th><td class="field-body"><p class="first"><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:sym" title="type:sym"><span class="varfishsym"><span class="null">f</span></span></a> - file pointer</p>
+</td>
+</tr>
+<tr class="field-even field"><th class="field-name">Arguments:</th><td class="field-body"><p class="first"><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:str" title="type:str"><span class="varstringbool"><span class="null">s</span></span></a> - file name</p>
+<p><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">irw</span></span></a> - Read/write mode identifier with the following values:</p>
+<blockquote>
+<div><ul class="simple">
+<li>0: read access: file must exist</li>
+<li>1: write access: existing file will be overwritten</li>
+<li>2: write access: existing file will be appended</li>
+</ul>
+</div></blockquote>
+<p><a class="reference internal" href="../../../../../docproject/utilities/types.html#type:int" title="type:int"><span class="varintfloat"><span class="null">im</span></span></a> - Type mode identifier with the following values:</p>
+<blockquote class="last">
+<div><ul class="simple">
+<li>0: <span class="codename">FISH</span> mode: read/write <span class="codename">FISH</span> variables. Only the data corresponding to the <span class="codename">FISH</span> variable, not the name of the variable, are read/written.</li>
+<li>1: ASCII mode: read/write ASCII data. In a read operation, the data must be organized in lines, with CR/LF between lines.</li>
+<li>2: Binary mode: read/write binary data.</li>
+</ul>
+</div></blockquote>
+</td>
+</tr>
+</tbody>
+</table>
+</dd></dl>
+
+</div>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../contents.html">UDEC 7.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../../../../../docproject/source/manual/scripting/fish_scripting/fish_scripting.html" ><span class="codename">FISH</span> Scripting</a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="../fish_fish.html" accesskey="U"><span class="codename">FISH</span> Functions</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_file.open.html"
+                           title="previous chapter"> <code class="docutils literal"><span class="pre">file.open</span></code></a> |    
+       <a href="fish_file.pos.html"
+                           title="next chapter"><code class="docutils literal"><span class="pre">file.pos</span></code></a> &#8658;
+      </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?UDEC 7.0?file.open.pointer" target="_blank"> Was this helpful? ...</a></td>
+      <td><a href="https://www.itascacg.com/software/udec">UDEC</a>
+         <a href="../../../../../docproject/utilities/sphinxhelp.html" id="docdoor">&copy;</a>  2018, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Jul 21, 2020
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <iframe src="../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

@@ -1,0 +1,137 @@
+From db8deb7d19761a4d54ece1d557e18ad7dc1bbf51 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Sputnik5277-=E6=A8=A1=E6=8B=9F?=
+ <85722934+Sputnik5277@users.noreply.github.com>
+Date: Tue, 24 Nov 2026 22:18:03 +0800
+Subject: [PATCH 2/5] fix(tasks): converge stale pending tasks on restart and
+ read tasks.json as UTF-8/GBK
+
+Origin: downstream, lu/main (adb1d31)
+Forwarded: not-yet
+---
+ src/itasca_mcp_bridge/tasks/manager.py | 65 ++++++++++++++++++++++----
+ 1 file changed, 57 insertions(+), 8 deletions(-)
+
+diff --git a/src/itasca_mcp_bridge/tasks/manager.py b/src/itasca_mcp_bridge/tasks/manager.py
+index df615ae..c71079f 100644
+--- a/src/itasca_mcp_bridge/tasks/manager.py
++++ b/src/itasca_mcp_bridge/tasks/manager.py
+@@ -13,6 +13,7 @@ Python 3.6 compatible implementation.
+ 
+ import json
+ import os
++import time
+ import uuid
+ import logging
+ from typing import Any, Dict, List, Optional
+@@ -23,6 +24,20 @@ from ..utils import path_utils
+ # Module logger
+ logger = logging.getLogger("itasca-mcp-bridge")
+ 
++# tasks.json is written as ASCII-safe JSON (json.dump's default) with an
++# explicit UTF-8 encoding, so any reader decodes it. Files rewritten by an
++# external tool may carry real non-ASCII text in UTF-8 or -- from older
++# builds that used the platform default -- in the local code page, so reads
++# try the portable encodings first.
++_READ_ENCODINGS = ("utf-8-sig", "utf-8", "gbk")
++
++# Recorded on a task that was still queued when a previous bridge process
++# stopped. Such a task has no Future in this process, so it can never start.
++STALE_PENDING_ERROR = (
++    "Converged on bridge restart: the task was still pending when the previous "
++    "bridge process stopped, so it never reached the engine."
++)
++
+ 
+ class TaskManager:
+     """
+@@ -215,11 +230,20 @@ class TaskManager:
+         """Load historical tasks from disk on startup."""
+         try:
+             all_data = self._load_file()
++            converged = 0
+             for task_data in all_data:
+                 task = self._restore_task(task_data)
+                 if task:
+                     self.tasks[task.task_id] = task
++                    if task_data.pop("_converged_from", None):
++                        converged += 1
+             logger.info("Loaded %d historical task(s)", len(all_data))
++            if converged:
++                logger.warning(
++                    "Converged %d task(s) left pending by a previous bridge process",
++                    converged,
++                )
++                self._save_tasks()
+         except Exception as e:
+             logger.error("Failed to load historical tasks: {}".format(e))
+ 
+@@ -245,7 +269,9 @@ class TaskManager:
+         # type: (Dict[str, Any]) -> Optional[ScriptTask]
+         """Restore a ScriptTask from persisted data.
+ 
+-        Running tasks are marked as failed since they can't be resumed.
++        Running tasks are marked as failed and still-pending tasks as
++        interrupted: neither can be resumed by this process, and leaving them
++        as pending would block the execute_code guard forever.
+         """
+         try:
+             if task_data.get("status") == "running":
+@@ -255,6 +281,17 @@ class TaskManager:
+                         task_data.get("task_id")
+                     )
+                 )
++            elif task_data.get("status") == "pending":
++                task_data["status"] = "interrupted"
++                if task_data.get("end_time") is None:
++                    task_data["end_time"] = task_data.get("start_time") or time.time()
++                task_data["error"] = STALE_PENDING_ERROR
++                task_data["_converged_from"] = "pending"
++                logger.warning(
++                    "Converged stale pending task {} to interrupted (bridge restart)".format(
++                        task_data.get("task_id")
++                    )
++                )
+             return ScriptTask.from_persisted(task_data)
+         except Exception as e:
+             logger.error("Failed to restore task {}: {}".format(
+@@ -271,7 +308,7 @@ class TaskManager:
+         tasks_filename = path_utils.tasks_file()
+         temp = tasks_filename + ".tmp"
+         try:
+-            with open(temp, 'w') as f:
++            with open(temp, 'w', encoding='utf-8') as f:
+                 json.dump(tasks_data, f, indent=2)
+             os.replace(temp, tasks_filename)
+         except Exception as e:
+@@ -284,10 +321,22 @@ class TaskManager:
+         tasks_filename = path_utils.tasks_file()
+         if not os.path.exists(tasks_filename):
+             return []
+-        try:
+-            with open(tasks_filename, 'r') as f:
+-                return json.load(f)
+-        except Exception as e:
+-            logger.error("Failed to load tasks file: {}".format(e))
+-            return []
++        last_error = None
++        for encoding in _READ_ENCODINGS:
++            try:
++                with open(tasks_filename, 'r', encoding=encoding) as f:
++                    data = json.load(f)
++            except (UnicodeDecodeError, LookupError) as e:
++                last_error = e
++                continue
++            except Exception as e:
++                logger.error("Failed to load tasks file: {}".format(e))
++                return []
++            if encoding != _READ_ENCODINGS[0]:
++                logger.warning(
++                    "Read tasks file with %s fallback (not UTF-8)", encoding
++                )
++            return data
++        logger.error("Failed to decode tasks file: {}".format(last_error))
++        return []
+ 
+-- 
+2.54.0.windows.1
+

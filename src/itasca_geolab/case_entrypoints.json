@@ -1,0 +1,1807 @@
+{
+  "rockslide": {
+    "solve": "D:/CodexSidecars/work/pfc3d-rockslide-official-20261106/run_official_rockslide.py",
+    "render": "D:/CodexSidecars/work/pfc3d-rockslide-official-20261106/render_rockslide.py",
+    "work": "D:/CodexSidecars/work/pfc3d-rockslide-official-20261106/work",
+    "product": "pfc3d",
+    "human_note": "E:/Obsidian/Obsidian_/Itasca知识库/PFC/官方教程/PFC 9.0 Rockslide｜真实地形上的刚体块岩崩.md",
+    "figures": [
+      {
+        "id": "settle-overview-cn",
+        "stage": "settle"
+      },
+      {
+        "id": "settle-detail-cn",
+        "stage": "settle"
+      },
+      {
+        "id": "settle-blocks-closeup-cn",
+        "stage": "settle"
+      },
+      {
+        "id": "settle-official-en",
+        "stage": "settle"
+      },
+      {
+        "id": "settle-official-cn",
+        "stage": "settle"
+      },
+      {
+        "id": "collapse-2-overview-cn",
+        "stage": "collapse-2"
+      },
+      {
+        "id": "collapse-2-detail-cn",
+        "stage": "collapse-2"
+      },
+      {
+        "id": "collapse-2-blocks-closeup-cn",
+        "stage": "collapse-2"
+      },
+      {
+        "id": "collapse-2-official-en",
+        "stage": "collapse-2"
+      },
+      {
+        "id": "collapse-2-official-cn",
+        "stage": "collapse-2"
+      },
+      {
+        "id": "collapse-4-overview-cn",
+        "stage": "collapse-4"
+      },
+      {
+        "id": "collapse-4-detail-cn",
+        "stage": "collapse-4"
+      },
+      {
+        "id": "collapse-4-blocks-closeup-cn",
+        "stage": "collapse-4"
+      },
+      {
+        "id": "collapse-4-official-en",
+        "stage": "collapse-4"
+      },
+      {
+        "id": "collapse-4-official-cn",
+        "stage": "collapse-4"
+      },
+      {
+        "id": "collapse-6-overview-cn",
+        "stage": "collapse-6"
+      },
+      {
+        "id": "collapse-6-detail-cn",
+        "stage": "collapse-6"
+      },
+      {
+        "id": "collapse-6-blocks-closeup-cn",
+        "stage": "collapse-6"
+      },
+      {
+        "id": "collapse-6-official-en",
+        "stage": "collapse-6"
+      },
+      {
+        "id": "collapse-6-official-cn",
+        "stage": "collapse-6"
+      },
+      {
+        "id": "collapse-8-overview-cn",
+        "stage": "collapse-8"
+      },
+      {
+        "id": "collapse-8-detail-cn",
+        "stage": "collapse-8"
+      },
+      {
+        "id": "collapse-8-blocks-closeup-cn",
+        "stage": "collapse-8"
+      },
+      {
+        "id": "collapse-8-official-en",
+        "stage": "collapse-8"
+      },
+      {
+        "id": "collapse-8-official-cn",
+        "stage": "collapse-8"
+      },
+      {
+        "id": "collapse-10-overview-cn",
+        "stage": "collapse-10"
+      },
+      {
+        "id": "collapse-10-detail-cn",
+        "stage": "collapse-10"
+      },
+      {
+        "id": "collapse-10-blocks-closeup-cn",
+        "stage": "collapse-10"
+      },
+      {
+        "id": "collapse-10-official-en",
+        "stage": "collapse-10"
+      },
+      {
+        "id": "collapse-10-official-cn",
+        "stage": "collapse-10"
+      },
+      {
+        "id": "collapse-20-overview-cn",
+        "stage": "collapse-20"
+      },
+      {
+        "id": "collapse-20-detail-cn",
+        "stage": "collapse-20"
+      },
+      {
+        "id": "collapse-20-blocks-closeup-cn",
+        "stage": "collapse-20"
+      },
+      {
+        "id": "collapse-20-official-en",
+        "stage": "collapse-20"
+      },
+      {
+        "id": "collapse-20-official-cn",
+        "stage": "collapse-20"
+      },
+      {
+        "id": "collapse-30-overview-cn",
+        "stage": "collapse-30"
+      },
+      {
+        "id": "collapse-30-detail-cn",
+        "stage": "collapse-30"
+      },
+      {
+        "id": "collapse-30-blocks-closeup-cn",
+        "stage": "collapse-30"
+      },
+      {
+        "id": "collapse-30-official-en",
+        "stage": "collapse-30"
+      },
+      {
+        "id": "collapse-30-official-cn",
+        "stage": "collapse-30"
+      }
+    ],
+    "pinned": {
+      "D:/CodexSidecars/work/pfc3d-rockslide-official-20261106/run_official_rockslide.py": "629196a826d5734e803150a9271d07fdc89989d04bf75bbd3d1901ba3d8c6e23",
+      "D:/CodexSidecars/work/pfc3d-rockslide-official-20261106/render_rockslide.py": "59eebcbf82b0d3d80e38d26b057a33e43c040107e612f65729f16f10da5bc8d9",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/case_render.py": "1561258007caee727b065f6323d904a90809b25a20850c44dbc1b8bc133ecea1",
+      "D:/CodexSidecars/work/pfc3d-rockslide-official-20261106/work/projectmaster.dat": "d5fd64e31d93c8d5482aa2e548031e1160c751303c2ebcbe452257c52bc46937",
+      "D:/CodexSidecars/work/pfc3d-rockslide-official-20261106/work/rockslide.dat": "897880da2f62098b3e3e46c710ec2528a93b08fb66dd4f7a66429371d487e7ed",
+      "D:/CodexSidecars/work/pfc3d-rockslide-official-20261106/work/setup.dat": "9ac9fc8f094f2c5bf04f8804c637bc3af7384c91343878c488ccbd5ba41f04cf",
+      "D:/CodexSidecars/work/pfc3d-rockslide-official-20261106/work/RockSlide.prj": "86d6ca6d231fe00daea99ebadda933b9ded72c8e47ea7082ad109bc62fb6b152",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/gui_diag_recipes.py": "538a4df3bcf53cc883a789ed2cf3c7149185e57668e7714515e05dd9fb0f8448",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/common.py": "c923e5e824ba0f8b5a8cabfbf5ef9f440f399883995c70287de79170c39a03c5",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/__init__.py": "e4f0c52d13af2758c921d0af9889977e1feae85d8421167e06d542a706c156e0",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/rockslide.py": "2f301d6e1e5b12f44f3adcfc20c26629f39f26c7cf16e5b0e448e5b8cd3c776a"
+    },
+    "stages": [
+      "settle",
+      "collapse-2",
+      "collapse-4",
+      "collapse-6",
+      "collapse-8",
+      "collapse-10",
+      "collapse-20",
+      "collapse-30"
+    ]
+  },
+  "tunnelbbm": {
+    "solve": "D:/CodexSidecars/work/pfc3d-tunnelbbm-official-20261106/run_official_tunnelbbm.py",
+    "render": "D:/CodexSidecars/work/pfc3d-tunnelbbm-official-20261106/render_tunnelbbm.py",
+    "work": "D:/CodexSidecars/work/pfc3d-tunnelbbm-official-20261106/work",
+    "product": "pfc3d",
+    "human_note": "E:/Obsidian/Obsidian_/Itasca知识库/PFC/官方教程/PFC 9.0 TunnelBBM｜刚体块隧道开挖与支护响应.md",
+    "figures": [
+      {
+        "id": "BBM_Geometry-geometry-en",
+        "stage": "BBM_Geometry"
+      },
+      {
+        "id": "BBM_Geometry-geometry-cn",
+        "stage": "BBM_Geometry"
+      },
+      {
+        "id": "BBM_Equil-stress-en",
+        "stage": "BBM_Equil"
+      },
+      {
+        "id": "BBM_Equil-stress-cn",
+        "stage": "BBM_Equil"
+      },
+      {
+        "id": "excavate1-stress-en",
+        "stage": "excavate1"
+      },
+      {
+        "id": "excavate1-stress-cn",
+        "stage": "excavate1"
+      },
+      {
+        "id": "excavate1-disp-en",
+        "stage": "excavate1"
+      },
+      {
+        "id": "excavate1-disp-cn",
+        "stage": "excavate1"
+      },
+      {
+        "id": "excavate1-fragment-en",
+        "stage": "excavate1"
+      },
+      {
+        "id": "excavate1-fragment-cn",
+        "stage": "excavate1"
+      },
+      {
+        "id": "excavate1-slip-en",
+        "stage": "excavate1"
+      },
+      {
+        "id": "excavate1-slip-cn",
+        "stage": "excavate1"
+      },
+      {
+        "id": "excavate1-failure-en",
+        "stage": "excavate1"
+      },
+      {
+        "id": "excavate1-failure-cn",
+        "stage": "excavate1"
+      },
+      {
+        "id": "excavate2-stress-en",
+        "stage": "excavate2"
+      },
+      {
+        "id": "excavate2-stress-cn",
+        "stage": "excavate2"
+      },
+      {
+        "id": "excavate2-disp-en",
+        "stage": "excavate2"
+      },
+      {
+        "id": "excavate2-disp-cn",
+        "stage": "excavate2"
+      },
+      {
+        "id": "excavate2-fragment-en",
+        "stage": "excavate2"
+      },
+      {
+        "id": "excavate2-fragment-cn",
+        "stage": "excavate2"
+      },
+      {
+        "id": "excavate2-slip-en",
+        "stage": "excavate2"
+      },
+      {
+        "id": "excavate2-slip-cn",
+        "stage": "excavate2"
+      },
+      {
+        "id": "excavate2-failure-en",
+        "stage": "excavate2"
+      },
+      {
+        "id": "excavate2-failure-cn",
+        "stage": "excavate2"
+      },
+      {
+        "id": "excavate3-stress-en",
+        "stage": "excavate3"
+      },
+      {
+        "id": "excavate3-stress-cn",
+        "stage": "excavate3"
+      },
+      {
+        "id": "excavate3-disp-en",
+        "stage": "excavate3"
+      },
+      {
+        "id": "excavate3-disp-cn",
+        "stage": "excavate3"
+      },
+      {
+        "id": "excavate3-fragment-en",
+        "stage": "excavate3"
+      },
+      {
+        "id": "excavate3-fragment-cn",
+        "stage": "excavate3"
+      },
+      {
+        "id": "excavate3-slip-en",
+        "stage": "excavate3"
+      },
+      {
+        "id": "excavate3-slip-cn",
+        "stage": "excavate3"
+      },
+      {
+        "id": "excavate3-failure-en",
+        "stage": "excavate3"
+      },
+      {
+        "id": "excavate3-failure-cn",
+        "stage": "excavate3"
+      },
+      {
+        "id": "excavate4-stress-en",
+        "stage": "excavate4"
+      },
+      {
+        "id": "excavate4-stress-cn",
+        "stage": "excavate4"
+      },
+      {
+        "id": "excavate4-disp-en",
+        "stage": "excavate4"
+      },
+      {
+        "id": "excavate4-disp-cn",
+        "stage": "excavate4"
+      },
+      {
+        "id": "excavate4-fragment-en",
+        "stage": "excavate4"
+      },
+      {
+        "id": "excavate4-fragment-cn",
+        "stage": "excavate4"
+      },
+      {
+        "id": "excavate4-slip-en",
+        "stage": "excavate4"
+      },
+      {
+        "id": "excavate4-slip-cn",
+        "stage": "excavate4"
+      },
+      {
+        "id": "excavate4-failure-en",
+        "stage": "excavate4"
+      },
+      {
+        "id": "excavate4-failure-cn",
+        "stage": "excavate4"
+      }
+    ],
+    "pinned": {
+      "D:/CodexSidecars/work/pfc3d-tunnelbbm-official-20261106/run_official_tunnelbbm.py": "2ae9050f0bf1098e1689ceb70049cdffbeb452b644949bf193fbc25c619d9611",
+      "D:/CodexSidecars/work/pfc3d-tunnelbbm-official-20261106/render_tunnelbbm.py": "4581ba37ba7fb13786f9ce5ae8821208438531fa45c39458aeb19832c387d6cd",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/case_render.py": "1561258007caee727b065f6323d904a90809b25a20850c44dbc1b8bc133ecea1",
+      "D:/CodexSidecars/work/pfc3d-tunnelbbm-official-20261106/work/excavate.dat": "3faea452933197f5b11490bf7d4049a075f653dbf5a26ae61a4725f607ce24c7",
+      "D:/CodexSidecars/work/pfc3d-tunnelbbm-official-20261106/work/geometry.dat": "ee38351cd0314a672c0cef11b46fcaeaffb0729532c3198e48b1200bde5ff7ea",
+      "D:/CodexSidecars/work/pfc3d-tunnelbbm-official-20261106/work/master.dat": "e9f2fae941438381a282eea4e7c4a6b7c0f47341929feab5be4455e06af129ba",
+      "D:/CodexSidecars/work/pfc3d-tunnelbbm-official-20261106/work/projectmaster.dat": "53195d0dd7db427d982f460cc85276b6d70035e51573f4bfb5e6a5ee809aee1a",
+      "D:/CodexSidecars/work/pfc3d-tunnelbbm-official-20261106/work/stress.dat": "106ac0c98b24c8b3be7c38ec581f061c78128b4e59f0338571a805f7c6acafff",
+      "D:/CodexSidecars/work/pfc3d-tunnelbbm-official-20261106/work/TunnelBBM.prj": "6324159bb3c1a0a2caf331f08628e9c92c536320144ca97529986611f9433c81",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/gui_diag_recipes.py": "538a4df3bcf53cc883a789ed2cf3c7149185e57668e7714515e05dd9fb0f8448",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/common.py": "c923e5e824ba0f8b5a8cabfbf5ef9f440f399883995c70287de79170c39a03c5",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/__init__.py": "e4f0c52d13af2758c921d0af9889977e1feae85d8421167e06d542a706c156e0"
+    },
+    "stages": [
+      "BBM_Geometry",
+      "BBM_Equil",
+      "excavate1",
+      "excavate2",
+      "excavate3",
+      "excavate4"
+    ]
+  },
+  "buttress": {
+    "solve": "D:/CodexSidecars/work/pfc3d-buttress-official-20261107/run_official_buttress.py",
+    "render": "D:/CodexSidecars/work/pfc3d-buttress-official-20261107/render_buttress.py",
+    "work": "D:/CodexSidecars/work/pfc3d-buttress-official-20261107/work",
+    "product": "pfc3d",
+    "human_note": "E:/Obsidian/Obsidian_/Itasca知识库/PFC/官方教程/PFC 9.0 Flying Buttress｜飞扶壁刚体块与胶结接触.md",
+    "figures": [
+      {
+        "id": "buttress_initial-system-en",
+        "stage": "buttress_initial"
+      },
+      {
+        "id": "buttress_initial-system-cn",
+        "stage": "buttress_initial"
+      },
+      {
+        "id": "buttress_initial-contacts-en",
+        "stage": "buttress_initial"
+      },
+      {
+        "id": "buttress_initial-contacts-cn",
+        "stage": "buttress_initial"
+      },
+      {
+        "id": "buttress_settled-system-en",
+        "stage": "buttress_settled"
+      },
+      {
+        "id": "buttress_settled-system-cn",
+        "stage": "buttress_settled"
+      },
+      {
+        "id": "buttress_failing-system-en",
+        "stage": "buttress_failing"
+      },
+      {
+        "id": "buttress_failing-system-cn",
+        "stage": "buttress_failing"
+      }
+    ],
+    "pinned": {
+      "D:/CodexSidecars/work/pfc3d-buttress-official-20261107/run_official_buttress.py": "93ae34cb7f94ba016de90fdf0894168ed0482d76ee171c7b1b893288a4eb6179",
+      "D:/CodexSidecars/work/pfc3d-buttress-official-20261107/render_buttress.py": "fbaea8b228fd179c02ba9cbf6aa2c905bf53c964ef69debee2a3002b4805169f",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/case_render.py": "1561258007caee727b065f6323d904a90809b25a20850c44dbc1b8bc133ecea1",
+      "D:/CodexSidecars/work/pfc3d-buttress-official-20261107/work/buttress.dat": "c2dc1d330b49af420b40c24adef48bc6507cf6e1db94117271c9e9ffb90c5822",
+      "D:/CodexSidecars/work/pfc3d-buttress-official-20261107/work/rigid_blocks.dat": "7425a057c7d09b7af09593bab2ff83ece4149d184197c914597880dea63e6e5a",
+      "D:/CodexSidecars/work/pfc3d-buttress-official-20261107/work/projectmaster.dat": "d5fd64e31d93c8d5482aa2e548031e1160c751303c2ebcbe452257c52bc46937",
+      "D:/CodexSidecars/work/pfc3d-buttress-official-20261107/work/Buttress.prj": "d482996adbb53e14a17caed6026bca47dd25b1f89844fc223857e5487e37f061",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/gui_diag_recipes.py": "538a4df3bcf53cc883a789ed2cf3c7149185e57668e7714515e05dd9fb0f8448",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/common.py": "c923e5e824ba0f8b5a8cabfbf5ef9f440f399883995c70287de79170c39a03c5",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/__init__.py": "e4f0c52d13af2758c921d0af9889977e1feae85d8421167e06d542a706c156e0",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/buttress.py": "27cc62049ad7909d75fc13d06484d2b73d3b34f9536e57ef5fc5480f173718df"
+    },
+    "stages": [
+      "buttress_initial",
+      "buttress_settled",
+      "buttress_failing"
+    ]
+  },
+  "slidingwedge": {
+    "solve": "D:/CodexSidecars/work/pfc3d-slidingwedge-official-20261107/run_official_slidingwedge.py",
+    "render": "D:/CodexSidecars/work/pfc3d-slidingwedge-official-20261107/render_slidingwedge.py",
+    "work": "D:/CodexSidecars/work/pfc3d-slidingwedge-official-20261107/work",
+    "product": "pfc3d",
+    "human_note": "E:/Obsidian/Obsidian_/Itasca知识库/PFC/官方教程/PFC 9.0 Sliding Wedge｜滑块楔形临界摩擦角与 Goodman-Shi 理论.md",
+    "figures": [
+      {
+        "id": "ini-system-en",
+        "stage": "ini"
+      },
+      {
+        "id": "ini-system-cn",
+        "stage": "ini"
+      },
+      {
+        "id": "last_stable-system-en",
+        "stage": "last_stable"
+      },
+      {
+        "id": "last_stable-system-cn",
+        "stage": "last_stable"
+      },
+      {
+        "id": "last_unstable-system-en",
+        "stage": "last_unstable"
+      },
+      {
+        "id": "last_unstable-system-cn",
+        "stage": "last_unstable"
+      }
+    ],
+    "pinned": {
+      "D:/CodexSidecars/work/pfc3d-slidingwedge-official-20261107/run_official_slidingwedge.py": "3ae191c4c129aefa55c804c02e260b05040cb2aebe380d18e0570123ebc9670d",
+      "D:/CodexSidecars/work/pfc3d-slidingwedge-official-20261107/render_slidingwedge.py": "458aa8aec44203abaf4e1e2327cf6010eef8241cbb19deac661e984cce1171a6",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/case_render.py": "1561258007caee727b065f6323d904a90809b25a20850c44dbc1b8bc133ecea1",
+      "D:/CodexSidecars/work/pfc3d-slidingwedge-official-20261107/work/make_system.dat": "047f4f7e88b5e5ad9ab98dc49dce7c1dc112e42f2f6ca770ac9a43e61f564db4",
+      "D:/CodexSidecars/work/pfc3d-slidingwedge-official-20261107/work/analytical_fric.py": "2e9049648385f291221be571895d751d1fd77e000ac0f1c11d11c9a24492ccfa",
+      "D:/CodexSidecars/work/pfc3d-slidingwedge-official-20261107/work/pfc_fric.py": "8706ff9342449054a8cb58f31e79b6d87a474fde4380900685e7a8c193efd247",
+      "D:/CodexSidecars/work/pfc3d-slidingwedge-official-20261107/work/master.dat": "bbcb8dd0a35871d94c37b4d67f9735c06bc226095fdd194fa9baa67a66bf1cf1",
+      "D:/CodexSidecars/work/pfc3d-slidingwedge-official-20261107/work/projectmaster.dat": "53195d0dd7db427d982f460cc85276b6d70035e51573f4bfb5e6a5ee809aee1a",
+      "D:/CodexSidecars/work/pfc3d-slidingwedge-official-20261107/work/SlidingWedge.prj": "163efab1d459adf12bdec4c82e09db6cf5452dc475bb99314d651afb142d2e51",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/gui_diag_recipes.py": "538a4df3bcf53cc883a789ed2cf3c7149185e57668e7714515e05dd9fb0f8448",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/common.py": "c923e5e824ba0f8b5a8cabfbf5ef9f440f399883995c70287de79170c39a03c5",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/__init__.py": "e4f0c52d13af2758c921d0af9889977e1feae85d8421167e06d542a706c156e0",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/slidingwedge.py": "a68a2f5259f7f10aee659e9228b2bdf52f46537ea47a2658e66e9b5295577f7c"
+    },
+    "stages": [
+      "ini",
+      "last_stable",
+      "last_unstable"
+    ]
+  },
+  "pullout": {
+    "solve": "D:/CodexSidecars/work/pfc3d-pullout-official-20261107/run_official_pullout.py",
+    "render": "D:/CodexSidecars/work/pfc3d-pullout-official-20261107/render_pullout.py",
+    "work": "D:/CodexSidecars/work/pfc3d-pullout-official-20261107/work",
+    "product": "pfc3d",
+    "human_note": "E:/Obsidian/Obsidian_/Itasca知识库/PFC/官方教程/PFC 9.0 Pullout｜灌浆锚索拉拔与灌浆剪应力校准.md",
+    "figures": [
+      {
+        "id": "pullout-ini-grout-en",
+        "stage": "pullout-ini"
+      },
+      {
+        "id": "pullout-ini-grout-cn",
+        "stage": "pullout-ini"
+      },
+      {
+        "id": "pullout1-grout-en",
+        "stage": "pullout1"
+      },
+      {
+        "id": "pullout1-grout-cn",
+        "stage": "pullout1"
+      },
+      {
+        "id": "pullout1-axial-en",
+        "stage": "pullout1"
+      },
+      {
+        "id": "pullout1-axial-cn",
+        "stage": "pullout1"
+      },
+      {
+        "id": "pullout1-grout-history-en",
+        "stage": "pullout1"
+      },
+      {
+        "id": "pullout1-grout-history-cn",
+        "stage": "pullout1"
+      },
+      {
+        "id": "pullout1-force-history-en",
+        "stage": "pullout1"
+      },
+      {
+        "id": "pullout1-force-history-cn",
+        "stage": "pullout1"
+      },
+      {
+        "id": "pullout2-grout-en",
+        "stage": "pullout2"
+      },
+      {
+        "id": "pullout2-grout-cn",
+        "stage": "pullout2"
+      },
+      {
+        "id": "pullout2-axial-en",
+        "stage": "pullout2"
+      },
+      {
+        "id": "pullout2-axial-cn",
+        "stage": "pullout2"
+      },
+      {
+        "id": "pullout2-grout-history-en",
+        "stage": "pullout2"
+      },
+      {
+        "id": "pullout2-grout-history-cn",
+        "stage": "pullout2"
+      },
+      {
+        "id": "pullout2-force-history-en",
+        "stage": "pullout2"
+      },
+      {
+        "id": "pullout2-force-history-cn",
+        "stage": "pullout2"
+      },
+      {
+        "id": "pullout3-grout-en",
+        "stage": "pullout3"
+      },
+      {
+        "id": "pullout3-grout-cn",
+        "stage": "pullout3"
+      },
+      {
+        "id": "pullout3-axial-en",
+        "stage": "pullout3"
+      },
+      {
+        "id": "pullout3-axial-cn",
+        "stage": "pullout3"
+      },
+      {
+        "id": "pullout3-grout-history-en",
+        "stage": "pullout3"
+      },
+      {
+        "id": "pullout3-grout-history-cn",
+        "stage": "pullout3"
+      },
+      {
+        "id": "pullout3-force-history-en",
+        "stage": "pullout3"
+      },
+      {
+        "id": "pullout3-force-history-cn",
+        "stage": "pullout3"
+      }
+    ],
+    "pinned": {
+      "D:/CodexSidecars/work/pfc3d-pullout-official-20261107/run_official_pullout.py": "3104488f2db6bc0eef85f011ed27a916721221a68bf6daebadc00e708020e089",
+      "D:/CodexSidecars/work/pfc3d-pullout-official-20261107/render_pullout.py": "f94f8d8459b6dd9ab151aa6e95a5771c29c500c479948bfb5369a7549c63414b",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/case_render.py": "1561258007caee727b065f6323d904a90809b25a20850c44dbc1b8bc133ecea1",
+      "D:/CodexSidecars/work/pfc3d-pullout-official-20261107/work/pullout.dat": "4c390ae01adc80d01acddd175bed740ba0496bdd23a5dc439089835d23c06eaa",
+      "D:/CodexSidecars/work/pfc3d-pullout-official-20261107/work/pullout.prj": "e7da024fb18678b6bc31d5b748ff9d4846562300e9b3717ca00bf3f3d446dd29",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/gui_diag_recipes.py": "538a4df3bcf53cc883a789ed2cf3c7149185e57668e7714515e05dd9fb0f8448",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/common.py": "c923e5e824ba0f8b5a8cabfbf5ef9f440f399883995c70287de79170c39a03c5",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/__init__.py": "e4f0c52d13af2758c921d0af9889977e1feae85d8421167e06d542a706c156e0",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/pullout.py": "09f373766d01280d1afe67c11d90982421427a5b457fb39a7696ec00d7e7b56f"
+    },
+    "stages": [
+      "pullout-ini",
+      "pullout1",
+      "pullout2",
+      "pullout3"
+    ]
+  },
+  "arraystrength": {
+    "solve": "D:/CodexSidecars/work/pfc3d-arraystrength-official-20261107/run_official_arraystrength.py",
+    "render": "D:/CodexSidecars/work/pfc3d-arraystrength-official-20261107/render_arraystrength.py",
+    "work": "D:/CodexSidecars/work/pfc3d-arraystrength-official-20261107/work",
+    "product": "pfc3d",
+    "human_note": "E:/Obsidian/Obsidian_/Itasca知识库/PFC/官方教程/PFC 9.0 ArrayStrength｜面心立方球阵强度与 Thornton 解析解.md",
+    "figures": [
+      {
+        "id": "ini-ball-en",
+        "stage": "ini"
+      },
+      {
+        "id": "ini-ball-cn",
+        "stage": "ini"
+      },
+      {
+        "id": "as-ball-en",
+        "stage": "as"
+      },
+      {
+        "id": "as-ball-cn",
+        "stage": "as"
+      },
+      {
+        "id": "ps-ball-en",
+        "stage": "ps"
+      },
+      {
+        "id": "ps-ball-cn",
+        "stage": "ps"
+      }
+    ],
+    "pinned": {
+      "D:/CodexSidecars/work/pfc3d-arraystrength-official-20261107/run_official_arraystrength.py": "199757710df4083c9cab40118d97a4a93728a6130dc2bcc41d4750d58b592409",
+      "D:/CodexSidecars/work/pfc3d-arraystrength-official-20261107/render_arraystrength.py": "31f73fab43c88ad63e6ccba8de0414d82305c37c02533ca5a64fda527471db26",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/case_render.py": "1561258007caee727b065f6323d904a90809b25a20850c44dbc1b8bc133ecea1",
+      "D:/CodexSidecars/work/pfc3d-arraystrength-official-20261107/work/array_strength.dat": "2a28a3a9c83bb608b51106dee3f302442d6c653a188d258f38570e22cb92d797",
+      "D:/CodexSidecars/work/pfc3d-arraystrength-official-20261107/work/ArrayStrength.prj": "4a7b008e18b11a893c148b9fa47828836f14a1653dc1ccf16af2cea42bff05cf",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/gui_diag_recipes.py": "538a4df3bcf53cc883a789ed2cf3c7149185e57668e7714515e05dd9fb0f8448",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/common.py": "c923e5e824ba0f8b5a8cabfbf5ef9f440f399883995c70287de79170c39a03c5",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/__init__.py": "e4f0c52d13af2758c921d0af9889977e1feae85d8421167e06d542a706c156e0",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/arraystrength.py": "182bd50d375ffde29c59498944d65a776d671368b8676394ed345d3b0a6aac08"
+    },
+    "stages": [
+      "ini",
+      "as",
+      "ps"
+    ]
+  },
+  "granulometry": {
+    "solve": "D:/CodexSidecars/work/pfc3d-granulometry-official-20261107/run_official_granulometry.py",
+    "render": "D:/CodexSidecars/work/pfc3d-granulometry-official-20261107/render_granulometry.py",
+    "work": "D:/CodexSidecars/work/pfc3d-granulometry-official-20261107/work",
+    "product": "pfc3d",
+    "human_note": "E:/Obsidian/Obsidian_/Itasca知识库/PFC/官方教程/PFC 9.0 Granulometry｜筛分粒径分布复现与 Rosin-Rammler 曲线.md",
+    "figures": [
+      {
+        "id": "sample-psd-en",
+        "stage": "sample"
+      },
+      {
+        "id": "sample-psd-cn",
+        "stage": "sample"
+      }
+    ],
+    "pinned": {
+      "D:/CodexSidecars/work/pfc3d-granulometry-official-20261107/run_official_granulometry.py": "979f87fc359a6040705f3b2072c969e7bafd2171292f8227e146e4c7c479bd72",
+      "D:/CodexSidecars/work/pfc3d-granulometry-official-20261107/render_granulometry.py": "2127890431bdcf7ff1825a0a3e6db277ee1ffe469d19225790df91d708bcf165",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/case_render.py": "1561258007caee727b065f6323d904a90809b25a20850c44dbc1b8bc133ecea1",
+      "D:/CodexSidecars/work/pfc3d-granulometry-official-20261107/work/Granulometry.dat": "9f71dcaca2ea3dc0c1b65ca1ecc4e0154335d9cf2637cf7e2adb132556835f8f",
+      "D:/CodexSidecars/work/pfc3d-granulometry-official-20261107/work/Granulometry.prj": "29357d2f403bac491fcb79780e3b7872f63ef3e9341a23808d6915156e9f865a",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/gui_diag_recipes.py": "538a4df3bcf53cc883a789ed2cf3c7149185e57668e7714515e05dd9fb0f8448",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/common.py": "c923e5e824ba0f8b5a8cabfbf5ef9f440f399883995c70287de79170c39a03c5",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/__init__.py": "e4f0c52d13af2758c921d0af9889977e1feae85d8421167e06d542a706c156e0",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/granulometry.py": "2b5c09795ad4cf6bdfd0f7bef089daad0d4f61d5838066908ffcc9ebe6d8df2b"
+    },
+    "stages": [
+      "sample"
+    ]
+  },
+  "restitution": {
+    "solve": "D:/CodexSidecars/work/pfc3d-restitution-official-20261107/run_official_restitution.py",
+    "render": "D:/CodexSidecars/work/pfc3d-restitution-official-20261107/render_restitution.py",
+    "work": "D:/CodexSidecars/work/pfc3d-restitution-official-20261107/work",
+    "product": "pfc3d",
+    "human_note": "E:/Obsidian/Obsidian_/Itasca知识库/PFC/官方教程/PFC 9.0 Restitution｜法向临界阻尼比标定与恢复系数.md",
+    "figures": [
+      {
+        "id": "ini-system-en",
+        "stage": "ini"
+      },
+      {
+        "id": "ini-system-cn",
+        "stage": "ini"
+      },
+      {
+        "id": "final-system-en",
+        "stage": "final"
+      },
+      {
+        "id": "final-system-cn",
+        "stage": "final"
+      },
+      {
+        "id": "final-dtfix-system-en",
+        "stage": "final-dtfix"
+      },
+      {
+        "id": "final-dtfix-system-cn",
+        "stage": "final-dtfix"
+      },
+      {
+        "id": "final-rest-coeff-en",
+        "stage": "final"
+      },
+      {
+        "id": "final-rest-coeff-cn",
+        "stage": "final"
+      },
+      {
+        "id": "final-dp-mode0-en",
+        "stage": "final"
+      },
+      {
+        "id": "final-dp-mode0-cn",
+        "stage": "final"
+      },
+      {
+        "id": "final-dp-mode1-en",
+        "stage": "final"
+      },
+      {
+        "id": "final-dp-mode1-cn",
+        "stage": "final"
+      },
+      {
+        "id": "final-dtfix-rest-coeff-en",
+        "stage": "final-dtfix"
+      },
+      {
+        "id": "final-dtfix-rest-coeff-cn",
+        "stage": "final-dtfix"
+      },
+      {
+        "id": "final-dtfix-dp-mode0-en",
+        "stage": "final-dtfix"
+      },
+      {
+        "id": "final-dtfix-dp-mode0-cn",
+        "stage": "final-dtfix"
+      },
+      {
+        "id": "final-dtfix-dp-mode1-en",
+        "stage": "final-dtfix"
+      },
+      {
+        "id": "final-dtfix-dp-mode1-cn",
+        "stage": "final-dtfix"
+      }
+    ],
+    "pinned": {
+      "D:/CodexSidecars/work/pfc3d-restitution-official-20261107/run_official_restitution.py": "21978205c2822b876b224ee9807cfe886e5d69501d6a05b577bdd5170e4a8a31",
+      "D:/CodexSidecars/work/pfc3d-restitution-official-20261107/render_restitution.py": "154360052dc036e54adab7e7c9563ea632cbfe5bc824b16aaa532aa834a04480",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/case_render.py": "1561258007caee727b065f6323d904a90809b25a20850c44dbc1b8bc133ecea1",
+      "D:/CodexSidecars/work/pfc3d-restitution-official-20261107/work/restitution.dat": "3b56324cba0f6dd2e90a00377d43d4b308974a30bd551bcab1e0979b40dde742",
+      "D:/CodexSidecars/work/pfc3d-restitution-official-20261107/work/Restitution.prj": "bcf080abbb24b3bb1a54363205c800cef3859e933b0faa7fb82e9a47033e98d6",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/gui_diag_recipes.py": "538a4df3bcf53cc883a789ed2cf3c7149185e57668e7714515e05dd9fb0f8448",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/common.py": "c923e5e824ba0f8b5a8cabfbf5ef9f440f399883995c70287de79170c39a03c5",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/__init__.py": "e4f0c52d13af2758c921d0af9889977e1feae85d8421167e06d542a706c156e0",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/restitution.py": "bfde2d056b79fe7790766098f44dd4859077a9281598c00ba42e67b1f0b47b75"
+    },
+    "stages": [
+      "ini",
+      "final",
+      "final-dtfix"
+    ]
+  },
+  "shearpull": {
+    "solve": "D:/CodexSidecars/work/pfc3d-shearpull-official-20261107/run_official_shearpull.py",
+    "render": "D:/CodexSidecars/work/pfc3d-shearpull-official-20261107/render_shearpull.py",
+    "work": "D:/CodexSidecars/work/pfc3d-shearpull-official-20261107/work",
+    "product": "pfc3d",
+    "human_note": "E:/Obsidian/Obsidian_/Itasca知识库/PFC/官方教程/PFC 9.0 Shear Pull Hybrid Bolt｜混合锚索剪切与拉拔.md",
+    "figures": [
+      {
+        "id": "shear-90-system-en",
+        "stage": "shear-90"
+      },
+      {
+        "id": "shear-90-system-cn",
+        "stage": "shear-90"
+      },
+      {
+        "id": "shear-90-shear-chart-en",
+        "stage": "shear-90"
+      },
+      {
+        "id": "shear-90-shear-chart-cn",
+        "stage": "shear-90"
+      },
+      {
+        "id": "shear-70-system-en",
+        "stage": "shear-70"
+      },
+      {
+        "id": "shear-70-system-cn",
+        "stage": "shear-70"
+      },
+      {
+        "id": "shear-70-shear-chart-en",
+        "stage": "shear-70"
+      },
+      {
+        "id": "shear-70-shear-chart-cn",
+        "stage": "shear-70"
+      },
+      {
+        "id": "pull-90-system-en",
+        "stage": "pull-90"
+      },
+      {
+        "id": "pull-90-system-cn",
+        "stage": "pull-90"
+      },
+      {
+        "id": "pull-90-pull-chart-en",
+        "stage": "pull-90"
+      },
+      {
+        "id": "pull-90-pull-chart-cn",
+        "stage": "pull-90"
+      }
+    ],
+    "pinned": {
+      "D:/CodexSidecars/work/pfc3d-shearpull-official-20261107/run_official_shearpull.py": "543805d14ae91a4f480f24fc74089e411f6c9c36e7e3f8a1ef0d81f13c3823c9",
+      "D:/CodexSidecars/work/pfc3d-shearpull-official-20261107/render_shearpull.py": "32fc519896cfa48c9d84c9a553f469683e5783aefe1434dc28d46143f29377f0",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/case_render.py": "1561258007caee727b065f6323d904a90809b25a20850c44dbc1b8bc133ecea1",
+      "D:/CodexSidecars/work/pfc3d-shearpull-official-20261107/work/master.dat": "eda22f52f461d5a76b88bf211f465ed023e8dbba91e9e69ef19deaa1742a3d04",
+      "D:/CodexSidecars/work/pfc3d-shearpull-official-20261107/work/blocks.dat": "0b1591b3813baa947c8de20e3c2e8a72d28832b72c4f29d9df576b4a2be5bb99",
+      "D:/CodexSidecars/work/pfc3d-shearpull-official-20261107/work/shear_test.dat": "be1f92540b3535355acbad03332e74132b41061420830ad106e7d3ce1d3425db",
+      "D:/CodexSidecars/work/pfc3d-shearpull-official-20261107/work/pullout.dat": "b42aca46418be676ef3cea6e4eff9d3fa0b24b3afbad5369814ce9cdeeecffc7",
+      "D:/CodexSidecars/work/pfc3d-shearpull-official-20261107/work/shear_pull_pfc3d.prj": "c2c4e4a64699cf62cfae5e301ab8c001eb2f99e46a75d80fb021dc03596fdab1",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/gui_diag_recipes.py": "538a4df3bcf53cc883a789ed2cf3c7149185e57668e7714515e05dd9fb0f8448",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/common.py": "c923e5e824ba0f8b5a8cabfbf5ef9f440f399883995c70287de79170c39a03c5",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/__init__.py": "e4f0c52d13af2758c921d0af9889977e1feae85d8421167e06d542a706c156e0",
+      "D:/CodexSidecars/itasca-mcp/upstream/src/itasca_personal/recipes/shearpull.py": "5640d73078f79bf231b017379d71d341aa8e665cfa470f64cd3c867dd1969249"
+    },
+    "stages": [
+      "shear-90",
+      "shear-70",
+      "pull-90"
+    ],
+    "declared_gap": {
+      "branch": "pull-70",
+      "reason": "The official pullout.dat applies 'model mechanical timestep scale' before pull-90 but not before pull-70, so reaching 4e-3 m displacement needs an estimated 1.46e9 cycles. Declared in evidence/physical-acceptance.json under declared_gap; not silently dropped."
+    }
+  },
+  "softbonded": {
+    "solve": "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\run_official_softbonded.py",
+    "render": "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\render_softbonded.py",
+    "work": "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work",
+    "product": "pfc3d",
+    "human_note": "E:/Obsidian/Obsidian_/Itasca知识库/PFC/官方教程/PFC 9.0 Soft Bonded Material（胶结颗粒成样与拉压三轴标定）.md",
+    "figures": [
+      {
+        "id": "tt-sr1-stress-strain-en",
+        "stage": "tt-sr1"
+      },
+      {
+        "id": "tt-sr1-stress-strain-cn",
+        "stage": "tt-sr1"
+      },
+      {
+        "id": "tt-sr1-system-en",
+        "stage": "tt-sr1"
+      },
+      {
+        "id": "tt-sr1-system-cn",
+        "stage": "tt-sr1"
+      },
+      {
+        "id": "tt-sr1-poiss-en",
+        "stage": "tt-sr1"
+      },
+      {
+        "id": "tt-sr1-poiss-cn",
+        "stage": "tt-sr1"
+      },
+      {
+        "id": "tt-sr1-emod-secant-en",
+        "stage": "tt-sr1"
+      },
+      {
+        "id": "tt-sr1-emod-secant-cn",
+        "stage": "tt-sr1"
+      },
+      {
+        "id": "tt-sr1-strain-history-en",
+        "stage": "tt-sr1"
+      },
+      {
+        "id": "tt-sr1-strain-history-cn",
+        "stage": "tt-sr1"
+      },
+      {
+        "id": "tt-sr1-stress-history-en",
+        "stage": "tt-sr1"
+      },
+      {
+        "id": "tt-sr1-stress-history-cn",
+        "stage": "tt-sr1"
+      },
+      {
+        "id": "tt-sr01-stress-strain-en",
+        "stage": "tt-sr01"
+      },
+      {
+        "id": "tt-sr01-stress-strain-cn",
+        "stage": "tt-sr01"
+      },
+      {
+        "id": "tt2-sr1-stress-strain-en",
+        "stage": "tt2-sr1"
+      },
+      {
+        "id": "tt2-sr1-stress-strain-cn",
+        "stage": "tt2-sr1"
+      },
+      {
+        "id": "ucs-sr1-stress-strain-en",
+        "stage": "ucs-sr1"
+      },
+      {
+        "id": "ucs-sr1-stress-strain-cn",
+        "stage": "ucs-sr1"
+      },
+      {
+        "id": "ucs-sr1-system-en",
+        "stage": "ucs-sr1"
+      },
+      {
+        "id": "ucs-sr1-system-cn",
+        "stage": "ucs-sr1"
+      },
+      {
+        "id": "ucs-sr1-poiss-en",
+        "stage": "ucs-sr1"
+      },
+      {
+        "id": "ucs-sr1-poiss-cn",
+        "stage": "ucs-sr1"
+      },
+      {
+        "id": "ucs-sr1-emod-secant-en",
+        "stage": "ucs-sr1"
+      },
+      {
+        "id": "ucs-sr1-emod-secant-cn",
+        "stage": "ucs-sr1"
+      },
+      {
+        "id": "ucs-sr1-strain-history-en",
+        "stage": "ucs-sr1"
+      },
+      {
+        "id": "ucs-sr1-strain-history-cn",
+        "stage": "ucs-sr1"
+      },
+      {
+        "id": "ucs-sr1-stress-history-en",
+        "stage": "ucs-sr1"
+      },
+      {
+        "id": "ucs-sr1-stress-history-cn",
+        "stage": "ucs-sr1"
+      },
+      {
+        "id": "ucs-sr01-stress-strain-en",
+        "stage": "ucs-sr01"
+      },
+      {
+        "id": "ucs-sr01-stress-strain-cn",
+        "stage": "ucs-sr01"
+      },
+      {
+        "id": "ucs2-sr1-stress-strain-en",
+        "stage": "ucs2-sr1"
+      },
+      {
+        "id": "ucs2-sr1-stress-strain-cn",
+        "stage": "ucs2-sr1"
+      },
+      {
+        "id": "triax-overlay-stress-strain-en",
+        "stage": "triax-overlay"
+      },
+      {
+        "id": "triax-overlay-stress-strain-cn",
+        "stage": "triax-overlay"
+      },
+      {
+        "id": "triax-overlay-system-en",
+        "stage": "triax-overlay"
+      },
+      {
+        "id": "triax-overlay-system-cn",
+        "stage": "triax-overlay"
+      },
+      {
+        "id": "triax-overlay-poiss-en",
+        "stage": "triax-overlay"
+      },
+      {
+        "id": "triax-overlay-poiss-cn",
+        "stage": "triax-overlay"
+      },
+      {
+        "id": "triax-overlay-emod-secant-en",
+        "stage": "triax-overlay"
+      },
+      {
+        "id": "triax-overlay-emod-secant-cn",
+        "stage": "triax-overlay"
+      },
+      {
+        "id": "triax-overlay-aratio-en",
+        "stage": "triax-overlay"
+      },
+      {
+        "id": "triax-overlay-aratio-cn",
+        "stage": "triax-overlay"
+      },
+      {
+        "id": "triax-overlay-strain-history-en",
+        "stage": "triax-overlay"
+      },
+      {
+        "id": "triax-overlay-strain-history-cn",
+        "stage": "triax-overlay"
+      },
+      {
+        "id": "triax-overlay-stress-history-en",
+        "stage": "triax-overlay"
+      },
+      {
+        "id": "triax-overlay-stress-history-cn",
+        "stage": "triax-overlay"
+      },
+      {
+        "id": "s10-tt-stress-strain-en",
+        "stage": "s10-tt"
+      },
+      {
+        "id": "s10-tt-stress-strain-cn",
+        "stage": "s10-tt"
+      },
+      {
+        "id": "s10-ucs-stress-strain-en",
+        "stage": "s10-ucs"
+      },
+      {
+        "id": "s10-ucs-stress-strain-cn",
+        "stage": "s10-ucs"
+      },
+      {
+        "id": "s20-tt-stress-strain-en",
+        "stage": "s20-tt"
+      },
+      {
+        "id": "s20-tt-stress-strain-cn",
+        "stage": "s20-tt"
+      },
+      {
+        "id": "s20-ucs-stress-strain-en",
+        "stage": "s20-ucs"
+      },
+      {
+        "id": "s20-ucs-stress-strain-cn",
+        "stage": "s20-ucs"
+      }
+    ],
+    "pinned": {
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\run_official_softbonded.py": "69879b290f522376011a7c81436314ff4dbf93181f894feb41b08141667a94a7",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\render_softbonded.py": "3180bd6ed504dfdfa68e7b0ac0a5736ce7a842e78988cd9626654155fa4edde5",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\chunk_dat.py": "d0af879d36368386b395c7eb9f82aaa05b381f8af0e18e3d963680d11da542c8",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\case_render.py": "1561258007caee727b065f6323d904a90809b25a20850c44dbc1b8bc133ecea1",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\gui_diag_recipes.py": "538a4df3bcf53cc883a789ed2cf3c7149185e57668e7714515e05dd9fb0f8448",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\recipes\\common.py": "c923e5e824ba0f8b5a8cabfbf5ef9f440f399883995c70287de79170c39a03c5",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\recipes\\softbonded.py": "bc7e60bc7686e3e64ff5fa80ef53ef9d06bb80a1c08b16ae80f2e156f0678229",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\tt-sr1.sav": "0831b3d5f54d43c92983c5814aec592ada881c815dbff44b96056a78dcfdc5ad",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\tt-sr01.sav": "9ec7be8c5d6be340f2a51c90f072cff9efdea9e580b49cc2573bb22ebca0c58d",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\tt2-sr1.sav": "9344c396cedf9700148747fa1bdfa3e75c5b58633b775ff53effa3d4c58f334e",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\ucs-sr1.sav": "e4b9e1aabb2db8c200bfa61c94eda381f1128df27fac4f8964830dd3e3ebd6ed",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\ucs-sr01.sav": "2c7e226c78046bb3cc25f8d0805b5986a8a140b957a9e173288f228f00921fee",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\ucs2-sr1.sav": "aad805d3a868255763774c2bd7d856430a1fa87266966d4823b778ac2392890d",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\triax-overlay.sav": "d5c5714e8f447a4a4e05d3e38b1ae6bc000d21abf823433c9484d4bb91477725",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\s10-tt.sav": "3d22dea1cb8d0f9ed6756c26a56faa4d074257d3c8e6c865a76b87477fd964e5",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\s10-ucs.sav": "19739e972980807b293e8a86ae2f1722bd0e7e9aefb91667fe685dbf78f18bef",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\s20-tt.sav": "30439e6a11dec7f21ea49e45932ab86fe9848e6726c5299b117f1f17463def53",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\s20-ucs.sav": "c0cc851d863e4af1022a493d68a9bf59ea8541e7525bc5b2b9f0f7e63c795527",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\make_brick.dat": "014a2edb4f9b25cbaab5439cec1cf26d555a97e94a118d294ba1f88a8cf810c9",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\bond_sb.dat": "104a7d8202c2ffff64b3f5964c21265677ae11d158e2e395fcd8de8bd5ad970c",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\servo.fis": "5510cb26379a09acfbb8fb82529a146d7d6192b1e696992e5cb4bb6043598692",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\tt.dat": "423324b0839fc1585981bbd64f7fd6ec05bde6f3c294b0e7f3a861dc3c499b91",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\tt2.dat": "4dd939603ddb3fad2e703663a79218ac71c8d075cd962de57085e9fc1fabfdbe",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\ucs.dat": "4b1f1d4b718954b0117c51fd15afcd82f5caabda2c56d0515472e91e0342d385",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\ucs2.dat": "7070e79e1f2072cc1d0b4520aa2575a87b95c3d2753e97865d1a9efd02d1cddd",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\triax.dat": "6af038d2119821e748404b3c499c82ec583b7fea4452f9ae4a1be0b29e107d14",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\doall_A10.dat": "3d4ba5284091f7996727fc7ebda78297140ea4042935ebc7c335d94c3f623fc0",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\doall_A10_S10_C0.dat": "0f95064418f8f0a81f896d0d9117661cc1f9d0b5dcc59202939808b1e704efe9",
+      "D:\\CodexSidecars\\work\\pfc3d-softbonded-official-20261108\\work\\doall_A10_S20_C0_COH1000.dat": "4073fd341d4d1ebe994c704f6f7cdf7b32fabf76b6c9c104c24e3aaf0b7ab68c"
+    },
+    "stages": [
+      "tt-sr1",
+      "tt-sr01",
+      "tt2-sr1",
+      "ucs-sr1",
+      "ucs-sr01",
+      "ucs2-sr1",
+      "triax-overlay",
+      "s10-tt",
+      "s10-ucs",
+      "s20-tt",
+      "s20-ucs"
+    ]
+  },
+  "sleevedtriaxial": {
+    "solve": "D:\\CodexSidecars\\work\\pfc3d-sleevedtriaxial-official-20261108\\run_official_sleeved.py",
+    "render": "D:\\CodexSidecars\\work\\pfc3d-sleevedtriaxial-official-20261108\\render_sleeved.py",
+    "work": "D:\\CodexSidecars\\work\\pfc3d-sleevedtriaxial-official-20261108\\work",
+    "product": "pfc3d",
+    "human_note": "E:/Obsidian/Obsidian_/Itasca知识库/PFC/官方教程/PFC 9.0 Sleeved Triaxial Test｜套筒三轴试验.md",
+    "modular_scripts": [
+      "D:/CodexSidecars/work/itasca-sleevedtriaxial-modular-20261115/scripts/01_specimen_sleeve.dat",
+      "D:/CodexSidecars/work/itasca-sleevedtriaxial-modular-20261115/scripts/SLEEVED-3V.p3dat"
+    ],
+    "aliases": [
+      "SleevedTriaxialTest",
+      "01_specimen_sleeve.dat",
+      "SLEEVED-3V.p3dat",
+      "柔性膜三轴",
+      "套筒三轴"
+    ],
+    "figures": [
+      {
+        "id": "ucs-geometry-en",
+        "stage": "ucs"
+      },
+      {
+        "id": "ucs-geometry-cn",
+        "stage": "ucs"
+      },
+      {
+        "id": "ucs-contact-forces-en",
+        "stage": "ucs"
+      },
+      {
+        "id": "ucs-contact-forces-cn",
+        "stage": "ucs"
+      },
+      {
+        "id": "ucs-displacements-en",
+        "stage": "ucs"
+      },
+      {
+        "id": "ucs-displacements-cn",
+        "stage": "ucs"
+      },
+      {
+        "id": "ucs-test-results-en",
+        "stage": "ucs"
+      },
+      {
+        "id": "ucs-test-results-cn",
+        "stage": "ucs"
+      },
+      {
+        "id": "triax-1e4-geometry-en",
+        "stage": "triax-1e4"
+      },
+      {
+        "id": "triax-1e4-geometry-cn",
+        "stage": "triax-1e4"
+      },
+      {
+        "id": "triax-1e4-contact-forces-en",
+        "stage": "triax-1e4"
+      },
+      {
+        "id": "triax-1e4-contact-forces-cn",
+        "stage": "triax-1e4"
+      },
+      {
+        "id": "triax-1e4-displacements-en",
+        "stage": "triax-1e4"
+      },
+      {
+        "id": "triax-1e4-displacements-cn",
+        "stage": "triax-1e4"
+      },
+      {
+        "id": "triax-1e4-test-results-en",
+        "stage": "triax-1e4"
+      },
+      {
+        "id": "triax-1e4-test-results-cn",
+        "stage": "triax-1e4"
+      },
+      {
+        "id": "triax-5e4-geometry-en",
+        "stage": "triax-5e4"
+      },
+      {
+        "id": "triax-5e4-geometry-cn",
+        "stage": "triax-5e4"
+      },
+      {
+        "id": "triax-5e4-contact-forces-en",
+        "stage": "triax-5e4"
+      },
+      {
+        "id": "triax-5e4-contact-forces-cn",
+        "stage": "triax-5e4"
+      },
+      {
+        "id": "triax-5e4-displacements-en",
+        "stage": "triax-5e4"
+      },
+      {
+        "id": "triax-5e4-displacements-cn",
+        "stage": "triax-5e4"
+      },
+      {
+        "id": "triax-5e4-test-results-en",
+        "stage": "triax-5e4"
+      },
+      {
+        "id": "triax-5e4-test-results-cn",
+        "stage": "triax-5e4"
+      },
+      {
+        "id": "triax-1e5-geometry-en",
+        "stage": "triax-1e5"
+      },
+      {
+        "id": "triax-1e5-geometry-cn",
+        "stage": "triax-1e5"
+      },
+      {
+        "id": "triax-1e5-contact-forces-en",
+        "stage": "triax-1e5"
+      },
+      {
+        "id": "triax-1e5-contact-forces-cn",
+        "stage": "triax-1e5"
+      },
+      {
+        "id": "triax-1e5-displacements-en",
+        "stage": "triax-1e5"
+      },
+      {
+        "id": "triax-1e5-displacements-cn",
+        "stage": "triax-1e5"
+      },
+      {
+        "id": "triax-1e5-test-results-en",
+        "stage": "triax-1e5"
+      },
+      {
+        "id": "triax-1e5-test-results-cn",
+        "stage": "triax-1e5"
+      }
+    ],
+    "pinned": {
+      "D:\\CodexSidecars\\work\\pfc3d-sleevedtriaxial-official-20261108\\run_official_sleeved.py": "3807310cec32e0f78c8437ac81f043050a2ae10746e1680040ee685c0aa6d358",
+      "D:\\CodexSidecars\\work\\pfc3d-sleevedtriaxial-official-20261108\\render_sleeved.py": "08d156646e6d29bd0c783f61b8183328143c3d8ccaa2a3c8959838448959470e",
+      "D:\\CodexSidecars\\work\\pfc3d-sleevedtriaxial-official-20261108\\chunk_dat.py": "d0af879d36368386b395c7eb9f82aaa05b381f8af0e18e3d963680d11da542c8",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\case_render.py": "1561258007caee727b065f6323d904a90809b25a20850c44dbc1b8bc133ecea1",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\gui_diag_recipes.py": "538a4df3bcf53cc883a789ed2cf3c7149185e57668e7714515e05dd9fb0f8448",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\recipes\\common.py": "c923e5e824ba0f8b5a8cabfbf5ef9f440f399883995c70287de79170c39a03c5",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\recipes\\sleevedtriaxial.py": "c00a1868b9afed96e4e1168872db02a609a38d02b1b139769088683c7905535c",
+      "D:\\CodexSidecars\\work\\pfc3d-sleevedtriaxial-official-20261108\\work\\ucs.sav": "deb732d116c7f2c43e3cc03b1ac1114e798a9e7d0136d68df6961a903a84bcd4",
+      "D:\\CodexSidecars\\work\\pfc3d-sleevedtriaxial-official-20261108\\work\\triax-1e4.sav": "77c187ebecabac83d169615274698e9fbe60e4e96b513f9ae7a9e9d9236aedc7",
+      "D:\\CodexSidecars\\work\\pfc3d-sleevedtriaxial-official-20261108\\work\\triax-5e4.sav": "1923cc26dd7f8702681988110102de21bb8b3194cbe152b983c2d76570bdee71",
+      "D:\\CodexSidecars\\work\\pfc3d-sleevedtriaxial-official-20261108\\work\\triax-1e5.sav": "2a50a79840bfdafb53ce82f520cea90663313c9b1a76982387a723683c56d736",
+      "D:\\CodexSidecars\\work\\pfc3d-sleevedtriaxial-official-20261108\\work\\SleevedTriaxialTest.dat": "ecabd752a13561e5ec695d3d709de51b4d2a8d3eee2568c28b16c7a8063cbe35",
+      "D:\\CodexSidecars\\work\\pfc3d-sleevedtriaxial-official-20261108\\work\\SleevedTriaxialTest.prj": "6dca52be05b6188a9560656d0e062a613a24aabb394bae90aaa5fce92c334cee"
+    },
+    "stages": [
+      "ucs",
+      "triax-1e4",
+      "triax-5e4",
+      "triax-1e5"
+    ]
+  },
+  "fragmentation": {
+    "solve": "D:\\CodexSidecars\\work\\pfc3d-fragmentation-official-20261108\\run_official_fragment.py",
+    "render": "D:\\CodexSidecars\\work\\pfc3d-fragmentation-official-20261108\\render_fragment.py",
+    "work": "D:\\CodexSidecars\\work\\pfc3d-fragmentation-official-20261108\\work",
+    "product": "pfc3d",
+    "human_note": "E:/Obsidian/Obsidian_/Itasca知识库/PFC/官方教程/PFC 9.0 Fragmentation｜碎块化与裂纹追踪.md",
+    "figures": [
+      {
+        "id": "case0-system-en",
+        "stage": "case0"
+      },
+      {
+        "id": "case0-system-cn",
+        "stage": "case0"
+      },
+      {
+        "id": "case0-wall-forces-en",
+        "stage": "case0"
+      },
+      {
+        "id": "case0-wall-forces-cn",
+        "stage": "case0"
+      },
+      {
+        "id": "case0-largest-fragment-volume-en",
+        "stage": "case0"
+      },
+      {
+        "id": "case0-largest-fragment-volume-cn",
+        "stage": "case0"
+      },
+      {
+        "id": "case1-system-en",
+        "stage": "case1"
+      },
+      {
+        "id": "case1-system-cn",
+        "stage": "case1"
+      },
+      {
+        "id": "case1-wall-forces-en",
+        "stage": "case1"
+      },
+      {
+        "id": "case1-wall-forces-cn",
+        "stage": "case1"
+      },
+      {
+        "id": "case1-largest-fragment-volume-en",
+        "stage": "case1"
+      },
+      {
+        "id": "case1-largest-fragment-volume-cn",
+        "stage": "case1"
+      },
+      {
+        "id": "case2-system-en",
+        "stage": "case2"
+      },
+      {
+        "id": "case2-system-cn",
+        "stage": "case2"
+      },
+      {
+        "id": "case2-wall-forces-en",
+        "stage": "case2"
+      },
+      {
+        "id": "case2-wall-forces-cn",
+        "stage": "case2"
+      },
+      {
+        "id": "case2-largest-fragment-volume-en",
+        "stage": "case2"
+      },
+      {
+        "id": "case2-largest-fragment-volume-cn",
+        "stage": "case2"
+      }
+    ],
+    "pinned": {
+      "D:\\CodexSidecars\\work\\pfc3d-fragmentation-official-20261108\\run_official_fragment.py": "86ce1aa2b3f4ed0106f54859914bd177dac95f260fd68db130434abb275efecd",
+      "D:\\CodexSidecars\\work\\pfc3d-fragmentation-official-20261108\\render_fragment.py": "f3f9e199193234acac70c6c388c0dfb543e1688a6b43aacca53bfa4a796ccf18",
+      "D:\\CodexSidecars\\work\\pfc3d-fragmentation-official-20261108\\chunk_dat.py": "d0af879d36368386b395c7eb9f82aaa05b381f8af0e18e3d963680d11da542c8",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\case_render.py": "1561258007caee727b065f6323d904a90809b25a20850c44dbc1b8bc133ecea1",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\gui_diag_recipes.py": "538a4df3bcf53cc883a789ed2cf3c7149185e57668e7714515e05dd9fb0f8448",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\recipes\\common.py": "c923e5e824ba0f8b5a8cabfbf5ef9f440f399883995c70287de79170c39a03c5",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\recipes\\fragmentation.py": "8b3490548913f9a2a8b9c5150613486d2b84a7d61726a170e932be2e293f291c",
+      "D:\\CodexSidecars\\work\\pfc3d-fragmentation-official-20261108\\work\\case0.sav": "3007de72f6ed5bf75fa47a52ac37863e1b80559bf3a60407ae160c7ebac5793b",
+      "D:\\CodexSidecars\\work\\pfc3d-fragmentation-official-20261108\\work\\case1.sav": "e29cc9537816a770c712fdc485b373312b0a9a0f9cc96025614f8b0909268c46",
+      "D:\\CodexSidecars\\work\\pfc3d-fragmentation-official-20261108\\work\\case2.sav": "636198071ea41162f481fc562526f539018105a2d623b17b0cf52786ea808cf1",
+      "D:\\CodexSidecars\\work\\pfc3d-fragmentation-official-20261108\\work\\fragment.dat": "a9fb37eb2692b5c71be9ef92e9e9c6023821e79b811e5ed087ea3dddfe87feba",
+      "D:\\CodexSidecars\\work\\pfc3d-fragmentation-official-20261108\\work\\fracture.fis": "fc6fa889316713be4c040f225275bff7a1c44de068f550f9fc849effc8b81af6",
+      "D:\\CodexSidecars\\work\\pfc3d-fragmentation-official-20261108\\work\\Fragment.prj": "cd557bd968f40182656cf175c64a6516d3fa920c06dffdd869f91551632d1b4f"
+    },
+    "stages": [
+      "case0",
+      "case1",
+      "case2"
+    ]
+  },
+  "bondedassembly": {
+    "solve": "D:\\CodexSidecars\\work\\pfc3d-bondedassembly-official-20261108\\run_official_bonded.py",
+    "render": "D:\\CodexSidecars\\work\\pfc3d-bondedassembly-official-20261108\\render_bonded.py",
+    "work": "D:\\CodexSidecars\\work\\pfc3d-bondedassembly-official-20261108\\work",
+    "product": "pfc3d",
+    "human_note": "E:/Obsidian/Obsidian_/Itasca知识库/PFC/官方教程/05-Generating_a_Bonded_Assembly.md",
+    "figures": [
+      {
+        "id": "balls-system-en",
+        "stage": "balls"
+      },
+      {
+        "id": "balls-system-cn",
+        "stage": "balls"
+      },
+      {
+        "id": "initial-system-en",
+        "stage": "initial"
+      },
+      {
+        "id": "initial-system-cn",
+        "stage": "initial"
+      },
+      {
+        "id": "initial-system2-en",
+        "stage": "initial"
+      },
+      {
+        "id": "initial-system2-cn",
+        "stage": "initial"
+      },
+      {
+        "id": "final1-force-chains-en",
+        "stage": "final1"
+      },
+      {
+        "id": "final1-force-chains-cn",
+        "stage": "final1"
+      },
+      {
+        "id": "final1-forces-en",
+        "stage": "final1"
+      },
+      {
+        "id": "final1-forces-cn",
+        "stage": "final1"
+      },
+      {
+        "id": "final1-stresses-en",
+        "stage": "final1"
+      },
+      {
+        "id": "final1-stresses-cn",
+        "stage": "final1"
+      },
+      {
+        "id": "final2-force-chains-en",
+        "stage": "final2"
+      },
+      {
+        "id": "final2-force-chains-cn",
+        "stage": "final2"
+      },
+      {
+        "id": "final2-forces-en",
+        "stage": "final2"
+      },
+      {
+        "id": "final2-forces-cn",
+        "stage": "final2"
+      },
+      {
+        "id": "final2-stresses-en",
+        "stage": "final2"
+      },
+      {
+        "id": "final2-stresses-cn",
+        "stage": "final2"
+      },
+      {
+        "id": "final3-forces-en",
+        "stage": "final3"
+      },
+      {
+        "id": "final3-forces-cn",
+        "stage": "final3"
+      }
+    ],
+    "pinned": {
+      "D:\\CodexSidecars\\work\\pfc3d-bondedassembly-official-20261108\\run_official_bonded.py": "6ad220296fd234d7e195772005c41fd2b256396c7c40954cc55adbdf60b5d37b",
+      "D:\\CodexSidecars\\work\\pfc3d-bondedassembly-official-20261108\\render_bonded.py": "419504bfbb3666492b1a78f094c6a93619769f6b2222690d6e1035fc0e28584c",
+      "D:\\CodexSidecars\\work\\pfc3d-bondedassembly-official-20261108\\chunk_dat.py": "d0af879d36368386b395c7eb9f82aaa05b381f8af0e18e3d963680d11da542c8",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\case_render.py": "1561258007caee727b065f6323d904a90809b25a20850c44dbc1b8bc133ecea1",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\gui_diag_recipes.py": "538a4df3bcf53cc883a789ed2cf3c7149185e57668e7714515e05dd9fb0f8448",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\recipes\\common.py": "c923e5e824ba0f8b5a8cabfbf5ef9f440f399883995c70287de79170c39a03c5",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\recipes\\bondedassembly.py": "b6d2e8c10b420d74a0804fc2657fc83fc1c7e614245c9d868ae2fc4ead8a57f0",
+      "D:\\CodexSidecars\\work\\pfc3d-bondedassembly-official-20261108\\work\\balls.sav": "73e4072af37994bc4391c6306d7178db52c5cd9dc28ce2d8154a5a423c45c191",
+      "D:\\CodexSidecars\\work\\pfc3d-bondedassembly-official-20261108\\work\\initial.sav": "565d8975644883c7e3a6911a8bdf39860cf6ec0c6678ff38b30942959d2626ca",
+      "D:\\CodexSidecars\\work\\pfc3d-bondedassembly-official-20261108\\work\\final1.sav": "b4824c0807b1ca5d0733aa4a397d91d6d4d370d3a9fc62e7f9efff9d344da3bd",
+      "D:\\CodexSidecars\\work\\pfc3d-bondedassembly-official-20261108\\work\\final2.sav": "4b87aa76cee49c63bd4eb8d40e7ba373ca8981552f984a9b08c1f9429ebcbc85",
+      "D:\\CodexSidecars\\work\\pfc3d-bondedassembly-official-20261108\\work\\final3.sav": "ccc8c02dd08b3cce829a1a4c1cb787829239829b4a079ba2b374d9d41151cdc4",
+      "D:\\CodexSidecars\\work\\pfc3d-bondedassembly-official-20261108\\work\\cmlinearpbond_simple.dat": "3a77a5ca2d936b547efafd5f288b46f6cc8a21d9f94e1bfd342dd37b71b519d9",
+      "D:\\CodexSidecars\\work\\pfc3d-bondedassembly-official-20261108\\work\\CMLinearPBondSimple.prj": "bdd96fd2a0acacca8e73a1ade8cfb9f43223a867667f1d65eb6558016273da3b"
+    },
+    "stages": [
+      "balls",
+      "initial",
+      "final1",
+      "final2",
+      "final3"
+    ]
+  },
+  "rocktesting": {
+    "solve": "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\run_official_rocktesting.py",
+    "render": "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\render_rocktesting.py",
+    "work": "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work",
+    "product": "pfc2d",
+    "human_note": "E:/Obsidian/Obsidian_/Itasca知识库/PFC/官方教程/PFC 9.0 Rock Testing｜05 实测：MCP 对称 UCS 基线与接续.md",
+    "figures": [
+      {
+        "id": "unbonded-system-en",
+        "stage": "unbonded"
+      },
+      {
+        "id": "unbonded-system-cn",
+        "stage": "unbonded"
+      },
+      {
+        "id": "parallel_bonded-system-en",
+        "stage": "parallel_bonded"
+      },
+      {
+        "id": "parallel_bonded-system-cn",
+        "stage": "parallel_bonded"
+      },
+      {
+        "id": "parallel_ucs-main-en",
+        "stage": "parallel_ucs"
+      },
+      {
+        "id": "parallel_ucs-main-cn",
+        "stage": "parallel_ucs"
+      },
+      {
+        "id": "parallel_tension-grips-en",
+        "stage": "parallel_tension"
+      },
+      {
+        "id": "parallel_tension-grips-cn",
+        "stage": "parallel_tension"
+      },
+      {
+        "id": "parallel_tension-main-en",
+        "stage": "parallel_tension"
+      },
+      {
+        "id": "parallel_tension-main-cn",
+        "stage": "parallel_tension"
+      },
+      {
+        "id": "flatjoint-system-en",
+        "stage": "flatjoint"
+      },
+      {
+        "id": "flatjoint-system-cn",
+        "stage": "flatjoint"
+      },
+      {
+        "id": "fj_ucs-main-en",
+        "stage": "fj_ucs"
+      },
+      {
+        "id": "fj_ucs-main-cn",
+        "stage": "fj_ucs"
+      },
+      {
+        "id": "fj_tension-main-en",
+        "stage": "fj_tension"
+      },
+      {
+        "id": "fj_tension-main-cn",
+        "stage": "fj_tension"
+      }
+    ],
+    "pinned": {
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\run_official_rocktesting.py": "07cc565d24eb22b5cccdcfc18fc6ab991812b447742718ff476ee9e3334a2be1",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\render_rocktesting.py": "cfca521d55942561d308ee23956823fddb80d97c83ba95f597315f4ca18df5d6",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\chunk_dat.py": "d0af879d36368386b395c7eb9f82aaa05b381f8af0e18e3d963680d11da542c8",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\case_render.py": "1561258007caee727b065f6323d904a90809b25a20850c44dbc1b8bc133ecea1",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\gui_diag_recipes.py": "538a4df3bcf53cc883a789ed2cf3c7149185e57668e7714515e05dd9fb0f8448",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\recipes\\common.py": "c923e5e824ba0f8b5a8cabfbf5ef9f440f399883995c70287de79170c39a03c5",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\recipes\\__init__.py": "e4f0c52d13af2758c921d0af9889977e1feae85d8421167e06d542a706c156e0",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\recipes\\rocktesting.py": "f60476276bb00bfd5924cc4039b50612fec807a3aa2ca7be4e1ac5995cf16a2e",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\unbonded.sav": "d85bfe41ad9da6b129978a7b20af1598c18f8ee5cf662b83a4ebe1da9c32822f",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\parallel_bonded.sav": "9a4944f5edfb529f8036372c57e643f5c59dc184c84199c04d31fa66a6b210f3",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\parallel_ucs.sav": "a6483d5330ecb0db20b687e5ca269d96f0c9030bdfb72e70c5c64a77e21c5b9b",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\parallel_tension.sav": "0c01ac87ba2c81f24160c9cf5de9194b0d08e12fa31e5368289249350bd182e2",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\flatjoint.sav": "565cbdb1f08ea1058630f6d98234b72f1312a3773b5387b7713edd883d52741e",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\fj_ucs.sav": "501bf1d8f39596e0fa3ad2c8a25a2cbdef9fc05c31f414ef2a660191b5328ff2",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\fj_tension.sav": "27de05b35d86e09e1f9b5f7c8fdad988f19f95e824eae5bc264d0327a775ba89",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\make_sample.dat": "cd15101c33d9b9d78aca3b240eb570a81f00efd7ae5b9edcfa4766d2d2304a78",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\parallel_bonded.dat": "59d222f197398b876d370610901d2dc374637c15e1f0cf96b148fd10aab7f92c",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\flat_joint.dat": "a065cc890d159d6bfa3d4a1bdfe74a53415dbdd31597d74fc58be7385b3bc92f",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\ucs.dat": "b6fc0e45687fe4d441a5b1f740a2b26df5150520cae5952f101be4a071893632",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\tension.dat": "e3a729295b8584c16fa2bffb41110b7e7921817fd2feec4c51e435ff95c4d2f5",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\doall_parallel.dat": "cfa7ad894a6e23ecd66c3697839043b98fd2e5d76d5aebb88e08c3232795c52d",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\doall_fj.dat": "1693560559210d6b5eb913bf7e61bb7cfef02bf17b8ee73822b1c5c7724604b9",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\ss_wall.fis": "80a04f15257cc60db21c4462d57776bc31e2b4b4ab6a6d4c7e8efc7f65a7e710",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\ss_gage.fis": "0f345eecc4330aea74f270277afb37f63bc14f9e4fc817d9c373788a6b5036af",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\fracture.p2fis": "448168a666192832858b233ae7d24337812ce655cbe06b60bd8ea7eeaca02a55",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting-official-20261108\\work\\rock_testing.prj": "db663572cc5518223b7a72f16c27487c31ad64d1c7618799e05b2cb42d85d39e"
+    },
+    "stages": [
+      "unbonded",
+      "parallel_bonded",
+      "parallel_ucs",
+      "parallel_tension",
+      "flatjoint",
+      "fj_ucs",
+      "fj_tension"
+    ]
+  },
+  "rocktesting3d": {
+    "solve": "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\run_official_rocktesting3d.py",
+    "render": "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\render_rocktesting3d.py",
+    "work": "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work",
+    "product": "pfc3d",
+    "human_note": "E:/Obsidian/Obsidian_/Itasca知识库/PFC/官方教程/PFC 9.0 Rock Testing｜05 实测：MCP 对称 UCS 基线与接续.md",
+    "figures": [
+      {
+        "id": "unbonded-system-en",
+        "stage": "unbonded"
+      },
+      {
+        "id": "unbonded-system-cn",
+        "stage": "unbonded"
+      },
+      {
+        "id": "parallel_bonded-system-en",
+        "stage": "parallel_bonded"
+      },
+      {
+        "id": "parallel_bonded-system-cn",
+        "stage": "parallel_bonded"
+      },
+      {
+        "id": "parallel_ucs-system-en",
+        "stage": "parallel_ucs"
+      },
+      {
+        "id": "parallel_ucs-system-cn",
+        "stage": "parallel_ucs"
+      },
+      {
+        "id": "parallel_tension-system-en",
+        "stage": "parallel_tension"
+      },
+      {
+        "id": "parallel_tension-system-cn",
+        "stage": "parallel_tension"
+      },
+      {
+        "id": "flatjoint-system-en",
+        "stage": "flatjoint"
+      },
+      {
+        "id": "flatjoint-system-cn",
+        "stage": "flatjoint"
+      },
+      {
+        "id": "fj_ucs-system-en",
+        "stage": "fj_ucs"
+      },
+      {
+        "id": "fj_ucs-system-cn",
+        "stage": "fj_ucs"
+      },
+      {
+        "id": "fj_tension-system-en",
+        "stage": "fj_tension"
+      },
+      {
+        "id": "fj_tension-system-cn",
+        "stage": "fj_tension"
+      }
+    ],
+    "pinned": {
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\run_official_rocktesting3d.py": "f42cecdc24811cec5cad2bf0f8f97e3351abfe47c971b6a83361a990c45a7e17",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\render_rocktesting3d.py": "558c4c523aace4195fd8cba85e3fc100a7486ed497932eee96d4c1bfae05cb44",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\chunk_dat.py": "d0af879d36368386b395c7eb9f82aaa05b381f8af0e18e3d963680d11da542c8",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\case_render.py": "1561258007caee727b065f6323d904a90809b25a20850c44dbc1b8bc133ecea1",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\gui_diag_recipes.py": "538a4df3bcf53cc883a789ed2cf3c7149185e57668e7714515e05dd9fb0f8448",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\recipes\\common.py": "c923e5e824ba0f8b5a8cabfbf5ef9f440f399883995c70287de79170c39a03c5",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\recipes\\__init__.py": "e4f0c52d13af2758c921d0af9889977e1feae85d8421167e06d542a706c156e0",
+      "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\recipes\\rocktesting3d.py": "cf3a75d82a638ef1717f8e41e49cb3a7af071e0b4aa3011866e91579d9db379c",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\unbonded.sav": "43d1d2ab3e666b4c1fc2fd055cb0eae35e5a2124776fcdef27bcf55df58958dd",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\parallel_bonded.sav": "6f033f0b80ce7732447933c1719b5e89f49cdec6b13d006241c31917012601a2",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\parallel_ucs.sav": "46ab34b3e337ce3871e9ffc15cadcb848ff1606ff466d2e2497e4e26fc10cd59",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\parallel_tension.sav": "d6b3a4836761485535f9d9f54098445bf44dfd7a2a5995b420eb97cfb6a50f0d",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\flatjoint.sav": "e5e15545d31a9f0c0496f1f65213008f1599e79691742b3f8bfd5606828dd01b",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\fj_ucs.sav": "7918fccdae223c6a55ca9a7214245dff153a87f42b3d9ca439f79ab153d672a0",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\fj_tension.sav": "c1b2d32232139ad658e204c80d3381be106df2a372de5e1bd22469faa7b04b43",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\make_sample.dat": "e7faa60bc09a9083fa53545810e6865db1acc7d602d71da907a4f33b00a3cdcc",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\parallel_bonded.dat": "1e0683fb9b80982ba3aec351a637a23b09613f491233a08e390d0a6c03f5833c",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\flat_joint.dat": "8de9360af551c1c002334588a39b2c39d59b2cb9c26cc186283354c80e28b3ed",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\ucs.dat": "a1119c2ce72443f40352796e9a5e01e63142a684d6662ddc91245bb143d946b3",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\tension.dat": "1fb8f2ee6d7aef34e749630cfb2116bf371c6de1733f83fd978d2beb8ad16e3e",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\doall_parallel.dat": "44996bba82b3c69b471aea5fc8feb36cf37a0f098fe8d76abfbdc76b3875e85a",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\doall_fj.dat": "71f14cb9d419ebe36f4c4ade93a6f34fd2db2fcf1207794a860f40cf11cb9f33",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\ss_wall.fis": "d1b522e2c6a33177dd61d478f0f7660ffd0a04387f3e3abb8a8edc00549f48dc",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\ss_gage.fis": "b9a2657543e8fc4eb9ffadc800d02c0bbe69dab8faa5086fcc73f320d6f8fa05",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\fracture.fis": "e0725047fc9768c254d278643f74cba6f2a7896f7052db75664d5ef366265612",
+      "D:\\CodexSidecars\\work\\pfc-rocktesting3d-official-20261108\\work\\rock_testing.prj": "7a11997a8ae001a91784cfa8c1eb42cdc80135825eb4cbf24d69fe2af6002f09"
+    },
+    "stages": [
+      "unbonded",
+      "parallel_bonded",
+      "parallel_ucs",
+      "parallel_tension",
+      "flatjoint",
+      "fj_ucs",
+      "fj_tension"
+    ]
+  },
+  "brazilian": {
+    "solve": "D:/CodexSidecars/work/brazilian/run_stage.py",
+    "render": "D:/CodexSidecars/work/brazilian/render_all_figures.py",
+    "work": "D:/CodexSidecars/work/brazilian/work",
+    "product": "pfc2d",
+    "stages": [
+      "unbonded",
+      "failure"
+    ],
+    "figures": [
+      {
+        "id": "unbonded",
+        "stage": "unbonded"
+      },
+      {
+        "id": "failure-main",
+        "stage": "failure"
+      },
+      {
+        "id": "failure-cracks",
+        "stage": "failure"
+      },
+      {
+        "id": "curve-force-disp",
+        "stage": "failure"
+      }
+    ],
+    "pinned": {
+      "D:/CodexSidecars/work/brazilian/run_stage.py": "7a66a0c6734a00816137afb01b76509da3ba4bf61be4fe468bc82dfcaa85e632",
+      "D:/CodexSidecars/work/brazilian/render_all_figures.py": "db3da5c20acc5c43d1127b50a3cfc48183f093748729fc5731c15fac072958a2",
+      "D:/CodexSidecars/work/brazilian/work/bond.dat": "88e01461ad43e2d04225018855bae4c33d22e37577ddbefb647205e35869db6c",
+      "D:/CodexSidecars/work/brazilian/work/bond_narrow.dat": "b9d0d04f243e0df62a7b4f29c9e903096c96ff2592a4196b289190101ea90646",
+      "D:/CodexSidecars/work/brazilian/work/load.dat": "3bb7bab35225bf1ad8ee88443109d971ba46023dbc94a04f80dec1b6d6bc2a5f",
+      "D:/CodexSidecars/work/brazilian/work/load_narrow.dat": "531f085631e323586509865f0956d86e63bd79ddce7f1ae0ddf09dd833c395d8",
+      "D:/CodexSidecars/work/brazilian/work/sample.dat": "04bceda5b2bfca177382275c6267bc84c0c5f034b65fdfbbf8fd5d1fc994f250",
+      "D:/CodexSidecars/work/brazilian/work/fracture.p2fis": "448168a666192832858b233ae7d24337812ce655cbe06b60bd8ea7eeaca02a55",
+      "D:/CodexSidecars/work/brazilian/work/brazilian_failure.sav": "7fafd761f893e45d48a033218614182d61160e9668b8d463ecf02a9d41f0978e",
+      "D:/CodexSidecars/work/brazilian/work/brazilian_failure_exact.sav": "5374d4f6f4ce9879b95613da1dfb9706b2c6fbd1fe363da6a41980fe032a8ba3",
+      "D:/CodexSidecars/work/brazilian/work/brazilian_failure_narrow.sav": "a077dcc95a956eca31b73f756938ed1159dded845fd14af9d25b3e1b96717922",
+      "D:/CodexSidecars/work/brazilian/work/flatjoint.sav": "39b25be3519a08050af200a399c891edbd0e2466d031d5abaa728a37c07201ab",
+      "D:/CodexSidecars/work/brazilian/work/flatjoint_narrow.sav": "939217ca4a671cc1c2c0192e962f433c3a923764c74c57b962eb9223d59f7953",
+      "D:/CodexSidecars/work/brazilian/work/unbonded.sav": "e0e1d0975a1940b381b7c1b913ef4334189e6f46eaf45aeecfc8cc4a5c0d2c91"
+    }
+  }
+}

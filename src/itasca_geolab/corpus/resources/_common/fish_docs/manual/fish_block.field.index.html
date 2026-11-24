@@ -1,0 +1,139 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>block.field.index &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../../',
+        VERSION:     '9.0.185',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../../search.html" />
+    <link rel="next" title="block.field.init" href="fish_block.field.init.html" />
+    <link rel="prev" title="block.field.hide.exc" href="fish_block.field.hide.exc.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="block-field-index">
+<h1><code class="docutils literal notranslate"><span class="pre">block.field.index</span></code></h1>
+<p class="h2 rubric">Syntax</p>
+<dl>
+<dt class="sig sig-object fish" id="function:block.field.index">
+<a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:int" title="An integer ( i ), positive or negative. An integer *cannot* contain aÞdecimal.  Multiple instances in a command are numbered ( i1   i2 Þ i3  etc.)..."><span class="varint"><span class="sig-name descname null"><span class="pre">i</span></span></span></a><span class="sig-name descname null"> <span class="pre">=</span> </span><span class="sig-name descname fishname"><span class="pre">block.field.index</span></span><span class="fishparamlist"><big>(</big><big>)</big></span></dt>
+<dt class="sig sig-object fish">
+<span class="sig-name descname fishname"><span class="pre">block.field.index</span></span><span class="fishparamlist"><big>(</big><big>)</big></span><span class="sig-name descname null"> <span class="pre">=</span> </span><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:int" title="An integer ( i ), positive or negative. An integer *cannot* contain aÞdecimal.  Multiple instances in a command are numbered ( i1   i2 Þ i3  etc.)..."><span class="varint"><span class="sig-name descname null"><span class="pre">i</span></span></span></a></dt>
+<dd><p>Get/set the the index number of the data type name that should be queried.  This index may be useful for efficient internal processing, but the values may change between releases of <span class="codename">3DEC</span>. It is recommended that index value be determined by using the <a class="reference internal" href="fish_block.field.name.html#function:block.field.name" title="Get/set the name of the value being retrieved from block zones.  A list of allÞavailable names can be seen in the  Zone Field Data Names &lt;sec-zonefielddatanames&gt; Þtable.  uh, gonna need a 3dec-ified version of the aforementioned tableÞ(or a way to put the thing in Common????)..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">block.field.name</span></code></a> intrinsic.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:int" title="An integer ( i ), positive or negative. An integer *cannot* contain aÞdecimal.  Multiple instances in a command are numbered ( i1   i2 Þ i3  etc.)..."><span class="varint"><span class="sig-name descname null">i</span></span></a> - the data type index number</p>
+</dd>
+<dt class="field-even">Accepts<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:int" title="An integer ( i ), positive or negative. An integer *cannot* contain aÞdecimal.  Multiple instances in a command are numbered ( i1   i2 Þ i3  etc.)..."><span class="varint"><span class="sig-name descname null">i</span></span></a> - the data type index number</p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../../../../../../docproject/source/3dechome.html" ><span class="codename">3DEC</span></a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="../../../../../../docproject/source/commandsandfish/3deccommandsandfish.html" ><span class="codename">3DEC</span> Commands and <span class="codename">FISH</span></a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="../../../../../../docproject/source/commandsandfish/block/block.html" >Block</a> &#187;</li>
+       <li class="nav-item nav-item-4"><a href="../block_fish.html" accesskey="U"><span class="codename">FISH</span> Functions</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_block.field.hide.exc.html"
+                           title="previous chapter"> <code class="docutils literal notranslate"><span class="pre">block.field.hide.exc</span></code></a> |    
+       <a href="fish_block.field.init.html"
+                           title="next chapter"><code class="docutils literal notranslate"><span class="pre">block.field.init</span></code></a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?block.field.index" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../../../../common/docproject/utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2026, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Oct 23, 2026
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../../_static/icglogo.svg"><span id="subversion">9.0.185</span></p>
+     <iframe src="../../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

@@ -1,0 +1,151 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>ball.prop &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../../',
+        VERSION:     '9.0.184',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../../search.html" />
+    <link rel="next" title="ball.radius" href="fish_ball.radius.html" />
+    <link rel="prev" title="ball.pos" href="fish_ball.pos.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="ball-prop">
+<h1><code class="docutils literal notranslate"><span class="pre">ball.prop</span></code></h1>
+<p class="h2 rubric">Syntax</p>
+<dl>
+<dt class="sig sig-object fish" id="function:ball.prop">
+<a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:any" title="A catch-all for any ( a ) of the other types, excepting  sym , shownÞhere. Multiple instances in a command are numbered ( a1   a2   a3 Þetc.).  This type is also indicated when a specific combination of types isÞacceptable (for instance, the common case where a string  s  or an integerÞ i  may be supplied). When this is the case, the specific acceptable typesÞare indicated in the explanatory text..."><span class="varany"><span class="sig-name descname null"><span class="pre">a</span></span></span></a><span class="sig-name descname null"> <span class="pre">=</span> </span><span class="sig-name descname fishname"><span class="pre">ball.prop</span></span><span class="fishparamlist"><big>(</big><span class="varfishsym"><span class="pre">b</span></span><span class="sig-name descname null"><span class="pre">,</span></span><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null"><span class="pre">s</span></span></span></a><big>)</big></span></dt>
+<dt class="sig sig-object fish">
+<span class="sig-name descname fishname"><span class="pre">ball.prop</span></span><span class="fishparamlist"><big>(</big><span class="varfishsym"><span class="pre">b</span></span><span class="sig-name descname null"><span class="pre">,</span></span><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null"><span class="pre">s</span></span></span></a><big>)</big></span><span class="sig-name descname null"> <span class="pre">=</span> </span><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:any" title="A catch-all for any ( a ) of the other types, excepting  sym , shownÞhere. Multiple instances in a command are numbered ( a1   a2   a3 Þetc.).  This type is also indicated when a specific combination of types isÞacceptable (for instance, the common case where a string  s  or an integerÞ i  may be supplied). When this is the case, the specific acceptable typesÞare indicated in the explanatory text..."><span class="varany"><span class="sig-name descname null"><span class="pre">a</span></span></span></a></dt>
+<dd><p>Get/set a ball property. The function <a class="reference internal" href="fish_ball.isprop.html#function:ball.isprop" title="Query the existence of a property..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">ball.isprop</span></code></a> can be used to assess the
+existence of a property.</p>
+<p>Properties are name-value pairs that are used to fill contact model properties. The list of
+mechanical contact models is given in the “<a class="reference internal" href="../../../../../../docproject/source/manual/pfc_model_components/contacts/contact_models.html#contact-models"><span class="std std-ref">Contact Models</span></a>” section. In the
+documentation for each contact model, a <em>Properties</em> table exists. These include: the
+<a class="reference internal" href="../../../../../../../common/contactmodel/linear/doc/manual/cmlinear.html#cmlinear-proptable"><span class="std std-ref">linear</span></a>, <a class="reference internal" href="../../../../../../../common/contactmodel/linearcbond/doc/manual/cmlinearcbond.html#cmlinearcbond-proptable"><span class="std std-ref">linear contact bond</span></a>,
+<a class="reference internal" href="../../../../../../../common/contactmodel/linearpbond/doc/manual/cmlinearpbond.html#cmlinearpbond-proptable"><span class="std std-ref">linear parallel bond</span></a>, <a class="reference internal" href="../../../../../../../common/contactmodel/hertz/doc/manual/cmhertz.html#cmhertz-proptable"><span class="std std-ref">hertz</span></a>,
+<a class="reference internal" href="../../../../../../../common/contactmodel/hysteretic/doc/manual/cmhysteretic.html#cmhysteretic-proptable"><span class="std std-ref">hysteretic</span></a>, <a class="reference internal" href="../../../../../../../common/contactmodel/smoothjoint/doc/manual/cmsmoothjoint.html#cmsmoothjoint-proptable"><span class="std std-ref">smooth joint</span></a>,
+and the <a class="reference internal" href="../../../../../../../common/contactmodel/flatjoint/doc/manual/cmflatjoint.html#cmflatjoint-proptable"><span class="std std-ref">flat joint</span></a> property tables.</p>
+<dl class="field-list">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:any" title="A catch-all for any ( a ) of the other types, excepting  sym , shownÞhere. Multiple instances in a command are numbered ( a1   a2   a3 Þetc.).  This type is also indicated when a specific combination of types isÞacceptable (for instance, the common case where a string  s  or an integerÞ i  may be supplied). When this is the case, the specific acceptable typesÞare indicated in the explanatory text..."><span class="varany"><span class="sig-name descname null">a</span></span></a> - property value</p>
+</dd>
+<dt class="field-even">Accepts<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:any" title="A catch-all for any ( a ) of the other types, excepting  sym , shownÞhere. Multiple instances in a command are numbered ( a1   a2   a3 Þetc.).  This type is also indicated when a specific combination of types isÞacceptable (for instance, the common case where a string  s  or an integerÞ i  may be supplied). When this is the case, the specific acceptable typesÞare indicated in the explanatory text..."><span class="varany"><span class="sig-name descname null">a</span></span></a> - property value</p>
+</dd>
+<dt class="field-odd">Arguments<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">b</span></span></a> - ball pointer</p>
+<p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">s</span></span></a>  - property name</p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../../../../../../docproject/source/manual/pfchome.html" ><span class="codename">PFC</span></a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="../../../../../../docproject/source/manual/pfc_model_components/pfc_model_objects.html" ><span class="codename">PFC</span> Model Objects</a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="../../../../../../docproject/source/manual/pfc_model_components/balls/balls.html" >Balls</a> &#187;</li>
+       <li class="nav-item nav-item-4"><a href="../ball_fish.html" accesskey="U"><span class="codename">FISH</span> Functions</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_ball.pos.html"
+                           title="previous chapter"> <code class="docutils literal notranslate"><span class="pre">ball.pos</span></code></a> |    
+       <a href="fish_ball.radius.html"
+                           title="next chapter"><code class="docutils literal notranslate"><span class="pre">ball.radius</span></code></a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?ball.prop" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../../../../common/docproject/utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2024, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Dec 11, 2025
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../../_static/icglogo.svg"><span id="subversion">9.0.184</span></p>
+     <iframe src="../../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

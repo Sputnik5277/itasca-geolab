@@ -1,0 +1,145 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>clump.group.remove &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../../',
+        VERSION:     '9.0.184',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../../search.html" />
+    <link rel="next" title="clump.id" href="fish_clump.id.html" />
+    <link rel="prev" title="clump.group" href="fish_clump.group.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="clump-group-remove">
+<h1><code class="docutils literal notranslate"><span class="pre">clump.group.remove</span></code></h1>
+<p class="h2 rubric">Syntax</p>
+<dl>
+<dt class="sig sig-object fish" id="function:clump.group.remove">
+<a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null"><span class="pre">b</span></span></span></a><span class="sig-name descname null"> <span class="pre">:=</span> </span><span class="sig-name descname fishname"><span class="pre">clump.group.remove</span></span><span class="fishparamlist"><big>(</big><span class="varfishsym"><span class="pre">c</span></span><span class="sig-name descname null"><span class="pre">,</span></span><span class="varfishsym"><span class="pre">s</span></span><span class="cmdopt"><<span class="sig-name descname null"><span class="pre">,</span></span><span class="varfishsym"><span class="pre">slot</span></span>></span><big>)</big></span></dt>
+<dd><p>Remove the group <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">s</span></span></a> from the clump in <em>any</em> slot. The removal of <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">s</span></span></a> will only occur in <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">slot</span></span></a>, if provided.</p>
+<p>A group index or slot index may be used for the arguments <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">s</span></span></a> or <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">slot</span></span></a>, respectively. Indices operate more efficiently than strings*.</p>
+<dl class="field-list">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null">b</span></span></a> - <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null">true</span></span></a> when the group is removed from one or more slots of the clump, <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null">false</span></span></a> if the group is not found</p>
+</dd>
+<dt class="field-even">Arguments<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">c</span></span></a> - clump pointer</p>
+<p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">s</span></span></a> - the group name or index*</p>
+<p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">slot</span></span></a> - the slot name or index* (restricts removal of <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">s</span></span></a> to that slot)</p>
+</dd>
+</dl>
+<div class="admonition-note admonition">
+<p class="admonition-title">Note</p>
+<p>*Use the <a class="reference internal" href="../../../../../../../common/module/doc/manual/group_manual/group_fish/group_utilities/fish_group.find.html#function:group.find" title="Get the group index associated with a group name. Note that a group with theÞname  s  will be created if one does not exist already (and the index toÞit is returned)..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">group.find</span></code></a> and <a class="reference internal" href="../../../../../../../common/module/doc/manual/group_manual/group_fish/group_utilities/fish_group.find.slot.html#function:group.find.slot" title="Get the slot index associated with the slot name  s . Note that a slotÞwith the name  s  will be created if one does not exist already (and theÞindex to it is returned). Also be aware that there is a limit of 128 distinctÞslots in a given model..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">group.find.slot</span></code></a> intrinsics to obtain group and slot indices, respectively, and for further information.</p>
+<p>Use of the group logic is described in <a class="reference internal" href="../../../../../../../common/module/doc/manual/group_manual/groupkwd.html#group-manual"><span class="std std-ref">Groups</span></a>.</p>
+</div>
+</dd></dl>
+
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../../../../../../docproject/source/manual/pfchome.html" ><span class="codename">PFC</span></a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="../../../../../../docproject/source/manual/pfc_model_components/pfc_model_objects.html" ><span class="codename">PFC</span> Model Objects</a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="../../../../../../docproject/source/manual/pfc_model_components/clumps/clumps.html" >Clumps</a> &#187;</li>
+       <li class="nav-item nav-item-4"><a href="../clump_fish.html" accesskey="U"><span class="codename">FISH</span> Functions</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_clump.group.html"
+                           title="previous chapter"> <code class="docutils literal notranslate"><span class="pre">clump.group</span></code></a> |    
+       <a href="fish_clump.id.html"
+                           title="next chapter"><code class="docutils literal notranslate"><span class="pre">clump.id</span></code></a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?clump.group.remove" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../../../../common/docproject/utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2024, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Dec 11, 2025
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../../_static/icglogo.svg"><span id="subversion">9.0.184</span></p>
+     <iframe src="../../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

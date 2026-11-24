@@ -1,0 +1,35 @@
+From e42275d8ced6c0922c22116e7abdac61e0513014 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Sputnik5277-=E6=A8=A1=E6=8B=9F?=
+ <85722934+Sputnik5277@users.noreply.github.com>
+Date: Tue, 24 Nov 2026 22:18:03 +0800
+Subject: [PATCH 4/5] fix(splitter): drop inline comment before checking
+ continuation marker
+
+Origin: downstream, lu/main (93fafcf)
+Forwarded: not-yet
+---
+ src/itasca_mcp_bridge/utils/command_splitter.py | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/src/itasca_mcp_bridge/utils/command_splitter.py b/src/itasca_mcp_bridge/utils/command_splitter.py
+index 3bf3d61..c93a651 100644
+--- a/src/itasca_mcp_bridge/utils/command_splitter.py
++++ b/src/itasca_mcp_bridge/utils/command_splitter.py
+@@ -106,10 +106,12 @@ def split_engine_commands(multiline_str, keep_comments=False):
+             block_lines = [stripped]
+             continue
+ 
++        # Strip trailing inline comment (;...) outside quotes before checking '...'
++        code_part = re.sub(r"\s*;[^'\"]*$", "", stripped).rstrip()
+         # Check for ITASCA line continuation (... at end)
+-        if stripped.endswith("..."):
++        if code_part.endswith("..."):
+             # Remove the '...' and accumulate
+-            current.append(stripped[:-3].rstrip())
++            current.append(code_part[:-3].rstrip())
+             continue
+ 
+         # No continuation — complete the current command
+-- 
+2.54.0.windows.1
+

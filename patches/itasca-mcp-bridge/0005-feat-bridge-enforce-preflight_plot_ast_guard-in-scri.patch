@@ -1,0 +1,98 @@
+From e8ca944532cee4c35383b7788f48f5e405e29294 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Sputnik5277-=E6=A8=A1=E6=8B=9F?=
+ <85722934+Sputnik5277@users.noreply.github.com>
+Date: Tue, 24 Nov 2026 22:18:03 +0800
+Subject: [PATCH 5/5] feat(bridge): enforce preflight_plot_ast_guard in script
+ and snippet execution
+
+Origin: downstream, lu/main (138d950)
+Forwarded: not-needed (local research policy)
+---
+ src/itasca_mcp_bridge/execution/script.py  | 29 ++++++++++++++++++++++
+ src/itasca_mcp_bridge/execution/snippet.py |  2 ++
+ 2 files changed, 31 insertions(+)
+
+diff --git a/src/itasca_mcp_bridge/execution/script.py b/src/itasca_mcp_bridge/execution/script.py
+index bd3204a..54bf43f 100644
+--- a/src/itasca_mcp_bridge/execution/script.py
++++ b/src/itasca_mcp_bridge/execution/script.py
+@@ -7,6 +7,7 @@ main thread queue, enabling queries and operations that return values.
+ Python 3.6 compatible implementation.
+ """
+ 
++import ast
+ import logging
+ import os
+ import sys
+@@ -37,6 +38,32 @@ from ..signals import (
+ logger = logging.getLogger("itasca-mcp-bridge")
+ 
+ 
++FORBIDDEN_PLOT_LIBS = {"matplotlib", "pyplot", "seaborn", "PIL", "PIL.Image", "cv2"}
++
++
++def preflight_plot_ast_guard(code_str: str) -> None:
++    """Block disallowed external plotting libraries via AST scan before engine execution."""
++    try:
++        tree = ast.parse(code_str)
++    except SyntaxError:
++        return
++    for node in ast.walk(tree):
++        if isinstance(node, ast.Import):
++            for alias in node.names:
++                name = alias.name
++                if any(name == pkg or name.startswith(pkg + ".") for pkg in FORBIDDEN_PLOT_LIBS):
++                    raise PermissionError(
++                        f"[FORBIDDEN_PLOT_LIBRARY] 触发红线！严禁使用 '{name}'。"
++                        "仿真图件必须由 Itasca GUI 原生导出 2400x1600！"
++                    )
++        elif isinstance(node, ast.ImportFrom):
++            mod = node.module
++            if mod and any(mod == pkg or mod.startswith(pkg + ".") for pkg in FORBIDDEN_PLOT_LIBS):
++                raise PermissionError(
++                    f"[FORBIDDEN_PLOT_LIBRARY] 触发红线！严禁从 '{mod}' 导入绘图组件！"
++                )
++
++
+ class ScriptRunner:
+     """Run Python scripts via ITASCA main thread queue."""
+ 
+@@ -154,6 +181,7 @@ class ScriptRunner:
+ 
+             # Split multi-line itasca.command() calls into individual calls
+             # to prevent GIL being held for the entire batch.
++            preflight_plot_ast_guard(script_content)
+             script_content = preprocess_source(script_content)
+ 
+             # Capture ITASCA console output (table dumps, list output) from
+@@ -339,6 +367,7 @@ class ScriptRunner:
+             return {"status": "error", "message": "Failed to read script file: {}".format(str(e)), "data": None}
+ 
+         try:
++            preflight_plot_ast_guard(script_content)
+             # Create output log file for complete output preservation.
+             # Path: <bridge_root>/.itasca-mcp-bridge/logs/task_{task_id}.log
+             # Absolute (anchored to the frozen bridge root) so a task that
+diff --git a/src/itasca_mcp_bridge/execution/snippet.py b/src/itasca_mcp_bridge/execution/snippet.py
+index adeec01..582d296 100644
+--- a/src/itasca_mcp_bridge/execution/snippet.py
++++ b/src/itasca_mcp_bridge/execution/snippet.py
+@@ -46,6 +46,7 @@ from ..signals import (
+     ensure_cycle_callbacks,
+ )
+ from .main_thread import on_abandon
++from .script import preflight_plot_ast_guard
+ from .termination import BridgeTimeout
+ 
+ logger = logging.getLogger("itasca-mcp-bridge")
+@@ -158,6 +159,7 @@ def run_snippet(code, output_buffer, request_id=None, ensure_callbacks=True):
+         # repair hook effective per command and gives the L2 timeout
+         # injection bytecode edges to land on (see utils.command_splitter).
+         # Returns the source unchanged when there is nothing to split.
++        preflight_plot_ast_guard(code)
+         code = preprocess_source(code)
+ 
+         cmdlog_dir = path_utils.logs_dir()
+-- 
+2.54.0.windows.1
+

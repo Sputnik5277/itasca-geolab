@@ -1,0 +1,148 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>Operators: Multi-threaded function support &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../',
+        VERSION:     '9.0.184',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../search.html" />
+    <link rel="next" title="Tokens" href="../../../../utilities/tokens.html" />
+    <link rel="prev" title="Revision 9" href="../../../../../../pfc/docproject/source/manual/getting_started/release_notes/latest_revision.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="operators-multi-threaded-function-support">
+<span id="fish-operators-old"></span><h1>Operators: Multi-threaded function support</h1>
+<p><span class="codename">FISH</span> operators are a special class of function designed to be executed in a multi-threaded environment.</p>
+<p>On a repeated function call made using <a class="reference internal" href="fish_splitting.html#fish-splitting"><span class="std std-ref">splitting</span></a>, if the symbol was declared as an operator these separate executions will be distributed on all available threads (see the <a class="reference internal" href="../../../../../kernel/doc/manual/program/commands/cmd_program.threads.html#command:program.threads" title="Set the number of threads for calculations and plotting..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">program</span> <span class="pre">threads</span></code></a> command).  On a typical modern multi-core computer and a large set of data this can result in a very large increase in speed.</p>
+<p>Because the functions need to be safe when multiple threads are running simultaneously, they operate in a restricted environment.    There are a number of rules that make operators different from normal functions:</p>
+<ol class="arabic simple">
+<li><p>Operators must always take at least one argument.</p></li>
+<li><p>Operators can not call normal <span class="codename">FISH</span> functions.   They can call other operators.</p></li>
+<li><p>Operators can only call <span class="codename">FISH</span> library functions if they are tagged as being thread safe.  Library functions are tagged as thread safe if the ‘=’ sign is preceded by a ‘:’ in the documentation description.</p></li>
+<li><p>Operators can only write to global symbols when the <span class="sig-name descname fishname">lock</span> statement is used.</p></li>
+<li><p>Operators cannot modify the values passed as arguments.</p></li>
+<li><p>Operators cannot call library functions on assignment (on the left hand side of an equality operator) and pass a pointer to an object, <em>unless</em> that object was passed in as an argument.</p></li>
+<li><p>Operators cannot call other operators and pass a pointer to an object, <em>unless</em> that object was passed in as an argument.</p></li>
+</ol>
+<p>Be aware that reading <em>or</em> writing to global symbols must be synchronized across all executions running simultaneously, and can therefore severely affect overall performance. It is recommended that local variables be used exclusively where possible.</p>
+<p>Operators are created using the <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.operator.html#command:fish.operator" title="Define a new |FISH| operator..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">operator</span></code></a> command, with arguments following just like <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.define.html#command:fish.define" title="Define a new |FISH| function.   The function will be named  s , and mustÞbe a valid symbol name.  Tokens following are assumed to be arguments that theÞfunction will take.  Please see  fish-scripting  and the  wadfishtutorial ..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">define</span></code></a>.
+The <span class="codename">FISH</span> lines in the definition are the same as for a normal function, subject to the restrictions above.</p>
+<p>In order to give examples of operators, we will first generate some data to operate upon.
+The following <span class="codename">FISH</span> function will generate <a class="reference internal" href="../../../../utilities/types.html#type:int" title="An integer ( i ), positive or negative. An integer *cannot* contain aÞdecimal.  Multiple instances in a command are numbered ( i1   i2 Þ i3  etc.)..."><span class="varint"><span class="sig-name descname null">100,000</span></span></a> data scalars at random points in a 10x10x10 cube and give them random values from <a class="reference internal" href="../../../../utilities/types.html#type:flt" title="A real number ( f ), positive or negative. It may be written in scientificÞe notation. Multiple instances in a command are numbered ( f1   f2 Þ f3  etc.)..."><span class="varfloat"><span class="sig-name descname null">0.0</span></span></a> to <a class="reference internal" href="../../../../utilities/types.html#type:flt" title="A real number ( f ), positive or negative. It may be written in scientificÞe notation. Multiple instances in a command are numbered ( f1   f2 Þ f3  etc.)..."><span class="varfloat"><span class="sig-name descname null">10.0</span></span></a>.</p>
+<p>The following example operator determines if the x-coordinate of a particular scalar object falls within a given range, and if so it both assigns it to the group <a class="reference internal" href="../../../../utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">inside</span></span></a> in slot <a class="reference internal" href="../../../../utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">mark</span></span></a> and returns <a class="reference internal" href="../../../../utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null">true</span></span></a>, or assigns it to the group <a class="reference internal" href="../../../../utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">outside</span></span></a> and returns <a class="reference internal" href="../../../../utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null">false</span></span></a>.</p>
+<p>To execute the operator, call it as a normal <span class="codename">FISH</span> symbol with a <a class="reference internal" href="fish_splitting.html#fish-splitting"><span class="std std-ref">split</span></a> argument.  Since it is an operator, the repeated calls will be executed on all available threads.</p>
+<p>Note the use of the <span class="cmdkey">return</span> statement in the operator.   Since an operator is also a global symbol (just like a function), assigning a value to it would require the use of a <span class="sig-name descname fishname">lock</span> statement and incur significant synchronization overhead.  Instead, operators should always use the <span class="cmdkey">return</span> statement to return values from the operation.  As with all splitting, the return values are collected into a list.</p>
+<p>There are occasions when reading and/or writing to a global symbol is unavoidable.
+In such cases, the <span class="cmdkey">fwd</span> statment needs to be used inside an operator to allow a global symbol to be written to.
+The following example uses a <span class="codename">FISH</span> operator to scan the scalar data for values inside a box given by a cartesian extent, and returns the maximum, minimum, accumulated, and last value found in global symbols.</p>
+<p>Finally, one of the most common and important uses of <span class="codename">FISH</span> operators (and indeed their primary reason for creation) is to use during cycling.
+Otherwise a single threaded <span class="codename">FISH</span> function that checks or changes all objects in a model will easily dominate the run time of the system.</p>
+<p>To assign an operator to execute during cycling, use either the <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.callback.html#command:fish.callback" title="Add/remove functions to be executed in response to callback events..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">callback</span></code></a> command or the <span class="cmdkey">fish-call</span> keyword to the <a class="reference internal" href="../../../../../kernel/doc/manual/model/commands/cmd_model.solve.html#command:model.solve" title="Solve to a specified limit. The solve logic provides a mechanism to continueÞcycling a model until specified criteria are met, oftentimes resulting in aÞmodel that is in..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">model</span> <span class="pre">solve</span></code></a> command.
+Specify the name of the operator, followed by the argument(s) that will be passed for each execution.</p>
+<p>Generally the argument assigning the list of objects to iterate over is indicated using a <span class="codename">FISH</span> library function, which is not directly recognized by the command processor. This must therefore be indicated using <a class="reference internal" href="fish_inline.html#fish-inline"><span class="std std-ref">inline fish</span></a>. The <a class="reference internal" href="../../../../utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">::</span></span></a> prefix must be used to indicate that the argument is to be split, as always (see <a class="reference internal" href="fish_splitting.html#fish-splitting"><span class="std std-ref">Splitting</span></a>). Note that these values are evaluated when the command is processed, and stored for execution during cycling.</p>
+<p>An example of this is below:</p>
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../../../../utilities/toctree_temp.html" accesskey="U">Temp Toctree Material</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="../../../../../../pfc/docproject/source/manual/getting_started/release_notes/latest_revision.html"
+                           title="previous chapter"> Revision 9</a> |    
+       <a href="../../../../utilities/tokens.html"
+                           title="next chapter">Tokens</a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?Operators: Multi-threaded function support" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2024, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Dec 11, 2025
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../_static/icglogo.svg"><span id="subversion">9.0.184</span></p>
+     <iframe src="../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

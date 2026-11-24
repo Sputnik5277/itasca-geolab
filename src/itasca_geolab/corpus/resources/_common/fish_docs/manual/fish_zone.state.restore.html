@@ -1,0 +1,190 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>zone.state.restore &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../../',
+        VERSION:     '9.0.185',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../../search.html" />
+    <link rel="next" title="zone.state.save" href="fish_zone.state.save.html" />
+    <link rel="prev" title="zone.state" href="fish_zone.state.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="zone-state-restore">
+<h1><code class="docutils literal notranslate"><span class="pre">zone.state.restore</span></code></h1>
+<p class="h2 rubric">Syntax</p>
+<dl>
+<dt class="sig sig-object fish" id="function:zone.state.restore">
+<a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:int" title="An integer ( i ), positive or negative. An integer *cannot* contain aÞdecimal.  Multiple instances in a command are numbered ( i1   i2 Þ i3  etc.)..."><span class="varint"><span class="sig-name descname null"><span class="pre">i</span></span></span></a><span class="sig-name descname null"> <span class="pre">=</span> </span><span class="sig-name descname fishname"><span class="pre">zone.state.restore</span></span><span class="fishparamlist"><big>(</big><span class="varfishsym"><span class="pre">z</span></span><big>)</big></span></dt>
+<dd><p>Restores all zone state information from the currently open <span class="codename">FISH</span> file.  See the <a class="reference internal" href="../../../../../../../common/fish/doc/fish_manual/fish_fish/file_utilities/fish_file.open.html#function:file.open" title="Open a file for reading/writing..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">file.open</span></code></a> and <a class="reference internal" href="../../../../../../../common/fish/doc/fish_manual/fish_fish/file_utilities/fish_file.read.html#function:file.read" title="Reads entries from a file to a list..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">file.read</span></code></a> intrinsics.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:int" title="An integer ( i ), positive or negative. An integer *cannot* contain aÞdecimal.  Multiple instances in a command are numbered ( i1   i2 Þ i3  etc.)..."><span class="varint"><span class="sig-name descname null">i</span></span></a> - returns <a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:int" title="An integer ( i ), positive or negative. An integer *cannot* contain aÞdecimal.  Multiple instances in a command are numbered ( i1   i2 Þ i3  etc.)..."><span class="varint"><span class="sig-name descname null">0</span></span></a> upon success; otherwise, returns a <span class="codename">FISH</span> file error code</p>
+</dd>
+<dt class="field-even">Arguments<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="../../../../../../../common/docproject/utilities/types.html#type:sym" title="A |FISH| symbol ( name ) — where  name  is the name of either a |FISH|Þvariable or a |FISH| function..."><span class="varfishsym"><span class="sig-name descname null">z</span></span></a> - a pointer to a zone</p>
+</dd>
+</dl>
+</dd></dl>
+
+<p class="h2 rubric">Usage Example</p>
+<p>The following example illustrates how <a class="reference internal" href="#function:zone.state.restore" title="Restores all zone state information from the currently open |fish| file.  SeeÞthe  file.open  and  file.read  intrinsics..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">zone.state.restore</span></code></a> can be used.</p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="nb">model new</span>
+<span class="nb">model large-strain</span><span class="n"> </span><span class="sx">off</span>
+<span class="c">;</span>
+<span class="nb">zone create</span><span class="n"> brick size </span><span class="m m-Double">5</span><span class="n"> </span><span class="m m-Double">5</span><span class="n"> </span><span class="m m-Double">5</span>
+<span class="nb">zone face skin</span>
+<span class="nb">zone cmodel</span><span class="n"> assign elastic</span>
+<span class="nb">zone property</span><span class="n"> density </span><span class="m m-Double">2000</span><span class="n"> bulk </span><span class="m m-Double">1e8</span><span class="n"> shear </span><span class="m m-Double">0.3e8</span>
+<span class="c">;</span>
+<span class="nb">model gravity</span><span class="n"> </span><span class="m m-Double">0</span><span class="n"> </span><span class="m m-Double">0</span><span class="n"> </span><span class="o">-</span><span class="m m-Double">10</span>
+<span class="c">;</span>
+<span class="nb">zone face apply</span><span class="n"> velocity</span><span class="o">-</span><span class="n">x </span><span class="m m-Double">0</span><span class="n"> range group </span><span class="s">&quot;west&quot;</span><span class="n"> or </span><span class="s">&quot;east&quot;</span>
+<span class="nb">zone face apply</span><span class="n"> velocity</span><span class="o">-</span><span class="n">y </span><span class="m m-Double">0</span><span class="n"> range group </span><span class="s">&quot;north&quot;</span><span class="n"> or </span><span class="s">&quot;south&quot;</span>
+<span class="nb">zone face apply</span><span class="n"> velocity</span><span class="o">-</span><span class="n">z </span><span class="m m-Double">0</span><span class="n"> range group </span><span class="s">&quot;bottom&quot;</span>
+<span class="c">;</span>
+<span class="nb">model </span><span class="ss">solve</span>
+<span class="c">;</span>
+<span class="nb">def</span><span class="ni"> saveInfo</span>
+<span class="ni">    </span><span class="k">file.open</span><span class="p">(</span><span class="s">&#39;dataGp.txt&#39;</span><span class="p">,</span><span class="s">&#39;write&#39;</span><span class="p">,</span><span class="s">&#39;fish&#39;</span><span class="p">)</span>
+<span class="ni">    </span><span class="k">loop</span><span class="ni"> </span><span class="k">foreach</span><span class="ni"> </span><span class="k">local</span><span class="ni"> gPnt </span><span class="k">gp.list</span>
+<span class="ni">        </span><span class="k">gp.state.save</span><span class="p">(</span><span class="ni">gPnt</span><span class="p">)</span>
+<span class="ni">    </span><span class="k">endloop</span>
+<span class="ni">    </span><span class="k">file.close</span>
+<span class="ni">    </span>
+<span class="ni">    </span><span class="k">file.open</span><span class="p">(</span><span class="s">&#39;dataZp.txt&#39;</span><span class="p">,</span><span class="s">&#39;write&#39;</span><span class="p">,</span><span class="s">&#39;fish&#39;</span><span class="p">)</span>
+<span class="ni">    </span><span class="k">loop</span><span class="ni"> </span><span class="k">foreach</span><span class="ni"> </span><span class="k">local</span><span class="ni"> zPnt </span><span class="k">zone.list</span>
+<span class="ni">        </span><span class="k">zone.state.save</span><span class="p">(</span><span class="ni">zPnt</span><span class="p">)</span>
+<span class="ni">    </span><span class="k">endloop</span>
+<span class="ni">    </span><span class="k">file.close</span>
+<span class="nb">end</span>
+<span class="ni">[saveInfo]</span>
+<span class="c">;</span>
+<span class="nb">zone cmodel</span><span class="n"> assign null</span>
+<span class="c">;</span>
+<span class="nb">def</span><span class="ni"> restoreInfo</span>
+<span class="ni">    </span><span class="k">file.open</span><span class="p">(</span><span class="s">&#39;dataGp.txt&#39;</span><span class="p">,</span><span class="s">&#39;read&#39;</span><span class="p">,</span><span class="s">&#39;fish&#39;</span><span class="p">)</span>
+<span class="ni">    </span><span class="k">loop</span><span class="ni"> </span><span class="k">foreach</span><span class="ni"> </span><span class="k">local</span><span class="ni"> gPnt </span><span class="k">gp.list</span>
+<span class="ni">        </span><span class="k">gp.state.restore</span><span class="p">(</span><span class="ni">gPnt</span><span class="p">)</span>
+<span class="ni">    </span><span class="k">endloop</span>
+<span class="ni">    </span><span class="k">file.close</span>
+<span class="ni">    </span>
+<span class="ni">    </span><span class="k">file.open</span><span class="p">(</span><span class="s">&#39;dataZp.txt&#39;</span><span class="p">,</span><span class="s">&#39;read&#39;</span><span class="p">,</span><span class="s">&#39;fish&#39;</span><span class="p">)</span>
+<span class="ni">    </span><span class="k">loop</span><span class="ni"> </span><span class="k">foreach</span><span class="ni"> </span><span class="k">local</span><span class="ni"> zPnt </span><span class="k">zone.list</span>
+<span class="ni">        </span><span class="k">zone.state.restore</span><span class="p">(</span><span class="ni">zPnt</span><span class="p">)</span>
+<span class="ni">    </span><span class="k">endloop</span>
+<span class="ni">    </span><span class="k">file.close</span>
+<span class="nb">end</span>
+<span class="ni">[restoreInfo]</span>
+<span class="c">;</span>
+<span class="n">return</span>
+</pre></div>
+</div>
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../../../../../../docproject/source/flac3dhome.html" ><span class="codename">FLAC</span> (<span class="codename">FLAC2D</span>/<span class="codename">FLAC3D</span>)</a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="../../../../../../docproject/source/elements/flac3d_model_objects.html" ><span class="codename">FLAC</span> Commands, <span class="codename">FISH</span>, and Workspaces</a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="../../../../../../docproject/source/elements/zones/zones.html" >Zone</a> &#187;</li>
+       <li class="nav-item nav-item-4"><a href="../zone_fish.html" accesskey="U"><span class="codename">FISH</span> Functions</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_zone.state.html"
+                           title="previous chapter"> <code class="docutils literal notranslate"><span class="pre">zone.state</span></code></a> |    
+       <a href="fish_zone.state.save.html"
+                           title="next chapter"><code class="docutils literal notranslate"><span class="pre">zone.state.save</span></code></a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?zone.state.restore" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../../../../common/docproject/utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2026, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Oct 23, 2026
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../../_static/icglogo.svg"><span id="subversion">9.0.185</span></p>
+     <iframe src="../../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

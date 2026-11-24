@@ -1,0 +1,349 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>Splitting: Using Multiple Threads in FISH &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../',
+        VERSION:     '9.0.184',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/doctools.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/MathJax/MathJax.js?config=TeX-AMS_SVG"></script>
+    <link rel="shortcut icon" href="../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../search.html" />
+    <link rel="next" title="Redefining FISH Functions" href="fish_redefining.html" />
+    <link rel="prev" title="Executing FISH: Inline FISH or FISH Fragments" href="fish_inline.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="splitting-using-multiple-threads-in-fish">
+<span id="fish-splitting"></span><h1>Splitting: Using Multiple Threads in <span class="codename">FISH</span></h1>
+<section id="definition">
+<span id="splittingdefinition"></span><h2>Definition</h2>
+<p><span class="codename">FISH</span> splitting is passing an aggregate type (a list, an array, a container of objects, etc.) as a <span class="codename">FISH</span> function argument using the splitting operator (<a class="reference internal" href="fish_arithmetic.html#splittingoperators"><span class="std std-ref">::</span></a>), causing the function to be repeatedly performed on all members of the aggregate type. This is a more syntactically concise alternative to <code class="docutils literal notranslate"><span class="pre">loop</span></code> statements.</p>
+<p>Consider:</p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="n">local a </span><span class="p">=</span><span class="n"> list</span>
+<span class="n">loop foreach local pnt data</span><span class="p">.</span><span class="n">scalar</span><span class="p">.</span><span class="n">list</span>
+<span class="n">   a </span><span class="p">=</span><span class="n"> list</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="n">data</span><span class="p">.</span><span class="n">scalar</span><span class="p">.</span><span class="n">pos</span><span class="p">(</span><span class="n">pnt</span><span class="p">)</span><span class="o">-&gt;</span><span class="n">x</span><span class="p">)</span>
+<span class="n">endloop</span>
+</pre></div>
+</div>
+<p>This builds a list (<code class="docutils literal notranslate"><span class="pre">a</span></code>) of <span class="math notranslate nohighlight">\(x\)</span>-positions of all scalars on the global data scalar list. In an equivalent split version of the above, <a class="reference internal" href="../../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.pos.html#function:data.scalar.pos" title="Get/set the scalar position..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">data.scalar.pos</span></code></a> is repeatedly called on each member of the <a class="reference internal" href="../../../../../kernel/doc/manual/data/fish/data.scalar_utilities/fish_data.scalar.list.html#function:data.scalar.list" title="Get the global scalar list. Use the  loop foreach &lt;fish-statement-loopendloop&gt; Þconstruct to iterate through the list..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">data.scalar.list</span></code></a> — all in one line:</p>
+<p>Significantly, splitting is performed on <span class="bi">all available threads automatically</span>. Considering that looping over lists of model objects and other aggregate types is quite commonly necessary in <span class="codename">FISH</span>, the advantage here is obvious.</p>
+</section>
+<section id="implementation">
+<h2>Implementation</h2>
+<ul class="simple">
+<li><p>In order to make a split call, affix the split operator <code class="docutils literal notranslate"><span class="pre">::</span></code> to one or more arguments of the function (or <a class="reference internal" href="#fish-operators"><span class="std std-ref">operator</span></a> or library call). Arguments that are not split will be the same in every execution of the function. If multiple arguments are split, they must contain the same number of elements.</p></li>
+<li><p>Any iterable <span class="codename">FISH</span> type may be split. <span class="codename">FISH</span> iterable types include: pointers to containers, strings, vectors, tensors, matrices, lists, maps, and arrays.</p></li>
+<li><p>A splitting operation on an intrinsic—regardless of that function’s original return value—returns a list.</p></li>
+<li><p><span class="codename">FISH</span> library functions must be thread-safe to use splitting (these are identified with the notation <code class="docutils literal notranslate"><span class="pre">:=</span></code> in function reference documentation). Otherwise the splitting operation will still be performed, just sequentially on a single thread.</p></li>
+</ul>
+<div class="aside admonition">
+<p class="admonition-title">Tip</p>
+<p>Splitting intrinsics is fast but generally it is not as efficient in a multi-threaded environment as a <span class="codename">FISH</span> operator (<a class="reference internal" href="#fish-operators"><span class="std std-ref">defined below</span></a>).  An operator using a single split will provide maximal efficiency (see the <a class="reference internal" href="#splittingvsoperator"><span class="std std-ref">Another Comparison</span></a> example below).</p>
+</div>
+<p>Most often splitting will be done on lists or on pointers to containers of model objects (such as grid points, balls, or blocks). The number of threads made available to splitting can be controlled using the <a class="reference internal" href="../../../../../kernel/doc/manual/global_manual/global_fish/global_utilities/fish_global.threads.html#function:global.threads" title="Get/set the number of threads used during calculations. By default, the programÞdetermines the optimal number of threads for maximum performance..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">global.threads</span></code></a> intrinsic, though by default the program determines the optimal number of threads for maximum performance.</p>
+</section>
+<section id="use">
+<h2>Use</h2>
+<section id="splitting">
+<h3>Splitting</h3>
+<p>Splitting, as <a class="reference internal" href="#splittingdefinition"><span class="std std-ref">defined</span></a> above and seen in the <a class="reference internal" href="#splittingexamples"><span class="std std-ref">examples</span></a> below, is passing a “split” argument to a <span class="codename">FISH</span> function that is thread-safe (and will thereby accept such an argument).</p>
+<p>To illustrate the concept a bit further, splitting is a kind of abbreviation of a <code class="docutils literal notranslate"><span class="pre">loop</span></code> statement, which itself is an abbreviation of repeated single operations. The example above, if written as individual lines, might look like:</p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="n">a </span><span class="p">=</span><span class="n"> list</span>
+<span class="n">a </span><span class="p">=</span><span class="n"> list</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="n">list</span><span class="p">.</span><span class="n">at</span><span class="p">(</span><span class="m m-Double">0</span><span class="p">,</span><span class="n">data</span><span class="p">.</span><span class="n">scalar</span><span class="p">.</span><span class="n">pos</span><span class="p">)</span><span class="o">-&gt;</span><span class="n">x</span><span class="p">)</span>
+<span class="n">a </span><span class="p">=</span><span class="n"> list</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="n">list</span><span class="p">.</span><span class="n">at</span><span class="p">(</span><span class="m m-Double">1</span><span class="p">,</span><span class="n">data</span><span class="p">.</span><span class="n">scalar</span><span class="p">.</span><span class="n">pos</span><span class="p">)</span><span class="o">-&gt;</span><span class="n">x</span><span class="p">)</span>
+<span class="n">a </span><span class="p">=</span><span class="n"> list</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="n">list</span><span class="p">.</span><span class="n">at</span><span class="p">(</span><span class="m m-Double">2</span><span class="p">,</span><span class="n">data</span><span class="p">.</span><span class="n">scalar</span><span class="p">.</span><span class="n">pos</span><span class="p">)</span><span class="o">-&gt;</span><span class="n">x</span><span class="p">)</span>
+<span class="c">; and so on up to n ...</span>
+</pre></div>
+</div>
+<p>One can readily see the programmatic desirability for <code class="docutils literal notranslate"><span class="pre">loop</span></code> constructs to handle <em>range</em>-based (e.g., 0-<span class="math notranslate nohighlight">\(n\)</span> as here) repeated function calls. Where loops reduce the repetition of function calls, splitting eliminates the need for loop statements themselves, leaving behind the core elements of concern: the range that governs the repetition, and the function to be repeated. The <a class="reference internal" href="#removetheloopexample"><span class="std std-ref">comparison example</span></a> below illustrates.</p>
+<p>Effectively using splitting requires a certain change of perspective and approach from traditional sequential programming. But once the user becomes comfortable, the reward is quickly and efficiently performing operations on large quantities of data using a relatively small amount of code.</p>
+</section>
+<section id="list-filtering">
+<h3>List Filtering</h3>
+<p>Splitting in combination with boolean list filtering can be used to quickly find a sub-list of objects selected by a specific criteria.  For example, the following code will find the list of all data scalars that are tagged with the group ‘surface’.</p>
+<p>This can be done as a single line of <span class="codename">FISH</span> as follows:</p>
+</section>
+<section id="splitting-on-assignment">
+<h3>Splitting on Assignment</h3>
+<p>Splitting may also be performed on assignment to a library function.
+In this case, the user must indicate whether the right-hand-side of the assignment (after the equals sign) will be split or not.
+If not, the same value will be assigned to each split assignment to the function.
+If split, the elements of the list on the right will be assigned sequentially to each call to the function.</p>
+<p>Right-hand splitting is indicated by appending the splitting operator :: to any of the assignment operators =, +=, -=, *=, or /=.
+So =::, +=::, -=::, *=::, and /=::.</p>
+<p>For example, the following line of <span class="codename">FISH</span> will increment a random value from 0.0 to 1.0 to the x-coordinate of every data scalar in the model.</p>
+<p>The concepts described above are further explored in the <a class="reference internal" href="#examples">Examples</a> section below.</p>
+</section>
+</section>
+<section id="operators-writing-functions-for-multiple-threads">
+<span id="fish-operators"></span><h2>Operators: Writing Functions for Multiple Threads</h2>
+<p>A <span class="codename">FISH</span> operator is a user-written function designed to be executed in a multi-threaded environment — that is, one that will accept splitting, as <a class="reference internal" href="#fish-splitting"><span class="std std-ref">described above</span></a>.</p>
+<p>Because a function must be safe when multiple threads are running simultaneously, operators dwell in a restricted environment. A number of rules constrain operators differently from normal <span class="codename">FISH</span> functions:</p>
+<ol class="arabic simple">
+<li><p>Operators must always take at least one argument.</p></li>
+<li><p>Operators cannot call normal <span class="codename">FISH</span> functions. They may call other operators.</p></li>
+<li><p>Operators may only call <span class="codename">FISH</span> library functions that are thread safe.  Library functions are tagged as thread safe if the ‘=’ sign is preceded by a ‘:’ in the reference documentation.</p></li>
+<li><p>Operators may only write to global symbols when the <code class="docutils literal notranslate"><span class="pre">lock</span></code> statement is used.</p></li>
+<li><p>Operators cannot modify the values passed as arguments.</p></li>
+<li><p>Operators cannot call library functions on assignment (on the left hand side of an equality operator) and pass a pointer to an object, <em>unless</em> that object was passed in as an argument.</p></li>
+<li><p>Operators cannot call other operators and pass a pointer to an object, <em>unless</em> that object was passed in as an argument.</p></li>
+</ol>
+<p>Be aware that reading <em>or</em> writing to global symbols must be synchronized across all executions running simultaneously, and can therefore severely affect overall performance. It is recommended that local variables be used exclusively where possible.</p>
+<p>Operators are created using the <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.operator.html#command:fish.operator" title="Define a new |FISH| operator..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">operator</span></code></a> command, with arguments following just like <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.define.html#command:fish.define" title="Define a new |FISH| function.   The function will be named  s , and mustÞbe a valid symbol name.  Tokens following are assumed to be arguments that theÞfunction will take.  Please see  fish-scripting  and the  wadfishtutorial ..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">define</span></code></a>.
+The <span class="codename">FISH</span> lines in the definition are the same as for a normal function, subject to the restrictions above.</p>
+<p>In order to give examples of operators, we will first generate some data to operate upon.
+The following <span class="codename">FISH</span> function will generate <a class="reference internal" href="../../../../utilities/types.html#type:int" title="An integer ( i ), positive or negative. An integer *cannot* contain aÞdecimal.  Multiple instances in a command are numbered ( i1   i2 Þ i3  etc.)..."><span class="varint"><span class="sig-name descname null">100,000</span></span></a> data scalars at random points in a 10x10x10 cube and give them random values from <a class="reference internal" href="../../../../utilities/types.html#type:flt" title="A real number ( f ), positive or negative. It may be written in scientificÞe notation. Multiple instances in a command are numbered ( f1   f2 Þ f3  etc.)..."><span class="varfloat"><span class="sig-name descname null">0.0</span></span></a> to <a class="reference internal" href="../../../../utilities/types.html#type:flt" title="A real number ( f ), positive or negative. It may be written in scientificÞe notation. Multiple instances in a command are numbered ( f1   f2 Þ f3  etc.)..."><span class="varfloat"><span class="sig-name descname null">10.0</span></span></a>.</p>
+<p>The following example operator determines if the x-coordinate of a particular scalar object falls within a given range, and if so it both assigns it to the group <a class="reference internal" href="../../../../utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">inside</span></span></a> in slot <a class="reference internal" href="../../../../utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">mark</span></span></a> and returns <a class="reference internal" href="../../../../utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null">true</span></span></a>, or assigns it to the group <a class="reference internal" href="../../../../utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">outside</span></span></a> and returns <a class="reference internal" href="../../../../utilities/types.html#type:bool" title="A Boolean value ( b ), with six valid expressions:  on off trueÞfalse yes no ..."><span class="varbool"><span class="sig-name descname null">false</span></span></a>.</p>
+<p>To execute the operator, call it as a normal <span class="codename">FISH</span> symbol with a <a class="reference internal" href="#fish-splitting"><span class="std std-ref">split</span></a> argument.  Since it is an operator, the repeated calls will be executed on all available threads.</p>
+<p>Note the use of the <span class="cmdkey">return</span> statement in the operator.   Since an operator is also a global symbol (just like a function), assigning a value to it would require the use of a <span class="sig-name descname fishname">lock</span> statement and incur significant synchronization overhead.  Instead, operators should always use the <span class="cmdkey">return</span> statement to return values from the operation.  As with all splitting, the return values are collected into a list.</p>
+<p>There are occasions when reading and/or writing to a global symbol is unavoidable.
+In such cases, the <span class="cmdkey">fwd</span> statement needs to be used inside an operator to allow a global symbol to be written to.
+The following example uses a <span class="codename">FISH</span> operator to scan the scalar data for values inside a box given by a cartesian extent, and returns the maximum, minimum, accumulated, and last value found in global symbols.</p>
+<p>Finally, one of the most common and important uses of <span class="codename">FISH</span> operators (and indeed their primary reason for creation) is to use during cycling.
+Otherwise a single threaded <span class="codename">FISH</span> function that checks or changes all objects in a model will easily dominate the run time of the system.</p>
+<p>To assign an operator to execute during cycling, use either the <a class="reference internal" href="../../../../../kernel/doc/manual/fish/commands/cmd_fish.callback.html#command:fish.callback" title="Add/remove functions to be executed in response to callback events..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">fish</span> <span class="pre">callback</span></code></a> command or the <span class="cmdkey">fish-call</span> keyword to the <a class="reference internal" href="../../../../../kernel/doc/manual/model/commands/cmd_model.solve.html#command:model.solve" title="Solve to a specified limit. The solve logic provides a mechanism to continueÞcycling a model until specified criteria are met, oftentimes resulting in aÞmodel that is in..."><code class="xref fish fish-cmd docutils literal notranslate"><span class="pre">model</span> <span class="pre">solve</span></code></a> command.
+Specify the name of the operator, followed by the argument(s) that will be passed for each execution.</p>
+<p>Generally the argument assigning the list of objects to iterate over is indicated using a <span class="codename">FISH</span> library function, which is not directly recognized by the command processor. This must therefore be indicated using <a class="reference internal" href="fish_inline.html#fish-inline"><span class="std std-ref">inline fish</span></a>. The <a class="reference internal" href="../../../../utilities/types.html#type:str" title="A string ( s ) of alphanumeric characters. Multiple instances in a commandÞare numbered ( s1   s2   s3  etc.).  See  fish-stringdesc Þfor more information..."><span class="varstring"><span class="sig-name descname null">::</span></span></a> prefix must be used to indicate that the argument is to be split, as always (see <a class="reference internal" href="#fish-splitting"><span class="std std-ref">Splitting</span></a>). Note that these values are evaluated when the command is processed, and stored for execution during cycling.</p>
+<p>An example of this is below:</p>
+</section>
+<section id="examples">
+<span id="splittingexamples"></span><h2>Examples</h2>
+<p><strong>Basic Splitting Operations</strong></p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="nb">model new</span>
+<span class="nb">zone create</span><span class="n"> brick</span>
+
+<span class="nb">fish define</span><span class="ni"> dosplitting</span>
+<span class="ni">    </span><span class="c">; split a container of model objects</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> pos </span><span class="p">=</span><span class="ni"> gp</span><span class="p">,</span><span class="ni">pos </span><span class="p">(</span><span class="ow">::</span><span class="ni">gp</span><span class="p">,</span><span class="ni">list</span><span class="p">)</span><span class="ni"> </span><span class="c">; Pos is a list of positions of</span>
+<span class="ni">                                    </span><span class="c">; all the grid points in the model</span>
+
+<span class="ni">    </span><span class="c">; create a vector, then split it to get its largest square root</span>
+<span class="ni">    </span><span class="c">; then print the value</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> v </span><span class="p">=</span><span class="ni"> vector </span><span class="p">(</span><span class="ni">l</span><span class="p">,</span><span class="ni"> </span><span class="m m-Double">2</span><span class="p">,</span><span class="ni"> </span><span class="m m-Double">3</span><span class="p">)</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> v2max </span><span class="p">=</span><span class="ni"> </span><span class="k">list.max</span><span class="p">(</span><span class="k">math.sqrt</span><span class="p">(</span><span class="ow">::</span><span class="ni">v</span><span class="p">))</span>
+<span class="ni">    io</span><span class="p">,</span><span class="ni">out </span><span class="p">(</span><span class="ni">v2max</span><span class="p">)</span>
+
+<span class="ni">    </span><span class="c">; create a matrix and use list.xx functions to convert it</span>
+<span class="ni">    </span><span class="c">; to a list and obtain its max value</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> m </span><span class="p">=</span><span class="ni"> matrix</span><span class="p">(</span><span class="ni">math</span><span class="p">,</span><span class="ni">random</span><span class="p">.</span><span class="ni">uniform</span><span class="p">(</span><span class="m m-Double">9</span><span class="p">),</span><span class="ni"> </span><span class="m m-Double">3</span><span class="p">,</span><span class="ni"> </span><span class="m m-Double">3</span><span class="p">)</span><span class="ni"> </span><span class="c">; Convert 9 random values</span>
+<span class="ni">                                                   </span><span class="c">; to a 3x3 matrix</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> lm </span><span class="p">=</span><span class="ni"> </span><span class="k">list.max</span><span class="p">(</span><span class="ni">list</span><span class="p">(</span><span class="ni">m</span><span class="p">))</span><span class="ni"> </span><span class="c">; Find the maximum value of the matrix</span>
+<span class="ni">                                 </span><span class="c">; by converting into a list</span>
+<span class="nb">end</span>
+<span class="ni">[dosplitting]</span>
+</pre></div>
+</div>
+<p>Splitting is most often done on containers of model objects, or lists obtained from them. However, it can be done <em>all</em> iterative types. And in all cases these types can be converted easily to lists—which makes them amenable to operations with the <span class="flag3">c</span> <a class="reference internal" href="../../../../../fish/doc/fish_manual/fish_fish/fish_fish.html#list-utilities"><span class="std std-ref">list</span></a> utility functions.</p>
+<p><strong>Find all grid points on group ‘Surface’, then sum the reaction force</strong></p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="nb">fish define</span><span class="ni"> SurfaceForce</span><span class="p">(</span><span class="ni">groupName</span><span class="p">)</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> ingroup </span><span class="p">=</span><span class="ni"> </span><span class="k">gp.isgroup</span><span class="p">(</span><span class="ow">::</span><span class="k">gp.list</span><span class="p">,</span><span class="ni">groupName</span><span class="p">)</span><span class="ni"> </span><span class="c">; Boolean list, true if</span>
+<span class="ni">                                                    </span><span class="c">; on face group Surface</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> gpsin </span><span class="p">=</span><span class="ni"> </span><span class="k">gp.list</span><span class="p">(</span><span class="ni">ingroup</span><span class="p">)</span><span class="ni"> </span><span class="c">; Only those gridpoints that are</span>
+<span class="ni">                                   </span><span class="c">; part of face group &#39;Surface&#39;</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> forces </span><span class="p">=</span><span class="ni"> </span><span class="k">gp.force.unbal</span><span class="p">(</span><span class="ow">::</span><span class="ni">gpsin</span><span class="p">)</span><span class="o">-&gt;</span><span class="ni">z</span>
+<span class="ni">    </span><span class="k">return</span><span class="ni"> </span><span class="k">list.sum</span><span class="p">(</span><span class="ni">forces</span><span class="p">)</span>
+
+<span class="ni">    </span><span class="c">; Or all in one line</span>
+<span class="ni">    </span><span class="k">return</span><span class="ni"> </span><span class="sx">...</span>
+<span class="ni">     </span><span class="k">list.sum</span><span class="p">(</span><span class="k">gp.force.unbal</span><span class="p">(</span><span class="ow">::</span><span class="k">gp.list</span><span class="p">(</span><span class="k">gp.isgroup</span><span class="p">(</span><span class="ow">::</span><span class="k">gp.list</span><span class="p">,</span><span class="ni">groupName</span><span class="p">)))</span><span class="o">-&gt;</span><span class="ni">z</span><span class="p">)</span>
+<span class="nb">end</span>
+<span class="ni">[SurfaceForce </span><span class="p">(</span><span class="s">&#39;Surface&#39;</span><span class="p">)</span><span class="ni">]</span>
+</pre></div>
+</div>
+<p><strong>Assignment by Splitting</strong></p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="nb">model new</span>
+<span class="nb">zone create</span><span class="n"> brick</span>
+<span class="nb">zone cmodel</span><span class="n"> assign elast ic</span>
+<span class="nb">fish define</span><span class="ni"> splittingright</span>
+<span class="ni">    </span><span class="c">; Add the same value to the XX stress of every zone in the model</span>
+<span class="ni">    </span><span class="k">zone.stress</span><span class="p">(</span><span class="ow">::</span><span class="k">zone.list</span><span class="p">)</span><span class="o">-&gt;</span><span class="ni">xx </span><span class="o">+=</span><span class="ni"> </span><span class="m m-Double">500</span>
+<span class="ni">    </span><span class="c">; Add a different random value from 0 to 1 to the x position</span>
+<span class="ni">    </span><span class="c">; every grid point in the model</span>
+<span class="ni">    </span><span class="k">gp.pos</span><span class="p">(</span><span class="ow">::</span><span class="k">gp.list</span><span class="ni"> </span><span class="p">)</span><span class="o">-&gt;</span><span class="ni">x </span><span class="ow">::</span><span class="o">+=</span><span class="ni"> </span><span class="k">math.random.uniform</span><span class="p">(</span><span class="k">list.size</span><span class="p">(</span><span class="k">gp.list</span><span class="p">))</span>
+<span class="nb">end</span>
+<span class="ni">[splittingright]</span>
+</pre></div>
+</div>
+<p id="removetheloopexample"><strong>Comparison Example</strong></p>
+<p>Both functions here calculate and store 24 (<span class="math notranslate nohighlight">\(x\)</span>,<span class="math notranslate nohighlight">\(y\)</span>) values of a unit circle in 15 degree increments.</p>
+<p><em>Old-Style</em></p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="nb">model new</span>
+<span class="nb">fish define</span><span class="ni"> circle</span>
+<span class="ni">    </span><span class="k">global</span><span class="ni"> store </span><span class="p">=</span><span class="ni"> </span><span class="k">list.create</span><span class="p">(</span><span class="m m-Double">24</span><span class="p">)</span>
+<span class="ni">    </span><span class="k">loop</span><span class="ni"> </span><span class="k">local</span><span class="ni"> angle </span><span class="p">(</span><span class="m m-Double">15</span><span class="p">,</span><span class="m m-Double">360</span><span class="p">,</span><span class="ni"> </span><span class="m m-Double">15</span><span class="p">)</span>
+<span class="ni">        </span><span class="k">local</span><span class="ni"> radian </span><span class="p">=</span><span class="ni"> angle </span><span class="o">*</span><span class="ni"> </span><span class="k">math.degrad</span>
+<span class="ni">        </span><span class="k">local</span><span class="ni"> v </span><span class="p">=</span><span class="ni"> vector </span><span class="p">(</span><span class="k">math.cos</span><span class="p">(</span><span class="ni">radian</span><span class="p">),</span><span class="ni"> </span><span class="k">math.sin</span><span class="p">(</span><span class="ni">radian</span><span class="p">))</span>
+<span class="ni">        store</span><span class="p">(</span><span class="ni">angle</span><span class="o">//</span><span class="m m-Double">15</span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ni"> v</span>
+<span class="ni">    </span><span class="k">end_loop</span>
+<span class="nb">end</span>
+<span class="ni">[circle]</span>
+<span class="nb">fish list</span><span class="n"> contents </span><span class="ni">[store]</span>
+</pre></div>
+</div>
+<p><em>Splitting Intrinsics</em></p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="nb">model new</span>
+<span class="nb">fish define</span><span class="ni"> circle</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> angles </span><span class="p">=</span><span class="ni"> </span><span class="k">list.range</span><span class="p">(</span><span class="m m-Double">0</span><span class="p">,</span><span class="m m-Double">360</span><span class="p">,</span><span class="m m-Double">15</span><span class="p">)</span><span class="ni"> </span><span class="o">*</span><span class="ni"> </span><span class="k">math.degrad</span>
+<span class="ni">    </span><span class="k">global</span><span class="ni"> store </span><span class="p">=</span><span class="ni"> vector</span><span class="p">(</span><span class="ow">::</span><span class="k">math.cos</span><span class="p">(</span><span class="ow">::</span><span class="ni">angles</span><span class="p">),</span><span class="ni"> </span><span class="ow">::</span><span class="k">math.sin</span><span class="p">(</span><span class="ow">::</span><span class="ni">angles</span><span class="p">))</span>
+<span class="nb">end</span>
+<span class="ni">[circle]</span>
+<span class="nb">fish list</span><span class="n"> contents </span><span class="ni">[store]</span>
+</pre></div>
+</div>
+<p id="splittingvsoperator"><strong>Another Comparison: Old-Style vs. Splitting Instrinsics vs. Operators</strong></p>
+<p>The following three functions achieve identical results, but are progressively faster in execution. Example runtimes from one computer are shown for a model with two million zones.</p>
+<p><em>Traditional (no splitting)</em> (51 seconds)</p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="nb">fish define</span><span class="ni"> ground_freezing</span>
+<span class="ni">    </span><span class="k">loop</span><span class="ni"> </span><span class="k">foreach</span><span class="ni"> </span><span class="k">local</span><span class="ni"> zone </span><span class="k">zone.list</span>
+<span class="ni">        </span><span class="k">local</span><span class="ni"> porosity </span><span class="p">=</span><span class="ni"> </span><span class="k">zone.fluid.prop</span><span class="p">(</span><span class="ni">zone</span><span class="p">,</span><span class="s">&#39;porosity&#39;</span><span class="p">)</span><span class="ni"> </span><span class="c">; Note: A</span>
+<span class="ni">        </span><span class="k">local</span><span class="ni"> expansion </span><span class="p">=</span><span class="ni"> porosity </span><span class="o">*</span><span class="ni"> </span><span class="m m-Double">0.09</span><span class="ni"> </span><span class="o">*</span><span class="ni"> </span><span class="m m-Double">1.0</span><span class="c">; Porosity * water</span>
+<span class="ni">        </span><span class="k">local</span><span class="ni"> bulk </span><span class="p">=</span><span class="ni"> </span><span class="k">zone.prop</span><span class="p">(</span><span class="ni">zone</span><span class="p">,</span><span class="s">&#39;bulk&#39;</span><span class="p">)</span>
+<span class="ni">        </span><span class="k">local</span><span class="ni"> stress_inc </span><span class="p">=</span><span class="ni"> bulk </span><span class="o">*</span><span class="ni"> expansion </span><span class="c">; Amount to increment</span>
+<span class="ni">        </span><span class="k">local</span><span class="ni"> bulk_inc </span><span class="o">*</span><span class="ni"> </span><span class="p">(</span><span class="m m-Double">8.96</span><span class="o">/</span><span class="m m-Double">2.16</span><span class="p">)</span><span class="ni"> </span><span class="o">*</span><span class="ni"> porosity </span><span class="c">; Ratio of ice/water</span>
+<span class="ni">        zonc</span><span class="p">.</span><span class="ni">prop</span><span class="p">(</span><span class="ni">zone</span><span class="p">,</span><span class="ni"> </span><span class="s">&#39;bulk&#39;</span><span class="p">)</span><span class="ni"> </span><span class="o">*</span><span class="ni"> bulk </span><span class="o">+</span><span class="ni"> bulk_inc</span>
+<span class="ni">        </span><span class="k">zone.stress.xx</span><span class="p">(</span><span class="ni">zone</span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ni"> </span><span class="k">zone.stress.xx</span><span class="p">(</span><span class="ni">zone</span><span class="p">)</span><span class="ni"> stress_inc </span><span class="c">;</span>
+<span class="ni">        </span><span class="k">zone.stress.yy</span><span class="p">(</span><span class="ni">zone</span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ni"> </span><span class="k">zone.stress.yy</span><span class="p">(</span><span class="ni">zone</span><span class="p">)</span><span class="ni"> stress_inc</span>
+<span class="ni">        </span><span class="k">zone.strcss.zz</span><span class="p">(</span><span class="ni">zone</span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ni"> </span><span class="k">zone.stress.zz</span><span class="p">(</span><span class="ni">zone</span><span class="p">)</span><span class="ni"> stress_inc</span>
+<span class="ni">        </span><span class="k">zone.group</span><span class="p">(</span><span class="ni">zone</span><span class="p">,</span><span class="s">&#39;state&#39;</span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ni"> </span><span class="s">&#39;frozen&#39;</span>
+<span class="ni">    </span><span class="k">endloop</span>
+<span class="nb">end</span>
+</pre></div>
+</div>
+<p><em>Split Intrinsics</em> (11.5 seconds)</p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="nb">fish define</span><span class="ni"> freeze_zone</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> porosity </span><span class="p">=</span><span class="ni"> </span><span class="k">zone.fluid.prop</span><span class="p">(</span><span class="ow">::</span><span class="k">zone.list</span><span class="p">,</span><span class="s">&#39;porosity&#39;</span><span class="p">)</span><span class="ni"> </span><span class="c">; Note: Assumin</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> expansion </span><span class="p">=</span><span class="ni"> porosity </span><span class="o">*</span><span class="ni"> </span><span class="m m-Double">0.09</span><span class="ni"> </span><span class="o">*</span><span class="ni"> </span><span class="m m-Double">1.0</span><span class="c">; Porosity* water expansion * sat</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> bulk </span><span class="p">=</span><span class="ni"> </span><span class="k">zone.prop</span><span class="p">(</span><span class="ow">::</span><span class="k">zone.list</span><span class="p">,</span><span class="s">&#39;bulk&#39;</span><span class="p">)</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> stress_inc </span><span class="p">=</span><span class="ni"> bulk </span><span class="o">*</span><span class="ni"> expansion </span><span class="c">; Amount to increment stress</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> bulk_inc </span><span class="p">=</span><span class="ni"> porosity </span><span class="o">*</span><span class="ni"> </span><span class="p">(</span><span class="m m-Double">8.96</span><span class="o">/</span><span class="m m-Double">2.16</span><span class="p">)</span><span class="ni"> </span><span class="c">; Ratio of ice/water bulk * porosi</span>
+<span class="ni">    </span><span class="k">zone.prop</span><span class="ni"> </span><span class="p">(</span><span class="ow">::</span><span class="ni"> </span><span class="k">zone.list</span><span class="p">,</span><span class="ni"> </span><span class="s">&#39;bulk&#39;</span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ow">::</span><span class="ni"> bulk </span><span class="o">+</span><span class="ni"> bulk_inc</span>
+<span class="ni">    </span><span class="k">zone.stress.xx</span><span class="p">(</span><span class="ow">::</span><span class="k">zone.list</span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ow">::</span><span class="ni"> </span><span class="k">zone.stress.xx</span><span class="p">(</span><span class="ow">::</span><span class="k">zone.list</span><span class="p">)</span><span class="o">-</span><span class="ni">stress inc </span><span class="c">;</span>
+<span class="ni">    </span><span class="k">zone.stress.yy</span><span class="p">(</span><span class="ow">::</span><span class="k">zone.list</span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ow">::</span><span class="ni"> </span><span class="k">zone.stress.yy</span><span class="p">(</span><span class="ow">::</span><span class="k">zone.list</span><span class="p">)</span><span class="o">-</span><span class="ni">stress inc</span>
+<span class="ni">    </span><span class="k">zone.stress.zz</span><span class="p">(</span><span class="ow">::</span><span class="k">zone.list</span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ow">::</span><span class="ni"> </span><span class="k">zone.stress.zz</span><span class="p">(</span><span class="ow">::</span><span class="k">zone.list</span><span class="p">)</span><span class="o">-</span><span class="ni">stress inc</span>
+<span class="ni">    </span><span class="k">zone.group</span><span class="ni"> </span><span class="p">(</span><span class="ow">::</span><span class="k">zone.list</span><span class="p">,</span><span class="ni"> </span><span class="s">&#39;state&#39;</span><span class="ni"> </span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ni"> </span><span class="s">&#39;frozen&#39;</span>
+<span class="nb">end</span>
+</pre></div>
+</div>
+<p><em>Operator</em> (6.4 seconds)</p>
+<div class="highlight-fish notranslate"><div class="highlight"><pre><span></span><span class="nb">fish operator</span><span class="ni"> freeze_zone</span><span class="p">(</span><span class="ni">zone</span><span class="p">)</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> porosity </span><span class="p">=</span><span class="ni"> </span><span class="k">zone.fluid.prop</span><span class="p">(</span><span class="ni"> zone</span><span class="p">,</span><span class="s">&#39;porosity&#39;</span><span class="p">)</span><span class="ni"> </span><span class="c">; Note:</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> expansion </span><span class="p">=</span><span class="ni"> porosity </span><span class="o">*</span><span class="ni"> </span><span class="m m-Double">0.09</span><span class="ni"> </span><span class="o">*</span><span class="ni"> </span><span class="m m-Double">1.0</span><span class="c">; Porosity * water</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> bulk </span><span class="p">=</span><span class="ni"> </span><span class="k">zone.prop</span><span class="p">(</span><span class="ni">zone</span><span class="p">,</span><span class="s">&#39;bulk&#39;</span><span class="p">)</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> stress_inc </span><span class="p">=</span><span class="ni"> bulk </span><span class="o">*</span><span class="ni"> expansion </span><span class="c">; Amount to increment</span>
+<span class="ni">    </span><span class="k">local</span><span class="ni"> bulk_inc </span><span class="p">=</span><span class="ni"> </span><span class="p">(</span><span class="m m-Double">8.96</span><span class="o">/</span><span class="m m-Double">2.16</span><span class="p">)</span><span class="ni"> </span><span class="o">*</span><span class="ni"> porosity </span><span class="c">; Ratio of ice/wat</span>
+<span class="ni">    </span><span class="k">zone.prop</span><span class="p">(</span><span class="ni">zone</span><span class="p">,</span><span class="ni"> </span><span class="s">&#39;bulk&#39;</span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ni"> bulk </span><span class="o">+</span><span class="ni"> bulk inc</span>
+<span class="ni">    </span><span class="k">zone.stress.xx</span><span class="p">(</span><span class="ni">zone</span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ni"> </span><span class="k">zone.stress.xx</span><span class="p">(</span><span class="ni">zone</span><span class="p">)</span><span class="ni"> </span><span class="o">-</span><span class="ni"> stress inc </span><span class="c">;</span>
+<span class="ni">    </span><span class="k">zone.stress.yy</span><span class="p">(</span><span class="ni">zone</span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ni"> </span><span class="k">zone.stress.yy</span><span class="p">(</span><span class="ni">zone</span><span class="p">)</span><span class="ni"> </span><span class="o">-</span><span class="ni"> stress inc</span>
+<span class="ni">    </span><span class="k">zone.stress.zz</span><span class="p">(</span><span class="ni">zone</span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ni"> </span><span class="k">zone.stress.zz</span><span class="p">(</span><span class="ni">zone</span><span class="p">)</span><span class="ni"> </span><span class="o">-</span><span class="ni"> stress inc</span>
+<span class="ni">    </span><span class="k">zone.group</span><span class="p">(</span><span class="ni">zone</span><span class="p">,</span><span class="s">&#39;state&#39;</span><span class="p">)</span><span class="ni"> </span><span class="p">=</span><span class="ni"> </span><span class="s">&#39;frozen&#39;</span>
+<span class="nb">end</span>
+<span class="ni">[freeze_zone </span><span class="p">(</span><span class="ow">::</span><span class="k">zone.list</span><span class="p">)</span><span class="ni">]</span>
+</pre></div>
+</div>
+<p>Looking at the version that utilizes split intrinsics, the repeated (and solely appearing) split of <a class="reference internal" href="../../../../../../flac3d/zone/doc/manual/zone_manual/zone_fish/zone_intrinsics/fish_zone.list.html#function:zone.list" title="Get a pointer to the container of all zones in the model..."><code class="xref fish fish-func docutils literal notranslate"><span class="pre">zone.list</span></code></a> is a strong indicator that refactoring the function as an <a class="reference internal" href="#fish-operators"><span class="std std-ref">operator</span></a> will be advantageous.</p>
+</section>
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../scripting.html" >Scripting</a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="fish.html" ><span class="codename">FISH</span> Scripting Reference</a> &#187;</li>
+       <li class="nav-item nav-item-3"><a href="fish_languagerules.html" accesskey="U"><span class="codename">FISH</span> Rules and Usage</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish_inline.html"
+                           title="previous chapter"> Executing <span class="codename">FISH</span>:  Inline <span class="codename">FISH</span> or <span class="codename">FISH</span> Fragments</a> |    
+       <a href="fish_redefining.html"
+                           title="next chapter">Redefining <span class="codename">FISH</span> Functions</a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?Splitting: Using Multiple Threads in FISH" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2024, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Dec 11, 2025
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../_static/icglogo.svg"><span id="subversion">9.0.184</span></p>
+     <iframe src="../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>

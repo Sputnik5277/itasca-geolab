@@ -1,0 +1,176 @@
+
+
+
+<!DOCTYPE html>
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>FISH Rules and Usage &#8212; Itasca Software 9.0 documentation</title>
+    
+    <link rel="stylesheet" href="../../../../../../_static/itasca.css" type="text/css" />
+    <link rel="stylesheet" href="../../../../../../_static/pygments.css" type="text/css"/>
+    <link rel="" href="../../../../../../_static/pygments.css" type="text/css" title="Stylesheet" />
+    <link rel="" href="../../../../../../_static/itasca.css" type="text/css" title="Stylesheet" />
+    
+    <!-- icg: hide sidebar on load as needed -->
+    <script type="text/javascript">
+    (function () {
+    if (window.innerWidth <= 1056){
+       document.write('<link rel="stylesheet" href="../../../../../../_static/icg_shutsidebar.css" type="text/css" />')
+       }
+    }());
+    </script>
+    
+    
+    <script type="text/javascript">
+      var DOCUMENTATION_OPTIONS = {
+        URL_ROOT:    '../../../../../../',
+        VERSION:     '9.0.184',
+        COLLAPSE_INDEX: false,
+        FILE_SUFFIX: '.html',
+        HAS_SOURCE:  false,
+        SOURCELINK_SUFFIX: '.txt'
+      };
+    </script>
+    <script type="text/javascript" src="../../../../../../_static/documentation_options.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/jquery.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/underscore.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script type="text/javascript" src="../../../../../../_static/doctools.js"></script>
+    <link rel="shortcut icon" href="../../../../../../_static/flac3d.ico"/>
+    <link rel="index" title="Index" href="../../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../../search.html" />
+    <link rel="next" title="Lines" href="fish_lines.html" />
+    <link rel="prev" title="FISH Scripting Reference" href="fish.html" />
+    <!--<link href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:normal,bold,bolditalic,italic" rel="stylesheet">-->
+    <link href="https://fonts.googleapis.com/css?family=Lato:normal,bold,bolditalic,italic" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css?family=Roboto+Slab:normal,bold" rel="stylesheet"> 
+  </head>
+  <body>
+<div id = "main">
+   <div id="maintop">
+   <a id="cornerlink" href="../../../../../../contents.html"><img id="cornerlogo" src="../../../../../../_static/logo_blank.png" alt="Logo"/>&nbsp;&nbsp;<span class="codename" id="cornercodename"></span></a>
+
+<div id="searchbox" role="search">
+    <form class="search" action="../../../../../../search.html" method="get">
+      <div><input type="text" id="sb" name="q" /></div>
+      <!--<div><input type="submit" value="Go" /></div>-->
+      <input type="hidden" name="check_keywords" value="yes" />
+      <input type="hidden" name="area" value="default" />
+    </form>
+</div>
+   </div>
+   
+   <div id="maincontent">
+   <div id="mainbody" role="main">
+   
+  <section id="fish-rules-and-usage">
+<span id="fish-languagerules"></span><h1><span class="codename">FISH</span> Rules and Usage</h1>
+<p>Information in this section covers the foundational aspects of the <span class="codename">FISH</span> language. The <a class="reference internal" href="../../../../../fish/doc/fish_manual/fish_fish/fish_fish.html#fish-fish"><span class="std std-ref">FISH Functions</span></a> section in this <span class="codename">FISH</span> reference enumerates the functions built into the <span class="codename">FISH</span> language. The <span class="codename">FISH</span> functions available to query and manipulate <span class="codename">FLAC3D</span> model components (e.g., zones, zone faces, zone gridpoints, structural elements, etc.) are referenced in the <a class="reference internal" href="../../../../../../flac3d/docproject/source/elements/flac3d_model_objects.html#flac3dcommandsandfishfrontpage"><span class="std std-ref">FLAC Commands, FISH, and Workspaces</span></a> section.  The contrast of built-in vs. <span class="codename">FLAC3D</span>-specific <span class="codename">FISH</span> functions can be seen on the <a class="reference internal" href="../../fishindex.html#globalfishindex"><span class="std std-ref">FISH Index</span></a> that lists all <span class="codename">FISH</span> functions by group.</p>
+<p>For those who are ready to delve into the details <span class="codename">FISH</span> and its potential, an examination of the following topics is a good starting point.</p>
+<div class="toctree-wrapper compound">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="fish_lines.html">Lines</a></li>
+<li class="toctree-l1"><a class="reference internal" href="fish_datatypes.html">Data Types</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="fish_strings.html">Strings</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fish_pointers.html">Pointers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fish_vectors.html">Vectors</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fish_tensors.html">Tensors</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fish_matrices.html">Matrices</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fish_list.html">Lists</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="fish_list.html#appending-to-a-list">Appending to a list</a></li>
+<li class="toctree-l3"><a class="reference internal" href="fish_list.html#prepending-to-a-list">Prepending to a list</a></li>
+<li class="toctree-l3"><a class="reference internal" href="fish_list.html#inserting-into-a-list">Inserting into a list</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="fish_maps.html">Maps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fish_structures.html">Structures</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fish_arrays.html">Arrays</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="fish_reservednames.html">Reserved Names for Functions and Variables</a></li>
+<li class="toctree-l1"><a class="reference internal" href="fish_scopeofvariables.html">Scope of Variables</a></li>
+<li class="toctree-l1"><a class="reference internal" href="fish_functions.html">Functions: Structure, Evaluation and Calling Scheme</a></li>
+<li class="toctree-l1"><a class="reference internal" href="fish_arithmetic.html">Operators in FISH</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="fish_arithmetic.html#binary-math-operators">Binary Math Operators</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="fish_arithmetic.html#notes-on-binary-operators">Notes on Binary Operators</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="fish_arithmetic.html#unary-math-operators">Unary Math Operators</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fish_arithmetic.html#assignment-operators">Assignment Operators</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fish_arithmetic.html#member-access-operator">Member Access Operator</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fish_arithmetic.html#splitting-operators">Splitting Operators</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="fish_inline.html">Executing <span class="codename">FISH</span>:  Inline <span class="codename">FISH</span> or <span class="codename">FISH</span> Fragments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="fish_splitting.html">Splitting: Using Multiple Threads in <span class="codename">FISH</span></a><ul>
+<li class="toctree-l2"><a class="reference internal" href="fish_splitting.html#definition">Definition</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fish_splitting.html#implementation">Implementation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fish_splitting.html#use">Use</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="fish_splitting.html#splitting">Splitting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="fish_splitting.html#list-filtering">List Filtering</a></li>
+<li class="toctree-l3"><a class="reference internal" href="fish_splitting.html#splitting-on-assignment">Splitting on Assignment</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="fish_splitting.html#operators-writing-functions-for-multiple-threads">Operators: Writing Functions for Multiple Threads</a></li>
+<li class="toctree-l2"><a class="reference internal" href="fish_splitting.html#examples">Examples</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="fish_redefining.html">Redefining <span class="codename">FISH</span> Functions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="fish_errorhandling.html"><span class="codename">FISH</span> Error Handling</a></li>
+<li class="toctree-l1"><a class="reference internal" href="fish_fishcallback.html"><span class="codename">FISH</span> Callback Events</a></li>
+<li class="toctree-l1"><a class="reference internal" href="fish_debugging.html"><span class="codename">FISH</span> Debugging</a></li>
+</ul>
+</div>
+</section>
+
+
+   </div>
+   <div id="navbutton">&#8644;</div>
+   <!-- <div id="navbutton">&#9776;</div>
+        <div id="totopbutton">&#8657;</div> -->
+      <div id="mainbottom1">
+      
+   <span class="prevnext">
+   <ul>
+     <li class="nav-item nav-item-0"><a href="../../../../../../contents.html">Itasca Software 9.0 documentation</a> &#187;</li>
+       <li class="nav-item nav-item-1"><a href="../scripting.html" >Scripting</a> &#187;</li>
+       <li class="nav-item nav-item-2"><a href="fish.html" accesskey="U"><span class="codename">FISH</span> Scripting Reference</a> &#187;</li> 
+   </ul>
+   </span>
+      <br><br>
+       <span class="prevnext">
+       &#8656;<a href="fish.html"
+                           title="previous chapter"> <span class="codename">FISH</span> Scripting Reference</a> |    
+       <a href="fish_lines.html"
+                           title="next chapter">Lines</a> &#8658;
+       </span>
+      </div>
+      <div id="mainbottom2">
+      <table style="width: 100%; text-align: center; margin-top: -0.5em;" class="blank"><tr>
+      <td><a class="internal reference" href ="http://www.itascacg.com/docs/helpfeedback/feedback2.php?Itasca Software 9.0?FISH Rules and Usage" target="_blank" id="wth"> Was this helpful? ...</a></td>
+      <td><a id="codeid" href="https://www.itascacg.com/software/flac3d">Itasca Software</a>
+         <a href="../../../../utilities/icgsphinxhelp/icgsphinxhelp.html" id="docdoor">&copy;</a>  2024, 
+      <a href="https://www.itascacg.com">Itasca</a></td>
+      <td>
+         Updated: Dec 11, 2025
+      </td>
+      </tr>
+      </table>
+      </div>
+
+   </div>
+</div> 
+   <div id="mySidenav" class="sidenav">
+     <p id="complogo"><img src="../../../../../../_static/icglogo.svg"><span id="subversion">9.0.184</span></p>
+     <iframe src="../../../../../../navtree.html" id="toctobj2" frameborder="0"></iframe>
+   </div>
+
+
+
+  <script src="../../../../../../_static/icgscripts.js" ></script>
+  </body>
+</html>
