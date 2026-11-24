@@ -10,7 +10,8 @@ from fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from .udec_conpty import UdecConptySession, UdecSafetyError, run_udec_batch_call
+from ..contracts import build_error
+from .udec_conpty import UdecConptySession, UdecSafetyError, run_udec_batch_call, validate_udec_commands
 
 _SESSIONS_LOCK = threading.Lock()
 _SESSIONS: dict[str, UdecConptySession] = {}
@@ -31,7 +32,7 @@ atexit.register(_cleanup_all_sessions)
 
 
 def _err(cause: str, **extra: Any) -> dict[str, Any]:
-    return {"ok": False, "error": cause, **extra}
+    return build_error("udec_conpty_error", cause, extra or None)
 
 
 def register(mcp: FastMCP) -> None:
@@ -107,6 +108,7 @@ def register(mcp: FastMCP) -> None:
                     sess = _SESSIONS.get(sid)
                 if sess is None or not sess.is_alive():
                     return _err(f"UDEC ConPTY session '{sid}' is not open or not alive.", session_id=sid)
+                validate_udec_commands(commands, work_dir=wdir or getattr(sess, "work_dir", None))
                 res = sess.execute(commands, timeout_s=timeout_s)
                 if res.get("timed_out") or not sess.is_alive():
                     with _SESSIONS_LOCK:
@@ -128,14 +130,7 @@ def register(mcp: FastMCP) -> None:
                 return {"session_id": sid, **sess.close(grace_timeout_s=min(float(timeout_s), 15.0))}
 
             if act == "batch_call":
-                from ..code.rea151_linter import find_rea151_violations
-                crit = [v for v in find_rea151_violations(commands or "", filename="udec_batch.uddat") if v.get("severity") == "CRITICAL"]
-                if crit:
-                    return _err(
-                        f"PREFLIGHT_BLOCKED (udec_batch L{crit[0].get('line', '?')}): {crit[0].get('rule')}: {crit[0].get('msg')}",
-                        session_id=sid,
-                        action=act,
-                    )
+                validate_udec_commands(commands or "", work_dir=wdir)
                 return run_udec_batch_call(
                     commands,
                     udec_exe=exe,
@@ -147,5 +142,8 @@ def register(mcp: FastMCP) -> None:
                 f"Unknown action '{action}'. Allowed: open, execute, status, close, batch_call.",
                 allowed_actions=["open", "execute", "status", "close", "batch_call"],
             )
-        except (UdecSafetyError, FileNotFoundError, TimeoutError, RuntimeError, OSError) as exc:
+        except UdecSafetyError as exc:
+            msg = str(exc) if "PREFLIGHT_BLOCKED" in str(exc) else f"PREFLIGHT_BLOCKED ({type(exc).__name__}): {exc}"
+            return _err(msg, session_id=sid, action=act)
+        except (FileNotFoundError, TimeoutError, RuntimeError, OSError) as exc:
             return _err(f"{type(exc).__name__}: {exc}", session_id=sid, action=act)

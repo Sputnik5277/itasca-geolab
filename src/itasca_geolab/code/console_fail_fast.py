@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -36,6 +37,29 @@ def detect_console_failure_reason(stdout: str) -> str | None:
     return None
 
 
+def _kill_process_tree(proc: subprocess.Popen[str]) -> None:
+    """Terminate the entire solver process tree on Windows (`taskkill /T /F`) with safe fallback."""
+    if proc.poll() is not None:
+        return
+    if sys.platform == "win32":
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+                check=False,
+            )
+            return
+        except Exception:
+            pass
+    try:
+        proc.kill()
+    except Exception:
+        pass
+
+
 def run_console_fail_fast(
     cmd: list[str],
     *,
@@ -44,6 +68,9 @@ def run_console_fail_fast(
     syntax_grace_sec: float = 1.5,
 ) -> tuple[int, str, str, bool]:
     """Run headless Itasca console with stdin=DEVNULL and <2s kill on modal or *** syntax stalls."""
+    popen_kwargs: dict[str, object] = {}
+    if sys.platform == "win32" and hasattr(subprocess, "CREATE_NEW_PROCESS_GROUP"):
+        popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
     proc = subprocess.Popen(
         cmd,
         cwd=str(cwd) if cwd is not None else None,
@@ -53,6 +80,7 @@ def run_console_fail_fast(
         text=True,
         encoding="utf-8",
         errors="replace",
+        **popen_kwargs,
     )
     chunks: list[str] = []
     fatal_hit = threading.Event()
@@ -63,7 +91,7 @@ def run_console_fail_fast(
         if proc.poll() is None:
             syntax_killed.set()
             try:
-                proc.kill()
+                _kill_process_tree(proc)
             except Exception:
                 pass
 
@@ -74,7 +102,7 @@ def run_console_fail_fast(
             if _MODAL_FATAL_RE.search(line):
                 fatal_hit.set()
                 try:
-                    proc.kill()
+                    _kill_process_tree(proc)
                 except Exception:
                     pass
                 break
@@ -92,7 +120,7 @@ def run_console_fail_fast(
     except subprocess.TimeoutExpired:
         timed_out = True
         try:
-            proc.kill()
+            _kill_process_tree(proc)
         except Exception:
             pass
     finally:

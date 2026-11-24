@@ -65,8 +65,10 @@ def resolve_udec_console_exe(udec_exe: str | Path | None = None) -> Path:
     return path
 
 
-def validate_udec_commands(commands: str, *, allow_plot: bool = False) -> None:
-    """Block fatal/unsupported UDEC 7.0 commands before sending to engine."""
+def validate_udec_commands(
+    commands: str, *, allow_plot: bool = False, work_dir: str | Path | None = None, _visited: set[Path] | None = None, _depth: int = 0
+) -> None:
+    """Block fatal/unsupported UDEC 7.0 commands, REA-151 CRITICALs, and nested `call` targets."""
     if not isinstance(commands, str) or not commands.strip():
         raise UdecSafetyError("UDEC commands must not be empty.")
     for lineno, raw_line in enumerate(commands.splitlines(), start=1):
@@ -74,14 +76,11 @@ def validate_udec_commands(commands: str, *, allow_plot: bool = False) -> None:
         if not code:
             continue
         if _RE_LOAD_PYTHON.search(code):
-            raise UdecSafetyError(
-                f"Line {lineno}: UDEC 7.0 has no embedded Python host; "
-                "'program load module python' triggers 0xC0000409 fastfail."
-            )
+            raise UdecSafetyError(f"Line {lineno}: UDEC 7.0 has no embedded Python host; 'program load module python' triggers 0xC0000409 fastfail.")
         if not allow_plot and _RE_HEADLESS_PLOT.match(code):
-            raise UdecSafetyError(
-                f"Line {lineno}: headless UDEC 7.0 forbids PLOT/GIICPLOT commands."
-            )
+            raise UdecSafetyError(f"Line {lineno}: headless UDEC 7.0 forbids PLOT/GIICPLOT commands.")
+    from itasca_geolab.code.udec import validate_udec_call_targets_and_rea151
+    validate_udec_call_targets_and_rea151(commands, allow_plot=allow_plot, work_dir=work_dir, _visited=_visited, _depth=_depth)
 
 
 def strip_ansi(text: str) -> str:
@@ -815,7 +814,7 @@ def run_udec_batch_call(
     allow_plot: bool = False,
 ) -> dict[str, Any]:
     """Route 1 stateless batch execution via `udec700_console.exe call <dat>`."""
-    validate_udec_commands(commands, allow_plot=allow_plot)
+    validate_udec_commands(commands, allow_plot=allow_plot, work_dir=work_dir)
     exe = resolve_udec_console_exe(udec_exe)
     owns_dir = work_dir is None
     run_dir = Path(work_dir).resolve() if work_dir is not None else Path(tempfile.mkdtemp(prefix="udec_batch_"))
