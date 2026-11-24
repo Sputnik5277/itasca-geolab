@@ -858,7 +858,7 @@ class VisibleGuiWorkflow(Middleware):
         async with self._lock:
             t_tool0 = time.perf_counter()
             try:
-                from ..case_workflow import preflight
+                from itasca_geolab.case_workflow import preflight
                 preflight(**{key: value for key, value in (context.message.arguments or {}).items()
                              if key in {"entry_script", "code"}}, reserve_hops=False)
                 if self.job_active():

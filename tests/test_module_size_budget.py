@@ -67,7 +67,7 @@ def test_auto_budget_gate_catches_501_line_new_module(tmp_path: Path) -> None:
     assert find_size_budget_violations(tmp_path, monolith_caps={}) == []
 
 
-LEGACY_EXCLUSIONS_RATCHET_CAP = 108
+LEGACY_EXCLUSIONS_RATCHET_CAP = 25
 
 
 def test_fast_ci_exclusions_ratchet_never_grows() -> None:

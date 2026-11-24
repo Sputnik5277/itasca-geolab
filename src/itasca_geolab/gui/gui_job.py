@@ -212,7 +212,7 @@ def register(mcp: FastMCP, lock: asyncio.Lock) -> Callable[[], bool]:
         async with lock:
             try:
                 if action in {"open", "run", "execute_code", "plot_sav"}:
-                    from ..code.dual_host_lock import assert_host_lock_available
+                    from itasca_geolab.code.dual_host_lock import assert_host_lock_available
                     assert_host_lock_available(scope=f"gui_job:{action}")
                 if action == "open":
                     if current and current.state != "closed":
@@ -254,7 +254,7 @@ def register(mcp: FastMCP, lock: asyncio.Lock) -> Callable[[], bool]:
                             raise ValueError("code must contain a short Python snippet")
                         if any(c in front_plot for c in "'\"\\\r\n;"):
                             raise ValueError("Invalid target Plot name")
-                        from ..case_workflow import preflight
+                        from itasca_geolab.case_workflow import preflight
                         preflight(code=code, reserve_hops=False)
                         await _same_instance(current)
                         await _require_idle()
@@ -333,7 +333,7 @@ def register(mcp: FastMCP, lock: asyncio.Lock) -> Callable[[], bool]:
                             raise ValueError("entry_script must be an existing absolute .py file")
                         if any(c in front_plot for c in "'\"\\\r\n") or not 1 <= timeout_seconds <= 86400:
                             raise ValueError("Invalid plot name or timeout_seconds")
-                        from ..case_workflow import preflight
+                        from itasca_geolab.case_workflow import preflight
                         admission = preflight(entry_script=str(script), reserve_hops=False)
                         if admission and admission.get("resume_same_instance"):
                             expected = admission["resume_same_instance"]
