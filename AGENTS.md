@@ -21,3 +21,4 @@
 2. **Never push upstream**: `yusong652/*` remotes must remain push `DISABLED`; push only to `Sputnik5277/*`.
 3. **Preserve `.pth` dual wiring**: Both `upstream\.venv` and `runtime\mcp-venv` must resolve `[D:\CodexSidecars\itasca-geolab\src, D:\CodexSidecars\itasca-mcp\upstream-clean\src]`.
 4. **No private monkey-patch regressions**: Keep `test_upstream_boundary_contract.py` 100% green before pushing.
+- **Fast-rail CI (auto-discovering)**: `D:\CodexSidecars\itasca-mcp\upstream\.venv\Scripts\python.exe scripts/run_fast_ci.py` (553+ passed in ~8s; auto-includes all new `tests/test_*.py`, enforces 200-file `<=500L` budget & `bricks/closeout/code` anti-island gate).
