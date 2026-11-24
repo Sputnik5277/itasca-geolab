@@ -23,6 +23,8 @@ from .assertions import (
     closeout,
     closeout_own_case,
 )
+from ..code.env_fingerprint import collect_env_fingerprint, stamp_manifest_with_env
+from .asset_packager import package_case_research_object
 from .contracts import CloseoutBundle, CloseoutInput
 from .writeback import emit_closeout_writeback
 
@@ -223,6 +225,11 @@ def register(mcp):
                 s_data = json.loads(summary_p.read_text(encoding='utf-8'))
                 if 'peak_stress_mpa' in s_data or 'crack_total' in s_data:
                     _validate_results_summary(summary_p)
+                pkg = package_case_research_object(cdir, verdict='PASS', env_fingerprint=result.get('env_fingerprint'))
+                if pkg.get('ok'):
+                    result['ro_crate_path'] = pkg['ro_crate_path']
+                    result['metrics_lock_path'] = pkg['metrics_lock_path']
+                    result['metrics_lock_sha256'] = pkg['metrics_lock_sha256']
                 wb = _emit_wb(None, str(cdir), 'PASS', f"Accepted own-case {cdir}: {result.get('png_count', 0)} PNGs.", result, write_back)
                 return build_ok({
                     **result,
@@ -277,6 +284,13 @@ def run_closeout_bundle(req: CloseoutInput) -> CloseoutBundle:
     try:
         if req.case_dir:
             res = closeout_own_case(req.case_dir)
+            ef = collect_env_fingerprint(solver_product=req.product)
+            res["env_fingerprint"] = ef
+            pkg = package_case_research_object(req.case_dir, verdict="PASS", env_fingerprint=ef)
+            if pkg.get("ok"):
+                res["ro_crate_path"] = pkg["ro_crate_path"]
+                res["metrics_lock_path"] = pkg["metrics_lock_path"]
+                res["metrics_lock_sha256"] = pkg["metrics_lock_sha256"]
             receipt_p = str(Path(req.case_dir) / "evidence" / "autoloop-closeout.json")
             summary = f"Accepted own-case {req.case_dir}: {res.get('png_count', 0)} PNGs."
             wbs = emit_closeout_writeback(req, verdict="PASS", summary_text=summary, assertions=res)

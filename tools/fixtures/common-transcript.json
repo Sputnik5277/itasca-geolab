@@ -1,0 +1,3940 @@
+[
+ {
+  "source": "Axial Force",
+  "stage": "pullout1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Axial Force' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Axial Force>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Axial Force.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Axial Force",
+  "stage": "pullout1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Axial Force' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Axial Force.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Axial Force",
+  "stage": "pullout2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Axial Force' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Axial Force>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Axial Force.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Axial Force",
+  "stage": "pullout2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Axial Force' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Axial Force.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Axial Force",
+  "stage": "pullout3",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Axial Force' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Axial Force>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Axial Force.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Axial Force",
+  "stage": "pullout3",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Axial Force' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Axial Force.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ContactForces",
+  "stage": "triax-1e4",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ContactForces' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <ContactForces>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-ContactForces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ContactForces",
+  "stage": "triax-1e4",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ContactForces' copy 'target'",
+   "plot 'target' export bitmap filename 'out-ContactForces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ContactForces",
+  "stage": "triax-1e5",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ContactForces' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <ContactForces>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-ContactForces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ContactForces",
+  "stage": "triax-1e5",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ContactForces' copy 'target'",
+   "plot 'target' export bitmap filename 'out-ContactForces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ContactForces",
+  "stage": "triax-5e4",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ContactForces' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <ContactForces>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-ContactForces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ContactForces",
+  "stage": "triax-5e4",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ContactForces' copy 'target'",
+   "plot 'target' export bitmap filename 'out-ContactForces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ContactForces",
+  "stage": "ucs",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ContactForces' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <ContactForces>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-ContactForces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ContactForces",
+  "stage": "ucs",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ContactForces' copy 'target'",
+   "plot 'target' export bitmap filename 'out-ContactForces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Displacements",
+  "stage": "triax-1e4",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Displacements' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Displacements>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Displacements.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Displacements",
+  "stage": "triax-1e4",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Displacements' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Displacements.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Displacements",
+  "stage": "triax-1e5",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Displacements' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Displacements>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Displacements.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Displacements",
+  "stage": "triax-1e5",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Displacements' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Displacements.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Displacements",
+  "stage": "triax-5e4",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Displacements' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Displacements>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Displacements.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Displacements",
+  "stage": "triax-5e4",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Displacements' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Displacements.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Displacements",
+  "stage": "ucs",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Displacements' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Displacements>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Displacements.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Displacements",
+  "stage": "ucs",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Displacements' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Displacements.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Force History",
+  "stage": "pullout1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Force History' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Force History>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Force History.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Force History",
+  "stage": "pullout1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Force History' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Force History.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Force History",
+  "stage": "pullout2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Force History' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Force History>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Force History.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Force History",
+  "stage": "pullout2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Force History' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Force History.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Force History",
+  "stage": "pullout3",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Force History' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Force History>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Force History.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Force History",
+  "stage": "pullout3",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Force History' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Force History.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Grout Stress",
+  "stage": "pullout-ini",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Grout Stress' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Grout Stress>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Grout Stress.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Grout Stress",
+  "stage": "pullout-ini",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Grout Stress' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Grout Stress.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Grout Stress",
+  "stage": "pullout1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Grout Stress' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Grout Stress>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Grout Stress.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Grout Stress",
+  "stage": "pullout1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Grout Stress' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Grout Stress.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Grout Stress",
+  "stage": "pullout2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Grout Stress' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Grout Stress>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Grout Stress.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Grout Stress",
+  "stage": "pullout2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Grout Stress' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Grout Stress.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Grout Stress",
+  "stage": "pullout3",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Grout Stress' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Grout Stress>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Grout Stress.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Grout Stress",
+  "stage": "pullout3",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Grout Stress' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Grout Stress.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Grout Stress History",
+  "stage": "pullout1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Grout Stress History' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Grout Stress History>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Grout Stress History.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Grout Stress History",
+  "stage": "pullout1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Grout Stress History' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Grout Stress History.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Grout Stress History",
+  "stage": "pullout2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Grout Stress History' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Grout Stress History>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Grout Stress History.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Grout Stress History",
+  "stage": "pullout2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Grout Stress History' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Grout Stress History.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Grout Stress History",
+  "stage": "pullout3",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Grout Stress History' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Grout Stress History>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Grout Stress History.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Grout Stress History",
+  "stage": "pullout3",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Grout Stress History' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Grout Stress History.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ModelGeometry",
+  "stage": "triax-1e4",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ModelGeometry' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <ModelGeometry>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-ModelGeometry.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ModelGeometry",
+  "stage": "triax-1e4",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ModelGeometry' copy 'target'",
+   "plot 'target' export bitmap filename 'out-ModelGeometry.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ModelGeometry",
+  "stage": "triax-1e5",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ModelGeometry' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <ModelGeometry>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-ModelGeometry.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ModelGeometry",
+  "stage": "triax-1e5",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ModelGeometry' copy 'target'",
+   "plot 'target' export bitmap filename 'out-ModelGeometry.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ModelGeometry",
+  "stage": "triax-5e4",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ModelGeometry' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <ModelGeometry>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-ModelGeometry.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ModelGeometry",
+  "stage": "triax-5e4",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ModelGeometry' copy 'target'",
+   "plot 'target' export bitmap filename 'out-ModelGeometry.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ModelGeometry",
+  "stage": "ucs",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ModelGeometry' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <ModelGeometry>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-ModelGeometry.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "ModelGeometry",
+  "stage": "ucs",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'ModelGeometry' copy 'target'",
+   "plot 'target' export bitmap filename 'out-ModelGeometry.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Perspective_10",
+  "stage": "collapse-10",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Perspective_10' copy 'target'",
+   "plot 'target' item modify 2 legend title text 'caption <Perspective_10>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Perspective_10.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Perspective_10",
+  "stage": "collapse-10",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Perspective_10' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Perspective_10.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Perspective_10",
+  "stage": "collapse-2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Perspective_10' copy 'target'",
+   "plot 'target' item modify 2 legend title text 'caption <Perspective_10>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Perspective_10.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Perspective_10",
+  "stage": "collapse-2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Perspective_10' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Perspective_10.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Perspective_10",
+  "stage": "collapse-4",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Perspective_10' copy 'target'",
+   "plot 'target' item modify 2 legend title text 'caption <Perspective_10>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Perspective_10.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Perspective_10",
+  "stage": "collapse-4",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Perspective_10' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Perspective_10.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Perspective_10",
+  "stage": "collapse-6",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Perspective_10' copy 'target'",
+   "plot 'target' item modify 2 legend title text 'caption <Perspective_10>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Perspective_10.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Perspective_10",
+  "stage": "collapse-6",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Perspective_10' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Perspective_10.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Perspective_10",
+  "stage": "collapse-8",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Perspective_10' copy 'target'",
+   "plot 'target' item modify 2 legend title text 'caption <Perspective_10>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Perspective_10.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Perspective_10",
+  "stage": "collapse-8",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Perspective_10' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Perspective_10.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Perspective_20",
+  "stage": "collapse-20",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Perspective_20' copy 'target'",
+   "plot 'target' item modify 2 legend title text 'caption <Perspective_20>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Perspective_20.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Perspective_20",
+  "stage": "collapse-20",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Perspective_20' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Perspective_20.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Perspective_20",
+  "stage": "collapse-30",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Perspective_20' copy 'target'",
+   "plot 'target' item modify 2 legend title text 'caption <Perspective_20>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Perspective_20.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Perspective_20",
+  "stage": "collapse-30",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Perspective_20' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Perspective_20.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Pullout",
+  "stage": "pull-90",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Pullout' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Pullout>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Pullout.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Pullout",
+  "stage": "pull-90",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Pullout' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Pullout.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Shear",
+  "stage": "shear-70",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Shear' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Shear>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Shear.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Shear",
+  "stage": "shear-70",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Shear' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Shear.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Shear",
+  "stage": "shear-90",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Shear' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <Shear>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-Shear.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "Shear",
+  "stage": "shear-90",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'Shear' copy 'target'",
+   "plot 'target' export bitmap filename 'out-Shear.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "TestResults",
+  "stage": "triax-1e4",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'TestResults' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <TestResults>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-TestResults.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "TestResults",
+  "stage": "triax-1e4",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'TestResults' copy 'target'",
+   "plot 'target' export bitmap filename 'out-TestResults.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "TestResults",
+  "stage": "triax-1e5",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'TestResults' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <TestResults>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-TestResults.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "TestResults",
+  "stage": "triax-1e5",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'TestResults' copy 'target'",
+   "plot 'target' export bitmap filename 'out-TestResults.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "TestResults",
+  "stage": "triax-5e4",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'TestResults' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <TestResults>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-TestResults.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "TestResults",
+  "stage": "triax-5e4",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'TestResults' copy 'target'",
+   "plot 'target' export bitmap filename 'out-TestResults.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "TestResults",
+  "stage": "ucs",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'TestResults' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <TestResults>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-TestResults.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "TestResults",
+  "stage": "ucs",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'TestResults' copy 'target'",
+   "plot 'target' export bitmap filename 'out-TestResults.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "aratio",
+  "stage": "triax-overlay",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'aratio' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <aratio>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-aratio.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "aratio",
+  "stage": "triax-overlay",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'aratio' copy 'target'",
+   "plot 'target' export bitmap filename 'out-aratio.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "array",
+  "stage": "as",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'array' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <array>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-array.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "array",
+  "stage": "as",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'array' copy 'target'",
+   "plot 'target' export bitmap filename 'out-array.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "array",
+  "stage": "ini",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'array' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <array>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-array.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "array",
+  "stage": "ini",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'array' copy 'target'",
+   "plot 'target' export bitmap filename 'out-array.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "array",
+  "stage": "ps",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'array' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <array>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-array.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "array",
+  "stage": "ps",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'array' copy 'target'",
+   "plot 'target' export bitmap filename 'out-array.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "s10-tt",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <curve>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "s10-tt",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "s10-ucs",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <curve>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "s10-ucs",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "s20-tt",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <curve>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "s20-tt",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "s20-ucs",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <curve>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "s20-ucs",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "triax-overlay",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <curve>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "triax-overlay",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "tt-sr01",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <curve>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "tt-sr01",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "tt-sr1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <curve>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "tt-sr1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "tt2-sr1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <curve>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "tt2-sr1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "ucs-sr01",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <curve>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "ucs-sr01",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "ucs-sr1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <curve>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "ucs-sr1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "ucs2-sr1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <curve>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "curve",
+  "stage": "ucs2-sr1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'curve' copy 'target'",
+   "plot 'target' export bitmap filename 'out-curve.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "disp",
+  "stage": "excavate1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'disp' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text 'caption <disp>' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' export bitmap filename 'out-disp.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "caption <disp>"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "disp",
+  "stage": "excavate1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'disp' copy 'target'",
+   "plot 'target' export bitmap filename 'out-disp.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "disp",
+  "stage": "excavate2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'disp' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text 'caption <disp>' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' export bitmap filename 'out-disp.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "caption <disp>"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "disp",
+  "stage": "excavate2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'disp' copy 'target'",
+   "plot 'target' export bitmap filename 'out-disp.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "disp",
+  "stage": "excavate3",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'disp' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text 'caption <disp>' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' export bitmap filename 'out-disp.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "caption <disp>"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "disp",
+  "stage": "excavate3",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'disp' copy 'target'",
+   "plot 'target' export bitmap filename 'out-disp.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "disp",
+  "stage": "excavate4",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'disp' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text 'caption <disp>' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' export bitmap filename 'out-disp.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "caption <disp>"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "disp",
+  "stage": "excavate4",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'disp' copy 'target'",
+   "plot 'target' export bitmap filename 'out-disp.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "dp_mode0",
+  "stage": "final",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'dp_mode0' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <dp_mode0>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-dp_mode0.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "dp_mode0",
+  "stage": "final",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'dp_mode0' copy 'target'",
+   "plot 'target' export bitmap filename 'out-dp_mode0.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "dp_mode0",
+  "stage": "final-dtfix",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'dp_mode0' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <dp_mode0>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-dp_mode0.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "dp_mode0",
+  "stage": "final-dtfix",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'dp_mode0' copy 'target'",
+   "plot 'target' export bitmap filename 'out-dp_mode0.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "dp_mode1",
+  "stage": "final",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'dp_mode1' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <dp_mode1>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-dp_mode1.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "dp_mode1",
+  "stage": "final",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'dp_mode1' copy 'target'",
+   "plot 'target' export bitmap filename 'out-dp_mode1.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "dp_mode1",
+  "stage": "final-dtfix",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'dp_mode1' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <dp_mode1>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-dp_mode1.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "dp_mode1",
+  "stage": "final-dtfix",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'dp_mode1' copy 'target'",
+   "plot 'target' export bitmap filename 'out-dp_mode1.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "emod_secant",
+  "stage": "triax-overlay",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'emod_secant' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <emod_secant>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-emod_secant.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "emod_secant",
+  "stage": "triax-overlay",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'emod_secant' copy 'target'",
+   "plot 'target' export bitmap filename 'out-emod_secant.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "emod_secant",
+  "stage": "tt-sr1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'emod_secant' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <emod_secant>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-emod_secant.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "emod_secant",
+  "stage": "tt-sr1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'emod_secant' copy 'target'",
+   "plot 'target' export bitmap filename 'out-emod_secant.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "emod_secant",
+  "stage": "ucs-sr1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'emod_secant' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <emod_secant>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-emod_secant.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "emod_secant",
+  "stage": "ucs-sr1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'emod_secant' copy 'target'",
+   "plot 'target' export bitmap filename 'out-emod_secant.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "failure",
+  "stage": "excavate1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'failure' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <failure>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-failure.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "failure",
+  "stage": "excavate1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'failure' copy 'target'",
+   "plot 'target' export bitmap filename 'out-failure.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "failure",
+  "stage": "excavate2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'failure' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <failure>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-failure.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "failure",
+  "stage": "excavate2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'failure' copy 'target'",
+   "plot 'target' export bitmap filename 'out-failure.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "failure",
+  "stage": "excavate3",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'failure' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <failure>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-failure.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "failure",
+  "stage": "excavate3",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'failure' copy 'target'",
+   "plot 'target' export bitmap filename 'out-failure.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "failure",
+  "stage": "excavate4",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'failure' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <failure>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-failure.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "failure",
+  "stage": "excavate4",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'failure' copy 'target'",
+   "plot 'target' export bitmap filename 'out-failure.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:force_chains",
+  "stage": "final1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:force_chains' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <for:force_chains>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-for:force_chains.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:force_chains",
+  "stage": "final1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:force_chains' copy 'target'",
+   "plot 'target' export bitmap filename 'out-for:force_chains.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:force_chains",
+  "stage": "final2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:force_chains' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <for:force_chains>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-for:force_chains.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:force_chains",
+  "stage": "final2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:force_chains' copy 'target'",
+   "plot 'target' export bitmap filename 'out-for:force_chains.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:forces",
+  "stage": "final1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:forces' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <for:forces>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-for:forces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:forces",
+  "stage": "final1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:forces' copy 'target'",
+   "plot 'target' export bitmap filename 'out-for:forces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:forces",
+  "stage": "final2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:forces' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <for:forces>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-for:forces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:forces",
+  "stage": "final2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:forces' copy 'target'",
+   "plot 'target' export bitmap filename 'out-for:forces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:forces",
+  "stage": "final3",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:forces' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <for:forces>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-for:forces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:forces",
+  "stage": "final3",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:forces' copy 'target'",
+   "plot 'target' export bitmap filename 'out-for:forces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:stresses",
+  "stage": "final1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:stresses' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <for:stresses>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-for:stresses.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:stresses",
+  "stage": "final1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:stresses' copy 'target'",
+   "plot 'target' export bitmap filename 'out-for:stresses.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:stresses",
+  "stage": "final2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:stresses' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <for:stresses>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-for:stresses.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:stresses",
+  "stage": "final2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:stresses' copy 'target'",
+   "plot 'target' export bitmap filename 'out-for:stresses.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:the_system",
+  "stage": "balls",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:the_system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <for:the_system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-for:the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:the_system",
+  "stage": "balls",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:the_system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-for:the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:the_system",
+  "stage": "initial",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:the_system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <for:the_system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-for:the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:the_system",
+  "stage": "initial",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:the_system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-for:the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:the_system2",
+  "stage": "initial",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:the_system2' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <for:the_system2>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-for:the_system2.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "for:the_system2",
+  "stage": "initial",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'for:the_system2' copy 'target'",
+   "plot 'target' export bitmap filename 'out-for:the_system2.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "fragment",
+  "stage": "excavate1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'fragment' copy 'target'",
+   "plot 'target' item modify 1 legend active on",
+   "plot 'target' item modify 2 legend active off",
+   "plot 'target' item modify 3 legend active off",
+   "plot 'target' item modify 4 legend active off",
+   "plot 'target' item modify 1 legend active on title active true text '第1步开挖碎块（按组着色）' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend named label active false",
+   "plot 'target' export bitmap filename 'out-fragment.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "第1步开挖碎块（按组着色）"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "fragment",
+  "stage": "excavate1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'fragment' copy 'target'",
+   "plot 'target' export bitmap filename 'out-fragment.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "fragment",
+  "stage": "excavate2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'fragment' copy 'target'",
+   "plot 'target' item modify 1 legend active on",
+   "plot 'target' item modify 2 legend active on",
+   "plot 'target' item modify 3 legend active off",
+   "plot 'target' item modify 4 legend active off",
+   "plot 'target' item modify 1 legend active on title active true text '第1步开挖碎块（按组着色）' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend named label active false",
+   "plot 'target' item modify 2 legend active on title active true text '第2步开挖碎块（按组着色）' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend named label active false",
+   "plot 'target' export bitmap filename 'out-fragment.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "第1步开挖碎块（按组着色）"
+   ],
+   [
+    2,
+    "第2步开挖碎块（按组着色）"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "fragment",
+  "stage": "excavate2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'fragment' copy 'target'",
+   "plot 'target' export bitmap filename 'out-fragment.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "fragment",
+  "stage": "excavate3",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'fragment' copy 'target'",
+   "plot 'target' item modify 1 legend active on",
+   "plot 'target' item modify 2 legend active on",
+   "plot 'target' item modify 3 legend active on",
+   "plot 'target' item modify 4 legend active off",
+   "plot 'target' item modify 1 legend active on title active true text '第1步开挖碎块（按组着色）' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend named label active false",
+   "plot 'target' item modify 2 legend active on title active true text '第2步开挖碎块（按组着色）' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend named label active false",
+   "plot 'target' item modify 3 legend active on title active true text '第3步开挖碎块（按组着色）' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 3 legend count active off",
+   "plot 'target' item modify 3 legend named label active false",
+   "plot 'target' export bitmap filename 'out-fragment.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "第1步开挖碎块（按组着色）"
+   ],
+   [
+    2,
+    "第2步开挖碎块（按组着色）"
+   ],
+   [
+    3,
+    "第3步开挖碎块（按组着色）"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "fragment",
+  "stage": "excavate3",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'fragment' copy 'target'",
+   "plot 'target' export bitmap filename 'out-fragment.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "fragment",
+  "stage": "excavate4",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'fragment' copy 'target'",
+   "plot 'target' item modify 1 legend active on",
+   "plot 'target' item modify 2 legend active on",
+   "plot 'target' item modify 3 legend active on",
+   "plot 'target' item modify 4 legend active on",
+   "plot 'target' item modify 1 legend active on title active true text '第1步开挖碎块（按组着色）' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend named label active false",
+   "plot 'target' item modify 2 legend active on title active true text '第2步开挖碎块（按组着色）' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend named label active false",
+   "plot 'target' item modify 3 legend active on title active true text '第3步开挖碎块（按组着色）' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 3 legend count active off",
+   "plot 'target' item modify 3 legend named label active false",
+   "plot 'target' item modify 4 legend active on title active true text '第4步开挖碎块（按组着色）' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 4 legend count active off",
+   "plot 'target' item modify 4 legend named label active false",
+   "plot 'target' export bitmap filename 'out-fragment.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "第1步开挖碎块（按组着色）"
+   ],
+   [
+    2,
+    "第2步开挖碎块（按组着色）"
+   ],
+   [
+    3,
+    "第3步开挖碎块（按组着色）"
+   ],
+   [
+    4,
+    "第4步开挖碎块（按组着色）"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "fragment",
+  "stage": "excavate4",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'fragment' copy 'target'",
+   "plot 'target' export bitmap filename 'out-fragment.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "geometry",
+  "stage": "BBM_Geometry",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'geometry' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text '左：围岩块体编号' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend named label active false",
+   "plot 'target' item modify 2 legend active on title active true text '红色：隧道开挖区' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend named label active false",
+   "plot 'target' item modify 3 legend active on title active true text '右：围岩块体编号' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 3 legend count active off",
+   "plot 'target' item modify 3 legend named label active false",
+   "plot 'target' export bitmap filename 'out-geometry.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "左：围岩块体编号"
+   ],
+   [
+    2,
+    "红色：隧道开挖区"
+   ],
+   [
+    3,
+    "右：围岩块体编号"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "geometry",
+  "stage": "BBM_Geometry",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'geometry' copy 'target'",
+   "plot 'target' export bitmap filename 'out-geometry.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "glued",
+  "stage": "buttress_initial",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'glued' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <glued>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-glued.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "glued",
+  "stage": "buttress_initial",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'glued' copy 'target'",
+   "plot 'target' export bitmap filename 'out-glued.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "grips",
+  "stage": "parallel_tension",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'grips' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <grips>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-grips.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "grips",
+  "stage": "parallel_tension",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'grips' copy 'target'",
+   "plot 'target' export bitmap filename 'out-grips.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "main",
+  "stage": "fj_tension",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'main' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <main>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-main.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "main",
+  "stage": "fj_tension",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'main' copy 'target'",
+   "plot 'target' export bitmap filename 'out-main.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "main",
+  "stage": "fj_ucs",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'main' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <main>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-main.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "main",
+  "stage": "fj_ucs",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'main' copy 'target'",
+   "plot 'target' export bitmap filename 'out-main.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "main",
+  "stage": "parallel_tension",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'main' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <main>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-main.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "main",
+  "stage": "parallel_tension",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'main' copy 'target'",
+   "plot 'target' export bitmap filename 'out-main.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "main",
+  "stage": "parallel_ucs",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'main' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <main>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-main.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "main",
+  "stage": "parallel_ucs",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'main' copy 'target'",
+   "plot 'target' export bitmap filename 'out-main.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "poiss",
+  "stage": "triax-overlay",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'poiss' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <poiss>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-poiss.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "poiss",
+  "stage": "triax-overlay",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'poiss' copy 'target'",
+   "plot 'target' export bitmap filename 'out-poiss.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "poiss",
+  "stage": "tt-sr1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'poiss' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <poiss>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-poiss.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "poiss",
+  "stage": "tt-sr1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'poiss' copy 'target'",
+   "plot 'target' export bitmap filename 'out-poiss.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "poiss",
+  "stage": "ucs-sr1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'poiss' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <poiss>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-poiss.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "poiss",
+  "stage": "ucs-sr1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'poiss' copy 'target'",
+   "plot 'target' export bitmap filename 'out-poiss.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "rest_coeff",
+  "stage": "final",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'rest_coeff' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <rest_coeff>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-rest_coeff.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "rest_coeff",
+  "stage": "final",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'rest_coeff' copy 'target'",
+   "plot 'target' export bitmap filename 'out-rest_coeff.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "rest_coeff",
+  "stage": "final-dtfix",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'rest_coeff' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <rest_coeff>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-rest_coeff.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "rest_coeff",
+  "stage": "final-dtfix",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'rest_coeff' copy 'target'",
+   "plot 'target' export bitmap filename 'out-rest_coeff.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "slip",
+  "stage": "excavate1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'slip' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <slip>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-slip.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "slip",
+  "stage": "excavate1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'slip' copy 'target'",
+   "plot 'target' export bitmap filename 'out-slip.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "slip",
+  "stage": "excavate2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'slip' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <slip>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-slip.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "slip",
+  "stage": "excavate2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'slip' copy 'target'",
+   "plot 'target' export bitmap filename 'out-slip.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "slip",
+  "stage": "excavate3",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'slip' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <slip>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-slip.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "slip",
+  "stage": "excavate3",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'slip' copy 'target'",
+   "plot 'target' export bitmap filename 'out-slip.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "slip",
+  "stage": "excavate4",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'slip' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <slip>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-slip.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "slip",
+  "stage": "excavate4",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'slip' copy 'target'",
+   "plot 'target' export bitmap filename 'out-slip.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "slope",
+  "stage": "settle",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'slope' copy 'target'",
+   "plot 'target' item modify 2 legend title text 'caption <slope>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-slope.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "slope",
+  "stage": "settle",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'slope' copy 'target'",
+   "plot 'target' export bitmap filename 'out-slope.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "strain",
+  "stage": "triax-overlay",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'strain' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <strain>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-strain.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "strain",
+  "stage": "triax-overlay",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'strain' copy 'target'",
+   "plot 'target' export bitmap filename 'out-strain.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "strain",
+  "stage": "tt-sr1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'strain' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <strain>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-strain.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "strain",
+  "stage": "tt-sr1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'strain' copy 'target'",
+   "plot 'target' export bitmap filename 'out-strain.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "strain",
+  "stage": "ucs-sr1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'strain' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <strain>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-strain.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "strain",
+  "stage": "ucs-sr1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'strain' copy 'target'",
+   "plot 'target' export bitmap filename 'out-strain.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "BBM_Equil",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text '左：最小主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text '右：最大主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "左：最小主应力 (Pa)"
+   ],
+   [
+    2,
+    "右：最大主应力 (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "BBM_Equil",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text 'Left: min. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text 'Right: max. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "Left: min. principal stress (Pa)"
+   ],
+   [
+    2,
+    "Right: max. principal stress (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "excavate1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text '左：最小主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text '右：最大主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "左：最小主应力 (Pa)"
+   ],
+   [
+    2,
+    "右：最大主应力 (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "excavate1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text 'Left: min. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text 'Right: max. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "Left: min. principal stress (Pa)"
+   ],
+   [
+    2,
+    "Right: max. principal stress (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "excavate2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text '左：最小主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text '右：最大主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "左：最小主应力 (Pa)"
+   ],
+   [
+    2,
+    "右：最大主应力 (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "excavate2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text 'Left: min. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text 'Right: max. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "Left: min. principal stress (Pa)"
+   ],
+   [
+    2,
+    "Right: max. principal stress (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "excavate3",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text '左：最小主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text '右：最大主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "左：最小主应力 (Pa)"
+   ],
+   [
+    2,
+    "右：最大主应力 (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "excavate3",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text 'Left: min. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text 'Right: max. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "Left: min. principal stress (Pa)"
+   ],
+   [
+    2,
+    "Right: max. principal stress (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "excavate4",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text '左：最小主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text '右：最大主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "左：最小主应力 (Pa)"
+   ],
+   [
+    2,
+    "右：最大主应力 (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "excavate4",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text 'Left: min. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text 'Right: max. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "Left: min. principal stress (Pa)"
+   ],
+   [
+    2,
+    "Right: max. principal stress (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "triax-overlay",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text '左：最小主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text '右：最大主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "左：最小主应力 (Pa)"
+   ],
+   [
+    2,
+    "右：最大主应力 (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "triax-overlay",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text 'Left: min. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text 'Right: max. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "Left: min. principal stress (Pa)"
+   ],
+   [
+    2,
+    "Right: max. principal stress (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "tt-sr1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text '左：最小主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text '右：最大主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "左：最小主应力 (Pa)"
+   ],
+   [
+    2,
+    "右：最大主应力 (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "tt-sr1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text 'Left: min. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text 'Right: max. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "Left: min. principal stress (Pa)"
+   ],
+   [
+    2,
+    "Right: max. principal stress (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "ucs-sr1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text '左：最小主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text '右：最大主应力 (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "左：最小主应力 (Pa)"
+   ],
+   [
+    2,
+    "右：最大主应力 (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "stress",
+  "stage": "ucs-sr1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'stress' copy 'target'",
+   "plot 'target' item modify 1 legend active on title active true text 'Left: min. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 1 legend count active off",
+   "plot 'target' item modify 1 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' item modify 2 legend active on title active true text 'Right: max. principal stress (Pa)' family 'Microsoft YaHei' size 34",
+   "plot 'target' item modify 2 legend count active off",
+   "plot 'target' item modify 2 legend scaled labels active true size 34 labels-maximum 7",
+   "plot 'target' export bitmap filename 'out-stress.png' size 2400 1600"
+  ],
+  "legends": [
+   [
+    1,
+    "Left: min. principal stress (Pa)"
+   ],
+   [
+    2,
+    "Right: max. principal stress (Pa)"
+   ]
+  ],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "case0",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "case0",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "case1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "case1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "case2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "case2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "final",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "final",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "final-dtfix",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "final-dtfix",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "fj_tension",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "fj_tension",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "fj_ucs",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "fj_ucs",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "flatjoint",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "flatjoint",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "ini",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "ini",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "parallel_bonded",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "parallel_bonded",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "parallel_tension",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "parallel_tension",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "parallel_ucs",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "parallel_ucs",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "pull-90",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "pull-90",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "sample",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "sample",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "shear-70",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "shear-70",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "shear-90",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "shear-90",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "triax-overlay",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "triax-overlay",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "tt-sr1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "tt-sr1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "ucs-sr1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "ucs-sr1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "unbonded",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "system",
+  "stage": "unbonded",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "the_system",
+  "stage": "buttress_failing",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'the_system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <the_system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "the_system",
+  "stage": "buttress_failing",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'the_system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "the_system",
+  "stage": "buttress_initial",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'the_system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <the_system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "the_system",
+  "stage": "buttress_initial",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'the_system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "the_system",
+  "stage": "buttress_settled",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'the_system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <the_system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "the_system",
+  "stage": "buttress_settled",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'the_system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "the_system",
+  "stage": "ini",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'the_system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <the_system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "the_system",
+  "stage": "ini",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'the_system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "the_system",
+  "stage": "last_stable",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'the_system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <the_system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "the_system",
+  "stage": "last_stable",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'the_system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "the_system",
+  "stage": "last_unstable",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'the_system' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <the_system>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "the_system",
+  "stage": "last_unstable",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'the_system' copy 'target'",
+   "plot 'target' export bitmap filename 'out-the_system.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "volfrag",
+  "stage": "case0",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'volfrag' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <volfrag>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-volfrag.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "volfrag",
+  "stage": "case0",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'volfrag' copy 'target'",
+   "plot 'target' export bitmap filename 'out-volfrag.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "volfrag",
+  "stage": "case1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'volfrag' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <volfrag>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-volfrag.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "volfrag",
+  "stage": "case1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'volfrag' copy 'target'",
+   "plot 'target' export bitmap filename 'out-volfrag.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "volfrag",
+  "stage": "case2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'volfrag' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <volfrag>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-volfrag.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "volfrag",
+  "stage": "case2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'volfrag' copy 'target'",
+   "plot 'target' export bitmap filename 'out-volfrag.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "wall forces",
+  "stage": "case0",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'wall forces' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <wall forces>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-wall forces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "wall forces",
+  "stage": "case0",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'wall forces' copy 'target'",
+   "plot 'target' export bitmap filename 'out-wall forces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "wall forces",
+  "stage": "case1",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'wall forces' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <wall forces>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-wall forces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "wall forces",
+  "stage": "case1",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'wall forces' copy 'target'",
+   "plot 'target' export bitmap filename 'out-wall forces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "wall forces",
+  "stage": "case2",
+  "chinese": true,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'wall forces' copy 'target'",
+   "plot 'target' item modify 1 legend title text 'caption <wall forces>' family 'Microsoft YaHei' size 40",
+   "plot 'target' export bitmap filename 'out-wall forces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ },
+ {
+  "source": "wall forces",
+  "stage": "case2",
+  "chinese": false,
+  "commands": [
+   "plot 'target' delete",
+   "plot 'wall forces' copy 'target'",
+   "plot 'target' export bitmap filename 'out-wall forces.png' size 2400 1600"
+  ],
+  "legends": [],
+  "recipe": "diag_official_copy"
+ }
+]

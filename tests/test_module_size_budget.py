@@ -7,7 +7,9 @@ SRC_PKG = Path(__file__).resolve().parents[1] / "src" / "itasca_geolab"
 
 # All new & P3-D sliced modules MUST stay <= 500 lines (poteto inverted-triangle Tier 2 gate)
 STRICT_500L_MODULES = (
+    "bricks/falsification.py",
     "bricks/pid_resolver.py",
+    "closeout/asset_packager.py",
     "bricks/promoter.py",
     "bricks/tools.py",
     "code/env_fingerprint.py",

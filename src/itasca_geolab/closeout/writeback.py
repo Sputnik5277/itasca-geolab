@@ -7,6 +7,7 @@ from typing import Any
 
 from .. import errors, patterns
 from ..bricks.fts_adapter import upsert_case_feedback_card_to_fts
+from ..bricks.falsification import record_physics_falsification
 from ..bricks.promoter import promote_calibration_to_ppc
 from ..code.case_feedback_ingestor import DEFAULT_FEEDBACK_DIR, ingest_case_to_parity_feedback
 from ..config import OWN_LIBRARY_ROOT, RECORDS_DIR
@@ -158,6 +159,33 @@ def emit_closeout_writeback(
             )
         except Exception as exc:
             receipts.append(WritebackReceipt(substore="errors", status="ERROR", error=str(exc)))
+        pf_spec = (assertions or {}).get("physics_falsification")
+        if isinstance(pf_spec, dict) and pf_spec.get("rejected_hypothesis"):
+            try:
+                pf_res = record_physics_falsification(
+                    str(pf_spec.get("falsification_id") or f"PF-{case_label}"),
+                    rejected_hypothesis=str(pf_spec["rejected_hypothesis"]),
+                    counter_evidence=str(pf_spec.get("counter_evidence") or summary_text),
+                    resolution=str(pf_spec.get("resolution") or ""),
+                    ppc_id=str(pf_spec.get("ppc_id") or ""),
+                    tb_id=str(pf_spec.get("tb_id") or ""),
+                    case_ref=str(pf_spec.get("case_ref") or req.case_dir or case_label),
+                    software=req.product,
+                    env_fingerprint=(assertions or {}).get("env_fingerprint"),
+                    parity_bricks_root=pf_spec.get("parity_bricks_root"),
+                    sync_fts=bool(pf_spec.get("sync_fts", True)),
+                )
+                receipts.append(
+                    WritebackReceipt(
+                        substore="physics_falsification",
+                        status=str(pf_res.get("status", "ERROR")),
+                        record_id=pf_res.get("falsification_id"),
+                        record_path=pf_res.get("card_path"),
+                        error=None if pf_res.get("ok") else str(pf_res.get("reason", "falsification_failed")),
+                    )
+                )
+            except Exception as exc:
+                receipts.append(WritebackReceipt(substore="physics_falsification", status="ERROR", error=str(exc)))
         try:
             res_inc = facade.write_record(
                 HistoryRecord(

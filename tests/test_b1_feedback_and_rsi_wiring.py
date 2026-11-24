@@ -79,7 +79,9 @@ def test_feedback_and_rsi_modules_strictly_reachable_from_mcp_server() -> None:
         "itasca_geolab.code.self_harness_audit",
         "itasca_geolab.bricks.fts_adapter",
         "itasca_geolab.bricks.pid_resolver",
+        "itasca_geolab.bricks.falsification",
         "itasca_geolab.bricks.promoter",
+        "itasca_geolab.closeout.asset_packager",
         "itasca_geolab.code.env_fingerprint",
     ]
     missing = [m for m in required if m not in seen]

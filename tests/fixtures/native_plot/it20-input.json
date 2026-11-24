@@ -1,0 +1,162 @@
+{
+  "request": {
+    "schema_version": 2,
+    "panels": [
+      {
+        "id": "panel_1",
+        "title": "边界正应力对比",
+        "axes": {
+          "x_label": "计算步",
+          "y_label": "正应力"
+        },
+        "curves": [
+          {
+            "id": "curve_1",
+            "x": "step",
+            "y": "granular.wall.stress_xx",
+            "label": "XX",
+            "mode": "history",
+            "y_unit": "Pa",
+            "y_sign": "tension_positive"
+          },
+          {
+            "id": "curve_2",
+            "x": "step",
+            "y": "granular.wall.stress_yy",
+            "label": "YY",
+            "mode": "history",
+            "y_unit": "Pa",
+            "y_sign": "tension_positive"
+          }
+        ]
+      },
+      {
+        "id": "panel_2",
+        "title": "体积应变",
+        "curves": [
+          {
+            "id": "curve_3",
+            "x": "step",
+            "y": "granular.strain.volume",
+            "label": "体积应变",
+            "mode": "history",
+            "y_unit": "1",
+            "y_sign": "expansion_positive"
+          }
+        ],
+        "axes": {
+          "x_label": "计算步",
+          "y_label": "体积应变"
+        }
+      }
+    ],
+    "model": {
+      "items": [
+        "ball",
+        "wall"
+      ]
+    },
+    "layout": {
+      "kind": "curve_stack",
+      "side": "left",
+      "curve_fraction": 0.46,
+      "gap": 0.03,
+      "margin": 0.04
+    },
+    "style": {
+      "background": "white",
+      "font_family": "Microsoft YaHei",
+      "font_size": 10,
+      "line_width": 2,
+      "legend": "per_curve"
+    },
+    "canvas_size": [
+      2400,
+      1600
+    ],
+    "plot_name": "composition_901023e466c2c47abd195926"
+  },
+  "context": {
+    "product": "pfc2d",
+    "dimension": "2d",
+    "version": "9.0",
+    "stage": "granular_biaxial",
+    "run_id": "c0c6084757ef4b7298307f99",
+    "bindings": {
+      "granular.strain.volume": {
+        "quantity": "granular.strain.volume",
+        "component": "volume",
+        "object": "four_wall_vessel",
+        "unit": "1",
+        "sign": "expansion_positive",
+        "stage": "granular_biaxial",
+        "source": "{\"descriptor\": \"D:\\\\CodexSidecars\\\\itasca-mcp\\\\upstream\\\\src\\\\itasca_personal\\\\granular_sources.json\", \"pointer\": \"/profiles/biaxial/history/granular.strain.volume\", \"file\": \"D:\\\\Program Files\\\\Itasca\\\\ItascaSoftware900\\\\exe64\\\\DataFiles2D\\\\Probing a Granular Specimen (PFC2D) (Granular.prj)\\\\BiaxialTest.dat\", \"fish\": \"wevol\", \"registration_file\": \"D:\\\\Program Files\\\\Itasca\\\\ItascaSoftware900\\\\exe64\\\\DataFiles2D\\\\Probing a Granular Specimen (PFC2D) (Granular.prj)\\\\BiaxialTest.dat\", \"registration_name\": \"53\", \"branch\": \"biaxial\", \"strain_formula\": \"initial_length\"}",
+        "source_details": {
+          "descriptor": "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\granular_sources.json",
+          "pointer": "/profiles/biaxial/history/granular.strain.volume",
+          "file": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\DataFiles2D\\Probing a Granular Specimen (PFC2D) (Granular.prj)\\BiaxialTest.dat",
+          "fish": "wevol",
+          "registration_file": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\DataFiles2D\\Probing a Granular Specimen (PFC2D) (Granular.prj)\\BiaxialTest.dat",
+          "registration_name": "53",
+          "branch": "biaxial",
+          "strain_formula": "initial_length"
+        },
+        "sampling_kind": "history",
+        "history_name": "53",
+        "registered": true
+      },
+      "granular.wall.stress_xx": {
+        "quantity": "granular.wall.stress_xx",
+        "component": "xx",
+        "object": "four_wall_vessel",
+        "unit": "Pa",
+        "sign": "tension_positive",
+        "stage": "granular_biaxial",
+        "source": "{\"descriptor\": \"D:\\\\CodexSidecars\\\\itasca-mcp\\\\upstream\\\\src\\\\itasca_personal\\\\granular_sources.json\", \"pointer\": \"/profiles/biaxial/history/granular.wall.stress_xx\", \"file\": \"D:\\\\Program Files\\\\Itasca\\\\ItascaSoftware900\\\\exe64\\\\DataFiles2D\\\\Probing a Granular Specimen (PFC2D) (Granular.prj)\\\\StressUtilities.p2fis\", \"fish\": \"wsxx\", \"registration_file\": \"D:\\\\Program Files\\\\Itasca\\\\ItascaSoftware900\\\\exe64\\\\DataFiles2D\\\\Probing a Granular Specimen (PFC2D) (Granular.prj)\\\\CompactSpecimen.dat\", \"registration_name\": \"41\", \"branch\": \"biaxial\", \"strain_formula\": \"initial_length\"}",
+        "source_details": {
+          "descriptor": "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\granular_sources.json",
+          "pointer": "/profiles/biaxial/history/granular.wall.stress_xx",
+          "file": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\DataFiles2D\\Probing a Granular Specimen (PFC2D) (Granular.prj)\\StressUtilities.p2fis",
+          "fish": "wsxx",
+          "registration_file": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\DataFiles2D\\Probing a Granular Specimen (PFC2D) (Granular.prj)\\CompactSpecimen.dat",
+          "registration_name": "41",
+          "branch": "biaxial",
+          "strain_formula": "initial_length"
+        },
+        "sampling_kind": "history",
+        "history_name": "41",
+        "registered": true
+      },
+      "granular.wall.stress_yy": {
+        "quantity": "granular.wall.stress_yy",
+        "component": "yy",
+        "object": "four_wall_vessel",
+        "unit": "Pa",
+        "sign": "tension_positive",
+        "stage": "granular_biaxial",
+        "source": "{\"descriptor\": \"D:\\\\CodexSidecars\\\\itasca-mcp\\\\upstream\\\\src\\\\itasca_personal\\\\granular_sources.json\", \"pointer\": \"/profiles/biaxial/history/granular.wall.stress_yy\", \"file\": \"D:\\\\Program Files\\\\Itasca\\\\ItascaSoftware900\\\\exe64\\\\DataFiles2D\\\\Probing a Granular Specimen (PFC2D) (Granular.prj)\\\\StressUtilities.p2fis\", \"fish\": \"wsyy\", \"registration_file\": \"D:\\\\Program Files\\\\Itasca\\\\ItascaSoftware900\\\\exe64\\\\DataFiles2D\\\\Probing a Granular Specimen (PFC2D) (Granular.prj)\\\\CompactSpecimen.dat\", \"registration_name\": \"42\", \"branch\": \"biaxial\", \"strain_formula\": \"initial_length\"}",
+        "source_details": {
+          "descriptor": "D:\\CodexSidecars\\itasca-mcp\\upstream\\src\\itasca_personal\\granular_sources.json",
+          "pointer": "/profiles/biaxial/history/granular.wall.stress_yy",
+          "file": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\DataFiles2D\\Probing a Granular Specimen (PFC2D) (Granular.prj)\\StressUtilities.p2fis",
+          "fish": "wsyy",
+          "registration_file": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\DataFiles2D\\Probing a Granular Specimen (PFC2D) (Granular.prj)\\CompactSpecimen.dat",
+          "registration_name": "42",
+          "branch": "biaxial",
+          "strain_formula": "initial_length"
+        },
+        "sampling_kind": "history",
+        "history_name": "42",
+        "registered": true
+      }
+    }
+  },
+  "fixture_provenance": {
+    "source": "D:\\CodexSidecars\\work\\itasca-granular-modules-20261114\\runs\\module-import-c0c6084757ef4b7298307f99\\compositions\\901023e466c2c47abd195926\\render-plot-input.json",
+    "trimmed": "context fields unrelated to chart structure and all samples omitted; request and source bindings preserved",
+    "native_sources": {
+      "it20-fixed.p2dat": "composition.p2dat",
+      "it20-rejected.p2dat": "review-rejected-88c5bc/composition.p2dat"
+    }
+  }
+}

@@ -138,7 +138,55 @@ def collect_parity_brick_entries(parity_bricks_root: Path | None = None) -> list
             "path": str(pkg_root / cap["rel_path"]),
             "search_text": _cjk_bigram_tokens(raw)[:16000],
         })
+    fdir = root / "falsifications"
+    if fdir.is_dir():
+        for pf in sorted(fdir.glob("PF-*.json")):
+            try:
+                fdoc = json.loads(pf.read_text(encoding="utf-8", errors="replace"))
+                if isinstance(fdoc, dict):
+                    formatted.append(format_falsification_fts_entry(pf, fdoc))
+            except Exception:
+                continue
     return formatted
+
+def format_falsification_fts_entry(card_path: Path, doc: dict[str, Any]) -> dict[str, Any]:
+    fid = str(doc.get("falsification_id") or card_path.stem)
+    title = f"{fid}: {str(doc.get('rejected_hypothesis') or '')[:90]}"
+    raw = " ".join([
+        fid,
+        str(doc.get("ppc_id") or ""),
+        str(doc.get("tb_id") or ""),
+        str(doc.get("case_pid") or ""),
+        str(doc.get("rejected_hypothesis") or ""),
+        str(doc.get("counter_evidence") or ""),
+        str(doc.get("resolution") or ""),
+    ])
+    return {
+        "id": fid,
+        "title": title,
+        "software": str(doc.get("software") or "pfc3d"),
+        "version": "9.0",
+        "collection": "parity_bricks",
+        "kind": "physics_falsification",
+        "evidence_status": str(doc.get("evidence_status") or "runtime_falsified"),
+        "path": str(card_path),
+        "search_text": _cjk_bigram_tokens(raw)[:16000],
+    }
+
+
+def upsert_falsification_card_to_fts(
+    card_path: str | Path,
+    *,
+    db_path: Path | None = None,
+) -> int:
+    fp = Path(card_path)
+    if not fp.is_file():
+        return 0
+    doc = json.loads(fp.read_text(encoding="utf-8", errors="replace"))
+    if not isinstance(doc, dict):
+        return 0
+    upsert_entry(format_falsification_fts_entry(fp, doc), db_path=db_path)
+    return 1
 
 
 def upsert_case_feedback_card_to_fts(

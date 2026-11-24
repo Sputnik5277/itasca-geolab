@@ -10,7 +10,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from calibrate_3pass import CalibrationSample, evaluate_calibration_window, propose_next_calibration_params
+from itasca_geolab.code.calibrate_3pass import CalibrationSample, evaluate_calibration_window, propose_next_calibration_params
 
 
 def test_red_rejects_blindtest_round1_round2_round3_and_converges_round4():

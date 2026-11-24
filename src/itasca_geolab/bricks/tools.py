@@ -13,6 +13,7 @@ from ..code.rea151_linter import find_rea151_violations
 from ..envelope_v2 import build_v2
 from .engine import BrickRepository, compose_check, emit_skeleton, load_doc, validate_repository
 from .fts_adapter import DEFAULT_PARITY_BRICKS_ROOT, sync_parity_bricks_to_fts
+from .falsification import record_physics_falsification
 from .promoter import promote_calibration_to_ppc
 
 
@@ -117,6 +118,7 @@ def run_parity_bricks_action(
     verdict: str = "PASS",
     holdout_tested: bool = False,
     notes: str = "",
+    falsification_spec: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     root = _resolve_root(parity_bricks_root)
     tool_name = "itasca_parity_bricks"
@@ -319,7 +321,28 @@ def run_parity_bricks_action(
             next_actions=["Run bricks.engine export-moc to refresh read-only MOC"] if ok else ["Verify verdict=='PASS' and physical_bounds"],
         )
 
-    return build_v2(
+    if action == "record_falsification":
+        spec = falsification_spec or {}
+        fid = str(spec.get("falsification_id") or paper_id or "UNNAMED")
+        res = record_physics_falsification(
+            fid,
+            rejected_hypothesis=str(spec.get("rejected_hypothesis") or ""),
+            counter_evidence=str(spec.get("counter_evidence") or ""),
+            resolution=str(spec.get("resolution") or notes or ""),
+            ppc_id=str(spec.get("ppc_id") or paper_id or ""),
+            tb_id=str(spec.get("tb_id") or ""),
+            case_ref=str(spec.get("case_ref") or case_ref or ""),
+            software=str(spec.get("software") or "pfc3d"),
+            parity_bricks_root=root,
+        )
+        ok = bool(res.get("ok"))
+        return build_v2(
+            tool_name, ok=ok, state="SUCCEEDED" if ok else "FAILED",
+            data=res if ok else None,
+            error=None if ok else {"code": str(res.get("status", "falsification_failed")).lower(), "message": str(res.get("reason", "failed"))},
+        )
+
+        return build_v2(
         tool_name,
         ok=False,
         state="FAILED",
@@ -346,6 +369,7 @@ def register(mcp: FastMCP) -> None:
             "emit_skeleton",
             "sync_fts",
             "promote_calibration",
+            "record_falsification",
         ] = Field(
             ...,
             description="Operation: validate repo schemas/math, search bricks, inspect_paper_card Grade-A/B/C readiness, compose_check DAG/gates, emit_skeleton verified .p3dat, or sync_fts into knowledge_fts.",
@@ -402,10 +426,8 @@ def register(mcp: FastMCP) -> None:
             False,
             description="action=promote_calibration: whether calibrated parameters passed hold-out/out-of-sample verification.",
         ),
-        notes: str = Field(
-            "",
-            description="action=promote_calibration: concise quantitative summary attached to calibration_receipt.",
-        ),
+        notes: str = Field("", description="action=promote_calibration|record_falsification: summary or resolution notes."),
+        falsification_spec: dict[str, Any] | None = Field(None, description="action=record_falsification: {falsification_id, ppc_id, tb_id, rejected_hypothesis, counter_evidence, resolution}."),
     ) -> dict[str, Any]:
         """Validate, search, inspect, compose, and promote verified calibrations on Theory-Simulation Parity Bricks."""
         return run_parity_bricks_action(
@@ -424,4 +446,5 @@ def register(mcp: FastMCP) -> None:
             verdict=verdict,
             holdout_tested=holdout_tested,
             notes=notes,
+            falsification_spec=falsification_spec,
         )
