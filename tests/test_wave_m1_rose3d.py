@@ -75,7 +75,7 @@ def test_rose_3d_all_vs_strong_and_polygon_builder() -> None:
     assert len(polys) > 0 and len(polys) == len(vals)
 
     # Zero-random check on 3D modules
-    src = Path(__file__).resolve().parents[1] / "src" / "itasca_personal"
+    src = Path(__file__).resolve().parents[1] / "src" / "itasca_geolab"
     for rel in ("monitor/contact_rose_3d.py", "plot/contact_rose_3d_plot.py"):
         txt = (src / rel).read_text(encoding="utf-8")
         assert "np.random" not in txt and "import random" not in txt

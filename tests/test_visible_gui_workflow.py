@@ -259,6 +259,13 @@ def test_front_code_suppresses_fronting_when_case_plot_is_visible():
 
     import types
     sys.modules["itasca"] = FakeItasca()
+    _fake_pyside = types.ModuleType("PySide6")
+    _fake_qtw = types.ModuleType("PySide6.QtWidgets")
+    _fake_qtw.QApplication = SimpleNamespace(instance=lambda: FakeApp())
+    _orig_ps6 = sys.modules.get("PySide6")
+    _orig_qtw = sys.modules.get("PySide6.QtWidgets")
+    sys.modules["PySide6"] = _fake_pyside
+    sys.modules["PySide6.QtWidgets"] = _fake_qtw
     sys.modules["itasca_mcp_bridge"] = types.ModuleType("itasca_mcp_bridge")
     sys.modules["itasca_mcp_bridge.console"] = types.ModuleType("itasca_mcp_bridge.console")
     sys.modules["itasca_mcp_bridge.console.project_files"] = FakePf()
@@ -272,6 +279,14 @@ def test_front_code_suppresses_fronting_when_case_plot_is_visible():
         sys.modules.pop("itasca_mcp_bridge.console.project_files", None)
         sys.modules.pop("itasca_mcp_bridge.console", None)
         sys.modules.pop("itasca_mcp_bridge", None)
+        if _orig_qtw is None:
+            sys.modules.pop("PySide6.QtWidgets", None)
+        else:
+            sys.modules["PySide6.QtWidgets"] = _orig_qtw
+        if _orig_ps6 is None:
+            sys.modules.pop("PySide6", None)
+        else:
+            sys.modules["PySide6"] = _orig_ps6
 
     line = next(ln for ln in buf.getvalue().splitlines() if ln.startswith("PLOT_FRONT "))
     payload = json.loads(line.removeprefix("PLOT_FRONT "))
@@ -337,6 +352,13 @@ def test_front_code_ignores_placeholder_and_system_docks():
             issued.append(cmd)
 
     sys.modules["itasca"] = FakeItasca()
+    _fake_pyside = types.ModuleType("PySide6")
+    _fake_qtw = types.ModuleType("PySide6.QtWidgets")
+    _fake_qtw.QApplication = SimpleNamespace(instance=lambda: FakeApp())
+    _orig_ps6 = sys.modules.get("PySide6")
+    _orig_qtw = sys.modules.get("PySide6.QtWidgets")
+    sys.modules["PySide6"] = _fake_pyside
+    sys.modules["PySide6.QtWidgets"] = _fake_qtw
     sys.modules["itasca_mcp_bridge"] = types.ModuleType("itasca_mcp_bridge")
     sys.modules["itasca_mcp_bridge.console"] = types.ModuleType("itasca_mcp_bridge.console")
     sys.modules["itasca_mcp_bridge.console.project_files"] = FakePf()
@@ -350,6 +372,14 @@ def test_front_code_ignores_placeholder_and_system_docks():
         sys.modules.pop("itasca_mcp_bridge.console.project_files", None)
         sys.modules.pop("itasca_mcp_bridge.console", None)
         sys.modules.pop("itasca_mcp_bridge", None)
+        if _orig_qtw is None:
+            sys.modules.pop("PySide6.QtWidgets", None)
+        else:
+            sys.modules["PySide6.QtWidgets"] = _orig_qtw
+        if _orig_ps6 is None:
+            sys.modules.pop("PySide6", None)
+        else:
+            sys.modules["PySide6"] = _orig_ps6
 
     line = next(ln for ln in buf.getvalue().splitlines() if ln.startswith("PLOT_FRONT "))
     payload = json.loads(line.removeprefix("PLOT_FRONT "))
@@ -481,6 +511,13 @@ def test_front_code_strips_dirty_asterisk_and_issues_show():
                 docks[-1]._visible = True
 
     sys.modules["itasca"] = FakeItasca()
+    _fake_pyside = types.ModuleType("PySide6")
+    _fake_qtw = types.ModuleType("PySide6.QtWidgets")
+    _fake_qtw.QApplication = SimpleNamespace(instance=lambda: FakeApp())
+    _orig_ps6 = sys.modules.get("PySide6")
+    _orig_qtw = sys.modules.get("PySide6.QtWidgets")
+    sys.modules["PySide6"] = _fake_pyside
+    sys.modules["PySide6.QtWidgets"] = _fake_qtw
     sys.modules["itasca_mcp_bridge"] = types.ModuleType("itasca_mcp_bridge")
     sys.modules["itasca_mcp_bridge.console"] = types.ModuleType("itasca_mcp_bridge.console")
     sys.modules["itasca_mcp_bridge.console.project_files"] = FakePf()
@@ -494,6 +531,14 @@ def test_front_code_strips_dirty_asterisk_and_issues_show():
         sys.modules.pop("itasca_mcp_bridge.console.project_files", None)
         sys.modules.pop("itasca_mcp_bridge.console", None)
         sys.modules.pop("itasca_mcp_bridge", None)
+        if _orig_qtw is None:
+            sys.modules.pop("PySide6.QtWidgets", None)
+        else:
+            sys.modules["PySide6.QtWidgets"] = _orig_qtw
+        if _orig_ps6 is None:
+            sys.modules.pop("PySide6", None)
+        else:
+            sys.modules["PySide6"] = _orig_ps6
 
     line = next(ln for ln in buf.getvalue().splitlines() if ln.startswith("PLOT_FRONT "))
     payload = json.loads(line.removeprefix("PLOT_FRONT "))

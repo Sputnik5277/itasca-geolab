@@ -104,7 +104,7 @@ def test_moment_tensor_ae_and_zero_random_statistics() -> None:
     assert all(p["ra"] >= 0.0 and p["af"] >= 0.0 for p in ra_af["points"])
 
     # Hard guard: zero random / np.random imports in AE modules
-    src_root = Path(__file__).resolve().parents[1] / "src" / "itasca_personal" / "monitor"
+    src_root = Path(__file__).resolve().parents[1] / "src" / "itasca_geolab" / "monitor"
     for fn in ("moment_tensor_ae.py", "ae_statistics.py"):
         txt = (src_root / fn).read_text(encoding="utf-8")
         assert "np.random" not in txt and "numpy.random" not in txt and "import random" not in txt

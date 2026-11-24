@@ -26,7 +26,8 @@ def test_r1_1_wrapper_strips_hardcoded_program_threads_without_touching_source(t
 
     # Wrapper must set scheduler threads=4 and call a sanitized isolated copy
     wrap_text = wrapper.read_text(encoding="utf-8")
-    assert wrap_text.splitlines()[0].strip() == "program threads 4"
+    non_comment = [ln.strip() for ln in wrap_text.splitlines() if ln.strip() and not ln.lstrip().startswith(";")]
+    assert non_comment[0] == "program threads 4"
     m = re.search(r"program\s+call\s+'([^']+)'", wrap_text)
     assert m is not None
     called_path = Path(m.group(1))

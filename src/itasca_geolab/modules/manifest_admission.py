@@ -251,7 +251,7 @@ def build_plan(*, case_id: str, dimension: str, material: str, test: str, start_
 def admission(path: Path | None, text: str, *, reserve_hops: bool) -> dict | None:
     """Recognize only server-registered generated entries. Never fall through as generic code."""
     marker = re.search(r"(?m)^# itasca-module-plan:([a-f0-9]{24})\r?$", text)
-    module_like = marker or "itasca_geolab.module_engine" in text or (path and path.name in {"module-solve.py", "module-render.py"})
+    module_like = marker or "itasca_geolab.module_engine" in text or "itasca_personal.module_engine" in text or (path and path.name in {"module-solve.py", "module-render.py"})
     if not module_like:
         return None
     if path is None or marker is None:

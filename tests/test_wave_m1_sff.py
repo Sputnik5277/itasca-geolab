@@ -73,7 +73,7 @@ def test_rothenburg_sff_isotropic_zero_and_anisotropic_positive() -> None:
     full = analyze_sff_and_coordination(aniso_c, n_balls=200)
     spec = build_sff_suite_spec([{"case_label": "Demo", "analysis": full}])
     assert spec["n_cases"] == 1
-    src = Path(__file__).resolve().parents[1] / "src" / "itasca_personal"
+    src = Path(__file__).resolve().parents[1] / "src" / "itasca_geolab"
     for rel in ("monitor/sff_anisotropy.py", "plot/sff_anisotropy_plot.py"):
         txt = (src / rel).read_text(encoding="utf-8")
         assert "np.random" not in txt and "import random" not in txt

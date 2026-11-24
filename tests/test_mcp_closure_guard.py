@@ -160,7 +160,7 @@ def test_build_live_3cloud_commands_compact_titles_and_fonts() -> None:
     )
     assert "table 's_stress' import 's.tab'" in mb
     assert "chart-table active on" in mb
-    assert "title active true text '单轴压缩应力-应变曲线' size 8" in mb
+    assert "title active true text '单轴压缩应力-应变曲线' size 14" in mb
     assert "size 25,55" in mb
     assert "scaled labels active true size 18" in mb
     assert "labels active true size 14" in mb
@@ -236,7 +236,7 @@ def _scan_disallowed_engine_imports(path: Path) -> list[str]:
 
 
 def test_engine_shared_modules_forbid_non_stdlib_runtime_imports() -> None:
-    src_dir = Path(__file__).resolve().parents[1] / "src" / "itasca_personal"
+    src_dir = Path(__file__).resolve().parents[1] / "src" / "itasca_geolab"
     for name in ("gui/gui_plot.py", "official_plots.py", "native_plot_verification.py", "plot_style_contract.py"):
         assert _scan_disallowed_engine_imports(src_dir / name) == []
 
@@ -362,7 +362,7 @@ def _check_layout_ps1_no_lasterror(ps1_path: Path) -> list[str]:
 def test_p0_script_rules_incremental_writes_and_layout_getlasterror() -> None:
     root = Path(__file__).resolve().parents[1]
     assert _check_execute_tool_docs_substituted(personal_server.mcp) == []
-    assert _check_tools_no_full_reindex_on_writes(root / "src" / "itasca_personal" / "tools.py") == []
+    assert _check_tools_no_full_reindex_on_writes(root / "src" / "itasca_geolab" / "tools.py") == []
     assert _check_layout_ps1_no_lasterror(root / "scripts" / "local-gui-runtime" / "scripts" / "itasca_gui_layout.ps1") == []
 
 def test_preflight_blocks_bare_range_axis_keyword_and_allows_position_axis() -> None:

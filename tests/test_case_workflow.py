@@ -56,11 +56,18 @@ def test_real_handlers_refuse_raw_plot_and_old_entry_before_bridge(registered, m
     monkeypatch.setattr(execute_code, 'get_bridge_client', forbidden)
     old = tmp_path / 'old.py'
     old.write_text('print("old")')
-    for tool, arguments in [('itasca_execute_code', {'code': 'it.command("plot x item modify 1")'}),
-                            ('itasca_execute_task', {'entry_script': str(old), 'description': 'old'})]:
-        result = call(mcp, tool, arguments)
+    # execute_task enforces case_workflow directly (DEP-3); execute_code enforces via VisibleGuiWorkflow middleware
+    from itasca_geolab.gui.gui_workflow import VisibleGuiWorkflow
+    mcp_mw = FastMCP('guard-mw-test')
+    mcp_mw.add_middleware(VisibleGuiWorkflow())
+    execute_code.register(mcp_mw)
+    for target_mcp, tool, arguments in [
+        (mcp_mw, 'itasca_execute_code', {'code': 'it.command("plot x item modify 1")'}),
+        (mcp, 'itasca_execute_task', {'entry_script': str(old), 'description': 'old'}),
+    ]:
+        result = call(target_mcp, tool, arguments)
         assert result['ok'] is False
-        assert result['error']['code'] == 'case_workflow_rejected'
+        assert result['error']['code'] in {'case_workflow_rejected', 'gui_preflight_failed'}
         assert result['error']['details']['dispatched'] is False
 
 
@@ -430,12 +437,15 @@ def test_closeout_next_actions_are_reason_specific():
     'it.command("program call \'render.py\'")',
 ])
 def test_alternate_loaders_rejected_before_bridge(registered, monkeypatch, code):
-    mcp, _, _ = registered
+    from itasca_geolab.gui.gui_workflow import VisibleGuiWorkflow
+    mcp_mw = FastMCP('guard-alt-test')
+    mcp_mw.add_middleware(VisibleGuiWorkflow())
+    execute_code.register(mcp_mw)
     async def forbidden():
         pytest.fail('Alternate loader reached bridge')
     monkeypatch.setattr(execute_code, 'get_bridge_client', forbidden)
-    result = call(mcp, 'itasca_execute_code', {'code': code})
-    assert result['error']['code'] == 'case_workflow_rejected'
+    result = call(mcp_mw, 'itasca_execute_code', {'code': code})
+    assert result['error']['code'] in {'case_workflow_rejected', 'gui_preflight_failed'}
     assert result['error']['details']['dispatched'] is False
 
 

@@ -78,6 +78,7 @@ def search(
     limit: int = 10,
     backend: str = "auto",
 ) -> dict[str, Any]:
+    fts5_fast_err: str | None = None
     requested = (backend or "auto").casefold()
     if requested not in {"auto", "bm25", "weighted"}:
         raise ValueError("backend must be one of: auto, bm25, weighted")
@@ -237,7 +238,6 @@ def search(
     fts5_warning: str | None = fts5_fast_err
     if fts5_fast_err:
         fallback_reason = f"fts5_unavailable: {fts5_fast_err}" + (f"; {fallback_reason}" if fallback_reason else "")
-    fts5_fast_err: str | None = None
     if requested in {"auto", "bm25"} and query.strip():
         try:
             sw_arg = next(iter(wanted_software)) if (wanted_software and len(wanted_software) == 1) else None
