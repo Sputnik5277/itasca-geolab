@@ -155,6 +155,7 @@ def match_own_library_templates(query_or_text: str, script_path: Path | None = N
 
 
 _ITASCA_CMD_EXTS = {".dat", ".p3dat", ".f3dat", ".p2dat", ".udat", ".fis", ".p3fis", ".f3fis"}
+_COMMAND_CODE_TYPES = frozenset({"command", "commands", "fish", "dat"})
 
 
 def _check_unregistered(text: str, base: Path, filename: str = "") -> None:
@@ -300,9 +301,9 @@ def _check_unregistered(text: str, base: Path, filename: str = "") -> None:
         raise WorkflowError("Missing 'method deform emod' for linearpbond contact model. Add 'contact method deform emod <E> krat <k>'")
 
 
-def preflight(*, entry_script: str | None = None, code: str | None = None, reserve_hops: bool = True, filename: str = "") -> dict | None:
+def preflight(*, entry_script: str | None = None, code: str | None = None, reserve_hops: bool = True, filename: str = "", code_type: str | None = None) -> dict | None:
     try:
-        return _preflight_impl(entry_script=entry_script, code=code, reserve_hops=reserve_hops, filename=filename)
+        return _preflight_impl(entry_script=entry_script, code=code, reserve_hops=reserve_hops, filename=filename, code_type=code_type)
     except (OSError, ValueError, SyntaxError, sqlite3.Error) as exc:
         record_gate_event(
             "gate_interception",
@@ -313,11 +314,14 @@ def preflight(*, entry_script: str | None = None, code: str | None = None, reser
         raise
 
 
-def _preflight_impl(*, entry_script: str | None = None, code: str | None = None, reserve_hops: bool = True, filename: str = "") -> dict | None:
+def _preflight_impl(*, entry_script: str | None = None, code: str | None = None, reserve_hops: bool = True, filename: str = "", code_type: str | None = None) -> dict | None:
     entries = _cw_call('catalog', catalog)
     path = Path(entry_script).resolve() if entry_script else None
     eff_name = path.name if path else (Path(filename).name if filename else "")
     eff_ext = Path(eff_name).suffix.lower() if eff_name else ""
+    if not eff_ext and str(code_type or "").strip().lower() in _COMMAND_CODE_TYPES:
+        eff_name = eff_name or "__inline__.dat"
+        eff_ext = ".dat"
     if path and path.is_file():
         try:
             text = read_script_preserve_newlines(path, encoding="utf-8-sig")

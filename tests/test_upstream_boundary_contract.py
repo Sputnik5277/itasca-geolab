@@ -103,3 +103,95 @@ def test_dep3_patch_queues_present_and_well_formed() -> None:
         for fname in series:
             txt = (pdir / fname).read_text(encoding="utf-8")
             assert "Origin:" in txt and "diff --git " in txt
+
+
+def test_cdc_real_upstream_execute_code_accepts_inline_command() -> None:
+    """BUG-01 CDC: inline Itasca command via itasca_execute_code(code_type='command') must not trigger Python SyntaxError."""
+    from itasca_geolab.geolab_middleware import GeolabExecutionMiddleware
+
+    mw = GeolabExecutionMiddleware()
+    dispatched: list[dict] = []
+
+    async def _next(ctx):
+        dispatched.append(dict(ctx.message.arguments))
+        return ToolResult(
+            content=[TextContent(type="text", text=json.dumps({"ok": True, "data": {"output": "ok"}}))],
+            structured_content={"ok": True, "data": {"output": "ok"}},
+        )
+
+    ctx = SimpleNamespace(
+        message=SimpleNamespace(
+            name="itasca_execute_code",
+            arguments={"code": "model list", "code_type": "command"},
+        )
+    )
+    res = asyncio.run(mw.on_call_tool(ctx, _next))
+    assert res.structured_content["ok"] is True, f"Inline command wrongly rejected: {res.structured_content}"
+    assert len(dispatched) == 1
+
+
+def test_cdc_real_upstream_query_doc_surfaces_pfc3d_known_error_warnings() -> None:
+    """BUG-02 CDC: real upstream itasca_query_doc(software='pfc') must fuse pfc3d/pfc2d known_error_warnings."""
+    from fastmcp import Client
+    import itasca_geolab.server as geo_srv
+
+    async def _run():
+        async with Client(geo_srv.mcp) as client:
+            res = await client.call_tool("itasca_query_doc", {"query": "bond_break", "software": "pfc"})
+            sc = getattr(res, "structured_content", None)
+            if sc is None and res.content:
+                sc = json.loads(res.content[0].text)
+            return sc
+
+    sc = asyncio.run(_run())
+    assert isinstance(sc, dict) and sc.get("ok") is True
+    warnings = (sc.get("data") or {}).get("summary", {}).get("known_error_warnings") or []
+    assert len(warnings) >= 1, f"Expected pfc3d bond_break error warnings under software='pfc', got {warnings}"
+
+
+def test_fts_upsert_blocks_live_production_db_under_pytest(tmp_path: Path) -> None:
+    """BUG-03: upsert_entry/bulk_upsert targeting live production FTS5 DB must be no-op under PYTEST_CURRENT_TEST."""
+    import sqlite3
+    from itasca_geolab.knowledge.fts_store import DEFAULT_FTS_DB_PATH, bulk_upsert, upsert_entry
+
+    probe_id = "pytest-guard-probe-never-write-live"
+    probe_entry = {"id": probe_id, "title": "probe", "software": "pfc3d", "collection": "test", "kind": "experience"}
+    upsert_entry(probe_entry, db_path=None)
+    assert bulk_upsert([probe_entry], db_path=None) == 0
+
+    if DEFAULT_FTS_DB_PATH.exists():
+        con = sqlite3.connect(f"file:{DEFAULT_FTS_DB_PATH}?mode=ro", uri=True)
+        try:
+            row = con.execute("SELECT 1 FROM entries_meta WHERE id = ?", (probe_id,)).fetchone()
+            assert row is None, "Probe row leaked into live production FTS5 DB under pytest!"
+        finally:
+            con.close()
+
+    # Explicit tmp_path test DB must still work normally
+    tmp_db = tmp_path / "isolated_fts.sqlite3"
+    upsert_entry(probe_entry, db_path=tmp_db)
+    assert bulk_upsert([probe_entry], db_path=tmp_db) == 1
+    con2 = sqlite3.connect(str(tmp_db))
+    try:
+        assert con2.execute("SELECT COUNT(*) FROM entries_meta WHERE id = ?", (probe_id,)).fetchone()[0] == 1
+    finally:
+        con2.close()
+
+
+def test_no_local_overlay_itasca_personal_cwd_shadowing() -> None:
+    """BUG-04: local-overlay must not contain legacy itasca_personal shadow package."""
+    import subprocess
+    import sys
+
+    overlay_dir = Path(r"D:\CodexSidecars\itasca-mcp\local-overlay")
+    assert not (overlay_dir / "itasca_personal").exists(), "Legacy shadow dir local-overlay/itasca_personal still exists"
+    if overlay_dir.exists():
+        r = subprocess.run(
+            [sys.executable, "-c", "import itasca_personal; print(itasca_personal.__file__)"],
+            cwd=str(overlay_dir),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        resolved = Path(r.stdout.strip()).resolve()
+        assert str(GEOLAB_ROOT.resolve()).lower() in str(resolved).lower(), f"Shadowed import from {resolved}"

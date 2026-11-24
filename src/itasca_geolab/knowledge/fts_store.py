@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,6 +20,7 @@ from ..version_profiles import (
 )
 
 DEFAULT_FTS_DB_PATH = KNOWLEDGE_DIR / "knowledge_fts_v2.sqlite3"
+_LIVE_PRODUCTION_FTS_PATH = DEFAULT_FTS_DB_PATH.resolve()
 _CONF_LEVELS = {"none": 0, "unknown": 0, "": 0, "low": 1, "medium": 2, "high": 3, "any": 0}
 _CONF_ALLOWED = {1: ("low", "medium", "high"), 2: ("medium", "high"), 3: ("high",)}
 _FILTER_COLS = (
@@ -188,7 +190,20 @@ def _upsert_one(conn: sqlite3.Connection, entry: dict[str, Any]) -> None:
     )
 
 
+def _is_live_db_under_pytest(db_path: Path | None) -> bool:
+    """Prevent pytest runs from mutating the live production FTS5 store."""
+    if not os.environ.get("PYTEST_CURRENT_TEST"):
+        return False
+    target = Path(db_path) if db_path else DEFAULT_FTS_DB_PATH
+    try:
+        return target.resolve() == _LIVE_PRODUCTION_FTS_PATH
+    except OSError:
+        return target == _LIVE_PRODUCTION_FTS_PATH
+
+
 def upsert_entry(entry: dict[str, Any], db_path: Path | None = None) -> Path:
+    if _is_live_db_under_pytest(db_path):
+        return Path(db_path) if db_path else DEFAULT_FTS_DB_PATH
     target = ensure_schema(db_path)
     with _connect(target) as conn:
         _upsert_one(conn, entry)
@@ -197,6 +212,8 @@ def upsert_entry(entry: dict[str, Any], db_path: Path | None = None) -> Path:
 
 
 def bulk_upsert(entries: Iterable[dict[str, Any]], db_path: Path | None = None) -> int:
+    if _is_live_db_under_pytest(db_path):
+        return 0
     target = ensure_schema(db_path)
     count = 0
     with _connect(target) as conn:

@@ -47,6 +47,10 @@ UPSTREAM_TOOL_ANNOTATIONS: dict[str, ToolAnnotations] = {
 }
 
 _GUARDED_UPSTREAM_TOOLS = frozenset({"itasca_execute_code", "itasca_execute_task"})
+_SOFTWARE_FAMILIES: dict[str, tuple[str, ...]] = {
+    "pfc": ("pfc", "pfc3d", "pfc2d"),
+    "flac": ("flac", "flac3d", "flac2d"),
+}
 
 
 def _enrich_error_payload(payload: dict[str, Any], *, entry_script: str | None = None, include_refs: bool = False) -> bool:
@@ -111,6 +115,7 @@ def _fuse_query_doc_outbound(payload: dict[str, Any], args: dict[str, Any]) -> b
     summary = data.setdefault("summary", {})
     entries = list(data.get("entries") or [])
     limit = int(args.get("limit") or 10)
+    fusion_warnings: list[str] = []
 
     # 1) Cases top-3 from externalized personal corpus
     try:
@@ -129,8 +134,8 @@ def _fuse_query_doc_outbound(payload: dict[str, Any], args: dict[str, Any]) -> b
             summary["by_source"] = by_src
             data["entries"] = entries[: max(limit, len(entries))]
             summary["count"] = len(data["entries"])
-    except Exception:
-        pass
+    except Exception as exc:
+        fusion_warnings.append(f"cases_query:{type(exc).__name__}")
 
     # 2) Personal BM25 top-3
     personal_bm25_top3: list[dict[str, Any]] = []
@@ -140,20 +145,32 @@ def _fuse_query_doc_outbound(payload: dict[str, Any], args: dict[str, Any]) -> b
         bm25_res = _personal_index.search(query=query, software=software, backend="bm25", limit=3)
         if isinstance(bm25_res, dict):
             personal_bm25_top3 = list(bm25_res.get("entries") or bm25_res.get("results") or [])[:3]
-    except Exception:
-        pass
+    except Exception as exc:
+        fusion_warnings.append(f"personal_bm25:{type(exc).__name__}")
     summary["personal_bm25_top3"] = personal_bm25_top3
 
-    # 3) Known error warnings
+    # 3) Known error warnings (expand coarse upstream enum pfc/flac -> family members)
     known_error_warnings: list[dict[str, Any]] = []
     try:
         from . import errors as _personal_errors
 
-        err_res = _personal_errors.search_errors(query=query, software=software, limit=2)
-        if isinstance(err_res, dict):
-            known_error_warnings = list(err_res.get("results") or err_res.get("entries") or [])[:2]
-    except Exception:
-        pass
+        seen_ids: set[str] = set()
+        merged_errs: list[dict[str, Any]] = []
+        for sw in _SOFTWARE_FAMILIES.get(software, (software,)):
+            err_res = _personal_errors.search_errors(query=query, software=sw, limit=2)
+            if not isinstance(err_res, dict):
+                continue
+            for item in err_res.get("results") or err_res.get("entries") or []:
+                rid = str(item.get("record_id") or item.get("entry_id") or "")
+                if rid and rid in seen_ids:
+                    continue
+                if rid:
+                    seen_ids.add(rid)
+                merged_errs.append(item)
+        merged_errs.sort(key=lambda item: (-int(item.get("score") or 0), str(item.get("recorded_at") or "")))
+        known_error_warnings = merged_errs[:2]
+    except Exception as exc:
+        fusion_warnings.append(f"known_errors:{type(exc).__name__}")
     summary["known_error_warnings"] = known_error_warnings
 
     # 4) Matched official recipes
@@ -162,9 +179,11 @@ def _fuse_query_doc_outbound(payload: dict[str, Any], args: dict[str, Any]) -> b
         from .tools import _match_official_recipes
 
         matched_official_recipes = _match_official_recipes(query)
-    except Exception:
-        pass
+    except Exception as exc:
+        fusion_warnings.append(f"official_recipes:{type(exc).__name__}")
     summary["matched_official_recipes"] = matched_official_recipes
+    if fusion_warnings:
+        summary["fusion_warnings"] = fusion_warnings
     return True
 
 
@@ -220,6 +239,7 @@ class GeolabExecutionMiddleware(Middleware):
                     _pf,
                     entry_script=args.get("entry_script"),
                     code=args.get("code"),
+                    code_type=args.get("code_type"),
                 )
             except (DualHostLockConflict, OSError, ValueError, SyntaxError, sqlite3.Error) as exc:
                 message = str(exc)
