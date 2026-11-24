@@ -158,7 +158,8 @@ def promote_calibration_to_ppc(
     _atomic_write_json(ppc_path, doc)
 
     fts_synced = False
-    if sync_fts:
+    _skip_live_fts = bool(os.environ.get("PYTEST_CURRENT_TEST") and os.environ.get("ITASCA_ALLOW_PYTEST_LIVE_WRITEBACK") != "1")
+    if sync_fts and not _skip_live_fts:
         try:
             sync_parity_bricks_to_fts(parity_bricks_root=pb_root)
             fts_synced = True

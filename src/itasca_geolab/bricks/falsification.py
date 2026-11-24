@@ -95,7 +95,8 @@ def record_physics_falsification(
     tmp.replace(out_path)
 
     fts_synced = False
-    if sync_fts:
+    _skip_live_fts = bool(os.environ.get("PYTEST_CURRENT_TEST") and os.environ.get("ITASCA_ALLOW_PYTEST_LIVE_WRITEBACK") != "1")
+    if sync_fts and not _skip_live_fts:
         try:
             upsert_falsification_card_to_fts(out_path)
             fts_synced = True
