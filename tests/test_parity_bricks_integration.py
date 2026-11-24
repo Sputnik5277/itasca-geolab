@@ -50,7 +50,7 @@ def test_preflight_gate_blocks_dk04_and_energy_and_dkt_antipatterns_red_to_green
         preflight(code=bad_energy, reserve_hops=False, filename="bad_energy.p3dat")
 
     # Red 3: Song 2025 uncalibrated Grade-C params block production
-    bad_grade_c = "; @papers: PPC-2025-Song-DK06\n; @run_mode: production\nmodel solve cycles 100\n"
+    bad_grade_c = "; @papers: PPC-2026-Ding-SpatiotempImbibition\n; @run_mode: production\nmodel solve cycles 100\n"
     with pytest.raises(WorkflowError, match="BLOCKED_GRADE_C"):
         preflight(code=bad_grade_c, reserve_hops=False, filename="bad_song.p3dat")
 

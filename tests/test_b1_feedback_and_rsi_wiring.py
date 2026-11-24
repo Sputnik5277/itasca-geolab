@@ -19,7 +19,7 @@ SRC_ROOT = Path(__file__).resolve().parents[1] / "src"
 
 def _strict_reachable_from_server() -> tuple[dict[str, Path], set[str]]:
     all_mods: dict[str, Path] = {}
-    for pkg in ("itasca_personal", "itasca_mcp"):
+    for pkg in ("itasca_geolab", "itasca_mcp"):
         for fp in (SRC_ROOT / pkg).rglob("*.py"):
             if "__pycache__" in fp.parts:
                 continue
@@ -52,16 +52,16 @@ def _strict_reachable_from_server() -> tuple[dict[str, Path], set[str]]:
                         cand = f"{prefix}.{a.name}" if prefix else a.name
                         if cand in all_mods:
                             deps.add(cand)
-        for m in re.finditer(r"itasca_personal(?:\.[a-zA-Z0-9_]+)+", src):
+        for m in re.finditer(r"itasca_geolab(?:\.[a-zA-Z0-9_]+)+", src):
             if m.group(0) in all_mods:
                 deps.add(m.group(0))
         graph[mod] = {d for d in deps if d in all_mods}
 
-    seen = {"itasca_personal.server"}
-    q = deque(["itasca_personal.server"])
+    seen = {"itasca_geolab.server"}
+    q = deque(["itasca_geolab.server"])
     while q:
         cur = q.popleft()
-        if all_mods[cur].name == "__init__.py" and cur.startswith("itasca_personal."):
+        if all_mods[cur].name == "__init__.py" and cur.startswith("itasca_geolab."):
             continue
         for nxt in graph.get(cur, ()):
             if nxt not in seen:
@@ -74,10 +74,13 @@ def test_feedback_and_rsi_modules_strictly_reachable_from_mcp_server() -> None:
     """Anti-island mechanical gate: Pipe-3 ingestor & RSI clustering must be strictly reachable from server.py."""
     _, seen = _strict_reachable_from_server()
     required = [
-        "itasca_personal.code.case_feedback_ingestor",
-        "itasca_personal.code.failure_cluster_ledger",
-        "itasca_personal.code.self_harness_audit",
-        "itasca_personal.bricks.fts_adapter",
+        "itasca_geolab.code.case_feedback_ingestor",
+        "itasca_geolab.code.failure_cluster_ledger",
+        "itasca_geolab.code.self_harness_audit",
+        "itasca_geolab.bricks.fts_adapter",
+        "itasca_geolab.bricks.pid_resolver",
+        "itasca_geolab.bricks.promoter",
+        "itasca_geolab.code.env_fingerprint",
     ]
     missing = [m for m in required if m not in seen]
     assert not missing, f"Unwired B1 feedback/RSI island modules: {missing}"

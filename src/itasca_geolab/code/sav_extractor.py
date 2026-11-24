@@ -7,6 +7,7 @@ import re
 import subprocess
 import time
 from pathlib import Path
+from .env_fingerprint import get_geolab_git_sha
 from typing import Any, Callable, Literal
 
 from ..execution.timing_ledger import build_envelope_timing, record_timing_span, resolve_ledger_path
@@ -203,6 +204,8 @@ try:
         w.writerows(meas_rows)
 
     manifest = {{
+        "schema_version": "1.0",
+        "geolab_git_sha": "{get_geolab_git_sha()}",
         "n_balls": n_balls,
         "bounds_m": [xmin, xmax, ymin, ymax, zmin, zmax],
         "mean_ball_radius_m": r_mean,

@@ -136,6 +136,16 @@ def register(mcp):
         return own if own in {"flac3d", "pfc3d", "pfc2d", "3dec", "udec"} else "unknown"
 
     def _emit_wb(case_id: str | None, case_dir: str | None, verdict: str, summary_text: str, assertions: dict[str, Any] | None, write_back: bool) -> list[dict[str, Any]]:
+        if assertions is not None and "env_fingerprint" not in assertions:
+            ef = collect_env_fingerprint(solver_product=_infer_closeout_product(case_id, case_dir, assertions))
+            assertions["env_fingerprint"] = ef
+            if case_dir:
+                co_p = Path(case_dir) / "evidence" / "autoloop-closeout.json"
+                if co_p.is_file():
+                    try:
+                        stamp_manifest_with_env(co_p, ef)
+                    except Exception:
+                        pass
         req = CloseoutInput(
             case_id=case_id,
             case_dir=case_dir,

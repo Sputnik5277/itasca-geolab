@@ -7,6 +7,7 @@ from typing import Any
 
 from .. import errors, patterns
 from ..bricks.fts_adapter import upsert_case_feedback_card_to_fts
+from ..bricks.promoter import promote_calibration_to_ppc
 from ..code.case_feedback_ingestor import DEFAULT_FEEDBACK_DIR, ingest_case_to_parity_feedback
 from ..config import OWN_LIBRARY_ROOT, RECORDS_DIR
 from ..history import HistoryFacade, HistoryRecord
@@ -104,6 +105,31 @@ def emit_closeout_writeback(
                     )
             except Exception as exc:
                 receipts.append(WritebackReceipt(substore="cases_feedback", status="ERROR", error=str(exc)))
+        ppc_promo = (assertions or {}).get("ppc_promotion")
+        if isinstance(ppc_promo, dict) and ppc_promo.get("paper_id") and ppc_promo.get("calibrated_slots"):
+            try:
+                pr = promote_calibration_to_ppc(
+                    paper_id=str(ppc_promo["paper_id"]),
+                    calibrated_slots=ppc_promo["calibrated_slots"],
+                    case_ref=str(ppc_promo.get("case_ref") or req.case_dir or case_label),
+                    verdict=verdict,
+                    env_fingerprint=(assertions or {}).get("env_fingerprint"),
+                    holdout_tested=bool(ppc_promo.get("holdout_tested", False)),
+                    notes=str(ppc_promo.get("notes", "")),
+                    parity_bricks_root=ppc_promo.get("parity_bricks_root"),
+                    sync_fts=bool(ppc_promo.get("sync_fts", True)),
+                )
+                receipts.append(
+                    WritebackReceipt(
+                        substore="parity_bricks_ppc",
+                        status=str(pr.get("status", "ERROR")),
+                        record_id=pr.get("paper_id"),
+                        record_path=pr.get("ppc_path"),
+                        error=None if pr.get("ok") else str(pr.get("reason", "ppc_promotion_failed")),
+                    )
+                )
+            except Exception as exc:
+                receipts.append(WritebackReceipt(substore="parity_bricks_ppc", status="ERROR", error=str(exc)))
     else:
         try:
             res_err = facade.write_record(

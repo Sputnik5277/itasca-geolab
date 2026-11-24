@@ -13,6 +13,7 @@ from ..code.rea151_linter import find_rea151_violations
 from ..envelope_v2 import build_v2
 from .engine import BrickRepository, compose_check, emit_skeleton, load_doc, validate_repository
 from .fts_adapter import DEFAULT_PARITY_BRICKS_ROOT, sync_parity_bricks_to_fts
+from .promoter import promote_calibration_to_ppc
 
 
 def _resolve_root(parity_bricks_root: str | None) -> Path:
@@ -111,6 +112,11 @@ def run_parity_bricks_action(
     output_skeleton_path: str | None = None,
     parity_bricks_root: str | None = None,
     limit: int = 12,
+    calibrated_slots: dict[str, float | int] | None = None,
+    case_ref: str = "",
+    verdict: str = "PASS",
+    holdout_tested: bool = False,
+    notes: str = "",
 ) -> dict[str, Any]:
     root = _resolve_root(parity_bricks_root)
     tool_name = "itasca_parity_bricks"
@@ -285,12 +291,40 @@ def run_parity_bricks_action(
             next_actions=["Review generated skeleton and run via itasca_gui_job or itasca_console_batch"],
         )
 
+    if action == "promote_calibration":
+        if not paper_id:
+            return build_v2(
+                tool_name,
+                ok=False,
+                state="FAILED",
+                error={"code": "missing_paper_id", "message": "paper_id is required for action='promote_calibration'"},
+                next_actions=["Pass paper_id='PPC-...' and calibrated_slots={slot: value}"],
+            )
+        res = promote_calibration_to_ppc(
+            paper_id=paper_id,
+            calibrated_slots=calibrated_slots or {},
+            case_ref=case_ref or paper_id,
+            verdict=verdict,
+            holdout_tested=holdout_tested,
+            notes=notes,
+            parity_bricks_root=root,
+        )
+        ok = bool(res.get("ok"))
+        return build_v2(
+            tool_name,
+            ok=ok,
+            state="SUCCEEDED" if ok else "FAILED",
+            data=res if ok else None,
+            error=None if ok else {"code": str(res.get("status", "promote_failed")).lower(), "message": str(res.get("reason", "promotion failed"))},
+            next_actions=["Run bricks.engine export-moc to refresh read-only MOC"] if ok else ["Verify verdict=='PASS' and physical_bounds"],
+        )
+
     return build_v2(
         tool_name,
         ok=False,
         state="FAILED",
         error={"code": "invalid_action", "message": f"Unsupported action '{action}'"},
-        next_actions=["Use one of: validate, search, inspect_paper_card, compose_check, emit_skeleton, sync_fts"],
+        next_actions=["Use one of: validate, search, inspect_paper_card, compose_check, emit_skeleton, sync_fts, promote_calibration"],
     )
 
 
@@ -311,6 +345,7 @@ def register(mcp: FastMCP) -> None:
             "compose_check",
             "emit_skeleton",
             "sync_fts",
+            "promote_calibration",
         ] = Field(
             ...,
             description="Operation: validate repo schemas/math, search bricks, inspect_paper_card Grade-A/B/C readiness, compose_check DAG/gates, emit_skeleton verified .p3dat, or sync_fts into knowledge_fts.",
@@ -351,8 +386,28 @@ def register(mcp: FastMCP) -> None:
             12,
             description="action=search: maximum number of matching brick records to return (1..50).",
         ),
+        calibrated_slots: dict[str, float | int] | None = Field(
+            None,
+            description="action=promote_calibration: mapping of verified Grade-C {slot: numeric_value} within physical_bounds.",
+        ),
+        case_ref: str = Field(
+            "",
+            description="action=promote_calibration: source case path or URN PID (converted via pid_resolver).",
+        ),
+        verdict: str = Field(
+            "PASS",
+            description="action=promote_calibration: closeout verdict; only 'PASS' is accepted.",
+        ),
+        holdout_tested: bool = Field(
+            False,
+            description="action=promote_calibration: whether calibrated parameters passed hold-out/out-of-sample verification.",
+        ),
+        notes: str = Field(
+            "",
+            description="action=promote_calibration: concise quantitative summary attached to calibration_receipt.",
+        ),
     ) -> dict[str, Any]:
-        """Validate, search, inspect, and compose Theory-Simulation Parity Bricks without modifying brick source files."""
+        """Validate, search, inspect, compose, and promote verified calibrations on Theory-Simulation Parity Bricks."""
         return run_parity_bricks_action(
             action=action,
             query=query,
@@ -364,4 +419,9 @@ def register(mcp: FastMCP) -> None:
             output_skeleton_path=output_skeleton_path,
             parity_bricks_root=parity_bricks_root,
             limit=limit,
+            calibrated_slots=calibrated_slots,
+            case_ref=case_ref,
+            verdict=verdict,
+            holdout_tested=holdout_tested,
+            notes=notes,
         )

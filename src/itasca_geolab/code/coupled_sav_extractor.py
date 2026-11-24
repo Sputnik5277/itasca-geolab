@@ -7,6 +7,7 @@ import os
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+from .env_fingerprint import get_geolab_git_sha
 from typing import Any
 
 DEFAULT_FLAC3D_CONSOLE_EXE = r"D:\Program Files\Itasca\ItascaSoftware900\exe64\flac3d900_console.exe"
@@ -303,6 +304,8 @@ try:
         "measures_csv": str(out_dir / "measures.csv"),
         "energies_json": str(out_dir / "energies.json"),
         "coupled_interface_json": str(out_dir / "coupled_interface.json"),
+        "schema_version": "1.0",
+        "geolab_git_sha": "{get_geolab_git_sha()}",
     }}
     (out_dir / "coupled_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     (out_dir / "wave_m1_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")

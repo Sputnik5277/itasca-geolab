@@ -27,7 +27,7 @@ from pathlib import Path
 
 import pytest
 
-PERSONAL = Path(__file__).resolve().parents[1] / 'src' / 'itasca_personal'
+PERSONAL = Path(__file__).resolve().parents[1] / 'src' / 'itasca_geolab'
 
 # The files that decide, gate and record. Recipes and tools may legitimately do
 # more; these three are the ones whose behaviour must be predictable.

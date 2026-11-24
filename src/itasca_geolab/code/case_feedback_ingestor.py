@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from ..bricks.pid_resolver import path_to_pid
+
 DEFAULT_FEEDBACK_DIR = Path(r"D:\CodexSidecars\itasca-mcp\own-library\parity-bricks\cases_feedback")
 
 
@@ -74,7 +76,7 @@ def ingest_case_to_parity_feedback(
         "title": rs.get("title") or co.get("title") or cdir.name,
         "coupling_mode": rs.get("coupling_mode") or co.get("coupling_mode") or "unknown",
         "sign_convention": rs.get("sign_convention", "ISRM_compression_positive"),
-        "source_case_dir": str(cdir),
+        "source_case_pid": path_to_pid(cdir),
         "known_good_scripts": scripts,
         "plot_modules_used": sorted(plot_mods),
         "monitor_modules_used": sorted(mon_mods),

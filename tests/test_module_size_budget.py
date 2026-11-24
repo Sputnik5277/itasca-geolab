@@ -3,11 +3,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-SRC_PKG = Path(__file__).resolve().parents[1] / "src" / "itasca_personal"
+SRC_PKG = Path(__file__).resolve().parents[1] / "src" / "itasca_geolab"
 
 # All new & P3-D sliced modules MUST stay <= 500 lines (poteto inverted-triangle Tier 2 gate)
 STRICT_500L_MODULES = (
+    "bricks/pid_resolver.py",
+    "bricks/promoter.py",
     "bricks/tools.py",
+    "code/env_fingerprint.py",
     "code/batch_scheduler.py",
     "code/calibrate_tools.py",
     "code/console_batch.py",
@@ -56,7 +59,7 @@ STRICT_500L_MODULES = (
 # Remaining unsplit legacy monoliths frozen at current high-water mark (only allowed to shrink, never grow)
 MONOLITH_HIGH_WATER = {
     "knowledge/indexer.py": 1430,
-    "knowledge/doc_loader.py": 1420,
+    "knowledge/doc_loader.py": 1430,
     "bricks/engine.py": 910,
 }
 

@@ -870,6 +870,17 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
                 "msg": "Ball packing script omits 'model deterministic on'; reruns may produce different ball counts.",
                 "fix_action": "Add 'model deterministic on' immediately after 'model new'.",
             })
+    # #54: PFC9 particle/DFN generation script missing explicit `model random <seed>`
+    if ext == ".p3dat" and re.search(r"\b(?:ball\s+(?:distribute|generate)|fracture\s+generate)\b", full_lower):
+        if not re.search(r"\bmodel\s+random\s+\d+", full_lower):
+            violations.append({
+                "rule": "PFC9_MISSING_MODEL_RANDOM",
+                "severity": "WARNING",
+                "line": 1,
+                "content": "ball/fracture generation without explicit model random <seed>",
+                "msg": "Particle/DFN generation script omits explicit 'model random <int>'; packing seed is not pinned for provenance.",
+                "fix_action": "Add 'model random 10001' (or explicit integer seed) immediately after 'model deterministic on'.",
+            })
     # #51: Hand-rolled 0.05*pk near-zero-denominator Ek/Eeb ratio trap (V03b 12-round spin lesson)
     if ext == ".py" and re.search(r"0\.05\s*\*\s*(?:pk|peak)", full_lower) and re.search(r"ek_eeb|ek_v\s*\[.*\]\s*/\s*eb_v", full_lower):
         violations.append({

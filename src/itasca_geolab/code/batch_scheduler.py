@@ -10,6 +10,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from .env_fingerprint import collect_env_fingerprint
+
 DEFAULT_CONSOLE_EXE = r"D:\Program Files\Itasca\ItascaSoftware900\exe64\pfc3d900_console.exe"
 DEFAULT_MAX_TOTAL_THREADS = 0  # 0 = auto dynamic budget (adapts to CPU cores, free RAM, active solvers)
 MAX_HEAVY_CONCURRENCY = 4
@@ -327,6 +329,10 @@ def schedule_lpt_waves(
             wave_active = len(chunk)
             threads = min(max_tpw, max(4, eff_threads // max(1, wave_active)))
         timeout_sec = max(60, heavy_timeout_sec) if any(c["is_heavy"] for c in chunk) else max(60, light_timeout_sec)
+        for it in chunk:
+            it["env_fingerprint"] = collect_env_fingerprint(
+                script_path=it["script"], effective_threads=threads,
+            )
         waves.append({
             "wave": len(waves) + 1, "wave_active": wave_active, "threads": threads,
             "timeout_sec": timeout_sec, "items": chunk, "budget": budget,
