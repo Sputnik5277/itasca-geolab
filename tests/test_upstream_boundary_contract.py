@@ -263,3 +263,89 @@ def test_rsi_promoted_rules_55_56_57_and_catalog_57() -> None:
     assert any(v["rule"] == "PFC9_FREEZE_THAW_LIN_MODE_ONE" for v in v57)
     v57_ok = find_rea151_violations("; freeze-thaw\ncontact property lin_mode 1 rgap 1e-4\nball attribute radius multiply 1.03\n", filename="ft.p3dat")
     assert not any(v["rule"] == "PFC9_FREEZE_THAW_LIN_MODE_ONE" for v in v57_ok)
+
+
+def test_rule_catalog_severity_parity_with_linter_57() -> None:
+    """NEW-BUG-01 ratchet: every rule in RULE_CATALOG must match exact severity emitted by rea151_linter."""
+    import re
+    from itasca_geolab.code.rule_catalog import RULE_CATALOG
+
+    linter_src = (
+        (GEOLAB_SRC / "code" / "rea151_linter.py").read_text(encoding="utf-8")
+        + "\n"
+        + (GEOLAB_SRC / "code" / "rea151_rsi_rules.py").read_text(encoding="utf-8")
+    )
+    mismatches = []
+    for entry in RULE_CATALOG:
+        rname, cat_sev = entry["rule"], entry["severity"]
+        m = re.search(rf'["\']{re.escape(rname)}["\'][^}}]*?["\']severity["\']\s*:\s*["\'](CRITICAL|WARNING)["\']', linter_src, re.S)
+        if not m:
+            m = re.search(rf'["\']severity["\']\s*:\s*["\'](CRITICAL|WARNING)["\'][^}}]*?["\']{re.escape(rname)}["\']', linter_src, re.S)
+        assert m is not None, f"Rule {rname} missing from rea151_linter/rea151_rsi_rules"
+        if m.group(1) != cat_sev:
+            mismatches.append((rname, cat_sev, m.group(1)))
+    assert not mismatches, f"Severity drift between rule_catalog and rea151_linter: {mismatches}"
+
+
+def test_promoter_holdout_anti_self_poisoning(tmp_path: Path) -> None:
+    """NEW-BUG-02: single-case holdout_tested=False cannot mark verified_on_case or overwrite holdout-verified slots."""
+    from itasca_geolab.bricks.promoter import promote_calibration_to_ppc
+
+    papers = tmp_path / "papers"
+    papers.mkdir(parents=True)
+    ppc = papers / "PPC-TEST-01.json"
+    ppc.write_text(json.dumps({
+        "paper_id": "PPC-TEST-01",
+        "evidence_status": "literature_only",
+        "parameters": {
+            "grade_C_missing_calibrate": [
+                {"slot": "pb_ten_scale", "status": "uncalibrated", "physical_bounds": [0.1, 2.0]}
+            ]
+        },
+    }), encoding="utf-8")
+
+    r1 = promote_calibration_to_ppc(
+        paper_id="PPC-TEST-01", case_ref="C1", verdict="PASS",
+        calibrated_slots={"pb_ten_scale": 0.8}, holdout_tested=False,
+        parity_bricks_root=tmp_path, sync_fts=False,
+    )
+    assert r1["ok"] is True and r1["status"] == "PASS_PPC_PROVISIONAL"
+    d1 = json.loads(ppc.read_text(encoding="utf-8"))
+    assert d1["evidence_status"] == "single_case_provisional"
+    assert d1["parameters"]["grade_C_missing_calibrate"][0]["status"] == "provisional_calibrated"
+
+    r2 = promote_calibration_to_ppc(
+        paper_id="PPC-TEST-01", case_ref="C2", verdict="PASS",
+        calibrated_slots={"pb_ten_scale": 0.9}, holdout_tested=True,
+        parity_bricks_root=tmp_path, sync_fts=False,
+    )
+    assert r2["ok"] is True and r2["status"] == "PASS_PPC_PROMOTED"
+    d2 = json.loads(ppc.read_text(encoding="utf-8"))
+    assert d2["evidence_status"] == "verified_on_case"
+    assert d2["parameters"]["grade_C_missing_calibrate"][0]["calibrated_value"] == 0.9
+
+    r3 = promote_calibration_to_ppc(
+        paper_id="PPC-TEST-01", case_ref="C3", verdict="PASS",
+        calibrated_slots={"pb_ten_scale": 0.3}, holdout_tested=False,
+        parity_bricks_root=tmp_path, sync_fts=False,
+    )
+    assert r3["skipped_verified_slots"] == ["pb_ten_scale"]
+    d3 = json.loads(ppc.read_text(encoding="utf-8"))
+    assert d3["parameters"]["grade_C_missing_calibrate"][0]["calibrated_value"] == 0.9
+    assert d3["evidence_status"] == "verified_on_case"
+
+
+def test_self_harness_audit_ingests_sqlite_ledgers_and_prompt_ratchet() -> None:
+    """NEW-BUG-03 & NEW-BUG-04: RSI audit surfaces autoloop/e1-ledger counts; mcp.instructions stays aligned & bounded."""
+    import itasca_geolab.server as geo_srv
+    from itasca_geolab.code.self_harness_audit import run_self_harness_audit
+
+    audit = run_self_harness_audit()
+    assert "runtime_ledgers" in audit
+    assert audit["sources_scanned"]["autoloop_gate_events"] >= 0
+    assert audit["sources_scanned"]["e1_ledger_events"] >= 0
+
+    instr = geo_srv.mcp.instructions or ""
+    assert "REA-151 53" not in instr and "53-rule `rea151_linter.py`" not in instr
+    assert "REA-151 57" in instr and "57-rule `rea151_linter.py`" in instr
+    assert len(instr.encode("utf-8")) <= 15800

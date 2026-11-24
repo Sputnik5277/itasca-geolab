@@ -62,8 +62,8 @@ def test_b4_server_instructions_free_of_stale_contradictions() -> None:
         assert stale not in instr, f"Stale contradictory instruction still present: {stale}"
     for required in (
         "104k SQLite FTS5 v2",
-        "53 条静态门禁",
-        "53-rule `rea151_linter.py`",
+        "57 条静态门禁",
+        "57-rule `rea151_linter.py`",
         "itasca_console_batch",
     ):
         assert required in instr, f"Missing aligned instruction token: {required}"
@@ -72,6 +72,6 @@ def test_b4_server_instructions_free_of_stale_contradictions() -> None:
 def test_b5_rule_catalog_full_51_dual_end_mac_aliases() -> None:
     """All 51 rules in code/rule_catalog.py must map to a non-empty Mac alias (51/51 parity)."""
     exported = export_rule_catalog()
-    assert exported["rule_count"] == 53
+    assert exported["rule_count"] == 57
     missing_aliases = [r["rule"] for r in RULE_CATALOG if not r.get("mac_alias")]
     assert missing_aliases == [], f"Rules missing mac_alias in rule_catalog.py: {missing_aliases}"

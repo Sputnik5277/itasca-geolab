@@ -4,16 +4,70 @@ from __future__ import annotations
 import datetime
 import json
 import re
+import sqlite3
 from pathlib import Path
 from typing import Any, Sequence
 
 from ..bricks.pid_resolver import load_pid_registry
-from ..config import OWN_LIBRARY_ROOT, RECORDS_DIR
+from ..config import HISTORY_DIR, OWN_LIBRARY_ROOT, RECORDS_DIR
 from .failure_cluster_ledger import evaluate_signal_quality_gate, scan_paths_to_cluster_ledger
 
 DEFAULT_OWN_CASES_ROOT = OWN_LIBRARY_ROOT / "cases"
 DEFAULT_ERRORS_ROOT = RECORDS_DIR / "errors"
 DEFAULT_FALSIFICATIONS_ROOT = OWN_LIBRARY_ROOT / "parity-bricks" / "falsifications"
+DEFAULT_AUTOLOOP_DB = RECORDS_DIR / "autoloop.sqlite3"
+DEFAULT_E1_LEDGER_DB = HISTORY_DIR / "ledger" / "e1-ledger.sqlite3"
+
+
+def _summarize_sqlite_ledgers(
+    autoloop_db: Path = DEFAULT_AUTOLOOP_DB,
+    e1_ledger_db: Path = DEFAULT_E1_LEDGER_DB,
+) -> dict[str, Any]:
+    """Read-only telemetry summary from autoloop.sqlite3 and e1-ledger.sqlite3."""
+    out: dict[str, Any] = {
+        "autoloop": {"present": False, "attempts": 0, "gate_events": 0, "top_gate_rules": []},
+        "e1_ledger": {"present": False, "events": 0, "anomalies": {}},
+    }
+    if autoloop_db.is_file() and autoloop_db.stat().st_size > 0:
+        try:
+            con = sqlite3.connect(f"file:{autoloop_db}?mode=ro", uri=True, timeout=5.0)
+            con.execute("PRAGMA busy_timeout=5000;")
+            try:
+                tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+                att = int(con.execute("SELECT COUNT(*) FROM attempts").fetchone()[0]) if "attempts" in tables else 0
+                ge = int(con.execute("SELECT COUNT(*) FROM gate_events").fetchone()[0]) if "gate_events" in tables else 0
+                top = (
+                    [{"rule": r[0], "count": int(r[1])} for r in con.execute(
+                        "SELECT rule_name, COUNT(*) FROM gate_events GROUP BY rule_name ORDER BY COUNT(*) DESC LIMIT 10"
+                    ).fetchall()]
+                    if "gate_events" in tables else []
+                )
+                out["autoloop"] = {"present": True, "attempts": att, "gate_events": ge, "top_gate_rules": top}
+            finally:
+                con.close()
+        except sqlite3.Error:
+            pass
+    if e1_ledger_db.is_file() and e1_ledger_db.stat().st_size > 0:
+        try:
+            con = sqlite3.connect(f"file:{e1_ledger_db}?mode=ro", uri=True, timeout=5.0)
+            con.execute("PRAGMA busy_timeout=5000;")
+            try:
+                tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+                if "events" in tables:
+                    tot = int(con.execute("SELECT COUNT(*) FROM events").fetchone()[0])
+                    anom = {
+                        r[0]: int(r[1])
+                        for r in con.execute(
+                            "SELECT event_type, COUNT(*) FROM events WHERE event_type IN "
+                            "('call_raised', 'transport_uncertain', 'execution_contract_violation') GROUP BY event_type"
+                        ).fetchall()
+                    }
+                    out["e1_ledger"] = {"present": True, "events": tot, "anomalies": anom}
+            finally:
+                con.close()
+        except sqlite3.Error:
+            pass
+    return out
 
 
 def _default_work_root() -> Path:
@@ -222,6 +276,10 @@ def run_self_harness_audit(
         for cl in ledger["clusters"]
     ]
 
+    runtime_ledgers = _summarize_sqlite_ledgers() if (include_structured_records and auto_discover_work_root is None) else {
+        "autoloop": {"present": False, "attempts": 0, "gate_events": 0, "top_gate_rules": []},
+        "e1_ledger": {"present": False, "events": 0, "anomalies": {}},
+    }
     out: dict[str, Any] = {
         "read_only": True,
         "deterministic": True,
@@ -231,7 +289,10 @@ def run_self_harness_audit(
             "error_records_md": len(err_mds),
             "physics_falsifications_json": len(pf_jsons),
             "timing_ledgers": len(ledgers),
+            "autoloop_gate_events": runtime_ledgers["autoloop"]["gate_events"],
+            "e1_ledger_events": runtime_ledgers["e1_ledger"]["events"],
         },
+        "runtime_ledgers": runtime_ledgers,
         "timing_visibility": timing_vis,
         "failure_ledger": ledger,
         "proposals": proposals,

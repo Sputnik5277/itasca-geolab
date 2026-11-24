@@ -122,9 +122,15 @@ def promote_calibration_to_ppc(
     case_pid = path_to_pid(case_ref)
     now_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
     promoted: list[str] = []
+    skipped_verified: list[str] = []
+    target_slot_status = "calibrated" if holdout_tested else "provisional_calibrated"
     for slot, val in calibrated_slots.items():
         entry = by_slot[slot]
-        entry["status"] = "calibrated"
+        # Anti-self-poisoning: never let an unverified single-case fit overwrite a holdout-verified slot.
+        if not holdout_tested and entry.get("status") == "calibrated" and (entry.get("calibration_receipt") or {}).get("holdout_tested") is True:
+            skipped_verified.append(slot)
+            continue
+        entry["status"] = target_slot_status
         entry["calibrated_value"] = float(val) if isinstance(val, float) else val
         entry["calibration_receipt"] = {
             "schema_version": "1.0",
@@ -147,13 +153,17 @@ def promote_calibration_to_ppc(
         "schema_version": "1.0",
         "case_pid": case_pid,
         "promoted_slots": promoted,
+        "skipped_verified_slots": skipped_verified,
+        "holdout_tested": bool(holdout_tested),
         "remaining_uncalibrated_slots": remaining,
         "promoted_at_utc": now_utc,
         "env_fingerprint_sha256": ef.get("fingerprint_sha256"),
         "geolab_git_sha": ef.get("geolab_git_sha"),
     }
-    if not remaining:
+    if holdout_tested and not remaining:
         doc["evidence_status"] = "verified_on_case"
+    elif not holdout_tested and doc.get("evidence_status") != "verified_on_case":
+        doc["evidence_status"] = "single_case_provisional"
 
     _atomic_write_json(ppc_path, doc)
 
@@ -168,7 +178,10 @@ def promote_calibration_to_ppc(
 
     return {
         "ok": True,
-        "status": "PASS_PPC_PROMOTED",
+        "status": "PASS_PPC_PROMOTED" if holdout_tested else "PASS_PPC_PROVISIONAL",
+        "promotion_tier": "holdout_verified" if holdout_tested else "single_case_provisional",
+        "holdout_tested": bool(holdout_tested),
+        "skipped_verified_slots": skipped_verified,
         "paper_id": doc.get("paper_id") or paper_id,
         "case_pid": case_pid,
         "promoted_slots": promoted,
