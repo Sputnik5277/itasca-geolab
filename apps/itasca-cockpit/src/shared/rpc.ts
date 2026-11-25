@@ -6,18 +6,35 @@ export const app = new App({ name: "Itasca Cockpit", version: "5.3.0" }, {});
 
 // Global 4-slot priority semaphore enforcing Antigravity's max 4 in-flight tools/call cap
 const MAX_IN_FLIGHT_RPC = 4;
+const QUEUE_WAIT_TIMEOUT_MS = 15_000;
 let inFlightRpc = 0;
-const rpcWaiters: Array<{ priority: number; resolve: () => void }> = [];
+const rpcWaiters: Array<{ priority: number; resolve: () => void; reject: (err: Error) => void }> = [];
 
 function acquireRpcSlot(priority: number): Promise<void> {
   if (inFlightRpc < MAX_IN_FLIGHT_RPC) {
     inFlightRpc++;
     return Promise.resolve();
   }
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    const waiter = {
+      priority,
+      resolve: () => {
+        clearTimeout(qTimer);
+        resolve();
+      },
+      reject: (err: Error) => {
+        clearTimeout(qTimer);
+        reject(err);
+      },
+    };
+    const qTimer = setTimeout(() => {
+      const i = rpcWaiters.indexOf(waiter);
+      if (i >= 0) rpcWaiters.splice(i, 1);
+      reject(new Error(`RPC queue timeout (${QUEUE_WAIT_TIMEOUT_MS / 1000}s): too many hung host calls`));
+    }, QUEUE_WAIT_TIMEOUT_MS);
     const idx = rpcWaiters.findIndex((w) => w.priority > priority);
-    if (idx < 0) rpcWaiters.push({ priority, resolve });
-    else rpcWaiters.splice(idx, 0, { priority, resolve });
+    if (idx < 0) rpcWaiters.push(waiter);
+    else rpcWaiters.splice(idx, 0, waiter);
   });
 }
 
@@ -49,11 +66,15 @@ export async function callCockpitTool(name: string, args: Record<string, unknown
   const isLowPrioThumb = name === "cockpit_get_plot_image" && Number(args?.max_width || 1100) <= 500;
   await acquireRpcSlot(isLowPrioThumb ? 1 : 0);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let slotReleased = false;
+  const releaseOnce = () => {
+    if (slotReleased) return;
+    slotReleased = true;
+    releaseRpcSlot();
+  };
   const rpcPromise = Promise.resolve()
     .then(() => app.callServerTool({ name, arguments: args }))
-    .finally(() => {
-      releaseRpcSlot();
-    });
+    .finally(releaseOnce);
   // Prevent unhandled rejection if caller already timed out before underlying RPC settles
   rpcPromise.catch(() => {});
   try {

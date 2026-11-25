@@ -529,6 +529,16 @@ window.addEventListener("message", (ev) => {
         } else finish(window.__hostMode === "heavy" ? HEAVY_HOST : REAL_HOST);
       } else if (name === "cockpit_list_cases") {
         if (window.__casesMode === "fail") finish({ ok: false, error: "SSH probe failed: cases timeout" }, true);
+        else if (args && args.trace_id) finish({
+          ok: true,
+          trace_detail: {
+            trace_id: String(args.trace_id),
+            job: { job_id: "j-mock-1", product: "pfc3d", status: "SUCCEEDED", threads_assigned: 8 },
+            timing_spans: [{ phase: "loading_solve", duration_ms: 4200, threads: 8, status: "SUCCEEDED" }],
+            decisions: [{ rule_id: "ADMISSION_CLEAN", verdict: "ALLOW" }],
+            incidents: [],
+          },
+        });
         else finish(REAL_CASES);
       } else if (name === "cockpit_parity_evolution") {
         if (window.__parityMode === "fail") finish({ ok: false, error: "SSH probe failed: parity timeout" }, true);
@@ -1420,6 +1430,8 @@ async function runVerification(opts) {
         }
       }
       assert(badTransitions.length === 0, `Non-allowlisted CSS transition property forbidden: ${badTransitions.join(", ")}`);
+      const srvSource = fs.readFileSync(path.join(PLUGIN_ROOT, "bin", "server.mjs"), "utf8");
+      assert(!/\b_tok_match\b/.test(srvSource), "Forbidden undefined _tok_match reference in bin/server.mjs");
       return { htmlBytes: htmlBuf.length, checkedFiles: srcFiles.length };
     });
 
@@ -1512,6 +1524,13 @@ async function runVerification(opts) {
           const parity = rParity.msg.result?.structuredContent;
           assert(!rParity.msg.error && parity?.ok === true, "Live parity_evolution failed");
           assert(rParity.rawBytes < MAX_RESULT_BYTES, "Parity result exceeded 1 MiB");
+
+          const traceProbeId = cases.v2_jobs?.[0]?.trace_id || cases.v2_jobs?.[0]?.job_id;
+          if (traceProbeId) {
+            const rTr = await rpc("tools/call", { name: "cockpit_list_cases", arguments: { trace_id: traceProbeId } });
+            assert(!rTr.msg.error && rTr.msg.result?.structuredContent?.ok === true, "Live trace_detail failed");
+            assert(rTr.rawBytes < MAX_RESULT_BYTES, "Live trace_detail exceeded 1 MiB");
+          }
 
           const rFts = await rpc("tools/call", { name: "cockpit_search_fts", arguments: { query: "bond", limit: 5 } });
           const fts = rFts.msg.result?.structuredContent;

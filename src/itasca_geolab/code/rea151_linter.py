@@ -7,46 +7,9 @@ from typing import Any
 
 
 def _strip_comments(raw_text: str, ext: str) -> list[tuple[int, str]]:
-    """Strip Python/Itasca comments while keeping original 1-based line numbers."""
-    lines = raw_text.splitlines()
-    out: list[tuple[int, str]] = []
-    in_doc = False
-    doc_delim = ""
-
-    for idx, line in enumerate(lines, 1):
-        stripped = line.strip()
-        if ext in {".py", ""}:
-            if in_doc:
-                if doc_delim in line:
-                    in_doc = False
-                out.append((idx, ""))
-                continue
-            if stripped.startswith('"""') or stripped.startswith("'''"):
-                delim = '"""' if stripped.startswith('"""') else "'''"
-                if stripped.count(delim) == 1:
-                    in_doc = True
-                    doc_delim = delim
-                out.append((idx, ""))
-                continue
-            if stripped.startswith("#") or stripped.startswith(";"):
-                out.append((idx, ""))
-                continue
-            cleaned = re.sub(r"\s+#[^'\"]*$", "", line)
-            out.append((idx, cleaned))
-        else:
-            if stripped.startswith(";"):
-                out.append((idx, ""))
-                continue
-            in_q = ""
-            cut = len(line)
-            for ci, ch in enumerate(line):
-                if ch in ("'", '"'):
-                    in_q = "" if in_q == ch else (in_q or ch)
-                elif ch == ";" and not in_q:
-                    cut = ci
-                    break
-            out.append((idx, line[:cut].rstrip()))
-    return out
+    """Strip Python/Itasca comments safely without corrupting multiline itasca.command strings."""
+    from .rea151_rsi_rules import strip_comments_safe
+    return strip_comments_safe(raw_text, ext)
 
 
 def _find_pfc_p0_violations(
@@ -216,7 +179,8 @@ def _find_pfc_p0_violations(
                     "fix_action": "Ensure >= 2 valid (x, y) data points before writing/plotting .tab.",
                 })
 
-        if re.search(r"\bwall\s+servo\b", clean, re.IGNORECASE):
+        from .rea151_rsi_rules import strip_non_command_quotes as _snq
+        if re.search(r"\bwall\s+servo\b", _snq(clean, ext), re.IGNORECASE):
             if (
                 re.search(r"\b(?:force|activate\s+(?:true|on))\b", clean, re.IGNORECASE)
                 and not re.search(r"\bactivate\s+(?:false|off)\b", clean, re.IGNORECASE)
@@ -798,7 +762,8 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
                     "fix_action": "Use PFC 9.0 syntax 'program python-reset-state false'.",
                 })
     for ln, c in code_lines:
-        _c_unq = re.sub(r"'[^']*'|\"[^\"]*\"", "''", c)
+        from .rea151_rsi_rules import strip_non_command_quotes
+        _c_unq = strip_non_command_quotes(c, ext)
         if re.search(r"\bprojection\s+orthographic\b|\bcopyright\s+active\s+false\b", _c_unq, re.IGNORECASE):
             violations.append({
                 "rule": "PFC9_INVALID_PLOT_KEYWORD",
@@ -894,9 +859,11 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
         })
     # #52: PFC 9.0 `wall delete` without `walls` keyword deletes facets only
     # #53: PFC 9.0 `range x/y/z <num>` bare axis syntax (must use `position-x`/`position-y`/`position-z`)
-    if ext in {".p3dat", ".p3fis", ".dat", ".fis", ""}:
+    if ext in {".p3dat", ".p3fis", ".dat", ".fis", ".py", ""}:
+        from .rea151_rsi_rules import strip_non_command_quotes
         for ln, c in code_lines:
-            if re.search(r"\bwall\s+delete\s+(?!(?:walls|facets)\b)[a-zA-Z0-9_-]", c, re.IGNORECASE):
+            _c_wd = strip_non_command_quotes(c, ext)
+            if re.search(r"\bwall\s+delete\s+(?!(?:walls|facets)\b)[a-zA-Z0-9_-]", _c_wd, re.IGNORECASE):
                     violations.append({
                         "rule": "PFC9_WALL_DELETE_NO_WALLS",
                         "severity": "CRITICAL",
@@ -905,7 +872,7 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
                         "msg": "Invalid 'wall delete' without 'walls' keyword (deletes facets or fails in PFC 9.0).",
                         "fix_action": "Replace with 'wall delete walls range ...'.",
                     })
-            if re.search(r"\brange\b[^;]*\b(?<!position-)(?<!component-)(?<!velocity-)(?<!axis-)([xyz])\s+[-+]?\d", c, re.IGNORECASE):
+            if re.search(r"\brange\b[^;]*\b(?<!position-)(?<!component-)(?<!velocity-)(?<!axis-)([xyz])\s+[-+]?\d", _c_wd, re.IGNORECASE):
                 if not re.search(r"\brange\b[^;]*\b(?:cylinder|plane|sphere|box|ellipse|cone|orientation)\b", c, re.IGNORECASE):
                     violations.append({
                         "rule": "PFC9_RANGE_BARE_AXIS",
@@ -916,7 +883,7 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
                         "fix_action": "Replace bare 'range z ...' with 'range position-z ...' (or position-x / position-y).",
                     })
     from .rea151_rsi_rules import find_rsi_promoted_violations
-    violations.extend(find_rsi_promoted_violations(full_lower, code_lines))
+    violations.extend(find_rsi_promoted_violations(full_lower, code_lines, ext=ext))
     return violations
 
 

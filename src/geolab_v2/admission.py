@@ -213,7 +213,7 @@ class AdmissionPipeline:
             "rsi_rules_active": [
                 "PFC9_PLOT_VIEW_ORTHOGRAPHIC_EXTRA",
                 "PFC9_RESTORE_CHART_HISTORY_EMPTY",
-                "PFC9_LINEARPBOND_LIN_MODE_INVALID",
+                "PFC9_FREEZE_THAW_LIN_MODE_ONE",
             ],
             "intercepted_by": sorted(set(intercepted_by)),
             "warned_by": sorted(set(warned_by)),
@@ -355,8 +355,14 @@ class AdmissionPipeline:
         self, product: str, driver: str, language: str, src_name: str, text: str,
         violations: list[AdmissionViolation],
     ) -> None:
-        lines = text.split("\n")
-        has_large_strain = bool(re.search(r"(?im)^\s*model\s+large-strain\s+on\b", text))
+        from itasca_geolab.code.rea151_rsi_rules import strip_comments_safe, strip_non_command_quotes
+        ext_hint = ".py" if language == "python" else ".dat"
+        cleaned_lines = [
+            (ln, strip_non_command_quotes(c, ext_hint))
+            for ln, c in strip_comments_safe(text, ext_hint)
+        ]
+        cleaned_text = "\n".join(c for _, c in cleaned_lines)
+        has_large_strain = bool(re.search(r"(?im)^\s*model\s+large-strain\s+on\b", cleaned_text))
         for rule in self.registry.rules:
             prods = rule.get("products", [])
             if prods and product not in prods:
@@ -366,20 +372,17 @@ class AdmissionPipeline:
                 continue
             pat = re.compile(rule["pattern"], re.IGNORECASE)
             if rule.get("coupling_requires_large_strain"):
-                if pat.search(text) and not has_large_strain:
+                if pat.search(cleaned_text) and not has_large_strain:
                     violations.append(AdmissionViolation(
                         rule_id=rule["rule_id"], severity=rule["severity"], line=1,
                         message=rule["reason"], remediation=rule["remediation"],
                         evidence_id=rule.get("evidence_id", ""), source_file=src_name,
                     ))
                 continue
-            for idx, ln in enumerate(lines, 1):
-                stripped = ln.strip()
-                if language == "dat" and stripped.startswith(";"):
+            for idx, ln_clean in cleaned_lines:
+                if not ln_clean.strip():
                     continue
-                if language == "python" and stripped.startswith("#"):
-                    continue
-                if pat.search(ln):
+                if pat.search(ln_clean):
                     violations.append(AdmissionViolation(
                         rule_id=rule["rule_id"], severity=rule["severity"], line=idx,
                         message=rule["reason"], remediation=rule["remediation"],

@@ -1,6 +1,8 @@
 """Block 4: Process Monitoring, PB Event Classification, Wave M1 Analytics & Intermediate-State Guards."""
 from __future__ import annotations
 
+import importlib
+
 from . import (
     ae_statistics,
     contact_fabric_rose,
@@ -42,16 +44,9 @@ __all__ = [
 
 
 def __getattr__(name: str):
-    if name == "wave_m1_runner":
-        from . import wave_m1_runner
-        return wave_m1_runner
+    if name in ("wave_m1_runner", "continuity_runner", "postprocess_presets"):
+        return importlib.import_module(f".{name}", __package__)
     if name == "run_wave_m1_analysis":
-        from .wave_m1_runner import run_wave_m1_analysis
-        return run_wave_m1_analysis
-    if name == "continuity_runner":
-        from . import continuity_runner
-        return continuity_runner
-    if name == "postprocess_presets":
-        from . import postprocess_presets
-        return postprocess_presets
+        mod = importlib.import_module(".wave_m1_runner", __package__)
+        return getattr(mod, "run_wave_m1_analysis")
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

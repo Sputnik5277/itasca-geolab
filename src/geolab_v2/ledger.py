@@ -109,10 +109,13 @@ class DurableLedger:
                     con.execute("ALTER TABLE jobs ADD COLUMN trace_id TEXT NOT NULL DEFAULT ''")
                 if "threads_assigned" not in cols:
                     con.execute("ALTER TABLE jobs ADD COLUMN threads_assigned INTEGER")
+                if "case_id" not in cols:
+                    con.execute("ALTER TABLE jobs ADD COLUMN case_id TEXT NOT NULL DEFAULT ''")
                 ev_cols = {r[1] for r in con.execute("PRAGMA table_info(job_events)").fetchall()}
                 if "trace_id" not in ev_cols:
                     con.execute("ALTER TABLE job_events ADD COLUMN trace_id TEXT NOT NULL DEFAULT ''")
                 con.execute("CREATE INDEX IF NOT EXISTS idx_jobs_trace_id ON jobs(trace_id)")
+                con.execute("CREATE INDEX IF NOT EXISTS idx_jobs_case_id ON jobs(case_id)")
             finally:
                 con.close()
 
@@ -127,6 +130,7 @@ class DurableLedger:
         input_cas_sha: str | None = None,
         trace_id: str | None = None,
         threads_assigned: int | None = None,
+        case_id: str | None = None,
     ) -> tuple[str, bool]:
         now = time.time()
         with self._tx() as con:
@@ -149,13 +153,13 @@ class DurableLedger:
                 INSERT INTO jobs (
                     job_id, idempotency_key, product, driver, operation, status,
                     input_cas_sha, admission_json, error_json, created_at, updated_at,
-                    trace_id, threads_assigned
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    trace_id, threads_assigned, case_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     job_id, stored_idem_key, product, driver, operation, status,
                     input_cas_sha, json.dumps(admission, ensure_ascii=False), err_json, now, now,
-                    eff_trace_id, threads_assigned,
+                    eff_trace_id, threads_assigned, str(case_id or "").strip(),
                 ),
             )
             con.execute(
@@ -303,12 +307,14 @@ class DurableLedger:
                 clauses.append("trace_id = ?")
                 params.append(trace_id.strip())
             if case_id and case_id.strip():
-                pat = f"%{case_id.strip()}%"
-                clauses.append("(idempotency_key LIKE ? OR result_json LIKE ?)")
-                params.extend([pat, pat])
+                cid_clean = case_id.strip()
+                esc_cid = cid_clean.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                pat = f"%{esc_cid}%"
+                clauses.append("(case_id = ? OR (case_id = '' AND (idempotency_key LIKE ? ESCAPE '\\' OR result_json LIKE ? ESCAPE '\\')))")
+                params.extend([cid_clean, pat, pat])
             where_sql = f"WHERE {' AND '.join(clauses)} " if clauses else ""
             rows = con.execute(
-                "SELECT job_id, trace_id, threads_assigned, product, driver, operation, status, fence_token, worker_pid, exit_code, output_cas_sha, created_at, updated_at "
+                "SELECT job_id, case_id, trace_id, threads_assigned, product, driver, operation, status, fence_token, worker_pid, exit_code, output_cas_sha, created_at, updated_at "
                 f"FROM jobs {where_sql}ORDER BY created_at DESC LIMIT ? OFFSET ?",
                 (*params, limit + 1, offset),
             ).fetchall()

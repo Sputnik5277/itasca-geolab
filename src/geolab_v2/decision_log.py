@@ -18,7 +18,7 @@ RULE_TO_CLUSTER_SIG: dict[str, str] = {
     "PFC9_PLOT_VIEW_ORTHOGRAPHIC_EXTRA": "gui_command_syntax",
     "PFC9_WALL_DELETE_NO_WALLS": "gui_command_syntax",
     "PFC9_RESTORE_CHART_HISTORY_EMPTY": "gui_command_syntax",
-    "PFC9_LINEARPBOND_LIN_MODE_INVALID": "gui_command_syntax",
+    "PFC9_FREEZE_THAW_LIN_MODE_ONE": "gui_command_syntax",
     "CAPABILITY_CONSOLE_SAV_HANDOFF_UNSAFE": "console_sav_handoff",
     "FORBIDDEN_PLOT_LIBRARY": "plot_guard",
     "LINTER_UNAVAILABLE": "linter_unavailable",

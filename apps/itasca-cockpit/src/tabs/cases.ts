@@ -273,6 +273,7 @@ export function patchCasesView(animateSubPane: boolean) {
           showAllV2Jobs = !showAllV2Jobs;
           patchCasesView(false);
         });
+        restoreOpenTraceIfAny("v2-trace-drawer");
       }
     }
   }
@@ -281,27 +282,62 @@ export function patchCasesView(animateSubPane: boolean) {
 
 /* ==================== VISUAL ENCODING HELPERS (BULLET GRAPH + SPARKLINE + BRUSH) ==================== */
 
+let traceReqSeq = 0;
+let activeOpenTrace: { hostId: string; traceId: string; html: string } | null = null;
+
+function restoreOpenTraceIfAny(hostId: string) {
+  const el = document.getElementById(hostId);
+  if (!el) return;
+  if (activeOpenTrace && activeOpenTrace.hostId === hostId) {
+    el.hidden = false;
+    el.dataset.openTrace = activeOpenTrace.traceId;
+    el.innerHTML = activeOpenTrace.html;
+    el.querySelector("[data-close-trace]")?.addEventListener("click", () => {
+      activeOpenTrace = null;
+      el.hidden = true;
+      el.dataset.openTrace = "";
+    });
+  }
+}
+
 async function loadTraceDetailInto(traceId: string, hostEl: HTMLElement) {
+  const hostId = hostEl.id || "v2-trace-drawer";
   if (hostEl.dataset.openTrace === traceId && !hostEl.hidden) {
+    activeOpenTrace = null;
     hostEl.hidden = true;
     hostEl.dataset.openTrace = "";
     return;
   }
+  const reqSeq = ++traceReqSeq;
   hostEl.hidden = false;
   hostEl.dataset.openTrace = traceId;
-  hostEl.innerHTML = `<div class="sub-card mono small muted">正在按需加载 ${esc(traceId)} 血缘与耗时详情…</div>`;
+  const loadHtml = `<div class="sub-card mono small muted">正在按需加载 ${esc(traceId)} 血缘与耗时详情…</div>`;
+  hostEl.innerHTML = loadHtml;
+  activeOpenTrace = { hostId, traceId, html: loadHtml };
   try {
     const res = await callCockpitTool("cockpit_list_cases", { trace_id: traceId });
+    if (reqSeq !== traceReqSeq) return;
+    const targetEl = document.getElementById(hostId) || hostEl;
+    if (res?.ok === false) {
+      const errHtml = `<div class="sub-card small c-err">展开 trace 失败：${esc(res.error || "未知服务端错误")}</div>`;
+      targetEl.hidden = false;
+      targetEl.innerHTML = errHtml;
+      activeOpenTrace = { hostId, traceId, html: errHtml };
+      return;
+    }
     const td = res?.trace_detail;
     if (!td) {
-      hostEl.innerHTML = `<div class="sub-card small c-warn">未查到 ${esc(traceId)} 详情</div>`;
+      const missHtml = `<div class="sub-card small c-warn">未查到 ${esc(traceId)} 详情</div>`;
+      targetEl.hidden = false;
+      targetEl.innerHTML = missHtml;
+      activeOpenTrace = { hostId, traceId, html: missHtml };
       return;
     }
     const spans: any[] = Array.isArray(td.timing_spans) ? td.timing_spans : [];
     const decs: any[] = Array.isArray(td.decisions) ? td.decisions : [];
     const incs: any[] = Array.isArray(td.incidents) ? td.incidents : [];
     const job = td.job;
-    hostEl.innerHTML = `<div class="sub-card" style="margin-top:6px">
+    const okHtml = `<div class="sub-card" style="margin-top:6px">
       <div class="sec-row" style="margin-bottom:4px">
         <span class="mono small"><strong>Trace ${esc(traceId)}</strong>${job ? ` · ${esc(job.product || "")} ${esc(job.status || "")}${job.threads_assigned ? ` · ${esc(job.threads_assigned)}核` : ""}` : ""}</span>
         <button type="button" class="btn-ghost-xs" data-close-trace="1">收起 ×</button>
@@ -310,12 +346,22 @@ async function loadTraceDetailInto(traceId: string, hostEl: HTMLElement) {
       <div class="small muted">准入决策 (${decs.length}): ${decs.length ? decs.map((d) => `${esc(d.verdict)}:${esc(d.rule_id)}`).join(" · ") : "暂无记录"}</div>
       ${incs.length ? `<div class="small muted">关联事故 (${incs.length}): ${incs.map((i) => `${esc(i.incident_id)}[${esc(i.status)}]`).join(" · ")}</div>` : ""}
     </div>`;
-    hostEl.querySelector("[data-close-trace]")?.addEventListener("click", () => {
-      hostEl.hidden = true;
-      hostEl.dataset.openTrace = "";
+    targetEl.hidden = false;
+    targetEl.dataset.openTrace = traceId;
+    targetEl.innerHTML = okHtml;
+    activeOpenTrace = { hostId, traceId, html: okHtml };
+    targetEl.querySelector("[data-close-trace]")?.addEventListener("click", () => {
+      activeOpenTrace = null;
+      targetEl.hidden = true;
+      targetEl.dataset.openTrace = "";
     });
   } catch (e: any) {
-    hostEl.innerHTML = `<div class="sub-card small c-err">展开 trace 失败：${esc(e?.message || e)}</div>`;
+    if (reqSeq !== traceReqSeq) return;
+    const targetEl = document.getElementById(hostId) || hostEl;
+    const excHtml = `<div class="sub-card small c-err">展开 trace 失败：${esc(e?.message || e)}</div>`;
+    targetEl.hidden = false;
+    targetEl.innerHTML = excHtml;
+    activeOpenTrace = { hostId, traceId, html: excHtml };
   }
 }
 

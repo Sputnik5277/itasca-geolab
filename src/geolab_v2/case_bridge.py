@@ -111,18 +111,22 @@ REPLAY_SCRIPT_TEMPLATE: dict[str, str] = {
     "pfc3d": (
         "import itasca\n"
         "itasca.command(\"python-reset-state false\")\n"
-        "itasca.command(\"model restore '<CASE_FINAL_SAV>'\")\n"
-        "itasca.command(\"plot 'v2_pub' create\")\n"
+        "# Note: 9.00.184 3D console .sav is unsafe; replay .p3dat endstate (or use sav_origin='gui' for GUI-saved .sav)\n"
+        "itasca.command(\"program call 'D:/CodexSidecars/itasca-mcp/own-library/cases/<CASE_ID>/outputs/sim/replay_endstate.p3dat'\")\n"
+        "itasca.command(\"plot create 'v2_pub'\")\n"
         "itasca.command(\"plot 'v2_pub' item create ball active on color-by vector-attribute 'displacement'\")\n"
-        "itasca.command(\"plot 'v2_pub' export bitmap filename '<PNG_OUT>' size 2400 1600\")\n"
+        "itasca.command(\"project save '{prj_str}'\")\n"
+        "itasca.command(\"plot 'v2_pub' export bitmap filename '{png_str}' size 2400 1600\")\n"
     ),
     "flac3d": (
         "import itasca\n"
         "itasca.command(\"python-reset-state false\")\n"
-        "itasca.command(\"model restore '<CASE_FINAL_SAV>'\")\n"
-        "itasca.command(\"plot 'v2_pub' create\")\n"
+        "# Note: 9.00.184 3D console .sav is unsafe; replay .f3dat endstate (or use sav_origin='gui' for GUI-saved .sav)\n"
+        "itasca.command(\"program call 'D:/CodexSidecars/itasca-mcp/own-library/cases/<CASE_ID>/outputs/sim/replay_endstate.f3dat'\")\n"
+        "itasca.command(\"plot create 'v2_pub'\")\n"
         "itasca.command(\"plot 'v2_pub' item create zone active on contour displacement quantity mag\")\n"
-        "itasca.command(\"plot 'v2_pub' export bitmap filename '<PNG_OUT>' size 2400 1600\")\n"
+        "itasca.command(\"project save '{prj_str}'\")\n"
+        "itasca.command(\"plot 'v2_pub' export bitmap filename '{png_str}' size 2400 1600\")\n"
     ),
 }
 

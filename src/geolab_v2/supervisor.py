@@ -135,6 +135,7 @@ class OutOfProcessSupervisor:
             input_cas_sha=input_cas_sha,
             trace_id=adm.trace_id,
             threads_assigned=adm.recommended_threads,
+            case_id=str((extra or {}).get("case_id") or ""),
         )
         if not created:
             existing_job = self.ledger.get_job(job_id) or {}
@@ -256,35 +257,15 @@ class OutOfProcessSupervisor:
                 outcome.result["case_mirror"] = mir
             cur = self.ledger.get_job(job_id)
             final_status = "CANCELLED" if (cur and cur["status"] == "CANCELLED") else outcome.status
-            try:
-                from itasca_geolab.execution.timing_ledger import record_timing_span
-                t_phase = "plotting_render" if spec.operation == "render" else "loading_solve"
-                tl_path = (Path(mir["case_dir"]) / "evidence" / "timing-ledger.jsonl") if (mir and mir.get("case_dir")) else (self.runtime_dir / "timing-ledger.jsonl")
-                g_idx = spec.extra.get("global_index_path")
-                span = record_timing_span(
-                    tl_path,
-                    case_id=str(case_id or job_id),
-                    source_tool="geolab_v2",
-                    phase=t_phase,
-                    duration_ms=dur_ms,
-                    status=final_status,
-                    execution_id=job_id,
-                    trace_id=trace_id_val,
-                    threads=threads_val,
-                    artifacts=list(cas_hashes.values()),
-                    breakdown={
-                        "job_id": job_id,
-                        "product": spec.product,
-                        "operation": spec.operation,
-                        "normalized_core_sec": round((dur_ms / 1000.0) * max(1, threads_val), 3),
-                    },
-                    update_global_index=True,
-                    global_index_path=Path(g_idx) if g_idx else None,
-                )
-                outcome.result["timing_span_id"] = span.get("span_id")
-                outcome.result["trace_id"] = trace_id_val
-            except Exception as _te:
-                outcome.result["timing_warning"] = f"{type(_te).__name__}: {_te}"
+            self._emit_v2_timing_span(
+                job_id=job_id,
+                spec=spec,
+                final_status=final_status,
+                dur_ms=dur_ms,
+                cas_hashes=cas_hashes,
+                mir=mir,
+                result_target=outcome.result,
+            )
             self.ledger.transition(
                 job_id, status=final_status, fence_token=fence,
                 worker_pid=outcome.worker_pid, exit_code=outcome.exit_code,
@@ -294,6 +275,16 @@ class OutOfProcessSupervisor:
                 output_cas_sha=out_sha, result=outcome.result, error=outcome.error,
             )
         except Exception as exc:
+            crash_dur_ms = round(max(0.0, (time.perf_counter() - t0_mono) * 1000.0), 2)
+            self._emit_v2_timing_span(
+                job_id=job_id,
+                spec=spec,
+                final_status="CRASHED",
+                dur_ms=crash_dur_ms,
+                cas_hashes={},
+                mir=None,
+                result_target={},
+            )
             self.ledger.transition(
                 job_id, status="CRASHED", fence_token=fence,
                 error={"code": CanonicalErrorCode.SUPERVISOR_INTERNAL, "message": f"{type(exc).__name__}: {exc}"},
@@ -303,6 +294,63 @@ class OutOfProcessSupervisor:
             hb.join(timeout=1.0)
             with self._active_lock:
                 self._active_jobs.pop(job_id, None)
+
+
+    def _emit_v2_timing_span(
+        self,
+        *,
+        job_id: str,
+        spec: DriverJobSpec,
+        final_status: str,
+        dur_ms: float,
+        cas_hashes: dict[str, str],
+        mir: dict[str, Any] | None,
+        result_target: dict[str, Any],
+    ) -> None:
+        case_id = spec.extra.get("case_id")
+        trace_id_val = str(spec.extra.get("trace_id") or "")
+        threads_val = int(spec.extra.get("threads_assigned") or 1)
+        cases_root_opt = spec.extra.get("cases_root")
+        try:
+            from itasca_geolab.execution.timing_ledger import record_timing_span
+            t_phase = "plotting_render" if spec.operation == "render" else "loading_solve"
+            tl_path = self.runtime_dir / "timing-ledger.jsonl"
+            if mir and mir.get("case_dir"):
+                tl_path = Path(mir["case_dir"]) / "evidence" / "timing-ledger.jsonl"
+            elif case_id:
+                from .case_bridge import resolve_case_dir
+                try:
+                    cdir = resolve_case_dir(str(case_id), cases_root=Path(cases_root_opt) if cases_root_opt else None)
+                    # Only write under case_dir when the case directory ALREADY exists (prevents ghost dirs on bad IDs)
+                    if cdir.is_dir():
+                        tl_path = cdir / "evidence" / "timing-ledger.jsonl"
+                except Exception:
+                    pass
+            g_idx = spec.extra.get("global_index_path")
+            span = record_timing_span(
+                tl_path,
+                case_id=str(case_id or job_id),
+                source_tool="geolab_v2",
+                phase=t_phase,
+                duration_ms=dur_ms,
+                status=final_status,
+                execution_id=job_id,
+                trace_id=trace_id_val,
+                threads=threads_val,
+                artifacts=list(cas_hashes.values()),
+                breakdown={
+                    "job_id": job_id,
+                    "product": spec.product,
+                    "operation": spec.operation,
+                    "normalized_core_sec": round((dur_ms / 1000.0) * max(1, threads_val), 3),
+                },
+                update_global_index=True,
+                global_index_path=Path(g_idx) if g_idx else None,
+            )
+            result_target["timing_span_id"] = span.get("span_id")
+            result_target["trace_id"] = trace_id_val
+        except Exception as _te:
+            result_target["timing_warning"] = f"{type(_te).__name__}: {_te}"
 
     def get_job(self, job_id: str) -> dict[str, Any] | None:
         return self.ledger.get_job(job_id)

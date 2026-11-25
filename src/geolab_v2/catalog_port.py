@@ -55,19 +55,21 @@ def get_catalog_domain(domain: str) -> dict[str, Any]:
 
     if dom == "postprocess":
         study_presets: list[str] = []
+        catalog_warning: str | None = None
         try:
             from itasca_geolab.monitor import postprocess_presets as pp
-            for attr in ("STUDY_PRESETS", "PRESETS", "POSTPROCESS_PRESETS"):
+            for attr in ("POST_PROCESS_RECIPES", "STUDY_PRESETS", "PRESETS", "POSTPROCESS_PRESETS"):
                 val = getattr(pp, attr, None)
                 if isinstance(val, dict):
                     study_presets = sorted(str(k) for k in val.keys())
                     break
-        except Exception:
-            study_presets = []
+        except Exception as exc:
+            catalog_warning = f"{type(exc).__name__}: {exc}"
         return {
             "ok": True,
             "domain": "postprocess",
             "study_presets": study_presets,
+            "catalog_warning": catalog_warning,
             "extract_profiles": ["energy", "wave_m1", "coupled_m1"],
             "l1_entrypoints": {
                 "postprocess_presets": "itasca_geolab.monitor.postprocess_presets",
