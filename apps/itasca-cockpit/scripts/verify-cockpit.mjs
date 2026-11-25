@@ -255,7 +255,7 @@ function makeDeterministicFixtures() {
       local: {
         host_name: "Antigravity 宿主",
         mcp_name: "itasca-cockpit",
-        mcp_version: "5.2.0",
+        mcp_version: "5.3.0",
         pid: 4242,
         transport: "stdio",
         tailscale: { state: "direct", label: "直连 P2P", cur_addr: "192.168.50.239:41641", relay: "hkg", peer_name: "SIMULATION-PC", self_ip: "100.119.77.36", online: true, active: true, probe_ms: 28, cache_age_s: 0, error: "" },
@@ -456,7 +456,7 @@ window.addEventListener("message", (ev) => {
       if (name === "cockpit_host_status") {
         if (window.__hostMode === "fail") {
           const baseLocal = structuredClone(REAL_HOST.link?.local || {
-            host_name: "Antigravity 宿主", mcp_name: "itasca-cockpit", mcp_version: "5.2.0", pid: 4242, transport: "stdio",
+            host_name: "Antigravity 宿主", mcp_name: "itasca-cockpit", mcp_version: "5.3.0", pid: 4242, transport: "stdio",
             tailscale: { state: "direct", label: "直连 P2P", cur_addr: "192.168.50.239:41641", relay: "hkg", peer_name: "SIMULATION-PC", online: true, active: true, probe_ms: 28, cache_age_s: 2 },
             v2_supervisor: { ok: true, status: "online", url: "http://100.68.108.108:19080/health", ms: 9, http_status: 200, service: "itasca-geolab-v2-supervisor", transport: "streamable_http_v2", pid: 31596, session_id: 1, tools_count: 6, error: "" },
             ssh: { ok: false, target: "win@100.68.108.108", key_name: "id_ed25519_win", mux_requested: "mux", mux_effective: "fallback_direct", attempts: 2, rtt_ms: 5012, error: "SSH probe failed: simulated outage" },

@@ -8,6 +8,7 @@ import {
   buildFatalErrorCardHtml,
   buildStaleBarHtml,
   esc,
+  jobStatusZh,
   moveSlider,
   showToast,
   stageBadge,
@@ -215,8 +216,9 @@ export function patchCasesView(animateSubPane: boolean) {
             ${shownJobs
               .slice(0, 6)
               .map((j) => {
-                const st = String(j.status || "");
-                const cls = st === "SUCCEEDED" ? "p-ok" : st === "FAILED" ? "p-err" : "p-warn";
+                const st = String(j.status || "").toUpperCase();
+                const isRun = st === "RUNNING";
+                const cls = st === "SUCCEEDED" ? "p-ok" : st === "FAILED" ? "p-err" : isRun ? "p-ok" : "p-warn";
                 const sha = j.output_cas_sha ? String(j.output_cas_sha).slice(0, 7) : "";
                 const rc = j.exit_code !== null && j.exit_code !== undefined ? `rc=${j.exit_code}` : "";
                 const ik = String(j.idempotency_key || "");
@@ -228,11 +230,13 @@ export function patchCasesView(animateSubPane: boolean) {
                   : ik
                     ? `<span class="muted">[测试]</span> <strong>${esc(ik.length > 16 ? `${ik.slice(0, 15)}…` : ik)}</strong>`
                     : `<span class="muted">[调试]</span> <strong>${esc(j.product || "?")}</strong>·${esc(j.operation || "run")}`;
-                const tsTxt = j.ts ? `<span class="mono small muted">${esc(j.ts)}</span>` : "";
-                const tip = `Job ${j.job_id} · ${j.product || "?"} ${j.operation || ""} · ${j.driver || ""}${ik ? ` · Key: ${ik}` : " · 无名调试单"}${j.ts ? ` · ${j.ts}` : ""} · CAS ${j.output_cas_sha || "无"}${j.err_hint ? `\n错误: ${j.err_hint}` : ""}`;
+                const tsTxt = isRun && j.elapsed_min != null
+                  ? `<span class="mono small c-ok">已跑 ${esc(j.elapsed_min)}m</span>`
+                  : j.ts ? `<span class="mono small muted">${esc(j.ts)}</span>` : "";
+                const tip = `Job ${j.job_id} · ${j.product || "?"} ${j.operation || ""} · ${j.driver || ""}${j.worker_pid ? ` · PID ${j.worker_pid}` : ""}${ik ? ` · Key: ${ik}` : " · 无名调试单"}${j.ts ? ` · ${j.ts}` : ""} · CAS ${j.output_cas_sha || "无"}${j.err_hint ? `\n错误: ${j.err_hint}` : ""}`;
                 return `<div class="v2-job-row${isMatch ? " v2-job-match" : ""}" title="${esc(tip)}">
-                  <span class="mono small truncate">${lbl} ${tsTxt}</span>
-                  <span class="inline-pills"><span class="pill ${cls}">${esc(st)}</span>${rc ? `<span class="mono small muted">${esc(rc)}</span>` : ""}${sha ? `<span class="mono small muted">${esc(sha)}</span>` : ""}</span>
+                  <span class="mono small truncate">${isRun ? `<span class="dot live pulse sm"></span>` : ""}${lbl} ${tsTxt}</span>
+                  <span class="inline-pills"><span class="pill ${cls}">${esc(jobStatusZh(st))}</span>${rc ? `<span class="mono small muted">${esc(rc)}</span>` : ""}${sha ? `<span class="mono small muted">${esc(sha)}</span>` : ""}</span>
                 </div>`;
               })
               .join("")}
@@ -523,14 +527,63 @@ function renderPhysicsOverview(det: any): string {
       </div>`
     : "";
 
-  const lockedLogBanner = det.locked_log
+  const liveGroups: any[] = Array.isArray(det.live_groups) ? det.live_groups : [];
+  const stepLabels = ["建样", "胶结", "标定", "求解", "落盘"];
+  const liveGroupsBoard = liveGroups.length
+    ? `<div class="sub-card live-groups-board">
+        <div class="sec-row" style="margin-bottom:7px">
+          <span class="sec-title"><span class="dot live pulse sm"></span>实时工况人话进度（${liveGroups.length} 组并行）</span>
+          <button type="button" class="btn-ghost-xs" id="btn-overview-jump-log">查看原始日志 →</button>
+        </div>
+        <div class="lg-grid">
+          ${liveGroups
+            .map((g) => {
+              const st = String(g.status || "stopped");
+              const isRun = st === "running";
+              const isDone = st === "done";
+              const isFail = st === "failed";
+              const sIdx = Math.max(0, Math.min(5, Number(g.stage_idx || 0)));
+              const pillCls = isDone ? "p-ok" : isFail ? "p-err" : isRun ? "p-ok" : "p-muted";
+              const pillTxt = isDone
+                ? "已完成 ✓"
+                : isFail
+                  ? "运行失败"
+                  : isRun
+                    ? `求解中${g.elapsed_min != null ? ` · 已跑 ${g.elapsed_min}m` : ""}`
+                    : "已停止";
+              const stepsHtml = stepLabels
+                .map((sl, i) => {
+                  const n = i + 1;
+                  const done = isDone || n <= sIdx;
+                  const curr = isRun && n === Math.min(5, sIdx + 1);
+                  const cls = done ? "done" : curr ? "curr" : "";
+                  const sym = done ? "✓" : curr ? "●" : "○";
+                  return `<span class="lg-step ${cls}">${sym} ${sl}</span>`;
+                })
+                .join("");
+              return `<div class="lg-card tone-${isFail ? "fault" : isRun || isDone ? "ok" : "muted"}">
+                <div class="sec-row">
+                  <span class="mono small"><strong>${isRun ? `<span class="dot live pulse sm"></span>` : ""}${esc(g.group)}</strong>${g.worker_pid ? ` <span class="muted">PID ${esc(g.worker_pid)}</span>` : ""}</span>
+                  <span class="pill ${pillCls}">${esc(pillTxt)}</span>
+                </div>
+                <div class="lg-steps">${stepsHtml}</div>
+                <div class="lg-action">${esc(g.action_zh)}</div>
+                <div class="mono small muted truncate" title="${esc(g.metrics_zh)}">${esc(g.metrics_zh)}</div>
+              </div>`;
+            })
+            .join("")}
+        </div>
+      </div>`
+    : "";
+
+  const lockedLogBanner = !liveGroups.length && det.locked_log
     ? `<div class="locked-log-banner mono small">
         <span class="dot live pulse sm"></span>
         <span>主日志 <strong>${esc(det.locked_log.name)}</strong> (${esc(det.locked_log.kb)} KB · ${esc(det.locked_log.updated)}) 正被求解器独占写入${det.log_name ? `，已自动回退显示 ${esc(det.log_name)}` : ""}</span>
       </div>`
     : "";
   const liveProgressCard =
-    !kpis.length && !plots.length && (det.log_lines?.length || det.locked_log)
+    !liveGroups.length && !kpis.length && !plots.length && (det.log_lines?.length || det.locked_log)
       ? `<div class="sub-card">
           <div class="sec-row" style="margin-bottom:6px">
             <span class="sec-title"><span class="dot live pulse sm"></span>计算运行进展（尚无物性汇总）</span>
@@ -550,11 +603,12 @@ function renderPhysicsOverview(det: any): string {
   const fallbackKv =
     !kpis.length && !groups.length && det.summary_kv.length
       ? `<div class="tbl-scroll"><table class="tbl kv"><tbody>${det.summary_kv.map((r: any) => `<tr><td class="muted">${esc(r.k)}</td><td class="mono">${esc(r.v)}</td></tr>`).join("")}</tbody></table></div>`
-      : !kpis.length && !plots.length && !liveProgressCard
+      : !kpis.length && !plots.length && !liveGroupsBoard && !liveProgressCard
         ? `<div class="empty-soft">计算尚未生成物性汇总，可切「实时日志」跟踪进度</div>`
         : "";
 
   return `
+    ${liveGroupsBoard}
     ${phy?.title ? `<div class="case-title">${esc(phy.title)}</div>` : ""}
     ${kpiHtml}
     ${crackHtml || energyHtml ? `<div class="two-col">${crackHtml}${energyHtml}</div>` : ""}
@@ -670,7 +724,7 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
     store.subTab === "plots"
       ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}`
       : store.subTab === "overview"
-        ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}:${det.log_name || ""}:${det.log_lines?.length || 0}:${det.log_lines?.length ? `${det.log_lines[det.log_lines.length - 1].n}:${det.log_lines[det.log_lines.length - 1].t}` : ""}:${det.locked_log?.kb || 0}:${JSON.stringify({ pp: det.pipeline, phy: det.physics })}`
+        ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}:${det.log_name || ""}:${det.log_lines?.length || 0}:${det.log_lines?.length ? `${det.log_lines[det.log_lines.length - 1].n}:${det.log_lines[det.log_lines.length - 1].t}` : ""}:${det.locked_log?.kb || 0}:${JSON.stringify({ pp: det.pipeline, phy: det.physics, lg: det.live_groups })}`
         : "";
   if (!animateEntrance && !forceRebuild && contentHash && subBody.dataset.contentHash === contentHash) {
     return;
@@ -911,7 +965,8 @@ export async function fetchCases(caseId?: string, silent = false) {
       }
       if (!store.userPickedSubTab || isCaseSwitch) {
         const det = data.detail;
-        if (det && !det.pipeline?.summary && det.pipeline?.logs) store.subTab = "log";
+        // Prefer human-readable live progress board on overview whenever live_groups are present
+        if (det && !det.pipeline?.summary && det.pipeline?.logs && !(det.live_groups?.length > 0)) store.subTab = "log";
         else store.subTab = "overview";
       }
       patchCasesView(!silent || isCaseSwitch);

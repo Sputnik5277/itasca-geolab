@@ -116,7 +116,7 @@ function buildTopoModel(link: any): {
     step: "②",
     stage: "mac",
     title: `${local.mcp_name || "itasca-cockpit"} MCP`,
-    subtitle: `v${local.mcp_version || "5.2.0"} · ${local.transport || "stdio"}`,
+    subtitle: `v${local.mcp_version || "5.3.0"} · ${local.transport || "stdio"}`,
     metric: local.pid ? `PID ${local.pid}` : "本地桥接",
     ioIn: "stdio JSON-RPC",
     ioOut: "singleflight 分发",

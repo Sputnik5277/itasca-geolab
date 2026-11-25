@@ -1,4 +1,4 @@
-# Itasca Cockpit (`itasca-cockpit` v5.2.0)
+# Itasca Cockpit (`itasca-cockpit` v5.3.0)
 
 > Antigravity MCP App 插件：0-Token 只读监控 Windows 模拟机（`win@100.68.108.108`）的五维实景驾驶舱。
 > 状态：`live verified`（2026-11-25，Mac Mini + 模拟机双轨 `19080` + `SSH` 实机门禁与热重载通过）。

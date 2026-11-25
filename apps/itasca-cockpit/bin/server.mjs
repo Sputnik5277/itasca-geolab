@@ -392,7 +392,7 @@ function buildLinkTopologyPayload({ ok, sshMeta, tailscale, v2Supervisor, remote
   const local = {
     host_name: "Antigravity 宿主",
     mcp_name: "itasca-cockpit",
-    mcp_version: "5.2.0",
+    mcp_version: "5.3.0",
     pid: process.pid,
     transport: "stdio",
     tailscale,
@@ -1268,15 +1268,17 @@ def extract_physics(sd: dict) -> dict:
                 "damp_pct": round(min(100.0, dm / denom * 100.0), 1),
                 "ek_eb_pct": round(kn / denom * 100.0, 4),
             }
+    merged_rows, seen_lbls = [], set()
     for k, v in sd.items():
         if isinstance(v, list) and v and isinstance(v[0], dict):
-            rows = []
-            for item in v[:10]:
+            for item in v[:16]:
                 if not isinstance(item, dict):
                     continue
                 lbl = item.get("group_id") or item.get("branch_id") or item.get("case_id") or item.get("name") or item.get("label")
+                if not lbl or str(lbl) in seen_lbls:
+                    continue
                 err = None
-                for ek in ("bts_rel_err_pct", "bts_err_vs_exp_pct", "ucs_rel_err_pct", "ucs_err_vs_exp_pct", "err_vs_exp_pct", "rel_err_pct", "error_pct", "err_pct"):
+                for ek in ("bts_rel_err_pct", "bts_err_vs_exp_pct", "ucs_rel_err_pct", "ucs_err_vs_exp_pct", "dry_err_vs_exp_pct", "err_vs_exp_pct", "rel_err_pct", "error_pct", "err_pct"):
                     if _finite_num(item.get(ek)):
                         err = float(item[ek])
                         break
@@ -1317,10 +1319,14 @@ def extract_physics(sd: dict) -> dict:
                         row["quasistatic_ok"] = qs_ok
                     if _finite_num(item.get("ae_aki_b")):
                         row["ae_aki_b"] = round(float(item["ae_aki_b"]), 2)
-                    rows.append(row)
-            if rows:
-                phy["groups"] = rows
-                break
+                    seen_lbls.add(str(lbl))
+                    merged_rows.append(row)
+                    if len(merged_rows) >= 16:
+                        break
+        if len(merged_rows) >= 16:
+            break
+    if merged_rows:
+        phy["groups"] = merged_rows
     # Flat-key multi-condition fallback (e.g., V01_Yu2026_FVMDEM_UCS)
     if not phy["groups"]:
         def _safe_target(act, err):
@@ -1542,17 +1548,30 @@ v2_jobs_err = ""
 v2_db = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\v2-workflow.sqlite3")
 if v2_db.is_file():
     _shm = Path(str(v2_db) + "-shm")
-    # Only open mode=ro when active supervisor already holds -shm (never use immutable=1 on a live WAL DB)
-    if _shm.is_file():
-        _con = None
-        try:
-            import sqlite3 as _sq
+    _wal = Path(str(v2_db) + "-wal")
+    _con = None
+    try:
+        import sqlite3 as _sq
+        _wal_empty = (not _wal.is_file()) or _wal.stat().st_size == 0
+        if _wal_empty:
+            # Pure 0-write in-memory deserialize (<1ms, zero locks, never creates -shm on disk!)
+            _buf = bytearray(v2_db.read_bytes())
+            if len(_buf) >= 20 and _buf[18] == 2:
+                _buf[18] = 1
+                _buf[19] = 1
+            _con = _sq.connect(":memory:")
+            _con.deserialize(bytes(_buf))
+        elif _shm.is_file():
             _con = _sq.connect(f"file:{v2_db.as_posix()}?mode=ro", uri=True, timeout=2.0)
+        else:
+            v2_jobs_err = "存在未合并 WAL 且无活跃 -shm（只读模式跳过打开）"
+        if _con is not None:
             _con.row_factory = _sq.Row
             _today = datetime.now().strftime("%m-%d")
+            _now_s = time.time()
             for _r in _con.execute(
-                "SELECT job_id, idempotency_key, product, driver, operation, status, exit_code, output_cas_sha, error_json, created_at, updated_at "
-                "FROM jobs ORDER BY created_at DESC LIMIT 20"
+                "SELECT job_id, idempotency_key, product, driver, operation, status, worker_pid, exit_code, output_cas_sha, error_json, created_at, updated_at "
+                "FROM jobs ORDER BY (status = 'RUNNING') DESC, created_at DESC LIMIT 24"
             ):
                 _d = dict(_r)
                 _ik = str(_d.get("idempotency_key") or "").strip()
@@ -1564,8 +1583,10 @@ if v2_db.is_file():
                 if isinstance(_ts_v, (int, float)) and _ts_v > 0:
                     _dt = datetime.fromtimestamp(_ts_v)
                     _d["ts"] = _dt.strftime("%H:%M") if _dt.strftime("%m-%d") == _today else _dt.strftime("%m-%d %H:%M")
+                    _d["elapsed_min"] = round(max(0.0, (_now_s - float(_ts_v)) / 60.0), 1)
                 else:
                     _d["ts"] = ""
+                    _d["elapsed_min"] = None
                 _eh = ""
                 _ej = _d.pop("error_json", None)
                 if _ej:
@@ -1579,16 +1600,174 @@ if v2_db.is_file():
                         _eh = str(_ej)[:140]
                 _d["err_hint"] = _eh
                 v2_jobs.append(_d)
-        except Exception as _ve:
-            v2_jobs_err = str(_ve)[:140]
-        finally:
-            if _con is not None:
+    except Exception as _ve:
+        v2_jobs_err = str(_ve)[:140]
+    finally:
+        if _con is not None:
+            try:
+                _con.close()
+            except Exception:
+                pass
+
+# Build universal multi-group human-readable live progress (links v2_jobs + trace_*.log + live_*.log)
+if detail is not None:
+    import re as _re_tr
+    cdir_live = root / sel_id
+    sel_low = sel_id.lower()
+    sel_tok = sel_low.split("_")[0]
+    is_case_locked = bool(sel_meta.get("active_lock"))
+    case_v2_jobs = [
+        j for j in v2_jobs
+        if j.get("is_formal") and (
+            sel_low in str(j.get("idempotency_key") or "").lower()
+            or (len(sel_tok) >= 3 and str(j.get("idempotency_key") or "").lower().startswith(sel_tok))
+        )
+    ]
+    running_case_jobs = [j for j in case_v2_jobs if str(j.get("status") or "").upper() == "RUNNING"]
+
+    def _parse_trace_human(lines, grp_name, matched_job, live_kb, trace_age_min):
+        blob = "\\n".join(lines)
+        stage_idx = 0
+        if _re_tr.search(r"\\b(1_disc_ready|1_clean|1_done|1_assign_minerals)\\b", blob):
+            stage_idx = max(stage_idx, 1)
+        if _re_tr.search(r"\\b(2_bonded|2_contacts_done|3_contacts_done|2_energy_track)\\b", blob):
+            stage_idx = max(stage_idx, 2)
+        if _re_tr.search(r"\\b(2b_sla_probe|2b_track_done)\\b", blob):
+            stage_idx = max(stage_idx, 3)
+        if _re_tr.search(r"\\b(3_solve_done|4_ucs_solve_done)\\b", blob):
+            stage_idx = max(stage_idx, 4)
+        if _re_tr.search(r"\\b(4_meta_written|5_meta_written)\\b", blob):
+            stage_idx = 5
+
+        def _mnum(pat):
+            m = _re_tr.search(pat, blob)
+            return m.group(1) if m else None
+
+        n_balls = _mnum(r"n_balls=(\\d+)")
+        orphans = _mnum(r"orphans_(?:mid|pre)=(\\d+)")
+        n_bonds = _mnum(r"n_(?:bonded|bb)=(\\d+)")
+        sec_cyc = _mnum(r"sec_per_cycle=([0-9.eE+-]+)") or _mnum(r"s_per_cycle=([0-9.eE+-]+)")
+        solve_sec = _mnum(r"solve_sec=([0-9.]+)")
+        peak_val = _mnum(r"peak_(?:bts|ucs)=([0-9.]+)")
+        cracks_n = _mnum(r"cracks=(\\d+)")
+
+        jst = str((matched_job or {}).get("status") or "").upper()
+        is_running = (jst == "RUNNING") or (not jst and is_case_locked and stage_idx < 5)
+        is_failed = jst == "FAILED"
+        is_done = (stage_idx >= 5) or (jst == "SUCCEEDED")
+        if is_done:
+            status = "done"
+            stage_idx = 5
+            action_zh = f"已完成落盘{f' · 峰值 {peak_val} MPa' if peak_val else ''}{f' · 裂纹 {int(cracks_n):,}' if cracks_n else ''}"
+        elif is_failed:
+            status = "failed"
+            action_zh = f"运行失败（{(matched_job or {}).get('err_hint') or f'rc={(matched_job or {}).get(\"exit_code\")}' }）"
+        elif is_running:
+            status = "running"
+            if stage_idx >= 3 or _re_tr.search(r"solve_start", blob):
+                action_zh = "正在主循环加载求解中…"
+            elif stage_idx == 2:
+                action_zh = "颗粒粘结胶结完成，准备加载求解…"
+            elif stage_idx == 1:
+                action_zh = "试样建样完成，正在生成粘结接触…"
+            else:
+                action_zh = "正在初始化建样…"
+        else:
+            status = "stopped"
+            action_zh = "已停止（未检测到活跃求解进程）"
+
+        parts = []
+        if n_balls:
+            parts.append(f"{int(n_balls):,} 颗粒" + (f" ({orphans}孤立)" if orphans is not None else ""))
+        if n_bonds:
+            parts.append(f"{int(n_bonds):,} 粘结键")
+        if sec_cyc:
+            try:
+                parts.append(f"步速 {float(sec_cyc)*1000.0:.1f} ms/步")
+            except Exception:
+                pass
+        if solve_sec:
+            try:
+                parts.append(f"求解 {float(solve_sec)/60.0:.1f} 分钟")
+            except Exception:
+                pass
+        if live_kb is not None:
+            parts.append(f"日志 {live_kb} KB")
+
+        elapsed_m = (matched_job or {}).get("elapsed_min")
+        if elapsed_m is None and is_running:
+            elapsed_m = trace_age_min
+        return {
+            "group": grp_name,
+            "status": status,
+            "stage_idx": stage_idx,
+            "action_zh": action_zh,
+            "metrics_zh": " · ".join(parts) if parts else "等待里程碑输出",
+            "elapsed_min": elapsed_m,
+            "worker_pid": (matched_job or {}).get("worker_pid"),
+            "job_id": (matched_job or {}).get("job_id") or "",
+            "live_kb": live_kb,
+        }
+
+    live_groups = []
+    # Show live_groups when case is actively running/locked OR has running v2 jobs OR lacks results_summary.json
+    if is_case_locked or running_case_jobs or not detail["pipeline"]["summary"]:
+        trace_files = []
+        sim_dir = cdir_live / "outputs" / "sim"
+        if sim_dir.is_dir():
+            for tp in sim_dir.rglob("trace_*.log"):
                 try:
-                    _con.close()
-                except Exception:
-                    pass
-    else:
-        v2_jobs_err = "v2-supervisor 离线或无活跃 -shm（只读模式跳过打开 WAL 库）"
+                    if tp.is_file() and "smoke" not in tp.name.lower():
+                        trace_files.append((tp.stat().st_mtime, tp))
+                except OSError:
+                    continue
+        trace_files.sort(key=lambda x: -x[0])
+        live_map = {}
+        if sim_dir.is_dir():
+            for lp in sim_dir.rglob("live_*.log"):
+                try:
+                    if lp.is_file():
+                        gkey = lp.stem[5:].lower()
+                        live_map[gkey] = round(lp.stat().st_size / 1024.0, 1)
+                except OSError:
+                    continue
+        used_job_ids = set()
+        for t_mt, tp in trace_files[:6]:
+            gname = tp.stem[6:] if tp.stem.startswith("trace_") else tp.stem
+            g_low = gname.lower()
+            m_job = next(
+                (j for j in running_case_jobs if g_low in str(j.get("idempotency_key") or "").lower()),
+                None,
+            ) or next(
+                (j for j in case_v2_jobs if g_low in str(j.get("idempotency_key") or "").lower()),
+                None,
+            )
+            if m_job:
+                used_job_ids.add(m_job.get("job_id"))
+            try:
+                t_lines = tp.read_text(encoding="utf-8", errors="replace").splitlines()[-16:]
+            except Exception:
+                t_lines = []
+            t_age = round(max(0.0, (time.time() - t_mt) / 60.0), 1)
+            live_groups.append(_parse_trace_human(t_lines, gname, m_job, live_map.get(g_low), t_age))
+        # Also include any running v2_jobs for this case that don't emit trace_*.log (e.g., FLAC3D / 3DEC / coupled)
+        for j in running_case_jobs:
+            if j.get("job_id") in used_job_ids:
+                continue
+            ik = str(j.get("idempotency_key") or j.get("job_id") or "")
+            live_groups.append({
+                "group": ik[-22:] if len(ik) > 22 else ik,
+                "status": "running",
+                "stage_idx": 3,
+                "action_zh": f"正在运行 {j.get('product', '')} {j.get('operation', 'solve')}（无 trace 阶段探针）",
+                "metrics_zh": f"进程 PID {j.get('worker_pid') or '?'} · 启动于 {j.get('ts') or ''}",
+                "elapsed_min": j.get("elapsed_min"),
+                "worker_pid": j.get("worker_pid"),
+                "job_id": j.get("job_id") or "",
+                "live_kb": None,
+            })
+        live_groups.sort(key=lambda g: (0 if g["status"] == "running" else (1 if g["status"] == "failed" else 2), g["group"]))
+    detail["live_groups"] = live_groups
 
 print(json.dumps(_sanitize_json({"ok": True, "ts": time.strftime("%H:%M:%S"), "cases": cases, "selected": sel_id, "detail": detail, "v2_jobs": v2_jobs, "v2_jobs_err": v2_jobs_err}), ensure_ascii=False, allow_nan=False))
 `;
@@ -1774,7 +1953,7 @@ if cases_root.is_dir():
                         if bw > 0:
                             ek_eb_pct = round(kn / bw * 100.0, 4)
                     errs = []
-                    ERR_KEYS = ("bts_rel_err_pct", "ucs_rel_err_pct", "bts_err_vs_exp_pct", "ucs_err_vs_exp_pct", "rel_err_pct", "error_pct", "err_pct")
+                    ERR_KEYS = ("bts_rel_err_pct", "ucs_rel_err_pct", "bts_err_vs_exp_pct", "ucs_err_vs_exp_pct", "dry_err_vs_exp_pct", "err_vs_exp_pct", "rel_err_pct", "error_pct", "err_pct")
                     for ek in ERR_KEYS:
                         if _p_num(sd.get(ek)):
                             errs.append(abs(float(sd[ek])))
@@ -1898,17 +2077,18 @@ if _FSIGS:
                     continue
         if logs:
             logs.sort(key=lambda x: -x[0])
-            read_any = False
-            for _, lp in logs:
+            read_cnt = 0
+            for _, lp in logs[:6]:
                 txt, ok = _read_tail_txt(lp, 32768)
                 if ok:
                     chunks.append(txt)
-                    read_any = True
-                    break
+                    read_cnt += 1
                 else:
                     had_unreadable = True
-            if not read_any:
+            if read_cnt == 0:
                 had_unreadable = True
+        else:
+            had_unreadable = True
         blob = "\\n".join(chunks)
         if blob:
             for sig_name, pat, _ in _FSIGS:
@@ -1975,7 +2155,7 @@ print(json.dumps(_p_sanitize({
 
 const server = new McpServer({
   name: "Itasca Cockpit",
-  version: "5.2.0",
+  version: "5.3.0",
 });
 
 registerAppResource(
@@ -2027,7 +2207,7 @@ registerAppTool(
       content: [
         {
           type: "text",
-          text: `Itasca 驾驶舱 v5.2.0 已打开（目标模拟机 ${SSH_TARGET}，默认 Tab=${initPayload.initialTab}，所有实时探针走 0-Token app-only 只读通道）。`,
+          text: `Itasca 驾驶舱 v5.3.0 已打开（目标模拟机 ${SSH_TARGET}，默认 Tab=${initPayload.initialTab}，所有实时探针走 0-Token app-only 只读通道）。`,
         },
       ],
       structuredContent: initPayload,

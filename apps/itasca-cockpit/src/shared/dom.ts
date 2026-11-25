@@ -50,7 +50,18 @@ export function stageBadge(stage: string): string {
   if (stage === "closed") return `<span class="st-pill st-ok">已结案</span>`;
   if (stage === "verified") return `<span class="st-pill st-ok">已督察</span>`;
   if (stage === "summary") return `<span class="st-pill st-info">已汇总</span>`;
-  return `<span class="st-pill st-muted">进行中</span>`;
+  if (stage === "draft") return `<span class="st-pill st-muted">草稿</span>`;
+  return `<span class="st-pill st-muted">未知</span>`;
+}
+
+export function jobStatusZh(status: string): string {
+  const s = String(status || "").toUpperCase();
+  if (s === "RUNNING") return "运行中";
+  if (s === "SUCCEEDED") return "已完成";
+  if (s === "FAILED") return "失败";
+  if (s === "ADMITTED") return "排队中";
+  if (s === "CANCELLED") return "已取消";
+  return s || "未知";
 }
 
 export function buildStaleBarHtml(msg: string, tsLabel: string, btnId: string): string {

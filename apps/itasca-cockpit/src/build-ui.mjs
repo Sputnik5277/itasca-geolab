@@ -676,6 +676,24 @@ dialog#lightbox.open::backdrop { opacity: 1; }
 .topo-node.tone-unreachable .topo-io-in, .topo-node.tone-unreachable .topo-io-out { color: var(--fg3); }
 
 /* Tab 2 v2_jobs WAL ledger strip, locked-log banner & Tab 3 RSI effectiveness strip */
+/* Multi-group Human-Readable Live Progress Board */
+.live-groups-board { border-left: 3px solid var(--ok); }
+.lg-grid { display: flex; flex-direction: column; gap: 7px; }
+.lg-card {
+  padding: 8px 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--bd);
+  display: flex; flex-direction: column; gap: 5px; min-width: 0;
+}
+.lg-card.tone-ok { border-color: color-mix(in srgb, var(--ok) 36%, var(--bd)); }
+.lg-card.tone-fault { border-color: color-mix(in srgb, var(--err) 48%, var(--bd)); }
+.lg-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.lg-step {
+  text-align: center; padding: 2px 3px; border-radius: 6px; font: 500 10px var(--font);
+  background: var(--bg2); border: 1px solid var(--bd); color: var(--fg3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lg-step.done { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--bg2)); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.lg-step.curr { color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 13%, var(--bg2)); border-color: color-mix(in srgb, var(--accent) 44%, transparent); }
+.lg-action { font-size: 12px; font-weight: 600; color: var(--fg); }
+
 .locked-log-banner {
   display: flex; align-items: center; gap: 7px; padding: 6px 9px; margin-bottom: 6px; border-radius: 8px;
   background: color-mix(in srgb, var(--ok) 10%, var(--bg)); border: 1px solid color-mix(in srgb, var(--ok) 34%, transparent);
@@ -814,4 +832,4 @@ const html = `<!DOCTYPE html>
 
 const outPath = path.join(root, "dist", "app.html");
 await fs.writeFile(outPath, html, "utf-8");
-console.log(`Built v5.2.0 ${outPath} (${Buffer.byteLength(html, "utf-8")} bytes)`);
+console.log(`Built v5.3.0 ${outPath} (${Buffer.byteLength(html, "utf-8")} bytes)`);

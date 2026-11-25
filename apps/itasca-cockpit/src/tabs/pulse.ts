@@ -425,10 +425,10 @@ export function patchPulseView() {
   const mx = document.getElementById("p-matrix");
   if (mx) {
     mx.innerHTML = buildBudgetSlotMatrix(
-      Number(b.max_total_threads || 32),
-      Number(b.max_heavy_conc || 4),
-      Number(b.max_threads_per_worker || 8),
-      Number(b.active_solvers || 0),
+      Number(b.max_total_threads ?? 32),
+      Number(b.max_heavy_conc ?? 4),
+      Number(b.max_threads_per_worker ?? 8),
+      Number(b.active_solvers ?? 0),
     );
   }
 
@@ -539,7 +539,7 @@ export async function fetchHostStatus(manual = true) {
           local: {
             host_name: "Antigravity 宿主",
             mcp_name: "itasca-cockpit",
-            mcp_version: "5.2.0",
+            mcp_version: "5.3.0",
             transport: "stdio",
             tailscale: { state: "unavailable", label: "未采集" },
             ssh: { ok: true, target: "win@100.68.108.108", mux_requested: "mux", mux_effective: data._meta?.mux || "mux", attempts: 1, rtt_ms: data._meta?.probe_ms || 0 },
@@ -605,7 +605,7 @@ export async function fetchHostStatus(manual = true) {
           local: {
             host_name: "Antigravity 宿主",
             mcp_name: "itasca-cockpit",
-            mcp_version: "5.2.0",
+            mcp_version: "5.3.0",
             transport: "stdio",
             tailscale: { state: "unavailable", label: "未知" },
             ssh: { ok: false, target: "win@100.68.108.108", mux_requested: "mux", mux_effective: "direct", attempts: 1, rtt_ms: 0, error: msg },
@@ -632,7 +632,7 @@ export async function fetchHostStatus(manual = true) {
       local: {
         host_name: "Antigravity 宿主",
         mcp_name: "itasca-cockpit",
-        mcp_version: "5.2.0",
+        mcp_version: "5.3.0",
         transport: "stdio",
         tailscale: { state: "unavailable", label: "上游中断" },
         ssh: { ok: false, target: "win@100.68.108.108", error: "MCP stdio 通信中断" },
