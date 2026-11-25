@@ -2,7 +2,7 @@
   "name": "itasca-cockpit",
   "displayName": "Itasca 驾驶舱",
   "version": "5.3.0",
-  "description": "Itasca-MCP 实时运行态五维驾驶舱（0-Token 监控模拟机算力脉搏 / L1锁 / 多工况人话进度看板+v2作业账本 / 跨案对标+聚类RSI复发体检 / 115k+ FTS5 检索 / 19080+SSH 双向流光拓扑）",
+  "description": "Itasca-MCP 实时运行态五维驾驶舱（0-Token 只读监控模拟机算力脉搏 / L1锁 / 工况进度与v2作业账本 / 跨案对标与聚类RSI核验 / 115k+ FTS5 检索 / 19080+SSH 双向链路拓扑）",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "打开 Itasca 驾驶舱查看模拟机实时脉搏与 L1 锁",

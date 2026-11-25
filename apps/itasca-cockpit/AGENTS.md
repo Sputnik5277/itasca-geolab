@@ -34,4 +34,4 @@ curl -sS -X POST "http://${ANTIGRAVITY_LS_ADDRESS}/exa.language_server_pb.Langua
 1. **模拟机 100% 只读**：所有远端命令必须带 `python -B -X utf8 -` 与 `git --no-optional-locks`，严禁在模拟机写文件或启停求解器/桥接服务。
 2. **严格默认 CSP**：禁止任何 `http(s)://` 外链脚本、样式或字体；并发在途 `tools/call <= 4`，单次结果 `< 1 MiB`。
 3. **Apple GPU 动效白名单**：`src/build-ui.mjs` 中所有 `transition` 仅允许 `opacity` / `transform` / `clip-path` / `stroke-dashoffset` / `background-color` / `color` / `border-color` / `visibility` / `none`。
-4. **工程洁净**：全部源码与产物必须 `CRLF=0`（LF only）；严禁改动 `/Users/l/.gemini/config/mcp_config.json`；每改 `src/` 必重跑 `verify:cockpit` 并热重载。
+4. **工程洁净**：全部源码与产物必须 `CRLF=0`（LF only）；严禁改动 `/Users/l/.gemini/config/mcp_config.json`；表面对比度通过 `--surface-canvas/--surface-card/--surface-sub` 分层实现（禁改 `body` 背景色以保 Light/宿主门禁）；每改 `src/` 必重跑 `verify:cockpit` 并热重载。

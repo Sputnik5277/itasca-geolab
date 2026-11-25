@@ -2234,7 +2234,7 @@ registerAppResource(
   "Itasca Cockpit UI",
   APP_URI,
   {
-    description: "Bento Liquid-Glass high-density live 5-tab cockpit for Itasca simulation compute, L1 lock, physics telemetry, side-by-side plot comparison, 104k FTS5, and live MCP link topology.",
+    description: "High-density 0-Token read-only 5-tab cockpit for Itasca simulation compute, L1 lock, physics telemetry, side-by-side plot comparison, 115k+ FTS5, and live MCP link topology.",
     mimeType: RESOURCE_MIME_TYPE,
     _meta: { ui: { prefersBorder: false } },
   },
@@ -2252,7 +2252,7 @@ registerAppTool(
   {
     title: "Itasca 驾驶舱",
     description:
-      "Open the live Itasca-MCP Bento 5-tab simulation cockpit in the side pane (0-Token live refresh of CPU/core heatmap, RAM/Disk, L1 lock, rock-mechanics KPIs/cracks/energy, plot comparison, 104k FTS5 search, and live MCP link topology).",
+      "Open the live Itasca-MCP 5-tab simulation cockpit in the side pane (0-Token live refresh of CPU/budget matrix, RAM/Disk, L1 lock, rock-mechanics KPIs/cracks/energy, plot comparison, 115k+ FTS5 search, and live MCP link topology).",
     inputSchema: z.object({
       tab: z.enum(["pulse", "cases", "parity", "fts", "links"]).optional().describe("Optional initial tab."),
       case_id: z.string().optional().describe("Optional case_id to pre-select."),
