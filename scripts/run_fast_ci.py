@@ -29,7 +29,6 @@ LEGACY_OR_SLOW_EXCLUSIONS: frozenset[str] = frozenset([
     "test_personal_migration.py",
     "test_plot_composition.py",
     "test_r3_self_harness.py",
-    "test_rule_catalog_parity.py",
     "test_s02_poteto_regression.py",
     "test_timing_ledger.py",
     "test_user_figure.py",

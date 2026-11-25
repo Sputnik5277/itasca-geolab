@@ -4,8 +4,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from itasca_personal.code.rea151_linter import find_rea151_violations
-from itasca_personal.code.rule_catalog import RULE_CATALOG, export_rule_catalog
+from itasca_geolab.code.rea151_linter import find_rea151_violations
+from itasca_geolab.code.rule_catalog import RULE_CATALOG, export_rule_catalog
 
 
 def _rules(text: str, filename: str = "case.p3dat") -> set[str]:
@@ -65,9 +65,12 @@ def test_all_10_synced_rules_red_to_green() -> None:
 
 
 def test_rule_catalog_covers_every_emitted_rea151_rule() -> None:
+    code_dir = Path(__file__).resolve().parents[1] / "src" / "itasca_geolab" / "code"
     linter_src = (
-        Path(__file__).resolve().parents[1] / "src" / "itasca_personal" / "code" / "rea151_linter.py"
-    ).read_text(encoding="utf-8")
+        (code_dir / "rea151_linter.py").read_text(encoding="utf-8")
+        + "\n"
+        + (code_dir / "rea151_rsi_rules.py").read_text(encoding="utf-8")
+    )
     # Every literal rule name in rea151_linter.py must be registered in RULE_CATALOG
     emitted = set(re.findall(r'"rule":\s*"([A-Z0-9_]+)"', linter_src))
     emitted.update(re.findall(r'"(PFC9_[A-Z0-9_]+)",\s*r"', linter_src))
