@@ -1,0 +1,168 @@
+from __future__ import annotations
+import json
+import os
+from pathlib import Path
+from typing import Any, Literal
+
+from fastmcp import FastMCP
+from mcp.types import ToolAnnotations
+
+from .errors import CanonicalErrorCode
+from .supervisor import OutOfProcessSupervisor
+
+V2_INSTRUCTIONS = """Itasca-GeoLab v2 Execution Kernel (Approved 1A/2A/3A: Out-of-Process Supervisor + Headless-First).
+
+Core workflow (6 primitives):
+1. `itasca_knowledge`: Query product capabilities, thread knee, driver route, or REA-151 hazards.
+2. `itasca_verify`: Preflight-check scripts through the single Mutating->Validating AdmissionPipeline.
+3. `itasca_submit`: Submit headless solve (PFC/FLAC/3DEC ConsoleBatchDriver) or UDEC ConPTY jobs.
+4. `itasca_job`: Poll status, paginate jobs, read out-of-process logs/events, or cancel (Win32 Job Object).
+5. `itasca_render`: Hand off an immutable CAS `.sav` SHA-256 to GuiRenderSidecarDriver (default ephemeral; pass idle_ttl_s=300 for batch plots) for 2400x1600 PNG export.
+6. `itasca_artifact`: Verify CAS `.sav`/`.png` SHA-256 integrity or locate blobs.
+
+Progressive Disclosure Resources (read only on demand):
+- `itasca://capabilities` (product/version matrix, sav handoff safety & thread inflection)
+- `itasca://rules/rea151` (kernel cross-wire & crash hazard rules)
+- `itasca://recipes/{product}` (minimal solve/render skeleton)
+- `itasca://jobs/{job_id}/log` (full out-of-process console log)
+
+Hard invariants: Headless solve first -> immutable .sav CAS handoff (where console_sav_handoff_safe=true) -> GUI Sidecar render only. <=12 canonical error codes. Never use matplotlib/PIL for simulation plots. Always inspect 2400x1600 PNGs visually.
+"""
+
+
+def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP:
+    sup = supervisor or OutOfProcessSupervisor(
+        Path(os.environ.get("GEOLAB_V2_RUNTIME", r"D:\CodexSidecars\itasca-geolab\runtime\v2-supervisor")),
+        gui_sidecar_port=0,
+        keep_gui_warm=False,
+        gui_idle_ttl_s=0.0,
+    )
+    mcp = FastMCP("itasca-geolab-v2", instructions=V2_INSTRUCTIONS)
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    def itasca_submit(
+        product: Literal["pfc3d", "pfc2d", "flac3d", "flac2d", "3dec", "udec"],
+        script_text: str,
+        language: Literal["dat", "python"] = "dat",
+        expected_sav_name: str | None = None,
+        idempotency_key: str | None = None,
+        timeout_seconds: float = 180.0,
+    ) -> dict[str, Any]:
+        """Submit a headless solve or UDEC ConPTY job through AdmissionPipeline into the Out-of-Process Supervisor."""
+        return sup.submit_job(
+            product=product, script_text=script_text, operation="solve", language=language,
+            expected_sav_name=expected_sav_name, idempotency_key=idempotency_key, timeout_seconds=timeout_seconds,
+        )
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    def itasca_job(
+        action: Literal["status", "list", "events", "log", "cancel"],
+        job_id: str | None = None,
+        offset: int = 0,
+        limit: int = 20,
+        last_seq: int = 0,
+    ) -> dict[str, Any]:
+        """Query durable SQLite job state, paginated history, resumable events, out-of-process logs, or cancel via Win32 Job Object."""
+        if action == "list":
+            return sup.list_jobs(offset=offset, limit=limit)
+        if not job_id:
+            return {"error": {"code": CanonicalErrorCode.ADMISSION_REJECTED, "message": "job_id required"}}
+        if action == "status":
+            return {"job": sup.get_job(job_id)}
+        if action == "events":
+            return {"events": sup.ledger.get_events_since(job_id=job_id, last_seq=last_seq, limit=limit)}
+        if action == "cancel":
+            return sup.cancel_job(job_id)
+        job = sup.get_job(job_id)
+        if not job or not job.get("log_path"):
+            return {"log": "", "job_id": job_id}
+        p = Path(job["log_path"])
+        return {"job_id": job_id, "log_tail": p.read_text(encoding="utf-8", errors="replace")[-8000:] if p.exists() else ""}
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    def itasca_render(
+        product: Literal["pfc3d", "pfc2d", "flac3d", "flac2d", "3dec"],
+        sav_cas_sha256: str,
+        plot_title: str = "Itasca-GeoLab v2 Render",
+        output_png_name: str = "render_2400x1600.png",
+        sav_origin: Literal["console", "gui"] = "console",
+        idle_ttl_s: float = 0.0,
+        timeout_seconds: float = 90.0,
+    ) -> dict[str, Any]:
+        """Render an immutable CAS .sav to 2400x1600 PNG via GuiRenderSidecarDriver (Decision 2A: ephemeral default, optional idle_ttl_s=300)."""
+        return sup.submit_job(
+            product=product, script_text="", operation="render", language="python",
+            input_cas_sha=sav_cas_sha256, sav_origin=sav_origin,
+            output_png_name=output_png_name, plot_title=plot_title,
+            timeout_seconds=timeout_seconds, inject_threads=False,
+            extra={"idle_ttl_s": idle_ttl_s},
+        )
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    def itasca_artifact(
+        action: Literal["verify", "locate"],
+        sha256: str,
+        ext: Literal[".sav", ".png"] = ".sav",
+    ) -> dict[str, Any]:
+        """Verify SHA-256 integrity or locate an immutable CAS artifact (.sav / .png)."""
+        try:
+            p = sup.cas.get_path(sha256, ext)
+            ok = sup.cas.verify(sha256, ext) if action == "verify" else True
+            return {"sha256": sha256, "ext": ext, "verified": ok, "size_bytes": p.stat().st_size, "path": str(p)}
+        except FileNotFoundError as exc:
+            return {"sha256": sha256, "verified": False, "error": {"code": CanonicalErrorCode.ARTIFACT_INTEGRITY_ERROR, "message": str(exc)}}
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    def itasca_knowledge(query: str, product: str | None = None) -> dict[str, Any]:
+        """Query the runtime CapabilityRegistry (products, thread knee, drivers, REA-151 hazard rules)."""
+        q = query.strip().lower()
+        hits = []
+        for r in sup.registry.rules:
+            if product and product.lower() not in r.get("products", []):
+                continue
+            if not q or q in json.dumps(r, ensure_ascii=False).lower():
+                hits.append(r)
+        prod_info = sup.registry.raw["products"].get(product.lower()) if product else None
+        return {"query": query, "product": prod_info, "matching_rules": hits[:12], "total_rules": len(hits)}
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    def itasca_verify(
+        product: Literal["pfc3d", "pfc2d", "flac3d", "flac2d", "3dec", "udec"],
+        script_text: str,
+        operation: Literal["solve", "render"] = "solve",
+        language: Literal["dat", "python"] = "dat",
+        sav_origin: Literal["console", "gui"] = "console",
+    ) -> dict[str, Any]:
+        """Dry-run the single Mutating->Validating AdmissionPipeline without executing the solver."""
+        res = sup.admission.evaluate(
+            product=product, script_text=script_text, operation=operation, language=language, sav_origin=sav_origin
+        )
+        return res.to_dict()
+
+    @mcp.resource("itasca://capabilities")
+    def res_capabilities() -> str:
+        return json.dumps(sup.registry.raw, indent=2, ensure_ascii=False)
+
+    @mcp.resource("itasca://rules/rea151")
+    def res_rules() -> str:
+        return json.dumps(sup.registry.rules, indent=2, ensure_ascii=False)
+
+    @mcp.resource("itasca://recipes/{product}")
+    def res_recipe(product: str) -> str:
+        cap = sup.registry.get_product(product)
+        return json.dumps({
+            "product": cap.product, "driver": cap.default_solve_driver,
+            "recommended_threads": cap.recommended_threads,
+            "console_sav_handoff_safe": cap.console_sav_handoff_safe,
+            "canonical_errors": [c.value for c in CanonicalErrorCode],
+        }, indent=2)
+
+    @mcp.resource("itasca://jobs/{job_id}/log")
+    def res_job_log(job_id: str) -> str:
+        job = sup.get_job(job_id)
+        if not job or not job.get("log_path"):
+            return ""
+        p = Path(job["log_path"])
+        return p.read_text(encoding="utf-8", errors="replace") if p.exists() else ""
+
+    return mcp

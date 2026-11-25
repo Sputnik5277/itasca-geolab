@@ -1,0 +1,334 @@
+from __future__ import annotations
+import ast
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from .capabilities import CapabilityRegistry
+
+_DAT_CALL_RE = re.compile(r"(?i)^\s*(?:program\s+)?call\s+(?:'([^']+)'|\"([^\"]+)\"|(\S+))")
+
+
+def _strip_continuation_inline_comment(line: str) -> tuple[str, bool]:
+    """Quote-aware removal of trailing ';...' comments after '...' continuation marker (fixes B3-M1)."""
+    in_quote: str | None = None
+    semi_pos = -1
+    for i, ch in enumerate(line):
+        if in_quote:
+            if ch == in_quote:
+                in_quote = None
+        else:
+            if ch in ("'", '"'):
+                in_quote = ch
+            elif ch == ";":
+                semi_pos = i
+                break
+    if semi_pos == -1:
+        return line, False
+    before = line[:semi_pos].rstrip()
+    if before.endswith("..."):
+        return before, True
+    return line, False
+
+
+@dataclass
+class AdmissionViolation:
+    rule_id: str
+    severity: str
+    line: int
+    message: str
+    remediation: str
+    evidence_id: str = ""
+    source_file: str = "<inline>"
+
+
+@dataclass
+class AdmissionResult:
+    admitted: bool
+    product: str
+    driver: str
+    operation: str
+    mutated_script: str
+    mutations_applied: list[str] = field(default_factory=list)
+    violations: list[AdmissionViolation] = field(default_factory=list)
+    recommended_threads: int = 8
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "admitted": self.admitted,
+            "product": self.product,
+            "driver": self.driver,
+            "operation": self.operation,
+            "mutations_applied": list(self.mutations_applied),
+            "recommended_threads": self.recommended_threads,
+            "violations": [v.__dict__ for v in self.violations],
+        }
+
+
+class AdmissionPipeline:
+    """Single Mutating -> Validating AdmissionPipeline backed by CapabilityRegistry (B3 hardened)."""
+
+    def __init__(self, registry: CapabilityRegistry | None = None) -> None:
+        self.registry = registry or CapabilityRegistry()
+
+    def evaluate(
+        self,
+        *,
+        product: str,
+        script_text: str,
+        operation: str = "solve",
+        language: str = "dat",
+        concurrent_workers: int = 1,
+        inject_threads: bool = True,
+        work_dir: Path | str | None = None,
+        sav_origin: str | None = None,
+    ) -> AdmissionResult:
+        cap = self.registry.get_product(product)
+        driver = self.registry.route_driver(product, operation)
+        rec_threads = self.registry.recommend_threads(product, concurrent_workers)
+        mutations: list[str] = []
+        text = script_text.replace("\r\n", "\n").replace("\r", "\n")
+
+        # --- Stage 1: Mutating Admission ---
+        if language == "dat":
+            new_lines: list[str] = []
+            fixed_cont = 0
+            for ln in text.split("\n"):
+                fixed_ln, changed = _strip_continuation_inline_comment(ln)
+                if changed:
+                    fixed_cont += 1
+                new_lines.append(fixed_ln)
+            if fixed_cont:
+                text = "\n".join(new_lines)
+                mutations.append(f"M1_STRIP_CONTINUATION_INLINE_COMMENT({fixed_cont} lines)")
+
+            if (
+                inject_threads
+                and operation == "solve"
+                and driver == "ConsoleBatchDriver"
+                and not re.search(r"(?im)^\s*program\s+threads\b", text)
+            ):
+                text = f"program threads {rec_threads}\n" + text
+                mutations.append(f"M2_INJECT_THREAD_KNEE(program threads {rec_threads})")
+
+        # --- Stage 2: Validating Admission ---
+        violations: list[AdmissionViolation] = []
+
+        # V0: Capability-driven console_sav_handoff_safe enforcement (closes dead-config gap!)
+        if operation == "render" and sav_origin in (None, "console"):
+            if cap.console_sav_handoff_safe is not True:
+                violations.append(AdmissionViolation(
+                    rule_id="CAPABILITY_CONSOLE_SAV_HANDOFF_UNSAFE",
+                    severity="CRITICAL",
+                    line=1,
+                    message=(
+                        f"{cap.product} {cap.version} console_sav_handoff_safe={cap.console_sav_handoff_safe!r} "
+                        f"({cap.console_sav_bug or 'unverified console .sav restore'})."
+                    ),
+                    remediation="Flush metrics in-memory during headless console solve, or pass sav_origin='gui' from a GUI-saved CAS .sav.",
+                    evidence_id="error:20261116T032415:d7208e6fcb",
+                ))
+
+        # V1: Python AST scan blocking Import, ImportFrom, __import__, importlib.import_module, exec/eval
+        if language == "python":
+            self._check_python_ast_plot_guard(text, violations)
+
+        # V2: Declarative REA 151 rules (recursively expanding .dat `program call` / `call` targets!)
+        sources: list[tuple[str, str]] = [("<inline>", text)]
+        if language == "dat":
+            self._expand_dat_calls(text, Path(work_dir) if work_dir else None, sources, violations, seen=set())
+
+        for src_name, src_text in sources:
+            self._apply_capability_rules(cap.product, driver, language, src_name, src_text, violations)
+
+        # V3: Headless driver cannot execute plot bitmap export
+        if driver == "ConsoleBatchDriver" and re.search(r"(?im)^\s*plot\s+export\b", text):
+            violations.append(AdmissionViolation(
+                rule_id="V2_HEADLESS_PLOT_EXPORT_ROUTING",
+                severity="CRITICAL",
+                line=1,
+                message="ConsoleBatchDriver cannot export GUI plot bitmaps.",
+                remediation="Save .sav in headless solve and hand off to GuiRenderSidecarDriver via CAS.",
+                evidence_id="ev_b532cb2eb8374b18f6ff04256b2303441347bb7ba72ae198c93b60c4b9958946",
+            ))
+
+        critical = [v for v in violations if v.severity == "CRITICAL"]
+        return AdmissionResult(
+            admitted=(len(critical) == 0),
+            product=cap.product,
+            driver=driver,
+            operation=operation,
+            mutated_script=text,
+            mutations_applied=mutations,
+            violations=violations,
+            recommended_threads=rec_threads,
+        )
+
+    def _expand_dat_calls(
+        self,
+        text: str,
+        base_dir: Path | None,
+        sources: list[tuple[str, str]],
+        violations: list[AdmissionViolation],
+        *,
+        seen: set[Path],
+        depth: int = 0,
+    ) -> None:
+        if depth > 8:
+            violations.append(AdmissionViolation(
+                rule_id="DAT_CALL_MAX_DEPTH",
+                severity="CRITICAL",
+                line=1,
+                message="Recursive program call depth > 8.",
+                remediation="Flatten nested .dat call chain.",
+            ))
+            return
+        for idx, raw_ln in enumerate(text.split("\n"), 1):
+            ln = raw_ln.strip()
+            if not ln or ln.startswith(";"):
+                continue
+            m = _DAT_CALL_RE.match(ln)
+            if not m:
+                continue
+            target = (m.group(1) or m.group(2) or m.group(3) or "").strip()
+            if not target:
+                continue
+            cand = Path(target)
+            if not cand.is_absolute():
+                if base_dir is None:
+                    violations.append(AdmissionViolation(
+                        rule_id="DAT_UNRESOLVED_PROGRAM_CALL",
+                        severity="CRITICAL",
+                        line=idx,
+                        message=f"Cannot audit external call target '{target}' without work_dir.",
+                        remediation="Pass work_dir or inline the script so AdmissionPipeline can inspect called files.",
+                    ))
+                    continue
+                cand = (base_dir / cand).resolve()
+                # Guard against path escape outside work_dir
+                try:
+                    cand.relative_to(base_dir.resolve())
+                except ValueError:
+                    violations.append(AdmissionViolation(
+                        rule_id="DAT_CALL_PATH_ESCAPE",
+                        severity="CRITICAL",
+                        line=idx,
+                        message=f"External call target '{target}' escapes work_dir.",
+                        remediation="Keep called .dat files inside job work_dir.",
+                    ))
+                    continue
+            if not cand.is_file():
+                violations.append(AdmissionViolation(
+                    rule_id="DAT_UNRESOLVED_PROGRAM_CALL",
+                    severity="CRITICAL",
+                    line=idx,
+                    message=f"Called script does not exist for preflight inspection: {cand}",
+                    remediation="Ensure called script exists before submission.",
+                ))
+                continue
+            if cand in seen:
+                continue
+            seen.add(cand)
+            sub_txt = cand.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+            sources.append((str(cand), sub_txt))
+            self._expand_dat_calls(sub_txt, cand.parent, sources, violations, seen=seen, depth=depth + 1)
+
+    def _apply_capability_rules(
+        self, product: str, driver: str, language: str, src_name: str, text: str,
+        violations: list[AdmissionViolation],
+    ) -> None:
+        lines = text.split("\n")
+        has_large_strain = bool(re.search(r"(?im)^\s*model\s+large-strain\s+on\b", text))
+        for rule in self.registry.rules:
+            prods = rule.get("products", [])
+            if prods and product not in prods:
+                continue
+            dscope = rule.get("driver_scope")
+            if dscope and driver not in dscope:
+                continue
+            pat = re.compile(rule["pattern"], re.IGNORECASE)
+            if rule.get("coupling_requires_large_strain"):
+                if pat.search(text) and not has_large_strain:
+                    violations.append(AdmissionViolation(
+                        rule_id=rule["rule_id"], severity=rule["severity"], line=1,
+                        message=rule["reason"], remediation=rule["remediation"],
+                        evidence_id=rule.get("evidence_id", ""), source_file=src_name,
+                    ))
+                continue
+            for idx, ln in enumerate(lines, 1):
+                stripped = ln.strip()
+                if language == "dat" and stripped.startswith(";"):
+                    continue
+                if language == "python" and stripped.startswith("#"):
+                    continue
+                if pat.search(ln):
+                    violations.append(AdmissionViolation(
+                        rule_id=rule["rule_id"], severity=rule["severity"], line=idx,
+                        message=rule["reason"], remediation=rule["remediation"],
+                        evidence_id=rule.get("evidence_id", ""), source_file=src_name,
+                    ))
+
+    def _is_forbidden_pkg(self, name: str) -> bool:
+        forbidden = self.registry.forbidden_plot_libs
+        return any(name == pkg or name.startswith(pkg + ".") for pkg in forbidden)
+
+    def _check_python_ast_plot_guard(self, code: str, violations: list[AdmissionViolation]) -> None:
+        try:
+            tree = ast.parse(code)
+        except SyntaxError:
+            return
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if self._is_forbidden_pkg(alias.name):
+                        violations.append(AdmissionViolation(
+                            rule_id="FORBIDDEN_PLOT_LIBRARY", severity="CRITICAL",
+                            line=getattr(node, "lineno", 1),
+                            message=f"Disallowed external plot library import '{alias.name}'.",
+                            remediation="Export 2400x1600 native plot via GuiRenderSidecarDriver.",
+                            evidence_id="patch:bridge/0005-absorbed",
+                        ))
+            elif isinstance(node, ast.ImportFrom):
+                mod = node.module or ""
+                if self._is_forbidden_pkg(mod):
+                    violations.append(AdmissionViolation(
+                        rule_id="FORBIDDEN_PLOT_LIBRARY", severity="CRITICAL",
+                        line=getattr(node, "lineno", 1),
+                        message=f"Disallowed external plot library import from '{mod}'.",
+                        remediation="Export 2400x1600 native plot via GuiRenderSidecarDriver.",
+                        evidence_id="patch:bridge/0005-absorbed",
+                    ))
+            elif isinstance(node, ast.Call):
+                fn = node.func
+                fn_name = fn.id if isinstance(fn, ast.Name) else (fn.attr if isinstance(fn, ast.Attribute) else "")
+                # Block __import__('matplotlib'), importlib.import_module('PIL.Image'), exec/eval containing forbidden libs
+                if fn_name in ("__import__", "import_module"):
+                    if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                        target = node.args[0].value.strip()
+                        if self._is_forbidden_pkg(target):
+                            violations.append(AdmissionViolation(
+                                rule_id="FORBIDDEN_PLOT_LIBRARY", severity="CRITICAL",
+                                line=getattr(node, "lineno", 1),
+                                message=f"Disallowed dynamic import '{fn_name}({target!r})'.",
+                                remediation="Export 2400x1600 native plot via GuiRenderSidecarDriver.",
+                                evidence_id="patch:bridge/0005-absorbed",
+                            ))
+                    else:
+                        violations.append(AdmissionViolation(
+                            rule_id="FORBIDDEN_DYNAMIC_IMPORT", severity="CRITICAL",
+                            line=getattr(node, "lineno", 1),
+                            message=f"Opaque dynamic import via '{fn_name}(...)' is forbidden.",
+                            remediation="Use static imports only.",
+                            evidence_id="patch:bridge/0005-absorbed",
+                        ))
+                elif fn_name in ("exec", "eval", "compile"):
+                    raw_arg = ast.unparse(node.args[0]) if node.args else ""
+                    if any(pkg in raw_arg for pkg in self.registry.forbidden_plot_libs):
+                        violations.append(AdmissionViolation(
+                            rule_id="FORBIDDEN_PLOT_LIBRARY", severity="CRITICAL",
+                            line=getattr(node, "lineno", 1),
+                            message=f"Disallowed dynamic '{fn_name}' referencing external plot library.",
+                            remediation="Export 2400x1600 native plot via GuiRenderSidecarDriver.",
+                            evidence_id="patch:bridge/0005-absorbed",
+                        ))

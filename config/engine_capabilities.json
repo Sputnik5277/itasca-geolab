@@ -1,0 +1,407 @@
+{
+  "schema_version": "2.0.0",
+  "generated_from": [
+    "12-Itasca 9.0 REA逆向与运算提速增效指南.md (47 ev_*)",
+    "13-Itasca 9.0 全栈耦合与二次开发REA逆向图谱.md (24 ev_*)",
+    "14-Itasca 9.0 3DEC与UDEC7.0驱动面逆向白皮书.md (62+18 ev_*)"
+  ],
+  "host_profile": {
+    "cpu": "Intel Core i9-13900K",
+    "physical_cores": 24,
+    "logical_processors": 32,
+    "thread_inflection": {
+      "single_run_knee": 8,
+      "single_run_hard_cap": 16,
+      "multi_worker_formula": "min(8, max(2, physical_cores // workers))",
+      "benchmark_evidence": "PFC 28-thread curve: 1->2->4->8 (359s->301s->182s->111s, near-halving); 8->14->28 (111s->99s->77s, efficiency drops to 0.17); default 'automatic' steals all 32 logical threads."
+    }
+  },
+  "products": {
+    "pfc3d": {
+      "version": "9.00.184",
+      "console_exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\pfc3d900_console.exe",
+      "gui_exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\pfc3d900_gui.exe",
+      "embedded_python": "3.10",
+      "supports_headless_console": true,
+      "supports_gui_sidecar": true,
+      "supports_embedded_python": true,
+      "default_solve_driver": "ConsoleBatchDriver",
+      "default_render_driver": "GuiRenderSidecarDriver",
+      "recommended_threads": 8,
+      "evidence_ids": [
+        "ev_1aeed5a493e72fe13c7a723ad89b8f0fbf19bd37f1cd6145bab00540bd1b7d32",
+        "ev_e26ae398fd217ec6cab988b6616eda04058217bdfdda1e4fa063ba7fec90900b",
+        "ev_b532cb2eb8374b18f6ff04256b2303441347bb7ba72ae198c93b60c4b9958946",
+        "ev_d3b17037622730ae24a5fa5e5ad2cd42d9e07a466540b3a66d6fdb0831ccf01d",
+        "ev_920e9f3bfcb0497256dc2b29ecf8af30b2a2f68380294c4a095057dc71074425"
+      ],
+      "bond_break_slots": {
+        "linearpbond": 4,
+        "linearcbond": 3,
+        "flatjoint": {
+          "slot2": "element_id",
+          "slot4": "strain_energy"
+        }
+      },
+      "known_hazards": [
+        "REA_PFC3D_ARRAY_ROTATION_GHOST",
+        "REA_PFC3D_CFDARRAY_GROUP_GHOST",
+        "REA_PFC_BONDBREAK_SLOT_UNSAFE",
+        "V9_PFC_WALL_DELETE_BARE",
+        "V9_PFC_RANGE_BARE_AXIS",
+        "V9_SOLVE_AND_DEADLOCK"
+      ],
+      "console_sav_handoff_safe": false,
+      "console_sav_bug": "ITASCA_900_184_3D_CONSOLE_INTEGER_BYTEPACK_CORRUPTION (error:20261116T032415; re-verified 2026-11-25)"
+    },
+    "pfc2d": {
+      "version": "9.00.184",
+      "console_exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\pfc2d900_console.exe",
+      "gui_exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\pfc2d900_gui.exe",
+      "embedded_python": "3.10",
+      "supports_headless_console": true,
+      "supports_gui_sidecar": true,
+      "supports_embedded_python": true,
+      "default_solve_driver": "ConsoleBatchDriver",
+      "default_render_driver": "GuiRenderSidecarDriver",
+      "recommended_threads": 8,
+      "evidence_ids": [
+        "ev_d3b17037622730ae24a5fa5e5ad2cd42d9e07a466540b3a66d6fdb0831ccf01d"
+      ],
+      "known_hazards": [
+        "REA_PFC_BONDBREAK_SLOT_UNSAFE",
+        "V9_PFC_WALL_DELETE_BARE",
+        "V9_SOLVE_AND_DEADLOCK"
+      ],
+      "console_sav_handoff_safe": true
+    },
+    "flac3d": {
+      "version": "9.00.184",
+      "console_exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\flac3d900_console.exe",
+      "gui_exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\flac3d900_gui.exe",
+      "embedded_python": "3.10",
+      "supports_headless_console": true,
+      "supports_gui_sidecar": true,
+      "supports_embedded_python": true,
+      "default_solve_driver": "ConsoleBatchDriver",
+      "default_render_driver": "GuiRenderSidecarDriver",
+      "recommended_threads": 8,
+      "rtti_constitutive_models": 40,
+      "vector_arrays": {
+        "zonearray_methods": 50,
+        "gridpointarray_methods": 45,
+        "porepressure_attr": "porepressure()",
+        "single_gp_pp_attr": "pp()"
+      },
+      "mpi_forbidden_modes": [
+        "CREEP",
+        "DYNAMIC",
+        "FLUID",
+        "THERMAL"
+      ],
+      "evidence_ids": [
+        "ev_114956f41853c27d93438a61a2606e2f0b597b3618f3ae1418f8dcadd3c4db99",
+        "ev_5f8e70598982cadd061929992aff8a6451549ba4afe4c9e021089194ce587452",
+        "ev_5cebde25e42fac8b547a3f653d93805c575c34687a8a653398172ff1b59fc73f",
+        "ev_772785e96305cd636a03f7d9102a19332be618a1be69e2c1b1d58ff308062094",
+        "ev_408eb6acb40f1f39b61461295265e1af11e222651f2b84bcde593f7116e86b75",
+        "ev_04fd4783a57b8d607c503b68368ab97cbdf94f108e9ed18"
+      ],
+      "known_hazards": [
+        "REA_FLAC_ZONEARRAY_WORK_ELASTIC_SHEAR",
+        "REA_FLAC_ZONEARRAY_WORK_PLASTIC_SHEAR",
+        "V9_BALL_ZONE_MISSING_LARGE_STRAIN",
+        "V9_BIOT_MODULUS_DEPRECATED",
+        "V9_SLAVE_DEPRECATED"
+      ],
+      "console_sav_handoff_safe": false,
+      "console_sav_bug": "ITASCA_900_184_3D_CONSOLE_INTEGER_BYTEPACK_CORRUPTION (error:20261116T032415; re-verified 2026-11-25)"
+    },
+    "flac2d": {
+      "version": "9.00.184",
+      "console_exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\pfc2d900_console.exe",
+      "gui_exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\pfc2d900_gui.exe",
+      "embedded_python": "3.10",
+      "supports_headless_console": true,
+      "supports_gui_sidecar": true,
+      "supports_embedded_python": true,
+      "default_solve_driver": "ConsoleBatchDriver",
+      "default_render_driver": "GuiRenderSidecarDriver",
+      "recommended_threads": 8,
+      "evidence_ids": [
+        "ev_5f8e70598982cadd061929992aff8a6451549ba4afe4c9e021089194ce587452"
+      ],
+      "known_hazards": [
+        "REA_FLAC_ZONEARRAY_WORK_ELASTIC_SHEAR",
+        "REA_FLAC_ZONEARRAY_WORK_PLASTIC_SHEAR"
+      ],
+      "console_sav_handoff_safe": true
+    },
+    "3dec": {
+      "version": "9.00.184",
+      "console_exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\3dec900_console.exe",
+      "gui_exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\3dec900_gui.exe",
+      "embedded_python": "3.10",
+      "supports_headless_console": true,
+      "supports_gui_sidecar": true,
+      "supports_embedded_python": true,
+      "default_solve_driver": "ConsoleBatchDriver",
+      "default_render_driver": "GuiRenderSidecarDriver",
+      "recommended_threads": 8,
+      "vector_arrays": {
+        "restricted_5_method_arrays": [
+          "subcontactarray",
+          "contactarray"
+        ],
+        "gridpointarray_pp_attr": "pp()"
+      },
+      "evidence_ids": [
+        "ev_6393afdc",
+        "ev_dea409f292d9cf6f0278fc5f552df9e0f2ce36a7e0863d396c310f580240901d",
+        "ev_0767ebcc467c19d549fb23d2d57bd6458f6a36673825387d8f91f76869d2fdab"
+      ],
+      "known_hazards": [
+        "REA_3DEC_SUBCONTACTARRAY_STATE_GHOST"
+      ],
+      "console_sav_handoff_safe": true,
+      "console_required_preamble": "model configure array 256",
+      "console_sav_verified": "Verified 2026-11-25 in Session 1 (results/s1_3dec_roundtrip.json): model configure array 256 -> block create/cut/zone/mohr/cycle 5 -> save (432,530 B) -> new -> restore rc=0, 0 bytepack, 1.325s"
+    },
+    "udec": {
+      "version": "7.00",
+      "console_exe": "D:\\Program Files\\Itasca\\UDEC700\\exe64\\udec700_console.exe",
+      "gui_exe": "D:\\Program Files\\Itasca\\UDEC700\\exe64\\udec700_gui.exe",
+      "embedded_python": null,
+      "supports_headless_console": true,
+      "supports_gui_sidecar": false,
+      "supports_embedded_python": false,
+      "default_solve_driver": "UdecConptyDriver",
+      "default_render_driver": null,
+      "recommended_threads": 4,
+      "conpty_protocol": {
+        "prompts": [
+          "udec>",
+          "Fish>"
+        ],
+        "error_prefix": "***",
+        "flush_command": "program log off",
+        "graceful_exit": [
+          "quit",
+          "d"
+        ],
+        "parent_stdio_isolation": true
+      },
+      "evidence_ids": [
+        "ev_46fc8987a80900122d4d5837f045f13e6144871"
+      ],
+      "known_hazards": [
+        "REA_UDEC_PYTHON_MODULE_CRASH",
+        "REA_UDEC_HEADLESS_PLOT"
+      ],
+      "console_sav_handoff_safe": false
+    },
+    "flac3d700": {
+      "version": "7.00.126",
+      "console_exe": "D:\\Program Files\\Itasca\\FLAC3D700\\exe64\\flac3d700_console.exe",
+      "gui_exe": "D:\\Program Files\\Itasca\\FLAC3D700\\exe64\\flac3d700_gui.exe",
+      "embedded_python": "3.6",
+      "supports_headless_console": true,
+      "supports_gui_sidecar": true,
+      "supports_embedded_python": true,
+      "default_solve_driver": "ConsoleBatchDriver",
+      "default_render_driver": "GuiRenderSidecarDriver",
+      "recommended_threads": 8,
+      "console_sav_handoff_safe": true,
+      "evidence_ids": [
+        "live_probe:20261125_flac3d700_sav_roundtrip_rc0_1.15s"
+      ],
+      "known_hazards": []
+    }
+  },
+  "kernel_hazard_rules": [
+    {
+      "rule_id": "REA_FLAC_ZONEARRAY_WORK_ELASTIC_SHEAR",
+      "severity": "CRITICAL",
+      "products": [
+        "flac3d",
+        "flac2d"
+      ],
+      "pattern": "\\bzonearray\\s*\\.\\s*work_elastic_shear\\s*\\(",
+      "reason": "FLAC3D/FLAC2D 9.00.184 cross-wire bug: zonearray.work_elastic_shear() returns work_plastic_total.",
+      "remediation": "Use sum(z.work_elastic_total() for z in itasca.zone.list()).",
+      "evidence_id": "ev_5f8e70598982cadd061929992aff8a6451549ba4afe4c9e021089194ce587452"
+    },
+    {
+      "rule_id": "REA_FLAC_ZONEARRAY_WORK_PLASTIC_SHEAR",
+      "severity": "CRITICAL",
+      "products": [
+        "flac3d",
+        "flac2d"
+      ],
+      "pattern": "\\bzonearray\\s*\\.\\s*work_plastic_shear\\s*\\(",
+      "reason": "FLAC3D/FLAC2D 9.00.184 cross-wire bug: zonearray.work_plastic_shear() returns work_elastic_total.",
+      "remediation": "Use sum(z.work_plastic_total() for z in itasca.zone.list()).",
+      "evidence_id": "ev_5f8e70598982cadd061929992aff8a6451549ba4afe4c9e021089194ce587452"
+    },
+    {
+      "rule_id": "REA_PFC3D_ARRAY_ROTATION_GHOST",
+      "severity": "CRITICAL",
+      "products": [
+        "pfc3d",
+        "pfc2d"
+      ],
+      "pattern": "\\b(?:ballarray|clumparray|wallarray|rblockarray)\\s*\\.\\s*\\w*rotation\\w*\\s*\\(",
+      "reason": "PFC 9.0 arrays do not implement *rotation* ghost methods.",
+      "remediation": "Use *euler* or *spin* array methods.",
+      "evidence_id": "ev_920e9f3bfcb0497256dc2b29ecf8af30b2a2f68380294c4a095057dc71074425"
+    },
+    {
+      "rule_id": "REA_PFC3D_CFDARRAY_GROUP_GHOST",
+      "severity": "CRITICAL",
+      "products": [
+        "pfc3d"
+      ],
+      "pattern": "\\bcfdarray\\s*\\.\\s*(?:in_group|set_group)\\s*\\(",
+      "reason": "PFC3D 9.0 cfdarray lacks in_group()/set_group().",
+      "remediation": "Iterate individual cfd elements or use FISH extra.",
+      "evidence_id": "ev_c53213cb1a4647136be5b2bec1383370f5d32d89b5a56d7d8cb14e1e0609ca71"
+    },
+    {
+      "rule_id": "REA_3DEC_SUBCONTACTARRAY_STATE_GHOST",
+      "severity": "CRITICAL",
+      "products": [
+        "3dec"
+      ],
+      "pattern": "\\b(?:subcontactarray|contactarray)\\s*\\.\\s*state\\s*\\(",
+      "reason": "3DEC 9.0 subcontactarray/contactarray only exposes 5 base methods and has no state().",
+      "remediation": "Use subcontact.list() or store state in FISH extra and call subcontactarray.extra(1).",
+      "evidence_id": "ev_6393afdc"
+    },
+    {
+      "rule_id": "REA_UDEC_PYTHON_MODULE_CRASH",
+      "severity": "CRITICAL",
+      "products": [
+        "udec"
+      ],
+      "pattern": "program\\s+load\\s+module\\s+['\\\"]?python['\\\"]?",
+      "reason": "UDEC 7.0 ships no embedded Python host; loading python crashes with 0xC0000409 (RC=3221226505).",
+      "remediation": "Use UdecConptyDriver with pure UDEC/FISH commands.",
+      "evidence_id": "ev_46fc8987a80900122d4d5837f045f13e6144871"
+    },
+    {
+      "rule_id": "REA_UDEC_HEADLESS_PLOT",
+      "severity": "CRITICAL",
+      "products": [
+        "udec"
+      ],
+      "driver_scope": [
+        "UdecConptyDriver",
+        "ConsoleBatchDriver"
+      ],
+      "pattern": "(?m)^\\s*plot\\b",
+      "reason": "UDEC 7.0 headless console disallows PLOT commands.",
+      "remediation": "Save .sav in headless UDEC and inspect/export in GUI separately.",
+      "evidence_id": "ev_46fc8987a80900122d4d5837f045f13e6144871"
+    },
+    {
+      "rule_id": "V9_PFC_WALL_DELETE_BARE",
+      "severity": "CRITICAL",
+      "products": [
+        "pfc3d",
+        "pfc2d"
+      ],
+      "pattern": "(?m)^\\s*wall\\s+delete\\s+range\\b",
+      "reason": "PFC 9.0 requires 'wall delete walls range ...' (bare 'wall delete range' fails).",
+      "remediation": "Rewrite as 'wall delete walls range ...'.",
+      "evidence_id": "ev_9a3823294586b9a09b2004562a18b76f19c74147d38798725ec462980faff83b"
+    },
+    {
+      "rule_id": "V9_PFC_RANGE_BARE_AXIS",
+      "severity": "CRITICAL",
+      "products": [
+        "pfc3d",
+        "pfc2d"
+      ],
+      "pattern": "\\brange\\s+(?:x|y|z)\\s+[-+]?\\d",
+      "reason": "PFC 9.0 rejects bare 'range x/y/z'; must use position-x / position-y / position-z.",
+      "remediation": "Use 'range position-x|position-y|position-z ...'.",
+      "evidence_id": "ev_9a3823294586b9a09b2004562a18b76f19c74147d38798725ec462980faff83b"
+    },
+    {
+      "rule_id": "V9_SOLVE_AND_DEADLOCK",
+      "severity": "CRITICAL",
+      "products": [
+        "pfc3d",
+        "pfc2d",
+        "flac3d",
+        "flac2d",
+        "3dec"
+      ],
+      "pattern": "model\\s+solve\\b[^\\n]*\\bratio-average\\b[^\\n]*\\band\\b[^\\n]*\\bcycles\\b",
+      "reason": "Using 'and' between ratio-average and cycles causes solve deadlock if ratio never converges.",
+      "remediation": "Use 'or' between ratio-average and cycles.",
+      "evidence_id": "ev_9a3823294586b9a09b2004562a18b76f19c74147d38798725ec462980faff83b"
+    },
+    {
+      "rule_id": "V9_BIOT_MODULUS_DEPRECATED",
+      "severity": "CRITICAL",
+      "products": [
+        "flac3d",
+        "flac2d"
+      ],
+      "pattern": "\\bbiot-modulus\\b",
+      "reason": "FLAC3D 9.0 removed legacy typo 'biot-modulus'.",
+      "remediation": "Use 'zone gridpoint initialize fluid-modulus' or 'zone fluid property biot'.",
+      "evidence_id": "ev_114956f41853c27d93438a61a2606e2f0b597b3618f3ae1418f8dcadd3c4db99"
+    },
+    {
+      "rule_id": "V9_SLAVE_DEPRECATED",
+      "severity": "CRITICAL",
+      "products": [
+        "flac3d",
+        "flac2d",
+        "3dec"
+      ],
+      "pattern": "\\bmodel\\s+mechanical\\s+slave\\b",
+      "reason": "Itasca 9.0 renamed 'slave' keyword to 'follower'.",
+      "remediation": "Use 'model mechanical follower'.",
+      "evidence_id": "ev_114956f41853c27d93438a61a2606e2f0b597b3618f3ae1418f8dcadd3c4db99"
+    },
+    {
+      "rule_id": "V9_PYTHON_TIME_CLOCK",
+      "severity": "CRITICAL",
+      "products": [
+        "pfc3d",
+        "pfc2d",
+        "flac3d",
+        "flac2d",
+        "3dec"
+      ],
+      "pattern": "\\btime\\s*\\.\\s*clock\\s*\\(",
+      "reason": "time.clock() was removed in Python 3.8+ (Itasca 9.0 embeds Python 3.10).",
+      "remediation": "Use time.perf_counter().",
+      "evidence_id": "ev_920e9f3bfcb0497256dc2b29ecf8af30b2a2f68380294c4a095057dc71074425"
+    },
+    {
+      "rule_id": "V9_BALL_ZONE_MISSING_LARGE_STRAIN",
+      "severity": "CRITICAL",
+      "products": [
+        "flac3d",
+        "pfc3d"
+      ],
+      "coupling_requires_large_strain": true,
+      "pattern": "\\b(?:ball-zone|wall-zone)\\b",
+      "reason": "ball-zone/wall-zone coupling requires 'model large-strain on'.",
+      "remediation": "Add 'model large-strain on' before coupling setup.",
+      "evidence_id": "ev_408eb6acb40f1f39b61461295265e1af11e222651f2b84bcde593f7116e86b75"
+    }
+  ],
+  "forbidden_external_plot_libs": [
+    "matplotlib",
+    "pyplot",
+    "seaborn",
+    "PIL",
+    "PIL.Image",
+    "cv2"
+  ]
+}

@@ -1,0 +1,214 @@
+from __future__ import annotations
+import threading
+import time
+import uuid
+from pathlib import Path
+from typing import Any
+
+from .admission import AdmissionPipeline
+from .capabilities import CapabilityRegistry
+from .cas import ContentAddressableStore
+from .drivers import DriverJobSpec, ItascaRuntimeDriver
+from .drivers.console_batch import ConsoleBatchDriver
+from .drivers.gui_render_sidecar import GuiRenderSidecarDriver
+from .drivers.udec_conpty import UdecConptyDriver
+from .errors import CanonicalErrorCode
+from .ledger import TERMINAL_STATES, DurableLedger
+from .win32_job import Win32JobObject, is_pid_alive
+
+
+class OutOfProcessSupervisor:
+    """Windows Session 1 Out-of-Process Supervisor (B5 lease heartbeat + Fence Token, 2A idle_ttl_s)."""
+
+    def __init__(
+        self,
+        runtime_dir: Path | str,
+        *,
+        registry: CapabilityRegistry | None = None,
+        gui_sidecar_port: int = 0,
+        keep_gui_warm: bool = False,
+        gui_idle_ttl_s: float = 0.0,
+        lease_ttl_s: float = 15.0,
+    ) -> None:
+        self.runtime_dir = Path(runtime_dir)
+        self.runtime_dir.mkdir(parents=True, exist_ok=True)
+        self.supervisor_id = f"sup-{uuid.uuid4().hex[:8]}"
+        self.lease_ttl_s = max(3.0, float(lease_ttl_s))
+        self.registry = registry or CapabilityRegistry()
+        self.admission = AdmissionPipeline(self.registry)
+        self.ledger = DurableLedger(self.runtime_dir / "v2-workflow.sqlite3")
+        self.cas = ContentAddressableStore(self.runtime_dir / "cas")
+        self.work_root = self.runtime_dir / "jobs"
+        self.dump_dir = self.runtime_dir / "crash_dumps"
+        self.work_root.mkdir(parents=True, exist_ok=True)
+        self.dump_dir.mkdir(parents=True, exist_ok=True)
+
+        self.gui_driver = GuiRenderSidecarDriver(
+            self.registry, port=gui_sidecar_port, keep_warm=keep_gui_warm, idle_ttl_s=gui_idle_ttl_s
+        )
+        self.drivers: dict[str, ItascaRuntimeDriver] = {
+            "ConsoleBatchDriver": ConsoleBatchDriver(self.registry),
+            "UdecConptyDriver": UdecConptyDriver(self.registry),
+            "GuiRenderSidecarDriver": self.gui_driver,
+        }
+        self._active_lock = threading.Lock()
+        self._active_jobs: dict[str, tuple[int, Win32JobObject]] = {}
+        self._threads: dict[str, threading.Thread] = {}
+        self.reconciled_on_startup = self.ledger.reconcile_stale_on_startup(is_pid_alive)
+
+    def submit_job(
+        self,
+        *,
+        product: str,
+        script_text: str,
+        operation: str = "solve",
+        language: str = "dat",
+        idempotency_key: str | None = None,
+        timeout_seconds: float = 180.0,
+        expected_sav_name: str | None = None,
+        input_cas_sha: str | None = None,
+        sav_origin: str | None = None,
+        output_png_name: str = "render_2400x1600.png",
+        plot_title: str = "Itasca-GeoLab v2 Benchmark",
+        inject_threads: bool = True,
+        work_dir: Path | str | None = None,
+        extra: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        adm = self.admission.evaluate(
+            product=product,
+            script_text=script_text,
+            operation=operation,
+            language=language,
+            inject_threads=inject_threads,
+            work_dir=work_dir,
+            sav_origin=sav_origin,
+        )
+        job_id, created = self.ledger.create_job(
+            product=adm.product,
+            driver=adm.driver,
+            operation=adm.operation,
+            admission=adm.to_dict(),
+            idempotency_key=idempotency_key,
+            input_cas_sha=input_cas_sha,
+        )
+        if not created:
+            return {"job_id": job_id, "deduplicated": True, "job": self.ledger.get_job(job_id)}
+        if not adm.admitted:
+            return {"job_id": job_id, "admitted": False, "admission": adm.to_dict(), "job": self.ledger.get_job(job_id)}
+
+        spec = DriverJobSpec(
+            job_id=job_id,
+            product=adm.product,
+            operation=adm.operation,
+            script_text=adm.mutated_script,
+            language=language,
+            timeout_seconds=timeout_seconds,
+            expected_sav_name=expected_sav_name,
+            output_png_name=output_png_name,
+            plot_title=plot_title,
+            extra=dict(extra or {}),
+        )
+        if input_cas_sha:
+            job_wd = self.work_root / job_id
+            spec.input_sav_path = self.cas.stage_readonly_copy(input_cas_sha, ".sav", job_wd, "input_cas.sav")
+
+        t = threading.Thread(target=self._run_worker, args=(job_id, adm.driver, spec), daemon=True)
+        self._threads[job_id] = t
+        t.start()
+        return {"job_id": job_id, "admitted": True, "driver": adm.driver, "mutations_applied": adm.mutations_applied}
+
+    def _run_worker(self, job_id: str, driver_name: str, spec: DriverJobSpec) -> None:
+        fence = self.ledger.acquire_lease(job_id, self.supervisor_id, ttl_seconds=self.lease_ttl_s)
+        if fence is None:
+            return
+        self.ledger.transition(
+            job_id, status="RUNNING", fence_token=fence,
+            event_type="LEASE_ACQUIRED", event_payload={"owner": self.supervisor_id, "fence_token": fence},
+        )
+        stop_hb = threading.Event()
+
+        def _heartbeat() -> None:
+            interval = max(0.5, self.lease_ttl_s / 3.0)
+            while not stop_hb.wait(interval):
+                ok = self.ledger.renew_lease(job_id, self.supervisor_id, fence, ttl_seconds=self.lease_ttl_s)
+                if not ok:
+                    return
+
+        hb = threading.Thread(target=_heartbeat, daemon=True)
+        hb.start()
+        driver = self.drivers[driver_name]
+        work_dir = self.work_root / job_id
+
+        def _on_event(ev_type: str, payload: dict[str, Any]) -> None:
+            self.ledger.append_event(job_id, ev_type, payload)
+
+        def _on_pid(pid: int, job_obj: Win32JobObject) -> None:
+            with self._active_lock:
+                self._active_jobs[job_id] = (pid, job_obj)
+            self.ledger.transition(
+                job_id, status="RUNNING", fence_token=fence, worker_pid=pid,
+                event_type="WORKER_PID_BOUND", event_payload={"pid": pid, "fence_token": fence},
+            )
+
+        try:
+            outcome = driver.run(spec, work_dir, self.dump_dir, _on_event, _on_pid)
+            out_sha = None
+            for kind, fpath in outcome.produced_files.items():
+                if fpath.is_file():
+                    blob = self.cas.put_file(fpath, kind=kind)
+                    self.ledger.register_blob(blob.sha256, blob.kind, blob.ext, blob.size_bytes, str(blob.path))
+                    out_sha = blob.sha256
+                    outcome.result[f"{kind}_cas_sha256"] = blob.sha256
+                    outcome.result[f"{kind}_cas_path"] = str(blob.path)
+            cur = self.ledger.get_job(job_id)
+            final_status = "CANCELLED" if (cur and cur["status"] == "CANCELLED") else outcome.status
+            self.ledger.transition(
+                job_id, status=final_status, fence_token=fence,
+                worker_pid=outcome.worker_pid, exit_code=outcome.exit_code,
+                peak_memory_bytes=outcome.peak_memory_bytes,
+                log_path=str(outcome.log_path) if outcome.log_path else None,
+                crash_dump_path=str(outcome.crash_dump_path) if outcome.crash_dump_path else None,
+                output_cas_sha=out_sha, result=outcome.result, error=outcome.error,
+            )
+        except Exception as exc:
+            self.ledger.transition(
+                job_id, status="CRASHED", fence_token=fence,
+                error={"code": CanonicalErrorCode.SUPERVISOR_INTERNAL, "message": f"{type(exc).__name__}: {exc}"},
+            )
+        finally:
+            stop_hb.set()
+            hb.join(timeout=1.0)
+            with self._active_lock:
+                self._active_jobs.pop(job_id, None)
+
+    def get_job(self, job_id: str) -> dict[str, Any] | None:
+        return self.ledger.get_job(job_id)
+
+    def wait_job(self, job_id: str, timeout: float = 180.0, poll_interval: float = 0.08) -> dict[str, Any]:
+        deadline = time.perf_counter() + timeout
+        while time.perf_counter() < deadline:
+            j = self.ledger.get_job(job_id)
+            if j and j["status"] in TERMINAL_STATES:
+                return j
+            time.sleep(poll_interval)
+        raise TimeoutError(f"Timed out waiting for job {job_id}")
+
+    def cancel_job(self, job_id: str) -> dict[str, Any]:
+        with self._active_lock:
+            entry = self._active_jobs.get(job_id)
+        if entry:
+            pid, job_obj = entry
+            job_obj.terminate_and_drain(130)
+            self.ledger.transition(job_id, status="CANCELLED", exit_code=130, event_type="JOB_TERMINATED_BY_SUPERVISOR", event_payload={"pid": pid})
+            return {"job_id": job_id, "state": "CANCELLED", "terminated_pid": pid}
+        j = self.ledger.get_job(job_id)
+        return {"job_id": job_id, "state": j["status"] if j else "NOT_FOUND"}
+
+    def list_jobs(self, offset: int = 0, limit: int = 20) -> dict[str, Any]:
+        return self.ledger.list_jobs(offset=offset, limit=limit)
+
+    def shutdown(self) -> None:
+        with self._active_lock:
+            for _, (_, job_obj) in list(self._active_jobs.items()):
+                job_obj.terminate_and_drain(0)
+        self.gui_driver.shutdown_warm()
