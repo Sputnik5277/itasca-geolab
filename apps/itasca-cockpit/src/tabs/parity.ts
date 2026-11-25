@@ -86,8 +86,9 @@ export function renderParityView() {
 
   const th = (key: ParitySortKey, label: string, right = true, extraCls = "") => {
     const mark = store.paritySortKey === key ? (store.paritySortAsc ? " ▲" : " ▼") : "";
+    const ariaSort = store.paritySortKey === key ? (store.paritySortAsc ? "ascending" : "descending") : "none";
     const cls = [right ? "r" : "", "sort-th", extraCls].filter(Boolean).join(" ");
-    return `<th class="${cls}" data-sort="${key}">${label}${mark}</th>`;
+    return `<th class="${cls}" data-sort="${key}" tabindex="0" role="button" aria-sort="${ariaSort}">${label}${mark}</th>`;
   };
 
   const trigs: any[] = d.trigger_dist || [];
@@ -160,7 +161,7 @@ export function renderParityView() {
                   const errCls = r.max_err_pct == null ? "muted" : isPass ? "c-ok" : r.max_err_pct <= 5.0 ? "c-warn" : "c-err";
                   const cidStr = String(r.case_id || "");
                   const shortId = cidStr.length > 20 ? cidStr.slice(0, 19) + "…" : cidStr;
-                  return `<tr class="click-row" data-jump="${esc(cidStr)}" title="点击切至 ${esc(cidStr)} 详情">
+                  return `<tr class="click-row" data-jump="${esc(cidStr)}" tabindex="0" role="button" aria-label="查看算例 ${esc(cidStr)} 详情" title="点击切至 ${esc(cidStr)} 详情">
                   <td style="font-family:var(--font);font-weight:500">${esc(shortId)}</td>
                   <td>${stageBadge(r.stage)}</td>
                   <td class="r">${r.peak_mpa ?? "-"}</td>
@@ -390,7 +391,7 @@ export function renderParityView() {
     renderParityView();
   });
   pane.querySelectorAll<HTMLElement>(".sort-th").forEach((el) => {
-    el.addEventListener("click", () => {
+    const triggerSort = () => {
       const sk = el.dataset.sort as ParitySortKey;
       if (store.paritySortKey === sk) store.paritySortAsc = !store.paritySortAsc;
       else {
@@ -398,12 +399,26 @@ export function renderParityView() {
         store.paritySortAsc = sk === "case_id" || sk === "max_err_pct";
       }
       renderParityView();
+    };
+    el.addEventListener("click", triggerSort);
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerSort();
+      }
     });
   });
   pane.querySelectorAll<HTMLElement>(".click-row").forEach((tr) => {
-    tr.addEventListener("click", () => {
+    const triggerJump = () => {
       const cid = tr.dataset.jump || "";
       if (cid) onOpenCaseCb?.(cid);
+    };
+    tr.addEventListener("click", triggerJump);
+    tr.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        triggerJump();
+      }
     });
   });
   document.getElementById("btn-attach-parity")?.addEventListener("click", () => {

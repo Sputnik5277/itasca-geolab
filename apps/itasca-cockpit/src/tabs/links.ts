@@ -162,17 +162,19 @@ function buildTopoModel(link: any): {
   const v2St = String(v2.status || "disabled");
   const v2Tone: NodeTone = mcpFailed
     ? "unreachable"
-    : v2St === "online" || v2St === "auth_required"
+    : v2St === "online"
       ? "ok"
-      : v2St === "offline"
-        ? "fault"
-        : "standby";
+      : v2St === "auth_required"
+        ? "warn"
+        : v2St === "offline"
+          ? "fault"
+          : "standby";
   const v2Badge = mcpFailed
     ? "上游中断"
     : v2St === "online"
       ? "主控在线"
       : v2St === "auth_required"
-        ? "受鉴权"
+        ? "受鉴权/未验身"
         : v2St === "offline"
           ? "离线"
           : "未启用";
@@ -184,7 +186,7 @@ function buildTopoModel(link: any): {
     subtitle: v2St === "online"
       ? `Session ${v2.session_id ?? 1} · PID ${v2.pid ?? "?"} · ${v2.tools_count ?? 6} 原语`
       : v2St === "auth_required"
-        ? "Bearer 鉴权在线"
+        ? "HTTP 401/403 · 需鉴权（身份未校验）"
         : v2St === "offline"
           ? "geolab_v2 主控不可达"
           : "未配置 19080 探针",
@@ -193,7 +195,7 @@ function buildTopoModel(link: any): {
     ioOut: v2St === "online" ? `Job/CAS · ${v2.ms}ms` : "等待恢复",
     tone: v2Tone,
     badge: v2Badge,
-    error: v2St === "offline" && !mcpFailed ? String(v2.error || "19080 /health 不可达") : "",
+    error: (v2St === "offline" || v2St === "auth_required") && !mcpFailed ? String(v2.error || "19080 /health 不可达") : "",
     details: [
       ["步骤定位", "④A 主控执行通道：Antigravity 经 Tailscale 直连模拟机 Session 1，不走 SSH"],
       ["端点地址", v2.url || "http://100.68.108.108:19080/health"],
@@ -459,7 +461,7 @@ function buildTopoModel(link: any): {
 
 function computeLiveActiveStage(link: any): { liveIds: Set<string>; defaultFocusId: string; stageLabel: string } {
   const v2St = String(link?.local?.v2_supervisor?.status || "disabled");
-  const v2Online = v2St === "online" || v2St === "auth_required";
+  const v2Online = v2St === "online";
   const rem = link?.remote;
   const reachable = Boolean(rem?.reachable);
   const solversN = reachable ? Number(rem?.solvers_count || 0) : 0;
@@ -560,6 +562,34 @@ function renderVerticalPipe(tone: NodeTone, inLabel: string, outLabel: string, d
   </div>`;
 }
 
+function computeFreshness(linkUpdatedAt: number) {
+  const ageSec = linkUpdatedAt ? Math.max(0, Math.round((Date.now() - linkUpdatedAt) / 1000)) : 0;
+  const isStale = linkUpdatedAt > 0 && ageSec > 60;
+  const circuit = cbs.pollCtrl?.getCircuitState() || "closed";
+  const pollOn = Boolean(cbs.pollCtrl?.isEnabled());
+  const freshTxt =
+    circuit === "open"
+      ? `已熔断 · ${ageSec}s 前`
+      : pollOn
+        ? `自动轮询 · ${ageSec <= 2 ? "刚刚" : `${ageSec}s 前`}`
+        : `空闲已暂停 · ${ageSec <= 2 ? "刚刚" : `${ageSec}s 前`}`;
+  const pillCls = `pill ${isStale || circuit === "open" ? "p-warn" : "p-muted"} mono`;
+  return { isStale, freshTxt, pillCls };
+}
+
+function updateLinksFreshnessDom() {
+  const pane = document.getElementById("pane-links");
+  if (!pane || !store.link) return;
+  const { isStale, freshTxt, pillCls } = computeFreshness(store.linkUpdatedAt);
+  const pill = document.getElementById("topo-fresh-pill");
+  if (pill) {
+    pill.textContent = freshTxt;
+    pill.className = pillCls;
+  }
+  const shell = pane.querySelector<HTMLElement>(".topo-shell");
+  if (shell) shell.classList.toggle("topo-stale", isStale);
+}
+
 export function renderLinksView() {
   const pane = document.getElementById("pane-links");
   if (!pane) return;
@@ -593,16 +623,7 @@ export function renderLinksView() {
   const activeSet = SCENARIO_NODES[scenario] || SCENARIO_NODES.all;
   const scMeta = SCENARIO_META.find((s) => s.id === scenario) || SCENARIO_META[0];
 
-  const ageSec = store.linkUpdatedAt ? Math.max(0, Math.round((Date.now() - store.linkUpdatedAt) / 1000)) : 0;
-  const isStale = store.linkUpdatedAt > 0 && ageSec > 60;
-  const circuit = cbs.pollCtrl?.getCircuitState() || "closed";
-  const pollOn = Boolean(cbs.pollCtrl?.isEnabled());
-  const freshTxt =
-    circuit === "open"
-      ? `已熔断 · ${ageSec}s 前`
-      : pollOn
-        ? `自动轮询 · ${ageSec <= 2 ? "刚刚" : `${ageSec}s 前`}`
-        : `空闲已暂停 · ${ageSec <= 2 ? "刚刚" : `${ageSec}s 前`}`;
+  const { isStale, freshTxt, pillCls } = computeFreshness(store.linkUpdatedAt);
 
   const liveStage = computeLiveActiveStage(link);
   const selId = resolveDefaultNodeId(link, m.byId, liveStage.defaultFocusId);
@@ -636,7 +657,7 @@ export function renderLinksView() {
         </div>
       </div>
       <div class="topo-sum-right">
-        <span class="pill ${isStale || circuit === "open" ? "p-warn" : "p-muted"} mono" id="topo-fresh-pill">${esc(freshTxt)}</span>
+        <span class="${pillCls}" id="topo-fresh-pill">${esc(freshTxt)}</span>
         <span class="mono muted small">${store.linkUpdatedAt ? esc(formatClock(store.linkUpdatedAt)) : "--:--:--"}</span>
         <button type="button" class="btn-primary" id="btn-links-recheck">立即复检</button>
       </div>
@@ -748,6 +769,9 @@ export function renderLinksView() {
       userPickedLinkNode = true;
       store.selectedLinkNode = btn.dataset.nodeId || "v2_supervisor";
       renderLinksView();
+      if (window.innerWidth < 760) {
+        document.getElementById("topo-inspector")?.scrollIntoView({ block: "nearest", behavior: "auto" });
+      }
     });
   });
   document.getElementById("btn-topo-node-act")?.addEventListener("click", () => {
@@ -767,7 +791,7 @@ export function onLinksTabActivated() {
   renderLinksView();
   if (freshnessTimer === null) {
     freshnessTimer = window.setInterval(() => {
-      if (store.tab === "links" && store.link) renderLinksView();
+      if (store.tab === "links" && store.link) updateLinksFreshnessDom();
     }, 15_000);
   }
 }

@@ -39,6 +39,8 @@ interface ViewerState {
   targetIndex: number;
   imgA: any;
   imgB: any | null;
+  roleA?: string;
+  roleB?: string;
   mode: CompareMode;
   blinkShowB: boolean;
   onionPct: number;
@@ -52,9 +54,16 @@ interface ViewerState {
   onPinChange?: () => void;
 }
 
+function slotRoleLabel(role: string | undefined, slot: "A" | "B"): string {
+  if (role === "ref") return "论文原图/基准";
+  if (role === "sim") return "仿真实测";
+  return slot === "A" ? "左图" : "右图";
+}
+
 let viewer: ViewerState | null = null;
 let keyHandlerBound = false;
 let renderGen = 0;
+let closeSeq = 0;
 const activeRafs = new Set<number>();
 
 function scheduleRaf(fn: () => void): number {
@@ -136,6 +145,10 @@ function applyZoomTransformDom() {
     resetBtn.textContent = Math.abs(viewer.zoom - roundedInt) < 0.05 ? `${roundedInt}×` : `${viewer.zoom.toFixed(1)}×`;
     resetBtn.classList.toggle("active", Math.abs(viewer.zoom - 1) < 0.08);
   }
+  const knob = document.getElementById("cmp-swipe-knob");
+  if (knob) {
+    knob.style.transform = `scale(${(1 / Math.max(1, viewer.zoom)).toFixed(3)})`;
+  }
 }
 
 function resetZoom() {
@@ -155,6 +168,7 @@ function ensureModalKeys() {
     const activeEl = document.activeElement as HTMLElement | null;
     const tag = (activeEl?.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select" || activeEl?.isContentEditable) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       if (viewer.plotList.length > 1) {
         e.preventDefault();
@@ -165,7 +179,8 @@ function ensureModalKeys() {
       e.preventDefault();
       resetZoom();
     } else if (e.key === " " && viewer.kind === "compare" && viewer.mode === "blink") {
-      if (tag === "button" || tag === "a") return;
+      const isBlinkTrigger = activeEl?.id === "btn-cmp-blink" || activeEl?.dataset?.cmpMode === "blink";
+      if ((tag === "button" || tag === "a") && !isBlinkTrigger) return;
       e.preventDefault();
       viewer.blinkShowB = !viewer.blinkShowB;
       renderViewer();
@@ -199,6 +214,7 @@ async function selectViewerIndex(nextIdx: number) {
       store.lightboxPlot = img;
     } else {
       viewer.imgB = img;
+      viewer.roleB = nextMeta.role;
       const g = computeGeometry(viewer.imgA, viewer.imgB);
       viewer.sameSize = g.sameSize;
       viewer.arDiffPct = g.arDiffPct;
@@ -222,6 +238,7 @@ async function stepViewerPlot(delta: number) {
 }
 
 function showDialogEl(dlg: HTMLDialogElement) {
+  closeSeq++;
   if (!dlg.open) dlg.showModal();
   scheduleRaf(() => dlg.classList.add("open"));
 }
@@ -237,6 +254,7 @@ export async function openSingleViewer(
   ensureModalKeys();
   const meta = plotList[startIndex];
   if (!meta) return;
+  closeSeq++;
   const reqId = ++store.lightboxReqSeq;
   store.lightboxTriggerEl = triggerEl;
   showToast(`加载高清预览：${meta.name}`);
@@ -245,6 +263,7 @@ export async function openSingleViewer(
     const img = await loadPlotImage(caseId, meta.name, 1100, plotVersion(meta));
     if (reqId !== store.lightboxReqSeq || store.tab !== "cases" || store.selectedCase !== caseId) return;
     if (!img?.ok) {
+      if (!(document.getElementById("lightbox") as HTMLDialogElement | null)?.open) store.lightboxTriggerEl = null;
       showToast(img?.error || "图片加载失败");
       return;
     }
@@ -289,6 +308,7 @@ export async function openCompareViewer(
   plotPairs: PlotPairMeta[] = [],
 ) {
   ensureModalKeys();
+  closeSeq++;
   const reqId = ++store.lightboxReqSeq;
   store.lightboxTriggerEl = triggerEl;
   showToast(`并行加载双图对比：${metaA.name} ↔ ${metaB.name}`);
@@ -302,6 +322,7 @@ export async function openCompareViewer(
     const imgA = resA.status === "fulfilled" ? resA.value : null;
     const imgB = resB.status === "fulfilled" ? resB.value : null;
     if (!imgA?.ok || !imgB?.ok) {
+      if (!(document.getElementById("lightbox") as HTMLDialogElement | null)?.open) store.lightboxTriggerEl = null;
       const errMsg =
         (resA.status === "rejected" ? resA.reason?.message : imgA?.error) ||
         (resB.status === "rejected" ? resB.reason?.message : imgB?.error) ||
@@ -321,6 +342,8 @@ export async function openCompareViewer(
       targetIndex: bIdx,
       imgA,
       imgB,
+      roleA: metaA.role,
+      roleB: metaB.role,
       mode: defaultCompareMode(),
       blinkShowB: false,
       onionPct: 50,
@@ -492,6 +515,23 @@ function bindSwipeDirectDrag() {
 function renderViewer(focusClose = false) {
   const dlg = document.getElementById("lightbox") as HTMLDialogElement | null;
   if (!dlg || !viewer) return;
+  const activeEl = document.activeElement as HTMLElement | null;
+  let restoreFocusSel = "";
+  if (!focusClose && activeEl && dlg.contains(activeEl)) {
+    if (activeEl.id && activeEl.id !== "btn-lb-close") restoreFocusSel = `#${CSS.escape(activeEl.id)}`;
+    else if (activeEl.dataset.cmpMode) restoreFocusSel = `[data-cmp-mode="${CSS.escape(activeEl.dataset.cmpMode)}"]`;
+    else if (activeEl.dataset.zoomPreset) restoreFocusSel = `[data-zoom-preset="${CSS.escape(activeEl.dataset.zoomPreset)}"]`;
+    else if (activeEl.dataset.filmIdx) restoreFocusSel = `[data-film-idx="${CSS.escape(activeEl.dataset.filmIdx)}"]`;
+  }
+  const restoreLightboxFocus = () => {
+    if (focusClose) {
+      document.getElementById("btn-lb-close")?.focus();
+    } else if (restoreFocusSel) {
+      try {
+        dlg.querySelector<HTMLElement>(restoreFocusSel)?.focus({ preventScroll: true });
+      } catch {}
+    }
+  };
   renderGen++;
   cancelAllRafs();
   const v = viewer;
@@ -564,7 +604,7 @@ function renderViewer(focusClose = false) {
     dlg.querySelectorAll<HTMLButtonElement>("[data-film-idx]").forEach((btn) => {
       btn.addEventListener("click", () => void selectViewerIndex(Number(btn.dataset.filmIdx)));
     });
-    if (focusClose) document.getElementById("btn-lb-close")?.focus();
+    restoreLightboxFocus();
     return;
   }
 
@@ -578,10 +618,15 @@ function renderViewer(focusClose = false) {
     ["swipe", "卷帘 Swipe", true],
     ["diff", "差值 Diff", v.sameSize],
   ];
+  const isLossy =
+    v.mode === "diff" &&
+    (String(a.data_uri || "").startsWith("data:image/jpeg") || String(b.data_uri || "").startsWith("data:image/jpeg"));
   const arWarn =
     (v.mode === "onion" || v.mode === "swipe") && v.arDiffPct !== null && v.arDiffPct > 5
       ? `<div class="cmp-note small">两图纵横比相差 ${esc(v.arDiffPct)}%（${esc(a.width)}×${esc(a.height)} vs ${esc(b.width)}×${esc(b.height)}），非同构裁切建议优先用「并排」或「瞬切」。</div>`
-      : "";
+      : isLossy
+        ? `<div class="cmp-note small">预览图经有损 JPEG 压缩，像素差值可能含压缩微漂；精确逐像素核对请点「交给对话分析」拉取无损原图。</div>`
+        : "";
 
   const zoomBtns = `<span class="inline-pills" title="滚轮缩放 · 拖拽平移 · 双击或按 0 复位">
     <button type="button" class="btn-ghost-xs mono${Math.abs(v.zoom - 1) < 0.08 ? " active" : ""}" id="btn-zoom-reset" title="复位 1× (快捷键 0)">${v.zoom.toFixed(v.zoom % 1 === 0 ? 0 : 1)}×</button>
@@ -603,7 +648,7 @@ function renderViewer(focusClose = false) {
     </div>`;
   } else if (v.mode === "blink") {
     const active = v.blinkShowB ? b : a;
-    const tag = v.blinkShowB ? "B · 实测/右图" : "A · 基准/左图";
+    const tag = v.blinkShowB ? `B · ${slotRoleLabel(v.roleB, "B")}` : `A · ${slotRoleLabel(v.roleA, "A")}`;
     const badgeCls = v.blinkShowB ? "cmp-badge-b" : "cmp-badge-a";
     stageHtml = `<figure class="cmp-pane cmp-blink" id="cmp-blink-stage" title="点击或按 Space 在 A / B 之间瞬切">
       <figcaption class="cmp-badge ${badgeCls} mono small">${tag} · ${esc(active.filename)} (${esc(active.width)}×${esc(active.height)})</figcaption>
@@ -671,6 +716,9 @@ function renderViewer(focusClose = false) {
     const tmp = v.imgA;
     v.imgA = v.imgB;
     v.imgB = tmp;
+    const tmpRole = v.roleA;
+    v.roleA = v.roleB;
+    v.roleB = tmpRole;
     const newBIdx = v.plotList.findIndex((p) => p.name === v.imgB?.filename);
     if (newBIdx >= 0) {
       v.index = newBIdx;
@@ -716,17 +764,20 @@ function renderViewer(focusClose = false) {
     btn.addEventListener("click", () => void selectViewerIndex(Number(btn.dataset.filmIdx)));
   });
   document.getElementById("btn-lb-attach")?.addEventListener("click", () => {
+    const lblA = slotRoleLabel(v.roleA, "A");
+    const lblB = slotRoleLabel(v.roleB, "B");
     void attachContext(
-      `[Itasca 驾驶舱双图同屏对标]\n算例: ${v.caseId}\n基准图 A: ${a.filename} (${a.width}x${a.height})\n路径 A: ${a.win_path}\n实测图 B: ${b.filename} (${b.width}x${b.height})\n路径 B: ${b.win_path}\n请从模拟机拉取两张原图做逐项物理形态与误差对标分析。`,
+      `[Itasca 驾驶舱双图同屏对标]\n算例: ${v.caseId}\n图 A（${lblA}）: ${a.filename} (${a.width}x${a.height})\n路径 A: ${a.win_path}\n图 B（${lblB}）: ${b.filename} (${b.width}x${b.height})\n路径 B: ${b.win_path}\n请从模拟机拉取两张原图做逐项物理形态与误差对标分析。`,
       `双图对标 ${a.filename} ↔ ${b.filename}`,
     );
   });
-  if (focusClose) document.getElementById("btn-lb-close")?.focus();
+  restoreLightboxFocus();
 }
 
 export function closeLightbox() {
   const dlg = document.getElementById("lightbox") as HTMLDialogElement | null;
   if (!dlg || !dlg.open) return;
+  const myCloseSeq = ++closeSeq;
   renderGen++;
   cancelAllRafs();
   store.lightboxReqSeq++;
@@ -735,6 +786,7 @@ export function closeLightbox() {
   clearComparePriority();
   dlg.classList.remove("open");
   const finish = () => {
+    if (myCloseSeq !== closeSeq) return;
     if (!store.lightboxPlot && dlg.open) {
       dlg.close();
       dlg.innerHTML = "";

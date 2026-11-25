@@ -48,35 +48,23 @@ function smoothPath(pts: Array<[number, number]>): string {
 function buildDualChartSvg(cpuPts: number[], ramPts: number[]): string {
   const cleanC = cpuPts.filter((v) => Number.isFinite(v));
   const cleanR = ramPts.filter((v) => Number.isFinite(v));
-  const cArr = cleanC.length >= 2 ? cleanC : [cleanC[0] ?? 0, cleanC[0] ?? 0];
-  const rArr = cleanR.length >= 2 ? cleanR : [cleanR[0] ?? 0, cleanR[0] ?? 0];
-  const n = cArr.length;
-  const nR = rArr.length;
+  const n = cleanC.length;
+  const nR = cleanR.length;
   const W = 380, H = 104, padL = 26, padR = 10, padT = 10, padB = 15;
   const cw = W - padL - padR, ch = H - padT - padB;
-  const xAtC = (i: number) => padL + (i / Math.max(1, n - 1)) * cw;
-  const xAtR = (i: number) => padL + (i / Math.max(1, nR - 1)) * cw;
+  const xAtC = (i: number) => (n <= 1 ? padL + cw : padL + (i / (n - 1)) * cw);
+  const xAtR = (i: number) => (nR <= 1 ? padL + cw : padL + (i / (nR - 1)) * cw);
   const yAt = (v: number) => padT + ch - (Math.max(0, Math.min(100, Number.isFinite(v) ? v : 0)) / 100) * ch;
 
-  const cCoords: Array<[number, number]> = cArr.map((v, i) => [xAtC(i), yAt(v)]);
-  const rCoords: Array<[number, number]> = rArr.map((v, i) => [xAtR(i), yAt(v)]);
-  const cPath = smoothPath(cCoords);
-  const rPath = smoothPath(rCoords);
-  const baseY = (padT + ch).toFixed(1);
-  const cArea = `${cPath} L${xAtC(n - 1).toFixed(1)},${baseY} L${padL},${baseY} Z`;
-  const rArea = `${rPath} L${xAtR(nR - 1).toFixed(1)},${baseY} L${padL},${baseY} Z`;
-  const lastC = cArr[n - 1], lastR = rArr[nR - 1];
-  const peakC = Math.max(...cArr);
-
-  const hoverDots = cArr
-    .map((cv, i) => {
-      const rv = rArr[Math.min(i, nR - 1)] ?? lastR;
-      return `<circle cx="${xAtC(i).toFixed(1)}" cy="${yAt(cv).toFixed(1)}" r="4.5" fill="transparent" stroke="none"><title>采样 #${i + 1} · CPU ${cv.toFixed(1)}% · 内存 ${rv.toFixed(0)}%</title></circle>`;
+  const gridHtml = [0, 50, 100]
+    .map((g) => {
+      const y = yAt(g).toFixed(1);
+      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="2 3"/>
+              <text x="${padL - 4}" y="${Number(y) + 3}" text-anchor="end" fill="currentColor" opacity="0.52" font-size="8.5" font-family="ui-monospace,monospace">${g}%</text>`;
     })
     .join("");
 
-  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-    <defs>
+  const defsHtml = `<defs>
       <linearGradient id="cpuGradV4" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="var(--ok)" stop-opacity="0.30"/>
         <stop offset="100%" stop-color="var(--ok)" stop-opacity="0.01"/>
@@ -85,21 +73,72 @@ function buildDualChartSvg(cpuPts: number[], ramPts: number[]): string {
         <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.10"/>
         <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.0"/>
       </linearGradient>
-    </defs>
-    ${[0, 50, 100].map((g) => {
-      const y = yAt(g).toFixed(1);
-      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="2 3"/>
-              <text x="${padL - 4}" y="${Number(y) + 3}" text-anchor="end" fill="currentColor" opacity="0.52" font-size="8.5" font-family="ui-monospace,monospace">${g}%</text>`;
-    }).join("")}
-    <path d="${rArea}" fill="url(#ramGradV4)"/>
-    <path d="${cArea}" fill="url(#cpuGradV4)"/>
+    </defs>`;
+
+  if (n === 0 && nR === 0) {
+    return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    ${defsHtml}
+    ${gridHtml}
+    <text x="${(padL + cw / 2).toFixed(1)}" y="${(padT + ch / 2 + 3).toFixed(1)}" text-anchor="middle" fill="currentColor" opacity="0.62" font-size="9.5">暂无历史采样（等待遥测）</text>
+    <text x="${W - padR}" y="${H - 2}" text-anchor="end" fill="currentColor" opacity="0.52" font-size="8.5" font-family="ui-monospace,monospace">0 次采样</text>
+  </svg>`;
+  }
+
+  const baseY = (padT + ch).toFixed(1);
+  let ramSvg = "";
+  if (nR >= 2) {
+    const rCoords: Array<[number, number]> = cleanR.map((v, i) => [xAtR(i), yAt(v)]);
+    const rPath = smoothPath(rCoords);
+    const rArea = `${rPath} L${xAtR(nR - 1).toFixed(1)},${baseY} L${padL},${baseY} Z`;
+    const lastR = cleanR[nR - 1];
+    ramSvg = `<path d="${rArea}" fill="url(#ramGradV4)"/>
     <path d="${rPath}" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="3 2.5" opacity="0.88"/>
+    <circle cx="${xAtR(nR - 1).toFixed(1)}" cy="${yAt(lastR).toFixed(1)}" r="2.5" fill="var(--accent)"/>`;
+  } else if (nR === 1) {
+    ramSvg = `<circle cx="${xAtR(0).toFixed(1)}" cy="${yAt(cleanR[0]).toFixed(1)}" r="2.5" fill="var(--accent)"/>`;
+  }
+
+  let cpuSvg = "";
+  if (n >= 2) {
+    const cCoords: Array<[number, number]> = cleanC.map((v, i) => [xAtC(i), yAt(v)]);
+    const cPath = smoothPath(cCoords);
+    const cArea = `${cPath} L${xAtC(n - 1).toFixed(1)},${baseY} L${padL},${baseY} Z`;
+    const lastC = cleanC[n - 1];
+    cpuSvg = `<path d="${cArea}" fill="url(#cpuGradV4)"/>
     <path d="${cPath}" fill="none" stroke="var(--ok)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
     <circle cx="${xAtC(n - 1).toFixed(1)}" cy="${yAt(lastC).toFixed(1)}" r="6.5" fill="var(--ok)" opacity="0.20"/>
-    <circle cx="${xAtC(n - 1).toFixed(1)}" cy="${yAt(lastC).toFixed(1)}" r="3.3" fill="var(--ok)"/>
-    <circle cx="${xAtR(nR - 1).toFixed(1)}" cy="${yAt(lastR).toFixed(1)}" r="2.5" fill="var(--accent)"/>
+    <circle cx="${xAtC(n - 1).toFixed(1)}" cy="${yAt(lastC).toFixed(1)}" r="3.3" fill="var(--ok)"/>`;
+  } else if (n === 1) {
+    cpuSvg = `<circle cx="${xAtC(0).toFixed(1)}" cy="${yAt(cleanC[0]).toFixed(1)}" r="6.5" fill="var(--ok)" opacity="0.20"/>
+    <circle cx="${xAtC(0).toFixed(1)}" cy="${yAt(cleanC[0]).toFixed(1)}" r="3.3" fill="var(--ok)"/>`;
+  }
+
+  let hoverDots = "";
+  if (n > 0) {
+    hoverDots = cleanC
+      .map((cv, i) => {
+        const rvText = nR > 0 ? ` · 内存 ${(cleanR[Math.min(i, nR - 1)]).toFixed(0)}%` : "";
+        return `<circle cx="${xAtC(i).toFixed(1)}" cy="${yAt(cv).toFixed(1)}" r="4.5" fill="transparent" stroke="none"><title>采样 #${i + 1} · CPU ${cv.toFixed(1)}%${rvText}</title></circle>`;
+      })
+      .join("");
+  } else {
+    hoverDots = cleanR
+      .map(
+        (rv, i) =>
+          `<circle cx="${xAtR(i).toFixed(1)}" cy="${yAt(rv).toFixed(1)}" r="4.5" fill="transparent" stroke="none"><title>采样 #${i + 1} · CPU 暂无 · 内存 ${rv.toFixed(0)}%</title></circle>`,
+      )
+      .join("");
+  }
+
+  const footerTxt = n > 0 ? `峰值 CPU ${Math.max(...cleanC).toFixed(0)}% · ${n} 次采样` : `CPU 暂无 · 内存 ${nR} 次采样`;
+
+  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    ${defsHtml}
+    ${gridHtml}
+    ${ramSvg}
+    ${cpuSvg}
     ${hoverDots}
-    <text x="${W - padR}" y="${H - 2}" text-anchor="end" fill="currentColor" opacity="0.52" font-size="8.5" font-family="ui-monospace,monospace">峰值 CPU ${peakC.toFixed(0)}% · ${n} 次采样</text>
+    <text x="${W - padR}" y="${H - 2}" text-anchor="end" fill="currentColor" opacity="0.52" font-size="8.5" font-family="ui-monospace,monospace">${footerTxt}</text>
   </svg>`;
 }
 

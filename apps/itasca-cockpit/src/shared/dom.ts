@@ -36,7 +36,7 @@ export function moveSlider(container: HTMLElement | null, activeBtn: HTMLElement
   if (!container || !activeBtn) return;
   const thumb = container.querySelector<HTMLElement>(".seg-thumb");
   if (!thumb) return;
-  const cW = container.clientWidth;
+  const cW = Math.max(container.clientWidth, container.scrollWidth);
   const bW = activeBtn.offsetWidth;
   if (cW <= 0 || bW <= 0) return;
   const leftPx = activeBtn.offsetLeft;

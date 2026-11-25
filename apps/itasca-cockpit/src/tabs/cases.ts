@@ -112,18 +112,19 @@ function ensureCasesShell(): boolean {
   return true;
 }
 
-function syncCaseListCollapse() {
+export function syncCaseListCollapse() {
   const box = document.getElementById("case-list-box");
   const chev = document.getElementById("case-list-chevron");
   const ttl = document.getElementById("case-list-title");
   if (!box) return;
-  box.classList.toggle("collapsed", store.caseListCollapsed);
-  if (chev) chev.textContent = store.caseListCollapsed ? "展开 ▾" : "收起 ▴";
+  const effectiveCollapsed = store.caseListCollapsed && window.innerWidth < 820;
+  box.classList.toggle("collapsed", effectiveCollapsed);
+  if (chev) chev.textContent = effectiveCollapsed ? "展开 ▾" : "收起 ▴";
   const cases: any[] = getResourceData(store.cases)?.cases || [];
   const act = cases.find((c) => c.case_id === store.selectedCase);
   if (ttl) {
     ttl.innerHTML =
-      store.caseListCollapsed && act
+      effectiveCollapsed && act
         ? `算例 (${cases.length}) · <strong>${esc(act.case_id.split("_")[0])}</strong>`
         : `算例 (${cases.length})`;
   }
@@ -161,7 +162,7 @@ export function patchCasesView(animateSubPane: boolean) {
       rowsWrap.querySelectorAll<HTMLButtonElement>(".case-row").forEach((btn) => {
         btn.addEventListener("click", () => {
           const cid = btn.dataset.case || "";
-          const activeTarget = store.queuedCase || store.selectedCase;
+          const activeTarget = store.queuedCase?.caseId || store.selectedCase;
           if (cid && cid !== activeTarget) {
             store.userPickedSubTab = false;
             if (window.innerWidth < 820) store.caseListCollapsed = true;
@@ -191,16 +192,16 @@ export function patchCasesView(animateSubPane: boolean) {
       v2Box.hidden = false;
       const isFormalJob = (j: any): boolean => {
         if (typeof j.is_formal === "boolean") return j.is_formal;
-        const ik = String(j.idempotency_key || "").trim().toLowerCase();
-        if (!ik) return false;
-        return !/(?:e2e|smoke|dryrun|dry-run|probe|selftest|test[-_])/i.test(ik);
+        const tok = `${j.idempotency_key || ""} ${j.case_id || ""}`.trim().toLowerCase();
+        if (!tok) return false;
+        return !/(?:e2e|smoke|dryrun|dry-run|probe|selftest|test[-_])/i.test(tok);
       };
       const formalJobs = v2Jobs.filter(isFormalJob);
       const effFilter: "formal" | "all" = store.v2JobsFilter === "formal" && formalJobs.length > 0 ? "formal" : "all";
       const shownJobs = effFilter === "formal" ? formalJobs : v2Jobs;
       const selLow = (store.selectedCase || "").toLowerCase();
       const selShort = selLow.split("_")[0] || "";
-      const v2Sig = `${effFilter}|${showAllV2Jobs}|${selLow}|${v2Err}|${v2Jobs.map((j) => `${j.job_id}:${j.status}:${j.exit_code}:${j.updated_at}:${j.elapsed_min ?? ""}:${isFormalJob(j)}`).join("|")}`;
+      const v2Sig = `${effFilter}|${showAllV2Jobs}|${selLow}|${v2Err}|${v2Jobs.map((j) => `${j.job_id}:${j.case_id || ""}:${j.status}:${j.exit_code}:${j.updated_at}:${j.elapsed_min ?? ""}:${isFormalJob(j)}`).join("|")}`;
       if (v2Box.dataset.sig !== v2Sig) {
         v2Box.dataset.sig = v2Sig;
         const okCnt = shownJobs.filter((j) => j.status === "SUCCEEDED").length;
@@ -227,14 +228,26 @@ export function patchCasesView(animateSubPane: boolean) {
                 const cls = st === "SUCCEEDED" ? "p-ok" : st === "FAILED" ? "p-err" : isRun ? "p-ok" : "p-warn";
                 const sha = j.output_cas_sha ? String(j.output_cas_sha).slice(0, 7) : "";
                 const rc = j.exit_code !== null && j.exit_code !== undefined ? `rc=${j.exit_code}` : "";
-                const ik = String(j.idempotency_key || "");
+                const ik = String(j.idempotency_key || "").trim();
+                const jCase = String(j.case_id || "").trim();
+                const jCaseLow = jCase.toLowerCase();
                 const isFormal = isFormalJob(j);
                 const ikLow = ik.toLowerCase();
-                const isMatch = Boolean(isFormal && selLow && (ikLow.includes(selLow) || (selShort.length >= 3 && ikLow.startsWith(selShort))));
-                const lbl = isFormal
-                  ? `<strong>${esc(ik.length > 20 ? `${ik.slice(0, 19)}…` : ik)}</strong>`
-                  : ik
-                    ? `<span class="muted">[测试]</span> <strong>${esc(ik.length > 16 ? `${ik.slice(0, 15)}…` : ik)}</strong>`
+                const selTokEsc = selShort.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                const isMatch = jCaseLow
+                  ? Boolean(selLow && jCaseLow === selLow)
+                  : Boolean(
+                      isFormal &&
+                        selLow &&
+                        ikLow.includes("compare") === selLow.includes("compare") &&
+                        (ikLow.includes(selLow) ||
+                          (selShort.length >= 3 && new RegExp(`(?:^|[^a-z0-9])${selTokEsc}(?:[^a-z0-9]|$)`).test(ikLow))),
+                    );
+                const rawLabel = ik || jCase;
+                const lbl = isFormal && rawLabel
+                  ? `<strong>${esc(rawLabel.length > 20 ? `${rawLabel.slice(0, 19)}…` : rawLabel)}</strong>`
+                  : rawLabel
+                    ? `<span class="muted">[测试]</span> <strong>${esc(rawLabel.length > 16 ? `${rawLabel.slice(0, 15)}…` : rawLabel)}</strong>`
                     : `<span class="muted">[调试]</span> <strong>${esc(j.product || "?")}</strong>·${esc(j.operation || "run")}`;
                 const tsTxt = isRun && j.elapsed_min != null
                   ? `<span class="mono small c-ok">已跑 ${esc(j.elapsed_min)}m</span>`
@@ -562,10 +575,10 @@ function renderPhysicsOverview(det: any): string {
             <span class="mono small">${esc(Number(cracks.total || 0).toLocaleString())} 条</span>
           </span>
         </div>
-        <div class="stack-bar"><div style="width:${esc(cracks.tension_pct ?? 0)}%;background:#60a5fa"></div><div style="width:${esc(cracks.shear_pct ?? 0)}%;background:#f59e0b"></div></div>
+        <div class="stack-bar"><div style="width:${esc(cracks.tension_pct ?? 0)}%;background:var(--accent)"></div><div style="width:${esc(cracks.shear_pct ?? 0)}%;background:var(--warn)"></div></div>
         <div class="sec-row mono small" style="margin-top:5px">
-          <span style="color:#60a5fa">■ 张拉 ${esc(cracks.tension_pct ?? 0)}% (${esc(Number(cracks.tension || 0).toLocaleString())})</span>
-          <span style="color:#f59e0b">■ 剪切 ${esc(cracks.shear_pct ?? 0)}% (${esc(Number(cracks.shear || 0).toLocaleString())})</span>
+          <span style="color:var(--accent)">■ 张拉 ${esc(cracks.tension_pct ?? 0)}% (${esc(Number(cracks.tension || 0).toLocaleString())})</span>
+          <span style="color:var(--warn)">■ 剪切 ${esc(cracks.shear_pct ?? 0)}% (${esc(Number(cracks.shear || 0).toLocaleString())})</span>
         </div>
         ${smCracksHtml}
       </div>`
@@ -926,6 +939,7 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
         if (tid && drawer) void loadTraceDetailInto(tid, drawer);
       });
     });
+    restoreOpenTraceIfAny("case-trace-drawer");
   } else if (store.subTab === "log") {
     const ctxBtn =
       store.canContext && det.log_lines.length
@@ -976,8 +990,11 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
           : `<div class="empty-soft">该算例 outputs/plots/ 暂无成图</div>`
       }`;
     document.getElementById("btn-clear-pin")?.addEventListener("click", () => {
+      const pane = document.getElementById("pane-cases");
+      const prevScroll = pane?.scrollTop ?? 0;
       store.pinnedPlot = null;
       patchCaseDetail(false, true);
+      if (pane) pane.scrollTop = prevScroll;
     });
   }
 
@@ -1041,12 +1058,18 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
       const ver = btn.dataset.ver || "";
       const meta = det.plots.find((p: any) => p.name === fname) || { name: fname };
       if (act === "unpin") {
+        const pane = document.getElementById("pane-cases");
+        const prevScroll = pane?.scrollTop ?? 0;
         store.pinnedPlot = null;
         patchCaseDetail(false, true);
+        if (pane) pane.scrollTop = prevScroll;
       } else if (act === "pin") {
+        const pane = document.getElementById("pane-cases");
+        const prevScroll = pane?.scrollTop ?? 0;
         store.pinnedPlot = { caseId: det.case_id, name: fname, ver, role: meta.role };
         showToast(`已钉选左图 A：${fname}，再点其他图「对比A」同屏对比`);
         patchCaseDetail(false, true);
+        if (pane) pane.scrollTop = prevScroll;
       } else if (act === "compare" && store.pinnedPlot) {
         const metaA = det.plots.find((p: any) => p.name === store.pinnedPlot!.name) || { name: store.pinnedPlot.name };
         void openCompareViewer(
@@ -1136,14 +1159,15 @@ export async function fetchCases(caseId?: string, silent = false) {
     if (seq !== store.caseReqSeq) return;
     if (data?.ok) {
       const prevSelected = store.selectedCase;
+      const prevDetailCase = String(getResourceData(store.cases)?.detail?.case_id || "");
       store.cases = toReady(data);
       store.selectedCase = data.selected || wanted || "";
-      if (store.selectedCase !== prevSelected) {
+      if (store.selectedCase !== prevSelected || (prevDetailCase && prevDetailCase !== store.selectedCase)) {
         store.brushedGroup = "";
         activeOpenTrace = null;
         if (store.pinnedPlot && store.pinnedPlot.caseId !== store.selectedCase) store.pinnedPlot = null;
       }
-      if (!store.userPickedSubTab || isCaseSwitch) {
+      if (!store.userPickedSubTab) {
         const det = data.detail;
         // Prefer human-readable live progress board on overview whenever live_groups are present
         if (det && !det.pipeline?.summary && det.pipeline?.logs && !(det.live_groups?.length > 0)) store.subTab = "log";

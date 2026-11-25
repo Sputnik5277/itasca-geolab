@@ -68,6 +68,7 @@ export const plotCache = new BoundedPlotLru();
 export const plotFailed = new Set<string>();
 
 const inFlightPlots = new Map<string, Promise<any>>();
+const latestPlotKeyByPrefix = new Map<string, string>();
 let plotObserver: IntersectionObserver | null = null;
 const pendingThumbs = new Set<string>();
 let activeThumbLoads = 0;
@@ -90,16 +91,25 @@ export async function loadPlotImage(caseId: string, filename: string, maxWidth =
   const existing = inFlightPlots.get(key);
   if (existing) return existing;
 
+  latestPlotKeyByPrefix.set(prefix, key);
   const req = callCockpitTool("cockpit_get_plot_image", {
     case_id: caseId,
     filename,
     max_width: maxWidth,
+    ...(ver ? { ver } : {}),
   })
     .then((data) => {
       if (data?.ok) {
-        plotCache.evictPrefixExcept(prefix, key);
-        plotCache.set(key, data);
-        plotFailed.delete(key);
+        const actualKey = data.ver ? `${prefix}${data.ver}` : key;
+        if ((!ver || !data.ver || data.ver === ver) && latestPlotKeyByPrefix.get(prefix) === key) {
+          plotCache.evictPrefixExcept(prefix, actualKey);
+          plotCache.set(actualKey, data);
+          plotFailed.delete(actualKey);
+        } else if (data.ver && latestPlotKeyByPrefix.get(prefix) === actualKey) {
+          plotCache.evictPrefixExcept(prefix, actualKey);
+          plotCache.set(actualKey, data);
+          plotFailed.delete(actualKey);
+        }
       }
       return data;
     })

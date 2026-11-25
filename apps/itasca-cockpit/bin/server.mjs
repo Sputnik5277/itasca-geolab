@@ -345,7 +345,7 @@ async function probeV2SupervisorHealth() {
     const resp = await fetch(url, { signal: AbortSignal.timeout(1500) });
     const ms = Math.round(performance.now() - t0);
     if (resp.status === 401 || resp.status === 403) {
-      return { ok: true, status: "auth_required", url, ms, http_status: resp.status, service: "itasca-geolab-v2-supervisor", transport: "streamable_http_v2", error: "" };
+      return { ok: false, status: "auth_required", url, ms, http_status: resp.status, service: "", transport: "", error: `HTTP ${resp.status} (需鉴权，未校验服务身份)` };
     }
     if (!resp.ok) {
       return { ok: false, status: "offline", url, ms, http_status: resp.status, error: `HTTP ${resp.status}` };
@@ -1760,10 +1760,11 @@ if v2_db.is_file():
                 _d.setdefault("threads_assigned", None)
                 _d.setdefault("case_id", "")
                 _ik = str(_d.get("idempotency_key") or "").strip()
-                _ik_low = _ik.lower()
-                _is_test = any(tok in _ik_low for tok in ("e2e", "smoke", "dryrun", "dry-run", "probe", "selftest", "test-", "test_"))
+                _jc = str(_d.get("case_id") or "").strip()
+                _tok_low = f"{_ik} {_jc}".lower()
+                _is_test = any(tok in _tok_low for tok in ("e2e", "smoke", "dryrun", "dry-run", "probe", "selftest", "test-", "test_"))
                 _d["idempotency_key"] = _ik
-                _d["is_formal"] = bool(_ik) and not _is_test
+                _d["is_formal"] = bool(_ik or _jc) and not _is_test
                 _ts_v = _d.get("created_at") or _d.get("updated_at")
                 if isinstance(_ts_v, (int, float)) and _ts_v > 0:
                     try:
@@ -2118,7 +2119,8 @@ if not p.is_relative_to(plots_root) or not p.is_file():
     print(json.dumps({"ok": False, "error": f"Plot not found: {fname}"}))
     sys.exit(0)
 
-st_size = p.stat().st_size
+_pst = p.stat()
+st_size = _pst.st_size
 if st_size > 25_000_000:
     print(json.dumps({"ok": False, "error": f"Image file exceeds 25MB limit ({st_size} B)", "win_path": str(p)}))
     sys.exit(0)
@@ -2157,6 +2159,7 @@ else:
         "sent_kb": round(len(out_bytes) / 1024.0, 1),
         "width": w,
         "height": h,
+        "ver": f"{_pst.st_mtime_ns}:{st_size}",
         "data_uri": f"data:{mime};base64,{b64}",
     }, ensure_ascii=False))
 `;
@@ -2304,7 +2307,8 @@ if cases_root.is_dir():
                 pass
         cid_low = d.name.lower()
         short_tok = cid_low.split("_")[0]
-        has_cfc = any((cid_low in n or (len(short_tok) >= 3 and short_tok in n)) for n in cfc_names_low)
+        _tok_re = re.compile(rf"(?:^|[^a-z0-9]){re.escape(short_tok)}(?:[^a-z0-9]|$)") if len(short_tok) >= 3 else None
+        has_cfc = any((cid_low in n or (_tok_re is not None and _tok_re.search(n) is not None)) for n in cfc_names_low)
         stage = "running" if is_locked else ("closed" if has_cls else ("verified" if has_ver else ("summary" if sp.is_file() else "draft")))
         matrix.append({
             "case_id": d.name,
@@ -2473,8 +2477,11 @@ if _FSIGS:
                     continue
         if logs:
             logs.sort(key=lambda x: -x[0])
+            _MAX_LOGS = 12
+            if len(logs) > _MAX_LOGS:
+                had_truncated = True
             read_cnt = 0
-            for _, lp in logs[:6]:
+            for _, lp in logs[:_MAX_LOGS]:
                 txt, ok, trunc = _read_head_tail_txt(lp, 16384, 32768)
                 if ok:
                     sources.append((lp.name, txt))
@@ -2786,8 +2793,8 @@ registerAppTool(
         attempts: data?._meta?.attempts || 1,
         rtt_ms: data?._meta?.probe_ms || 0,
       };
-      data.link = buildLinkTopologyPayload({ ok: true, sshMeta, tailscale, v2Supervisor, remoteData: data, errorMsg: "" });
-      const safeData = enforceToolPayloadBudget(data);
+      const link = buildLinkTopologyPayload({ ok: true, sshMeta, tailscale, v2Supervisor, remoteData: data, errorMsg: "" });
+      const safeData = enforceToolPayloadBudget({ ...data, link });
       const summaryTxt = `host=${safeData.hostname || "simulation"} cpu=${safeData.cpu_pct ?? "?"}% v2=${v2Supervisor?.ok ? "ok" : "down"}`;
       return { content: [{ type: "text", text: summaryTxt }], structuredContent: safeData };
     } catch (e) {
@@ -2847,16 +2854,18 @@ registerAppTool(
       case_id: z.string(),
       filename: z.string(),
       max_width: z.number().int().min(200).max(1600).optional(),
+      ver: z.string().max(80).optional(),
     }),
     _meta: { ui: { visibility: ["app"] } },
   },
-  async ({ case_id, filename, max_width }) => {
+  async ({ case_id, filename, max_width, ver }) => {
     if (!isSafeCaseId(case_id) || !isSafeImageName(filename)) {
       return { isError: true, content: [{ type: "text", text: "Blocked unsafe case_id or filename" }] };
     }
     const mw = max_width || 1100;
+    const verKey = typeof ver === "string" ? ver : "";
     try {
-      const data = await singleflight(`plot:${case_id}/${filename}@${mw}`, () =>
+      const data = await singleflight(`plot:${case_id}/${filename}@${mw}#${verKey}`, () =>
         runSimPython(PY_GET_PLOT, { case_id, filename, max_width: mw }, 15000),
       );
       return { content: [{ type: "text", text: data.ok ? `${filename} (${data.sent_kb} KB)` : data.error }], structuredContent: data };
