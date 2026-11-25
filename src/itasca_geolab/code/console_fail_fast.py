@@ -1,11 +1,90 @@
 """Headless Itasca console fail-fast runner (bytepack/Ok(o) modal + *** syntax stall killer)."""
 from __future__ import annotations
 
+import ctypes
+from ctypes import wintypes
 import re
 import subprocess
 import sys
 import threading
 from pathlib import Path
+
+
+def _kernel32_job_api():
+    """Return kernel32 handle with explicit 64-bit Win32 Job API argtypes/restype."""
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    k32.CreateJobObjectW.restype = wintypes.HANDLE
+    k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    k32.SetInformationJobObject.restype = wintypes.BOOL
+    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k32.OpenProcess.restype = wintypes.HANDLE
+    k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    k32.AssignProcessToJobObject.restype = wintypes.BOOL
+    k32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    k32.TerminateJobObject.restype = wintypes.BOOL
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    k32.CloseHandle.restype = wintypes.BOOL
+    return k32
+
+
+def _attach_kill_on_close_job(pid: int) -> int | None:
+    """Attach a Windows KILL_ON_JOB_CLOSE Job Object to pid so OS kernel guarantees 0 zombies."""
+    if sys.platform != "win32" or pid <= 0:
+        return None
+    try:
+        k32 = _kernel32_job_api()
+        hjob = k32.CreateJobObjectW(None, None)
+        if not hjob:
+            return None
+
+        class _IO(ctypes.Structure):
+            _fields_ = [(f"f{i}", ctypes.c_uint64) for i in range(6)]
+
+        class _BASIC(ctypes.Structure):
+            _fields_ = [
+                ("a", ctypes.c_int64), ("b", ctypes.c_int64), ("LimitFlags", wintypes.DWORD),
+                ("c", ctypes.c_size_t), ("d", ctypes.c_size_t), ("e", wintypes.DWORD),
+                ("f", ctypes.c_size_t), ("g", wintypes.DWORD), ("h", wintypes.DWORD),
+            ]
+
+        class _EXT(ctypes.Structure):
+            _fields_ = [
+                ("Basic", _BASIC), ("Io", _IO),
+                ("p1", ctypes.c_size_t), ("p2", ctypes.c_size_t),
+                ("p3", ctypes.c_size_t), ("p4", ctypes.c_size_t),
+            ]
+
+        info = _EXT()
+        info.Basic.LimitFlags = 0x00002000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if not k32.SetInformationJobObject(hjob, 9, ctypes.byref(info), ctypes.sizeof(info)):
+            k32.CloseHandle(hjob)
+            return None
+        hproc = k32.OpenProcess(0x1F0FFF, False, int(pid))
+        if not hproc:
+            k32.CloseHandle(hjob)
+            return None
+        try:
+            if not k32.AssignProcessToJobObject(hjob, hproc):
+                k32.CloseHandle(hjob)
+                return None
+        finally:
+            k32.CloseHandle(hproc)
+        return int(hjob)
+    except Exception:
+        return None
+
+
+def _close_job_handle(hjob: int | None, *, terminate: bool = False) -> None:
+    if not hjob or sys.platform != "win32":
+        return
+    try:
+        k32 = _kernel32_job_api()
+        if terminate:
+            k32.TerminateJobObject(hjob, 1)
+        k32.CloseHandle(hjob)
+    except Exception:
+        pass
 
 _MODAL_FATAL_RE = re.compile(
     r"Data format error on restore|integer bytepack|Ok\(o\)\s*:", re.IGNORECASE
@@ -82,6 +161,7 @@ def run_console_fail_fast(
         errors="replace",
         **popen_kwargs,
     )
+    hjob = _attach_kill_on_close_job(getattr(proc, "pid", 0))
     chunks: list[str] = []
     fatal_hit = threading.Event()
     syntax_killed = threading.Event()
@@ -126,6 +206,7 @@ def run_console_fail_fast(
     finally:
         if syntax_timer[0] is not None:
             syntax_timer[0].cancel()
+        _close_job_handle(hjob, terminate=(timed_out or fatal_hit.is_set() or syntax_killed.is_set()))
     t.join(timeout=2.0)
     out = "".join(chunks)
     if fatal_hit.is_set():

@@ -294,7 +294,9 @@ def _check_unregistered(text: str, base: Path, filename: str = "") -> None:
             visited.add(target)
             if target.suffix.lower() == ".py" or not target.is_file():
                 raise WorkflowError("Unreviewed or unresolved called script; submit a registered entry")
-            pending.append(read_script_preserve_newlines(target, encoding="utf-8-sig"))
+            sub_text = read_script_preserve_newlines(target, encoding="utf-8-sig")
+            check_rea151_gate(sub_text, filename=target.name, error_cls=WorkflowError)
+            pending.append(sub_text)
     _check_fish_and_ft_corpus(command_corpus)
     combined_commands = "\n".join(command_corpus)
     if re.search(r"\bmodel\s+linearpbond\b", combined_commands, re.I) and not re.search(r"\bdeform(?:ability)?\s+emod\b", combined_commands, re.I):
