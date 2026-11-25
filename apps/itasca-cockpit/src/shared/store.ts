@@ -24,6 +24,7 @@ export const store = {
   subTab: "overview" as DetailSubTab,
   userPickedSubTab: false,
   caseListCollapsed: false,
+  v2JobsFilter: "formal" as "formal" | "all",
   casesInFlight: false,
   queuedCase: null as { caseId: string; silent: boolean; explicit: boolean } | null,
   caseReqSeq: 0,

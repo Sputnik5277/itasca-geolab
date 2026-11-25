@@ -184,31 +184,57 @@ export function patchCasesView(animateSubPane: boolean) {
       delete v2Box.dataset.sig;
     } else {
       v2Box.hidden = false;
-      const v2Sig = `${v2Err}|${v2Jobs.map((j) => `${j.job_id}:${j.status}:${j.exit_code}:${j.updated_at}`).join("|")}`;
+      const formalJobs = v2Jobs.filter((j) => Boolean(j.is_formal || j.idempotency_key));
+      const effFilter: "formal" | "all" = store.v2JobsFilter === "formal" && formalJobs.length > 0 ? "formal" : "all";
+      const shownJobs = effFilter === "formal" ? formalJobs : v2Jobs;
+      const selLow = (store.selectedCase || "").toLowerCase();
+      const selShort = selLow.split("_")[0] || "";
+      const v2Sig = `${effFilter}|${selLow}|${v2Err}|${v2Jobs.map((j) => `${j.job_id}:${j.status}:${j.exit_code}:${j.updated_at}`).join("|")}`;
       if (v2Box.dataset.sig !== v2Sig) {
         v2Box.dataset.sig = v2Sig;
-        const okCnt = v2Jobs.filter((j) => j.status === "SUCCEEDED").length;
+        const okCnt = shownJobs.filter((j) => j.status === "SUCCEEDED").length;
         const errRow = v2Err ? `<div class="small c-warn" style="padding:2px 4px">${esc(v2Err)}</div>` : "";
+        const filterBtns = formalJobs.length > 0 && formalJobs.length < v2Jobs.length
+          ? `<span class="inline-pills">
+              <button type="button" class="v2-filter-btn${effFilter === "formal" ? " active" : ""}" data-v2-filter="formal">正式 ${formalJobs.length}</button>
+              <button type="button" class="v2-filter-btn${effFilter === "all" ? " active" : ""}" data-v2-filter="all">全部 ${v2Jobs.length}</button>
+            </span>`
+          : `<span class="mono small muted">${shownJobs.length ? `${okCnt}/${shownJobs.length} 成功` : "只读跳过"}</span>`;
         v2Box.innerHTML = `<div class="v2-jobs-hd">
-            <span class="mono small">⚡ v2 作业账本 (${v2Jobs.length})</span>
-            <span class="mono small muted">${v2Jobs.length ? `${okCnt}/${v2Jobs.length} 成功` : "只读跳过"}</span>
+            <span class="mono small">⚡ v2 作业账本</span>
+            ${filterBtns}
           </div>
           ${errRow}
           <div class="v2-jobs-list">
-            ${v2Jobs
+            ${shownJobs
               .slice(0, 6)
               .map((j) => {
                 const st = String(j.status || "");
                 const cls = st === "SUCCEEDED" ? "p-ok" : st === "FAILED" ? "p-err" : "p-warn";
                 const sha = j.output_cas_sha ? String(j.output_cas_sha).slice(0, 7) : "";
                 const rc = j.exit_code !== null && j.exit_code !== undefined ? `rc=${j.exit_code}` : "";
-                return `<div class="v2-job-row" title="Job ${esc(j.job_id)} · ${esc(j.driver || "")} · CAS ${esc(j.output_cas_sha || "无")}">
-                  <span class="mono small truncate"><strong>${esc(j.product || "?")}</strong> · ${esc(j.operation || "run")}</span>
+                const ik = String(j.idempotency_key || "");
+                const isFormal = Boolean(j.is_formal || ik);
+                const ikLow = ik.toLowerCase();
+                const isMatch = Boolean(isFormal && selLow && (ikLow.includes(selLow) || (selShort.length >= 3 && ikLow.startsWith(selShort))));
+                const lbl = isFormal
+                  ? `<strong>${esc(ik.length > 20 ? `${ik.slice(0, 19)}…` : ik)}</strong>`
+                  : `<span class="muted">[调试]</span> <strong>${esc(j.product || "?")}</strong>·${esc(j.operation || "run")}`;
+                const tsTxt = j.ts ? `<span class="mono small muted">${esc(j.ts)}</span>` : "";
+                const tip = `Job ${j.job_id} · ${j.product || "?"} ${j.operation || ""} · ${j.driver || ""}${ik ? ` · Key: ${ik}` : " · 无名调试单"}${j.ts ? ` · ${j.ts}` : ""} · CAS ${j.output_cas_sha || "无"}${j.err_hint ? `\n错误: ${j.err_hint}` : ""}`;
+                return `<div class="v2-job-row${isMatch ? " v2-job-match" : ""}" title="${esc(tip)}">
+                  <span class="mono small truncate">${lbl} ${tsTxt}</span>
                   <span class="inline-pills"><span class="pill ${cls}">${esc(st)}</span>${rc ? `<span class="mono small muted">${esc(rc)}</span>` : ""}${sha ? `<span class="mono small muted">${esc(sha)}</span>` : ""}</span>
                 </div>`;
               })
               .join("")}
           </div>`;
+        v2Box.querySelectorAll<HTMLButtonElement>("[data-v2-filter]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            store.v2JobsFilter = btn.dataset.v2Filter === "all" ? "all" : "formal";
+            patchCasesView(false);
+          });
+        });
       }
     }
   }

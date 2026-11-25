@@ -691,6 +691,12 @@ dialog#lightbox.open::backdrop { opacity: 1; }
   flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 6px;
   padding: 5px 7px; border-radius: 8px; background: var(--bg); border: 1px solid var(--bd); min-width: 0;
 }
+.v2-job-row.v2-job-match { border-color: color-mix(in srgb, var(--accent) 55%, var(--bd)); background: color-mix(in srgb, var(--accent) 7%, var(--bg)); }
+.v2-filter-btn {
+  border: 1px solid var(--bd); background: var(--bg); color: var(--fg2); border-radius: 99px;
+  padding: 1px 7px; font: 500 10px var(--mono); cursor: pointer;
+}
+.v2-filter-btn.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .pill.p-err { color: var(--err); background: color-mix(in srgb, var(--err) 14%, transparent); border-color: color-mix(in srgb, var(--err) 38%, transparent); }
 .rsi-audit-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .cluster-audit-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 7px; }

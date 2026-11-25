@@ -1549,11 +1549,34 @@ if v2_db.is_file():
             import sqlite3 as _sq
             _con = _sq.connect(f"file:{v2_db.as_posix()}?mode=ro", uri=True, timeout=2.0)
             _con.row_factory = _sq.Row
+            _today = datetime.now().strftime("%m-%d")
             for _r in _con.execute(
-                "SELECT job_id, product, driver, operation, status, exit_code, output_cas_sha, updated_at "
-                "FROM jobs ORDER BY created_at DESC LIMIT 12"
+                "SELECT job_id, idempotency_key, product, driver, operation, status, exit_code, output_cas_sha, error_json, created_at, updated_at "
+                "FROM jobs ORDER BY created_at DESC LIMIT 20"
             ):
-                v2_jobs.append(dict(_r))
+                _d = dict(_r)
+                _ik = str(_d.get("idempotency_key") or "").strip()
+                _d["idempotency_key"] = _ik
+                _d["is_formal"] = bool(_ik)
+                _ts_v = _d.get("created_at") or _d.get("updated_at")
+                if isinstance(_ts_v, (int, float)) and _ts_v > 0:
+                    _dt = datetime.fromtimestamp(_ts_v)
+                    _d["ts"] = _dt.strftime("%H:%M") if _dt.strftime("%m-%d") == _today else _dt.strftime("%m-%d %H:%M")
+                else:
+                    _d["ts"] = ""
+                _eh = ""
+                _ej = _d.pop("error_json", None)
+                if _ej:
+                    try:
+                        _ep = json.loads(_ej) if isinstance(_ej, str) else _ej
+                        if isinstance(_ep, dict):
+                            _eh = str(_ep.get("message") or _ep.get("error") or _ep.get("code") or _ej)[:140]
+                        else:
+                            _eh = str(_ep)[:140]
+                    except Exception:
+                        _eh = str(_ej)[:140]
+                _d["err_hint"] = _eh
+                v2_jobs.append(_d)
         except Exception as _ve:
             v2_jobs_err = str(_ve)[:140]
         finally:

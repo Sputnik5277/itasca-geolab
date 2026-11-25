@@ -323,8 +323,8 @@ function makeDeterministicFixtures() {
       ],
     },
     v2_jobs: [
-      { job_id: "c9c54d6e57344142", product: "pfc2d", driver: "GuiRenderSidecarDriver", operation: "render", status: "SUCCEEDED", exit_code: 0, output_cas_sha: "828dea593970a0eb", updated_at: 1795576460 },
-      { job_id: "dd06e2685a714a28", product: "pfc2d", driver: "GuiRenderSidecarDriver", operation: "render", status: "FAILED", exit_code: -1, output_cas_sha: null, updated_at: 1795576422 },
+      { job_id: "3d66cf14f8a94380", idempotency_key: "v03a_zhu2025_dry_r1", is_formal: true, ts: "11:47", product: "pfc3d", driver: "ConsoleBatchDriver", operation: "solve", status: "SUCCEEDED", exit_code: 0, output_cas_sha: "340f609a8b12", err_hint: "", updated_at: 1795578460 },
+      { job_id: "dd06e2685a714a28", idempotency_key: "", is_formal: false, ts: "11:13", product: "pfc2d", driver: "GuiRenderSidecarDriver", operation: "render", status: "FAILED", exit_code: -1, output_cas_sha: null, err_hint: "simulated sidecar rc=-1", updated_at: 1795576422 },
     ],
   };
   const parity = {
