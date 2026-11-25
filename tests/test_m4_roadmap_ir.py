@@ -176,3 +176,191 @@ def test_render_two_divergent_topologies_zero_overlap_and_zero_dot_deps(tmp_path
         src = (PLOT_DIR / fname).read_text(encoding="utf-8")
         assert not re.search(r"\b(graphviz|pydot|subprocess)\b", src), f"Forbidden external layout dep in {fname}"
         assert "import dot" not in src and '"dot"' not in src and "'dot'" not in src
+
+
+def test_v3_flow01_flow02_adaptive_no_slicing_and_parallel_svg(tmp_path: Path) -> None:
+    """Red->Green: FLOW-01/02 adaptive v3 removes silent [:2]/[:4]/[:3]/[:6] truncation, supports parallel tracks, nested feedback, and SVG."""
+    from itasca_geolab.plot.flow_archetypes import (
+        FLOW_ARCHETYPE_CATALOG,
+        render_flow01_coupling_loop,
+        render_flow02_calibration_loop,
+    )
+
+    f1 = tmp_path / "f1_v3.png"
+    s1 = tmp_path / "f1_v3.svg"
+    r1 = render_flow01_coupling_loop(
+        title="FLOW-01 扩展测试（>2初始化 / >4循环步 / >3退出 / 并行支路）",
+        init_blocks=[
+            {"title": "Init 1", "body": "Geometry $217\\times 100\\times 87$ m"},
+            {"title": "Init 2", "body": "In-situ stress equilibrium"},
+            {"title": "Init 3 (Must Not Drop)", "body": "DFN + initial seepage boundary"},
+        ],
+        loop_condition="$k < 40$ 且梯度未收敛?",
+        loop_steps=[
+            {"title": "Step 1", "body": "Permeability update"},
+            {"title": "Step 2", "body": "Darcy-Biot $S_w$ solve"},
+            {"title": "Step 3", "body": "Softening $D_c, D_\\varphi, D_E$"},
+            {"title": "Step 4", "body": "Mechanical equilibrium"},
+            {"title": "Step 5 (Must Not Drop)", "body": "Damage & elastic core tracking"},
+        ],
+        loop_update_label="$k \\leftarrow k + 1$",
+        exit_blocks=[
+            {"title": "Exit 1", "body": "302 face"},
+            {"title": "Exit 2", "body": "Energy map"},
+            {"title": "Exit 3", "body": "Field blind check"},
+            {"title": "Exit 4 (Must Not Drop)", "body": "Archive"},
+        ],
+        parallel_branches={
+            "loop_index": 1,
+            "branches": [
+                {"title": "Elastic Core $K_E(\\sigma_1)$", "body": "Eq. (13) compaction"},
+                {"title": "Plastic Zone $K_s(\\sigma_1)$", "body": "Eq. (14) damage boost"},
+            ],
+        },
+        out_png=f1,
+        out_svg=s1,
+    )
+    assert r1["ok"] is True
+    assert r1["n_init_blocks"] == 3
+    assert r1["n_loop_steps"] == 5
+    assert r1["n_exit_blocks"] == 4
+    assert f1.is_file() and f1.stat().st_size > 20_000
+    assert s1.is_file() and s1.stat().st_size > 2_000
+
+    f2 = tmp_path / "f2_v3.png"
+    s2 = tmp_path / "f2_v3.svg"
+    r2 = render_flow02_calibration_loop(
+        title="FLOW-02 扩展测试（>6阶段 / 并行双轨 / 双嵌套回环）",
+        stages=[
+            {"title": f"Stage {i}", "body": f"Calibration step {i}"}
+            for i in range(1, 8)
+        ],
+        parallel_tracks={
+            "after_index": 0,
+            "tracks": [
+                {"title": "Matrix Track (FJ)", "body": "Dry $E_0^*, \\sigma_t^{FJ}, c_0^{FJ}$"},
+                {"title": "Cleat Track (SJ)", "body": "Weakening ratio $\\eta_{SJ} \\in [0.05, 0.80]$"},
+            ],
+        },
+        convergence_question="BTS <= 5% & diversion ok?",
+        feedback_label="Outer feedback",
+        feedback_loops=[
+            {"target_index": 4, "label": "Inner: Weakening law"},
+            {"target_index": 1, "label": "Outer: Matrix baseline"},
+        ],
+        validation_stage={"title": "Blind Validation", "body": "UCS/BTS = 12.16 + 3D AE"},
+        out_png=f2,
+        out_svg=s2,
+    )
+    assert r2["ok"] is True
+    assert r2["n_stages"] == 7
+    assert r2.get("crossings", 0) == 0
+    assert f2.is_file() and f2.stat().st_size > 20_000
+    assert s2.is_file() and s2.stat().st_size > 2_000
+    assert "FLOW-ADAPTIVE" in FLOW_ARCHETYPE_CATALOG or "FLOW-IR" in FLOW_ARCHETYPE_CATALOG
+
+
+def test_v3_paper_extraction_truth_and_no_swimlanes_no_truncation(tmp_path: Path) -> None:
+    """Red->Green: V04 must say k < 40 (never k < 90 or Drying moisture), V03b 5 groups, zero truncation, zero 7-swimlanes."""
+    from itasca_geolab.plot.roadmap_ir import build_ir_from_paper_extraction, validate_ir
+    from itasca_geolab.plot.roadmap_layout import count_segment_crossings
+    from itasca_geolab.plot.roadmap_render import render_roadmap
+
+    # 1) Back-edge segment crossing detector must catch crossed channels (Red proof)
+    crossed = [
+        [(3.0, 2.0), (5.0, 2.0), (5.0, 6.0), (3.0, 6.0)],  # outer height, inner x
+        [(3.0, 3.0), (6.0, 3.0), (6.0, 5.0), (3.0, 5.0)],  # inner height, outer x -> crosses!
+    ]
+    assert count_segment_crossings(crossed) > 0
+    nested = [
+        [(3.0, 2.0), (6.0, 2.0), (6.0, 6.0), (3.0, 6.0)],  # outer height, outer x
+        [(3.0, 3.0), (5.0, 3.0), (5.0, 5.0), (3.0, 5.0)],  # inner height, inner x -> 0 crossings
+    ]
+    assert count_segment_crossings(nested) == 0
+
+    pe_v04 = {
+        "schema_version": "1.0",
+        "case_id": "V04_Shi2024_SciRep_WaterPillar",
+        "citation": {"chinese_title": "煤柱水浸损伤特征及等效宽度研究"},
+        "constitutive_and_weakening_equations": {
+            "equations": [
+                {"eq_id": "Eq_1", "name": "Drying moisture content vs drying time"},
+                {"eq_id": "Eq_5", "name": "Softening coefficient regression functions vs water saturation"},
+                {"eq_id": "Eq_20", "name": "Biot fluid-solid coupling PDEs"},
+            ]
+        },
+        "numerical_model_setup": {
+            "software": "FLAC3D with FISH",
+            "domain_geometry_m": {"length_x_m": 217.0, "width_y_m": 100.0, "height_z_m": 87.0},
+            "constitutive_and_flow_models": {"mechanical": "Mohr-Coulomb", "flow": "Isotropic Darcy"},
+        },
+        "simulation_matrix_and_benchmarks": {
+            "immersion_iteration_evolution_36m": [{"iter": i * 5} for i in range(9)]  # 9 rows, max iter=40
+        },
+    }
+    ir_v04 = build_ir_from_paper_extraction(pe_v04, "V04_Shi2024_SciRep_WaterPillar")
+    assert validate_ir(ir_v04) == []
+    blob_v04 = str(ir_v04)
+    assert "Drying moisture content" not in blob_v04
+    assert "k < 90" not in blob_v04
+    assert "k < 40" in blob_v04
+    assert "…" not in blob_v04 and "..." not in blob_v04
+
+    pe_v03b = {
+        "schema_version": "1.0",
+        "case_id": "V03b_Han2022_Coal_Water_BTS",
+        "citation": {"chinese_title": "巴西试验中水对煤力学行为和声发射特性的影响"},
+        "test_matrix_and_loading": {
+            "immersion_groups": [
+                {"group": "A1", "mean_moisture_pct": 0.0},
+                {"group": "A2", "mean_moisture_pct": 1.1},
+                {"group": "A3", "mean_moisture_pct": 2.2},
+                {"group": "A4", "mean_moisture_pct": 3.29},
+                {"group": "A5", "mean_moisture_pct": 4.41},
+            ]
+        },
+    }
+    ir_v03b = build_ir_from_paper_extraction(pe_v03b, "V03b_Han2022_Coal_Water_BTS")
+    assert validate_ir(ir_v03b) == []
+    assert "…" not in str(ir_v03b) and "..." not in str(ir_v03b)
+
+    m4 = render_roadmap(ir_v04, tmp_path / "v04")
+    m3b = render_roadmap(ir_v03b, tmp_path / "v03b")
+    for man in (m4, m3b):
+        assert man["ok"] is True
+        assert man["overlaps"] == 0
+        assert man["crossings"] == 0
+        assert man.get("truncated_count", 0) == 0
+        assert man.get("archetype") in ("flow01_floor", "flow02_floor", "adaptive_composite")
+def test_m4_text_polyline_collision_gate_and_v04_clear_arrow(tmp_path: Path) -> None:
+    """Red->Green: detect_text_polyline_collisions catches arrow-through-text; V04 & V03b pass with 0 collisions."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from itasca_geolab.plot.flow_primitives import detect_text_polyline_collisions
+    from itasca_geolab.plot.roadmap_ir import build_ir_from_paper_extraction
+    from itasca_geolab.plot.roadmap_render import render_roadmap
+
+    # Negative repro: vertical arrow crossing text bbox must be caught
+    fig, ax = plt.subplots(figsize=(6, 4), dpi=100)
+    ax.set_xlim(0, 10)
+    ax.set_ylim(0, 10)
+    t_art = ax.text(5.0, 5.0, "FISH 顺序弱耦合主循环 (k = 1..40)", ha="center", va="center", fontsize=11)
+    hits = detect_text_polyline_collisions(fig, [("frame_hdr", t_art)], [[(5.8, 1.0), (5.8, 9.0)]])
+    plt.close(fig)
+    assert len(hits) >= 1, "Collision detector failed to catch vertical arrow crossing text!"
+
+    # Positive check: real V04 & V03b IRs render cleanly with 0 overlaps & 0 crossings and readable title
+    ir_v04 = build_ir_from_paper_extraction(
+        {
+            "schema_version": "1.0",
+            "case_id": "V04_Shi2024_SciRep_WaterPillar",
+            "citation": {"chinese_title": "煤柱水浸损伤特征及等效宽度研究"},
+            "numerical_model_setup": {"software": "FLAC3D with FISH", "domain_geometry_m": {"length_x_m": 217.0, "width_y_m": 100.0, "height_z_m": 87.0}},
+            "simulation_matrix_and_benchmarks": {"immersion_iteration_evolution_36m": [{"iter": i * 5} for i in range(9)]},
+        },
+        "V04_Shi2024_SciRep_WaterPillar",
+    )
+    assert "_" not in str(ir_v04.get("title") or "").split(" ")[0], f"Raw underscore case_id leaked into title: {ir_v04.get('title')}"
+    m4 = render_roadmap(ir_v04, tmp_path / "v04_clean")
+    assert m4["ok"] is True and m4["overlaps"] == 0 and m4["crossings"] == 0

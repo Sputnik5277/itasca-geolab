@@ -1,48 +1,43 @@
-"""Pure-Python cycle-aware Sugiyama layered layout engine (zero external binaries)."""
+"""Pure-Python cycle-aware Sugiyama layered layout engine & true segment-crossing verifier (zero external binaries)."""
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Any
+from typing import Any, Sequence
 
 
 def find_back_edges(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> list[tuple[str, str]]:
-    """Identify cycle-forming back-edges via deterministic iterative DFS sorted by node id."""
+    """Deterministic DFS back-edge detection (cycles only) to break loops into a DAG."""
     adj: dict[str, list[str]] = defaultdict(list)
-    node_ids = sorted(str(n["id"]) for n in nodes)
+    node_ids = [str(n["id"]) for n in nodes]
     for e in edges:
-        src = str(e["src"])
-        dst = str(e["dst"])
-        if src == dst:
-            continue
-        adj[src].append(dst)
-    for k in adj:
-        adj[k].sort()
+        u, v = str(e["src"]), str(e["dst"])
+        if u in node_ids and v in node_ids:
+            adj[u].append(v)
+
+    indeg = {nid: 0 for nid in node_ids}
+    for u, vs in adj.items():
+        for v in vs:
+            indeg[v] = indeg.get(v, 0) + 1
+    roots = sorted([nid for nid in node_ids if indeg.get(nid, 0) == 0]) + sorted(node_ids)
 
     state: dict[str, int] = {}  # 0=unvisited, 1=visiting, 2=done
     back_edges: list[tuple[str, str]] = []
-    seen_back: set[tuple[str, str]] = set()
+    seen_pairs: set[tuple[str, str]] = set()
 
-    for start in node_ids:
-        if state.get(start, 0) != 0:
-            continue
-        stack: list[tuple[str, int]] = [(start, 0)]
-        state[start] = 1
-        while stack:
-            u, idx = stack[-1]
-            nbrs = adj.get(u, ())
-            if idx < len(nbrs):
-                stack[-1] = (u, idx + 1)
-                v = nbrs[idx]
-                st = state.get(v, 0)
-                if st == 0:
-                    state[v] = 1
-                    stack.append((v, 0))
-                elif st == 1 and (u, v) not in seen_back:
-                    seen_back.add((u, v))
-                    back_edges.append((u, v))
-            else:
-                state[u] = 2
-                stack.pop()
+    def dfs(u: str) -> None:
+        state[u] = 1
+        for v in adj.get(u, []):
+            st = state.get(v, 0)
+            if st == 0:
+                dfs(v)
+            elif st == 1 and (u, v) not in seen_pairs:
+                seen_pairs.add((u, v))
+                back_edges.append((u, v))
+        state[u] = 2
+
+    for r in roots:
+        if state.get(r, 0) == 0:
+            dfs(r)
     return back_edges
 
 
@@ -52,34 +47,36 @@ def is_acyclic(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> bool
 
 def assign_layers(nodes: list[dict[str, Any]], dag_edges: list[dict[str, Any]]) -> dict[str, int]:
     """Longest-path layering guaranteeing layer[dst] > layer[src] for every DAG edge."""
-    node_ids = sorted(str(n["id"]) for n in nodes)
-    preds: dict[str, list[str]] = defaultdict(list)
+    node_ids = [str(n["id"]) for n in nodes]
     succs: dict[str, list[str]] = defaultdict(list)
-    indeg: dict[str, int] = {nid: 0 for nid in node_ids}
-
+    preds: dict[str, list[str]] = defaultdict(list)
+    indeg = {nid: 0 for nid in node_ids}
     for e in dag_edges:
         u, v = str(e["src"]), str(e["dst"])
-        if u == v or u not in indeg or v not in indeg:
+        if u == v:
             continue
         succs[u].append(v)
         preds[v].append(u)
-        indeg[v] += 1
+        indeg[v] = indeg.get(v, 0) + 1
 
-    # Kahn topological sort with deterministic sorted queue
-    ready = sorted(nid for nid, d in indeg.items() if d == 0)
+    queue = sorted([nid for nid in node_ids if indeg.get(nid, 0) == 0])
     topo: list[str] = []
-    while ready:
-        u = ready.pop(0)
+    while queue:
+        u = queue.pop(0)
         topo.append(u)
-        for v in sorted(succs[u]):
+        for v in sorted(succs.get(u, [])):
             indeg[v] -= 1
             if indeg[v] == 0:
-                ready.append(v)
-                ready.sort()
+                queue.append(v)
+        queue.sort()
+
+    for nid in node_ids:
+        if nid not in topo:
+            topo.append(nid)
 
     layers: dict[str, int] = {nid: 0 for nid in node_ids}
     for u in topo:
-        if preds[u]:
+        if preds.get(u):
             layers[u] = max(layers[p] + 1 for p in preds[u])
     return layers
 
@@ -88,57 +85,115 @@ def _expand_long_edges(
     node_ids: list[str],
     layers: dict[str, int],
     dag_edges: list[dict[str, Any]],
-) -> tuple[dict[int, list[str]], list[dict[str, str]], dict[str, dict[str, Any]]]:
+) -> tuple[dict[int, list[str]], list[dict[str, Any]], dict[str, dict[str, Any]]]:
     by_layer: dict[int, list[str]] = defaultdict(list)
     for nid in node_ids:
         by_layer[layers[nid]].append(nid)
     for lv in by_layer:
         by_layer[lv].sort()
 
-    seg_edges: list[dict[str, str]] = []
     dummies: dict[str, dict[str, Any]] = {}
-    d_seq = 0
-
+    seg_edges: list[dict[str, Any]] = []
     for idx, e in enumerate(dag_edges):
         u, v = str(e["src"]), str(e["dst"])
+        if u == v:
+            continue
         lu, lv = layers[u], layers[v]
         if lv - lu <= 1:
-            seg_edges.append({"src": u, "dst": v, "orig_idx": str(idx)})
+            seg_edges.append({"src": u, "dst": v, "orig_idx": idx})
             continue
         prev = u
-        for mid_l in range(lu + 1, lv):
-            d_id = f"__dummy_{d_seq}"
-            d_seq += 1
+        for step_idx, mid_l in enumerate(range(lu + 1, lv)):
+            d_id = f"__dummy_{idx}_{step_idx}"
             dummies[d_id] = {"id": d_id, "layer": mid_l, "orig_idx": idx}
             by_layer[mid_l].append(d_id)
-            seg_edges.append({"src": prev, "dst": d_id, "orig_idx": str(idx)})
+            seg_edges.append({"src": prev, "dst": d_id, "orig_idx": idx})
             prev = d_id
-        seg_edges.append({"src": prev, "dst": v, "orig_idx": str(idx)})
+        seg_edges.append({"src": prev, "dst": v, "orig_idx": idx})
     return dict(by_layer), seg_edges, dummies
 
 
 def count_crossings(order: dict[int, list[str]], edges: list[dict[str, Any]]) -> int:
     layer_levels = sorted(order.keys())
-    pos: dict[str, tuple[int, int]] = {}
+    pos_in_layer: dict[str, tuple[int, int]] = {}
     for lv in layer_levels:
         for i, nid in enumerate(order[lv]):
-            pos[nid] = (lv, i)
+            pos_in_layer[nid] = (lv, i)
 
     crossings = 0
     for i in range(len(layer_levels) - 1):
         l1, l2 = layer_levels[i], layer_levels[i + 1]
-        between: list[tuple[int, int]] = []
+        pair_edges: list[tuple[int, int]] = []
         for e in edges:
             u, v = str(e["src"]), str(e["dst"])
-            pu, pv = pos.get(u), pos.get(v)
-            if pu and pv and pu[0] == l1 and pv[0] == l2:
-                between.append((pu[1], pv[1]))
-        for a in range(len(between)):
-            u1, v1 = between[a]
-            for b in range(a + 1, len(between)):
-                u2, v2 = between[b]
+            if u in pos_in_layer and v in pos_in_layer:
+                lu, pu = pos_in_layer[u]
+                lv, pv = pos_in_layer[v]
+                if lu == l1 and lv == l2:
+                    pair_edges.append((pu, pv))
+        for a in range(len(pair_edges)):
+            u1, v1 = pair_edges[a]
+            for b in range(a + 1, len(pair_edges)):
+                u2, v2 = pair_edges[b]
                 if (u1 < u2 and v1 > v2) or (u1 > u2 and v1 < v2):
                     crossings += 1
+    return crossings
+
+
+def _segments_cross(
+    p1: tuple[float, float],
+    p2: tuple[float, float],
+    q1: tuple[float, float],
+    q2: tuple[float, float],
+) -> bool:
+    eps = 1e-6
+
+    def _orient(a: tuple[float, float], b: tuple[float, float], c: tuple[float, float]) -> float:
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+    # Bounding-box quick reject
+    if max(p1[0], p2[0]) < min(q1[0], q2[0]) - eps or max(q1[0], q2[0]) < min(p1[0], p2[0]) - eps:
+        return False
+    if max(p1[1], p2[1]) < min(q1[1], q2[1]) - eps or max(q1[1], q2[1]) < min(p1[1], p2[1]) - eps:
+        return False
+
+    o1 = _orient(p1, p2, q1)
+    o2 = _orient(p1, p2, q2)
+    o3 = _orient(q1, q2, p1)
+    o4 = _orient(q1, q2, p2)
+
+    if (o1 > eps and o2 < -eps or o1 < -eps and o2 > eps) and (o3 > eps and o4 < -eps or o3 < -eps and o4 > eps):
+        return True
+
+    # Collinear positive-length overlap (ignoring single shared endpoint)
+    if abs(o1) <= eps and abs(o2) <= eps and abs(o3) <= eps and abs(o4) <= eps:
+        if abs(p1[0] - p2[0]) >= abs(p1[1] - p2[1]):
+            a0, a1 = sorted((p1[0], p2[0]))
+            b0, b1 = sorted((q1[0], q2[0]))
+        else:
+            a0, a1 = sorted((p1[1], p2[1]))
+            b0, b1 = sorted((q1[1], q2[1]))
+        return min(a1, b1) - max(a0, b0) > eps
+    return False
+
+
+def count_segment_crossings(polylines: Sequence[Sequence[tuple[float, float]]]) -> int:
+    """Count geometric crossings and collinear overlaps across all edge polylines (forward + back-edges)."""
+    segs: list[tuple[int, tuple[float, float], tuple[float, float]]] = []
+    for poly_idx, poly in enumerate(polylines):
+        for k in range(len(poly) - 1):
+            a, b = poly[k], poly[k + 1]
+            if abs(a[0] - b[0]) > 1e-7 or abs(a[1] - b[1]) > 1e-7:
+                segs.append((poly_idx, a, b))
+    crossings = 0
+    for i in range(len(segs)):
+        pi, a1, a2 = segs[i]
+        for j in range(i + 1, len(segs)):
+            pj, b1, b2 = segs[j]
+            if pi == pj:
+                continue
+            if _segments_cross(a1, a2, b1, b2):
+                crossings += 1
     return crossings
 
 
@@ -148,11 +203,8 @@ def barycenter_order(
     *,
     sweeps: int = 24,
 ) -> dict[int, list[str]]:
+    levels = sorted(init_order.keys())
     order = {lv: list(items) for lv, items in init_order.items()}
-    levels = sorted(order.keys())
-    if len(levels) <= 1:
-        return order
-
     up_nbrs: dict[str, list[str]] = defaultdict(list)
     dn_nbrs: dict[str, list[str]] = defaultdict(list)
     for e in edges:
@@ -164,17 +216,20 @@ def barycenter_order(
         ref_pos = {nid: idx for idx, nid in enumerate(order[ref_lv])}
         cur_pos = {nid: idx for idx, nid in enumerate(order[lv])}
 
-        def _key(nid: str) -> tuple[float, int, str]:
-            vals = [ref_pos[nb] for nb in nbr_map.get(nid, ()) if nb in ref_pos]
-            bc = (sum(vals) / len(vals)) if vals else float(cur_pos[nid])
-            return (bc, cur_pos[nid], nid)
+        def key_fn(nid: str) -> tuple[float, int, str]:
+            nbrs = [ref_pos[nb] for nb in nbr_map.get(nid, []) if nb in ref_pos]
+            if not nbrs:
+                return (float(cur_pos[nid]), cur_pos[nid], nid)
+            return (sum(nbrs) / len(nbrs), cur_pos[nid], nid)
 
-        order[lv].sort(key=_key)
+        order[lv] = sorted(order[lv], key=key_fn)
 
     best_order = {lv: list(items) for lv, items in order.items()}
     best_cross = count_crossings(best_order, edges)
+    if best_cross == 0 or len(levels) < 2:
+        return best_order
 
-    for _ in range(max(1, sweeps)):
+    for _ in range(sweeps):
         for i in range(1, len(levels)):
             _sort_layer(levels[i], levels[i - 1], up_nbrs)
         for i in range(len(levels) - 2, -1, -1):
@@ -206,10 +261,10 @@ def layout_roadmap(
     *,
     h_gap: float = 1.0,
     v_gap: float = 1.05,
-    lane_gap: float = 0.95,
+    lane_gap: float = 1.15,
     sweeps: int = 24,
 ) -> dict[str, Any]:
-    """Compute deterministic top-to-bottom coordinates and outer-arc back-edge lanes."""
+    """Compute deterministic top-to-bottom coordinates and nested non-crossing right-side orthogonal lanes."""
     nodes = ir.get("nodes") or []
     edges = ir.get("edges") or []
     node_ids = sorted(str(n["id"]) for n in nodes)
@@ -222,7 +277,6 @@ def layout_roadmap(
 
     for idx, e in enumerate(edges):
         src, dst = str(e["src"]), str(e["dst"])
-        is_back = (src, dst) in back_set or str(e.get("kind") or "") in ("coupling", "calibration", "feedback") and (src, dst) in back_set
         if (src, dst) in back_set:
             back_edge_objs.append({**e, "idx": idx})
             dag_edges.append({"src": dst, "dst": src, "orig_idx": idx})
@@ -250,7 +304,6 @@ def layout_roadmap(
         layer_widths[lv] = sum(ws) + h_gap * max(0, len(items) - 1)
         layer_heights[lv] = max(hs) if hs else 1.0
 
-    # Top-to-bottom: lv=0 at top, descending y
     y_centers: dict[int, float] = {}
     cur_y = 0.0
     for i, lv in enumerate(levels):
@@ -284,11 +337,20 @@ def layout_roadmap(
             if nid in dummies:
                 positions[nid] = (round(max_right + 0.5, 4), round(yc, 4))
 
-    # Route each back-edge along staggered outer right lanes
+    # Sort back-edges by span ascending -> shortest span gets inner lane (lane_idx=0), longest span gets outer lane (0 crossings!)
     back_routes: list[dict[str, Any]] = []
-    back_sorted = sorted(back_edge_objs, key=lambda b: (layers.get(str(b["src"]), 0), str(b["src"]), str(b["dst"])))
+    back_sorted = sorted(
+        back_edge_objs,
+        key=lambda b: (
+            abs(layers.get(str(b["src"]), 0) - layers.get(str(b["dst"]), 0)),
+            -layers.get(str(b["dst"]), 0),
+            layers.get(str(b["src"]), 0),
+            str(b["src"]),
+            str(b["dst"]),
+        ),
+    )
     for lane_idx, be in enumerate(back_sorted):
-        lane_x = round(max_right + lane_gap * (lane_idx + 1) + 0.55, 4)
+        lane_x = round(max_right + lane_gap * (lane_idx + 1) + 0.85, 4)
         back_routes.append({**be, "lane_x": lane_x, "lane_idx": lane_idx})
 
     return {
