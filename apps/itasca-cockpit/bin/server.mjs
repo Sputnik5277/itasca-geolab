@@ -24,13 +24,18 @@ const SSH_KEY = process.env.ITASCA_SIM_SSH_KEY || "/Users/l/.ssh/id_ed25519_win"
 const SIM_PY = process.env.ITASCA_SIM_PY || "D:/CodexSidecars/itasca-mcp/upstream/.venv/Scripts/python.exe";
 const V2_HEALTH_DISABLE = process.env.ITASCA_V2_HEALTH_DISABLE === "1";
 const V2_HEALTH_URL = process.env.ITASCA_V2_HEALTH_URL || "";
-const SAFE_ID_RE = /^[A-Za-z0-9._-]+$/;
-const SAFE_IMG_RE = /^[A-Za-z0-9._-]+\.(?:png|jpg|jpeg)$/i;
+const UNSAFE_WIN_CHARS_RE = /[\/\\:*?"<>|\x00-\x1f]/;
+const SAFE_IMG_EXT_RE = /\.(?:png|jpg|jpeg)$/i;
 function isSafeCaseId(s) {
-  return typeof s === "string" && SAFE_ID_RE.test(s) && s !== "." && s !== ".." && !s.includes("..");
+  if (typeof s !== "string") return false;
+  if (s.length < 1 || s.length > 160) return false;
+  if (s === "." || s === ".." || s.includes("..")) return false;
+  if (s.trim() !== s || s.endsWith(".")) return false;
+  if (UNSAFE_WIN_CHARS_RE.test(s)) return false;
+  return true;
 }
 function isSafeImageName(s) {
-  return typeof s === "string" && SAFE_IMG_RE.test(s) && !s.includes("..");
+  return isSafeCaseId(s) && SAFE_IMG_EXT_RE.test(s);
 }
 const SSH_MUX_ENABLED = process.env.ITASCA_SSH_MUX !== "0";
 const MUX_COOLDOWN_MS = 60_000;
@@ -361,6 +366,10 @@ async function probeV2SupervisorHealth() {
     if (!hasIdentity) {
       return { ok: false, status: "offline", url, ms, http_status: resp.status, error: "Unexpected /health payload" };
     }
+    const svcStr = typeof body?.service === "string" ? body.service.trim() : "";
+    if (svcStr && !/geolab|itasca/i.test(svcStr) && body?.tools_count == null) {
+      return { ok: false, status: "offline", url, ms, http_status: resp.status, error: "Unexpected /health service identity" };
+    }
     if (bodyStatus === "degraded" || bodyStatus === "error" || bodyStatus === "unhealthy" || bodyStatus === "down") {
       return { ok: false, status: "offline", url, ms, http_status: resp.status, error: `Supervisor status=${bodyStatus}` };
     }
@@ -512,6 +521,10 @@ function buildLinkTopologyPayload({ ok, sshMeta, tailscale, v2Supervisor, remote
     overall = "fault";
     errorHop = "v2_supervisor";
     topErr = `19080 geolab_v2 Streamable HTTP 主控离线（SSH 正常）：${v2.error || "unreachable"}`;
+  } else if (v2 && v2.status === "auth_required") {
+    overall = "fault";
+    errorHop = "v2_supervisor";
+    topErr = "19080 geolab_v2 主控需鉴权（HTTP 401/403，未校验服务身份）";
   } else if (b9011.status === "fault") {
     overall = "fault";
     errorHop = "bridge_9011";
@@ -2139,7 +2152,16 @@ try:
             if max(w, h) > max_w:
                 im_out.thumbnail((max_w, max_w), Image.Resampling.LANCZOS)
             buf = io.BytesIO()
-            im_out.convert("RGB").save(buf, format="JPEG", quality=84, optimize=True)
+            has_alpha = im_out.mode in ("RGBA", "LA") or (im_out.mode == "P" and "transparency" in im_out.info)
+            if has_alpha:
+                rgba = im_out.convert("RGBA")
+                bg = Image.new("RGB", rgba.size, (255, 255, 255))
+                bg.paste(rgba, mask=rgba.split()[-1])
+                bg.save(buf, format="JPEG", quality=84, optimize=True)
+                bg.close()
+                rgba.close()
+            else:
+                im_out.convert("RGB").save(buf, format="JPEG", quality=84, optimize=True)
             im_out.close()
             out_bytes = buf.getvalue()
             mime = "image/jpeg"
@@ -2324,6 +2346,13 @@ if cases_root.is_dir():
             "mtime": mt,
         })
 matrix_total = len(matrix)
+matrix_measured_total = sum(1 for r in matrix if r.get("max_err_pct") is not None)
+matrix_pass2_total = sum(
+    1
+    for r in matrix
+    if r.get("max_err_pct") is not None
+    and (r.get("err_pass") if isinstance(r.get("err_pass"), bool) else float(r["max_err_pct"]) <= 2.0)
+)
 matrix.sort(key=lambda r: (r["stage"] != "running", r["max_err_pct"] is None, r["peak_mpa"] is None, -r["mtime"]))
 matrix = matrix[:16]
 
@@ -2645,6 +2674,8 @@ print(json.dumps(_p_sanitize({
     "ts": time.strftime("%H:%M:%S"),
     "matrix": matrix,
     "matrix_total": matrix_total,
+    "matrix_measured_total": matrix_measured_total,
+    "matrix_pass2_total": matrix_pass2_total,
     "cfc_total": len(cfc_files),
     "recent_cfcs": recent_cfcs,
     "ledger_exists": ledger_exists,

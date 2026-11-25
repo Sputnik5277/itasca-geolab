@@ -145,7 +145,9 @@ export function renderFtsResultsOnly() {
   const box = document.getElementById("fts-results");
   const btn = document.getElementById("fts-submit") as HTMLButtonElement | null;
   if (btn) {
-    btn.disabled = store.ftsInFlight;
+    btn.disabled = false;
+    btn.setAttribute("aria-busy", String(store.ftsInFlight));
+    btn.classList.toggle("is-busy", store.ftsInFlight);
     btn.textContent = store.ftsInFlight ? "检索中…" : "检索";
   }
   if (!box) return;

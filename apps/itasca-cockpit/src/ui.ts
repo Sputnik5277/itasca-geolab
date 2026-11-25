@@ -8,6 +8,7 @@ import { app, renderAttachedBar } from "./shared/rpc";
 import { store } from "./shared/store";
 import { ALL_TABS, type TabId } from "./shared/types";
 import { closeLightbox, fetchCases, onCasesTabActivated, syncCaseListCollapse } from "./tabs/cases";
+import { isLightboxOpen } from "./shared/compare-viewer";
 import { mountFtsShellOnce } from "./tabs/fts";
 import { bindLinksCallbacks, onLinksTabActivated, renderLinksView } from "./tabs/links";
 import { bindParityNavigation, fetchParityEvolution, onParityTabActivated } from "./tabs/parity";
@@ -116,8 +117,7 @@ function bindShellControls() {
     syncCaseListCollapse();
   });
   window.addEventListener("keydown", (e) => {
-    const modalOpen = Boolean((document.getElementById("lightbox") as HTMLDialogElement | null)?.open);
-    if (modalOpen) {
+    if (isLightboxOpen()) {
       if (e.key === "Escape") {
         e.preventDefault();
         closeLightbox();

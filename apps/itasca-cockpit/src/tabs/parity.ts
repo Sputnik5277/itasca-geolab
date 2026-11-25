@@ -103,7 +103,9 @@ export function renderParityView() {
   const matrixTotal = Math.max(rows.length, Number(d.matrix_total || 0));
   const withErr = rows.filter((r) => r.max_err_pct != null);
   const pass2 = withErr.filter((r) => (typeof r.err_pass === "boolean" ? r.err_pass : Number(r.max_err_pct) <= 2.0)).length;
-  const passRate = withErr.length ? `${pass2}/${withErr.length}` : "--";
+  const measuredTotal = typeof d.matrix_measured_total === "number" ? d.matrix_measured_total : withErr.length;
+  const pass2Total = typeof d.matrix_pass2_total === "number" ? d.matrix_pass2_total : pass2;
+  const passRate = measuredTotal > 0 ? `${pass2Total}/${measuredTotal}` : "--";
 
   const coreRows = rows.filter(
     (r) => r.stage === "running" || r.max_err_pct != null || r.peak_mpa != null || /^v0/i.test(String(r.case_id || "")),
@@ -160,9 +162,8 @@ export function renderParityView() {
                   const isPass = typeof r.err_pass === "boolean" ? r.err_pass : Number(r.max_err_pct) <= 2.0;
                   const errCls = r.max_err_pct == null ? "muted" : isPass ? "c-ok" : r.max_err_pct <= 5.0 ? "c-warn" : "c-err";
                   const cidStr = String(r.case_id || "");
-                  const shortId = cidStr.length > 20 ? cidStr.slice(0, 19) + "…" : cidStr;
                   return `<tr class="click-row" data-jump="${esc(cidStr)}" tabindex="0" role="button" aria-label="查看算例 ${esc(cidStr)} 详情" title="点击切至 ${esc(cidStr)} 详情">
-                  <td style="font-family:var(--font);font-weight:500">${esc(shortId)}</td>
+                  <td class="parity-case-cell"><span class="truncate" style="display:block">${esc(cidStr)}</span></td>
                   <td>${stageBadge(r.stage)}</td>
                   <td class="r">${r.peak_mpa ?? "-"}</td>
                   <td class="r muted col-hide-md">${r.e_gpa ?? "-"}</td>
@@ -264,7 +265,7 @@ export function renderParityView() {
                       })
                       .join("")}</div>`
                   : "";
-                return `<div style="margin-top:8px;padding-top:7px;border-top:1px dashed var(--line)">
+                return `<div style="margin-top:8px;padding-top:7px;border-top:1px dashed var(--bd)">
                   <div class="sec-row" style="margin-bottom:4px">
                     <span class="small muted"><strong>② 准入拦截 Admission</strong>（结构化 decision_logs + Wave 4 自动升格机）</span>
                   </div>
@@ -319,13 +320,13 @@ export function renderParityView() {
               shownIncs
                 .map((inc, idx) => {
                   const st = String(inc.status || "").toUpperCase();
-                  const stCls = st === "VERIFIED" ? "p-ok" : st === "CANDIDATE" ? "p-warn" : "p-muted";
+                  const stCls = st === "VERIFIED" ? "c-ok" : st === "CANDIDATE" ? "c-warn" : "muted";
                   return `<div class="inc-row">
             <div class="sec-row">
               <span class="mono small truncate"><strong>${esc(inc.case_id || inc.trigger)}</strong> <span class="muted">· ${esc(inc.ts)}</span></span>
-              <span class="inline-pills">
-                ${st ? `<span class="pill ${stCls}">${esc(st)}</span>` : ""}
-                <span class="pill p-muted" title="${esc(inc.trigger)}">${esc(inc.trigger)}</span>
+              <span class="inline-pills inc-meta-actions">
+                ${st ? `<span class="mono small ${stCls}" style="font-weight:600">${esc(st)}</span>` : ""}
+                <span class="mono small muted inc-trig-txt" title="${esc(inc.trigger)}">${esc(inc.trigger)}</span>
                 ${store.canContext ? `<button type="button" class="btn-ghost-xs" data-inc="${idx}">↗ 复盘</button>` : ""}
               </span>
             </div>
@@ -373,22 +374,31 @@ export function renderParityView() {
     </div>
   `;
 
+  const rerenderPreservingFocus = (focusSelector?: string) => {
+    const prevScroll = pane.scrollTop;
+    renderParityView();
+    pane.scrollTop = prevScroll;
+    if (focusSelector) {
+      pane.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
+    }
+  };
+
   document.getElementById("btn-retry-parity-stale")?.addEventListener("click", () => void fetchParityEvolution(true));
   document.getElementById("btn-parity-fold")?.addEventListener("click", () => {
     showAllParityRows = !showAllParityRows;
-    renderParityView();
+    rerenderPreservingFocus("#btn-parity-fold");
   });
   document.getElementById("btn-trigs-fold")?.addEventListener("click", () => {
     showAllTrigs = !showAllTrigs;
-    renderParityView();
+    rerenderPreservingFocus("#btn-trigs-fold");
   });
   document.getElementById("btn-incs-fold")?.addEventListener("click", () => {
     showAllIncs = !showAllIncs;
-    renderParityView();
+    rerenderPreservingFocus("#btn-incs-fold");
   });
   document.getElementById("btn-cfcs-fold")?.addEventListener("click", () => {
     showAllCfcs = !showAllCfcs;
-    renderParityView();
+    rerenderPreservingFocus("#btn-cfcs-fold");
   });
   pane.querySelectorAll<HTMLElement>(".sort-th").forEach((el) => {
     const triggerSort = () => {
@@ -398,7 +408,7 @@ export function renderParityView() {
         store.paritySortKey = sk;
         store.paritySortAsc = sk === "case_id" || sk === "max_err_pct";
       }
-      renderParityView();
+      rerenderPreservingFocus(`.sort-th[data-sort="${CSS.escape(sk)}"]`);
     };
     el.addEventListener("click", triggerSort);
     el.addEventListener("keydown", (e) => {

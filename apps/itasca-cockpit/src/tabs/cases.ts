@@ -310,15 +310,25 @@ function restoreOpenTraceIfAny(hostId: string) {
       el.hidden = true;
       el.dataset.openTrace = "";
     });
-  } else if (activeOpenTrace && activeOpenTrace.caseId !== (store.selectedCase || "")) {
-    activeOpenTrace = null;
+  } else {
+    if (activeOpenTrace && activeOpenTrace.caseId !== (store.selectedCase || "")) {
+      activeOpenTrace = null;
+    }
     el.hidden = true;
     el.dataset.openTrace = "";
+    el.innerHTML = "";
   }
 }
 
 async function loadTraceDetailInto(traceId: string, hostEl: HTMLElement) {
   const hostId = hostEl.id || "v2-trace-drawer";
+  const otherId = hostId === "v2-trace-drawer" ? "case-trace-drawer" : "v2-trace-drawer";
+  const otherEl = document.getElementById(otherId);
+  if (otherEl) {
+    otherEl.hidden = true;
+    otherEl.dataset.openTrace = "";
+    otherEl.innerHTML = "";
+  }
   const curCaseId = store.selectedCase || "";
   if (hostEl.dataset.openTrace === traceId && !hostEl.hidden) {
     activeOpenTrace = null;
@@ -439,8 +449,8 @@ function buildBulletSvg(actual: number | null, target: number | null, maxVal: nu
   };
   if (actual !== null && (!Number.isFinite(actual) || actual < 0)) {
     return `<svg class="bullet-svg" viewBox="0 0 ${W} ${H}" aria-hidden="true">
-      <rect x="0" y="3" width="${W}" height="8" rx="2" fill="color-mix(in srgb, var(--warn) 22%, var(--bg3))"/>
-      <text x="${W / 2}" y="10" text-anchor="middle" fill="var(--warn)" font-size="8" font-family="ui-monospace,monospace">异常值</text>
+      <rect x="0" y="2" width="${W}" height="10" rx="2" fill="color-mix(in srgb, var(--warn) 22%, var(--bg3))"/>
+      <text x="${W / 2}" y="10" text-anchor="middle" fill="var(--warn)" font-size="9" font-weight="600" font-family="ui-monospace,monospace">异常值</text>
     </svg>`;
   }
   const ae = errPct !== null && Number.isFinite(errPct) ? Math.abs(errPct) : null;
@@ -559,7 +569,7 @@ function renderPhysicsOverview(det: any): string {
             const isSel = store.brushedGroup === g.label;
             return `<button type="button" class="sm-row${isSel ? " active" : ""}" data-brush-group="${esc(g.label)}" title="点击筛选/联动 ${esc(g.label)} 工况">
               <span class="mono small truncate">${esc(g.label)}</span>
-              <span class="stack-bar sm-bar"><span style="width:${esc(g.cracks.tension_pct)}%;background:#60a5fa"></span><span style="width:${esc(g.cracks.shear_pct)}%;background:#f59e0b"></span></span>
+              <span class="stack-bar sm-bar"><span style="width:${esc(g.cracks.tension_pct)}%;background:var(--chart-a)"></span><span style="width:${esc(g.cracks.shear_pct)}%;background:var(--chart-b)"></span></span>
               <span class="mono small muted r">${esc(Number(g.cracks.total || 0).toLocaleString())}</span>
             </button>`;
           })
@@ -575,10 +585,10 @@ function renderPhysicsOverview(det: any): string {
             <span class="mono small">${esc(Number(cracks.total || 0).toLocaleString())} 条</span>
           </span>
         </div>
-        <div class="stack-bar"><div style="width:${esc(cracks.tension_pct ?? 0)}%;background:var(--accent)"></div><div style="width:${esc(cracks.shear_pct ?? 0)}%;background:var(--warn)"></div></div>
+        <div class="stack-bar"><div style="width:${esc(cracks.tension_pct ?? 0)}%;background:var(--chart-a)"></div><div style="width:${esc(cracks.shear_pct ?? 0)}%;background:var(--chart-b)"></div></div>
         <div class="sec-row mono small" style="margin-top:5px">
-          <span style="color:var(--accent)">■ 张拉 ${esc(cracks.tension_pct ?? 0)}% (${esc(Number(cracks.tension || 0).toLocaleString())})</span>
-          <span style="color:var(--warn)">■ 剪切 ${esc(cracks.shear_pct ?? 0)}% (${esc(Number(cracks.shear || 0).toLocaleString())})</span>
+          <span style="color:var(--chart-a)">■ 张拉 ${esc(cracks.tension_pct ?? 0)}% (${esc(Number(cracks.tension || 0).toLocaleString())})</span>
+          <span style="color:var(--chart-b)">■ 剪切 ${esc(cracks.shear_pct ?? 0)}% (${esc(Number(cracks.shear || 0).toLocaleString())})</span>
         </div>
         ${smCracksHtml}
       </div>`
@@ -611,6 +621,10 @@ function renderPhysicsOverview(det: any): string {
       : energyQsState === "warn"
         ? `准静态告警${activeEk !== undefined ? ` · ${esc(activeEk)}%` : ""}`
         : "准静态未知";
+  const eStrain = Number(energy?.strain_pct || 0);
+  const eSlip = Number(energy?.slip_pct || 0);
+  const eDamp = Number(energy?.damp_pct || 0);
+  const eOther = Math.max(0, Number((100 - eStrain - eSlip - eDamp).toFixed(1)));
   const energyHtml = energy
     ? `<div class="sub-card">
         <div class="sec-row" style="margin-bottom:5px">
@@ -618,14 +632,15 @@ function renderPhysicsOverview(det: any): string {
           <span class="pill ${energyPillCls}" title="动能/边界功比值 <1% 且未标定失败才满足准静态门禁">${energyPillLabel}</span>
         </div>
         <div class="stack-bar">
-          <div style="width:${esc(energy.strain_pct)}%;background:#34d399"></div>
-          <div style="width:${esc(energy.slip_pct)}%;background:#a78bfa"></div>
-          <div style="width:${esc(energy.damp_pct)}%;background:#94a3b8"></div>
+          <div style="width:${esc(energy.strain_pct)}%;background:var(--ok)"></div>
+          <div style="width:${esc(energy.slip_pct)}%;background:var(--chart-b)"></div>
+          <div style="width:${esc(energy.damp_pct)}%;background:var(--chart-ref)"></div>
         </div>
         <div class="legend-grid mono small" style="margin-top:5px">
-          <span><i class="lg-dot" style="background:#34d399"></i>应变 ${esc(energy.strain_pct)}%</span>
-          <span><i class="lg-dot" style="background:#a78bfa"></i>滑移 ${esc(energy.slip_pct)}%</span>
-          <span><i class="lg-dot" style="background:#94a3b8"></i>阻尼 ${esc(energy.damp_pct)}%</span>
+          <span><i class="lg-dot" style="background:var(--ok)"></i>应变 ${esc(energy.strain_pct)}%</span>
+          <span><i class="lg-dot" style="background:var(--chart-b)"></i>滑移 ${esc(energy.slip_pct)}%</span>
+          <span><i class="lg-dot" style="background:var(--chart-ref)"></i>阻尼 ${esc(energy.damp_pct)}%</span>
+          ${eOther > 0.5 ? `<span class="muted"><i class="lg-dot" style="background:var(--chart-idle)"></i>其他 ${eOther}%</span>` : ""}
         </div>
         ${qsPillsHtml}
       </div>`
@@ -1097,7 +1112,9 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
       const thumbKey = plotCacheKey(cid, fname, 480, ver);
       if (plotFailed.has(thumbKey) && thumbSlot) {
         plotFailed.delete(thumbKey);
+        const roleTag = thumbSlot.querySelector(".plot-role-tag");
         thumbSlot.innerHTML = `<div class="skel skel-fill"></div>`;
+        if (roleTag) thumbSlot.appendChild(roleTag);
         enqueueThumb(cid, fname, ver);
         return;
       }

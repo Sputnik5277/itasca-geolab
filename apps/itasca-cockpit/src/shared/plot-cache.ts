@@ -101,14 +101,18 @@ export async function loadPlotImage(caseId: string, filename: string, maxWidth =
     .then((data) => {
       if (data?.ok) {
         const actualKey = data.ver ? `${prefix}${data.ver}` : key;
-        if ((!ver || !data.ver || data.ver === ver) && latestPlotKeyByPrefix.get(prefix) === key) {
+        const curLatest = latestPlotKeyByPrefix.get(prefix);
+        if (curLatest === key || curLatest === actualKey) {
+          latestPlotKeyByPrefix.set(prefix, actualKey);
           plotCache.evictPrefixExcept(prefix, actualKey);
           plotCache.set(actualKey, data);
           plotFailed.delete(actualKey);
-        } else if (data.ver && latestPlotKeyByPrefix.get(prefix) === actualKey) {
-          plotCache.evictPrefixExcept(prefix, actualKey);
-          plotCache.set(actualKey, data);
-          plotFailed.delete(actualKey);
+          if (actualKey !== key && data.ver) {
+            const slotKey = `${caseId}/${filename}`;
+            document.querySelectorAll<HTMLElement>(`.plot-thumb[data-slot="${CSS.escape(slotKey)}"]`).forEach((slot) => {
+              slot.dataset.ver = String(data.ver);
+            });
+          }
         }
       }
       return data;
@@ -149,7 +153,12 @@ export function clearComparePriority() {
 export function enqueueThumb(caseId: string, filename: string, ver = "") {
   const slotKey = `${caseId}/${filename}`;
   const cacheKey = plotCacheKey(caseId, filename, 480, ver);
-  if (plotCache.has(cacheKey) || pendingThumbs.has(cacheKey)) return;
+  const cached = plotCache.get(cacheKey);
+  if (cached?.ok && cached.data_uri) {
+    renderThumbIntoSlots(slotKey, ver, filename, cached.data_uri);
+    return;
+  }
+  if (pendingThumbs.has(cacheKey)) return;
   pendingThumbs.add(cacheKey);
   thumbQueue.push({ caseId, filename, slotKey, ver, epoch: thumbEpoch });
   drainThumbQueue();
@@ -211,7 +220,9 @@ function renderThumbIntoSlots(slotKey: string, ver: string, filename: string, da
 function renderThumbError(slotKey: string, ver: string, caseId: string, filename: string) {
   document.querySelectorAll<HTMLElement>(`.plot-thumb[data-slot="${CSS.escape(slotKey)}"]`).forEach((slot) => {
     if ((slot.dataset.ver || "") !== ver) return;
+    const roleTag = slot.querySelector(".plot-role-tag");
     slot.innerHTML = `<span class="thumb-err">加载失败 · 点此重试</span>`;
+    if (roleTag) slot.appendChild(roleTag);
     slot.dataset.retryCase = caseId;
     slot.dataset.retryFile = filename;
   });

@@ -18,9 +18,22 @@ export function safeImgDataUri(uri: unknown): string {
   return SAFE_IMG_DATA_URI_RE.test(s) ? esc(s) : "";
 }
 
+export function restoreToastToBody() {
+  const el = document.getElementById("toast");
+  if (el && el.parentElement !== document.body) {
+    document.body.appendChild(el);
+  }
+}
+
 export function showToast(msg: string) {
   const el = document.getElementById("toast");
   if (!el) return;
+  const openDlg = document.querySelector<HTMLDialogElement>("dialog#lightbox[open]");
+  if (openDlg) {
+    if (el.parentElement !== openDlg) openDlg.appendChild(el);
+  } else if (el.parentElement !== document.body) {
+    document.body.appendChild(el);
+  }
   el.textContent = msg;
   el.classList.toggle("show", Boolean(msg));
   if (toastTimer) window.clearTimeout(toastTimer);

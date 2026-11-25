@@ -524,10 +524,10 @@ function resolveDefaultNodeId(link: any, byId: Record<string, TopoNodeInfo>, sta
 function renderNodeCard(n: TopoNodeInfo, selectedId: string, activeSet: Set<string>, liveIds: Set<string>): string {
   const active = n.id === selectedId;
   const isLiveStage = liveIds.has(n.id);
-  const dimmed = !activeSet.has(n.id);
+  const dimmed = !active && !activeSet.has(n.id);
   return `<button type="button" class="topo-node tone-${n.tone}${active ? " active" : ""}${isLiveStage ? " topo-live-stage" : ""}${dimmed ? " topo-dim" : ""}" data-node-id="${esc(n.id)}" aria-pressed="${active}">
     <div class="topo-node-top">
-      <span class="topo-node-title"><span class="topo-step mono">${esc(n.step)}</span><span class="dot sm ${isLiveStage ? "live" : toneDotClass(n.tone)}"></span>${esc(n.title)}</span>
+      <span class="topo-node-title"><span class="topo-step mono">${esc(n.step)}</span><span class="dot sm ${isLiveStage ? "live" : toneDotClass(n.tone)}"></span><span class="topo-node-name truncate" title="${esc(n.title)}">${esc(n.title)}</span></span>
       <span class="inline-pills">${isLiveStage ? `<span class="topo-live-pill">活跃</span>` : ""}<span class="topo-badge tone-${n.tone}">${esc(n.badge)}</span></span>
     </div>
     <div class="topo-node-sub truncate" title="${esc(n.subtitle)}">${esc(n.subtitle)}</div>

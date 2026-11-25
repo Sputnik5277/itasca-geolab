@@ -45,101 +45,116 @@ function smoothPath(pts: Array<[number, number]>): string {
   return d;
 }
 
+function cpuToneVar(pct: number | null): string {
+  if (pct === null || !Number.isFinite(pct)) return "var(--ok)";
+  if (pct >= 95) return "var(--err)";
+  if (pct >= 85) return "var(--warn)";
+  return "var(--ok)";
+}
+
+function ramToneVar(pct: number | null): string {
+  if (pct === null || !Number.isFinite(pct)) return "var(--chart-a)";
+  if (pct >= 95) return "var(--err)";
+  if (pct >= 88) return "var(--warn)";
+  return "var(--chart-a)";
+}
+
 function buildDualChartSvg(cpuPts: number[], ramPts: number[]): string {
   const cleanC = cpuPts.filter((v) => Number.isFinite(v));
   const cleanR = ramPts.filter((v) => Number.isFinite(v));
   const n = cleanC.length;
   const nR = cleanR.length;
-  const W = 380, H = 104, padL = 26, padR = 10, padT = 10, padB = 15;
+  const W = 360, H = 84, padL = 2, padR = 2, padT = 6, padB = 6;
   const cw = W - padL - padR, ch = H - padT - padB;
   const xAtC = (i: number) => (n <= 1 ? padL + cw : padL + (i / (n - 1)) * cw);
   const xAtR = (i: number) => (nR <= 1 ? padL + cw : padL + (i / (nR - 1)) * cw);
   const yAt = (v: number) => padT + ch - (Math.max(0, Math.min(100, Number.isFinite(v) ? v : 0)) / 100) * ch;
 
+  const lastC = n > 0 ? cleanC[n - 1] : null;
+  const lastR = nR > 0 ? cleanR[nR - 1] : null;
+  const cpuColor = cpuToneVar(lastC);
+  const ramColor = ramToneVar(lastR);
+
   const gridHtml = [0, 50, 100]
     .map((g) => {
       const y = yAt(g).toFixed(1);
-      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="2 3"/>
-              <text x="${padL - 4}" y="${Number(y) + 3}" text-anchor="end" fill="currentColor" opacity="0.52" font-size="8.5" font-family="ui-monospace,monospace">${g}%</text>`;
+      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>`;
     })
     .join("");
 
   const defsHtml = `<defs>
       <linearGradient id="cpuGradV4" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="var(--ok)" stop-opacity="0.30"/>
-        <stop offset="100%" stop-color="var(--ok)" stop-opacity="0.01"/>
+        <stop offset="0%" stop-color="${cpuColor}" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="${cpuColor}" stop-opacity="0.01"/>
       </linearGradient>
       <linearGradient id="ramGradV4" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.10"/>
-        <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.0"/>
+        <stop offset="0%" stop-color="${ramColor}" stop-opacity="0.10"/>
+        <stop offset="100%" stop-color="${ramColor}" stop-opacity="0.0"/>
       </linearGradient>
     </defs>`;
 
   if (n === 0 && nR === 0) {
-    return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-    ${defsHtml}
-    ${gridHtml}
-    <text x="${(padL + cw / 2).toFixed(1)}" y="${(padT + ch / 2 + 3).toFixed(1)}" text-anchor="middle" fill="currentColor" opacity="0.62" font-size="9.5">暂无历史采样（等待遥测）</text>
-    <text x="${W - padR}" y="${H - 2}" text-anchor="end" fill="currentColor" opacity="0.52" font-size="8.5" font-family="ui-monospace,monospace">0 次采样</text>
-  </svg>`;
+    return `<div class="chart-wrap">
+      <div class="chart-grid-box">
+        <div class="chart-ticks mono small muted"><span>100%</span><span>50%</span><span>0%</span></div>
+        <div class="chart-plot">
+          <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${defsHtml}${gridHtml}</svg>
+          <div class="chart-empty small muted">暂无历史采样（等待遥测）</div>
+        </div>
+      </div>
+      <div class="chart-footer mono small muted">0 次采样</div>
+    </div>`;
   }
 
   const baseY = (padT + ch).toFixed(1);
   let ramSvg = "";
+  let ramDotHtml = "";
   if (nR >= 2) {
     const rCoords: Array<[number, number]> = cleanR.map((v, i) => [xAtR(i), yAt(v)]);
     const rPath = smoothPath(rCoords);
     const rArea = `${rPath} L${xAtR(nR - 1).toFixed(1)},${baseY} L${padL},${baseY} Z`;
-    const lastR = cleanR[nR - 1];
     ramSvg = `<path d="${rArea}" fill="url(#ramGradV4)"/>
-    <path d="${rPath}" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="3 2.5" opacity="0.88"/>
-    <circle cx="${xAtR(nR - 1).toFixed(1)}" cy="${yAt(lastR).toFixed(1)}" r="2.5" fill="var(--accent)"/>`;
-  } else if (nR === 1) {
-    ramSvg = `<circle cx="${xAtR(0).toFixed(1)}" cy="${yAt(cleanR[0]).toFixed(1)}" r="2.5" fill="var(--accent)"/>`;
+    <path d="${rPath}" fill="none" stroke="${ramColor}" stroke-width="1.5" stroke-dasharray="3 2.5" opacity="0.88" vector-effect="non-scaling-stroke"/>`;
+  }
+  if (nR >= 1) {
+    const rx = (xAtR(nR - 1) / W) * 100;
+    const ry = (yAt(cleanR[nR - 1]) / H) * 100;
+    ramDotHtml = `<span class="chart-dot chart-dot-ram" style="left:${rx.toFixed(2)}%;top:${ry.toFixed(2)}%;background:${ramColor}" title="内存 ${cleanR[nR - 1].toFixed(0)}%"></span>`;
   }
 
   let cpuSvg = "";
+  let cpuDotHtml = "";
   if (n >= 2) {
     const cCoords: Array<[number, number]> = cleanC.map((v, i) => [xAtC(i), yAt(v)]);
     const cPath = smoothPath(cCoords);
     const cArea = `${cPath} L${xAtC(n - 1).toFixed(1)},${baseY} L${padL},${baseY} Z`;
-    const lastC = cleanC[n - 1];
     cpuSvg = `<path d="${cArea}" fill="url(#cpuGradV4)"/>
-    <path d="${cPath}" fill="none" stroke="var(--ok)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-    <circle cx="${xAtC(n - 1).toFixed(1)}" cy="${yAt(lastC).toFixed(1)}" r="6.5" fill="var(--ok)" opacity="0.20"/>
-    <circle cx="${xAtC(n - 1).toFixed(1)}" cy="${yAt(lastC).toFixed(1)}" r="3.3" fill="var(--ok)"/>`;
-  } else if (n === 1) {
-    cpuSvg = `<circle cx="${xAtC(0).toFixed(1)}" cy="${yAt(cleanC[0]).toFixed(1)}" r="6.5" fill="var(--ok)" opacity="0.20"/>
-    <circle cx="${xAtC(0).toFixed(1)}" cy="${yAt(cleanC[0]).toFixed(1)}" r="3.3" fill="var(--ok)"/>`;
+    <path d="${cPath}" fill="none" stroke="${cpuColor}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
   }
-
-  let hoverDots = "";
-  if (n > 0) {
-    hoverDots = cleanC
-      .map((cv, i) => {
-        const rvText = nR > 0 ? ` · 内存 ${(cleanR[Math.min(i, nR - 1)]).toFixed(0)}%` : "";
-        return `<circle cx="${xAtC(i).toFixed(1)}" cy="${yAt(cv).toFixed(1)}" r="4.5" fill="transparent" stroke="none"><title>采样 #${i + 1} · CPU ${cv.toFixed(1)}%${rvText}</title></circle>`;
-      })
-      .join("");
-  } else {
-    hoverDots = cleanR
-      .map(
-        (rv, i) =>
-          `<circle cx="${xAtR(i).toFixed(1)}" cy="${yAt(rv).toFixed(1)}" r="4.5" fill="transparent" stroke="none"><title>采样 #${i + 1} · CPU 暂无 · 内存 ${rv.toFixed(0)}%</title></circle>`,
-      )
-      .join("");
+  if (n >= 1) {
+    const cx = (xAtC(n - 1) / W) * 100;
+    const cy = (yAt(cleanC[n - 1]) / H) * 100;
+    cpuDotHtml = `<span class="chart-dot chart-dot-cpu" style="left:${cx.toFixed(2)}%;top:${cy.toFixed(2)}%;background:${cpuColor};box-shadow:0 0 0 4px color-mix(in srgb, ${cpuColor} 22%, transparent)" title="CPU ${cleanC[n - 1].toFixed(1)}%"></span>`;
   }
 
   const footerTxt = n > 0 ? `峰值 CPU ${Math.max(...cleanC).toFixed(0)}% · ${n} 次采样` : `CPU 暂无 · 内存 ${nR} 次采样`;
 
-  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-    ${defsHtml}
-    ${gridHtml}
-    ${ramSvg}
-    ${cpuSvg}
-    ${hoverDots}
-    <text x="${W - padR}" y="${H - 2}" text-anchor="end" fill="currentColor" opacity="0.52" font-size="8.5" font-family="ui-monospace,monospace">${footerTxt}</text>
-  </svg>`;
+  return `<div class="chart-wrap">
+    <div class="chart-grid-box">
+      <div class="chart-ticks mono small muted"><span>100%</span><span>50%</span><span>0%</span></div>
+      <div class="chart-plot">
+        <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+          ${defsHtml}
+          ${gridHtml}
+          ${ramSvg}
+          ${cpuSvg}
+        </svg>
+        ${ramDotHtml}
+        ${cpuDotHtml}
+      </div>
+    </div>
+    <div class="chart-footer mono small muted">${footerTxt}</div>
+  </div>`;
 }
 
 /** Honest dynamic-budget thread slot diagram (never fabricates per-core telemetry!). */
@@ -181,13 +196,13 @@ function buildDonutSvg(usedPct: number, centerTop: string, centerSub: string): s
   const r = 24, c = 2 * Math.PI * r;
   const clamped = Math.max(0, Math.min(100, usedPct));
   const offset = c * (1 - clamped / 100);
-  const stroke = clamped > 88 ? "#f59e0b" : "#60a5fa";
+  const stroke = clamped > 88 ? "var(--warn)" : "var(--chart-a)";
   return `<svg class="donut-svg" viewBox="0 0 64 64">
     <circle cx="32" cy="32" r="${r}" fill="none" stroke="currentColor" stroke-opacity="0.10" stroke-width="5.5"/>
     <circle class="donut-arc" cx="32" cy="32" r="${r}" fill="none" stroke="${stroke}" stroke-width="5.5"
       stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" stroke-linecap="round" transform="rotate(-90 32 32)"/>
-    <text x="32" y="31" text-anchor="middle" fill="currentColor" font-size="11" font-weight="700" font-family="ui-monospace,monospace">${esc(centerTop)}</text>
-    <text x="32" y="41" text-anchor="middle" fill="currentColor" opacity="0.52" font-size="7.5">${esc(centerSub)}</text>
+    <text x="32" y="30" text-anchor="middle" fill="currentColor" font-size="11.5" font-weight="700" font-family="ui-monospace,monospace">${esc(centerTop)}</text>
+    <text x="32" y="41" text-anchor="middle" fill="currentColor" opacity="0.72" font-size="9">${esc(centerSub)}</text>
   </svg>`;
 }
 
@@ -326,8 +341,8 @@ function ensurePulseShell(): boolean {
         <div class="sec-row" style="margin-bottom:6px">
           <span class="sec-title">${IC.pulse}算力走势</span>
           <div class="inline-pills mono small">
-            <span style="color:var(--ok)">● CPU <span id="p-cpu">--</span></span>
-            <span style="color:var(--accent)">┈ 内存 <span id="p-ram">--</span></span>
+            <span id="p-cpu-legend" style="color:var(--ok)">● CPU <span id="p-cpu">--</span></span>
+            <span id="p-ram-legend" style="color:var(--chart-a)">┈ 内存 <span id="p-ram">--</span></span>
           </div>
         </div>
         <div id="p-chart"></div>
@@ -347,15 +362,15 @@ function ensurePulseShell(): boolean {
           <span class="mono small" id="p-mem-head">--</span>
         </div>
         <div class="stack-bar-gpu">
-          <div id="mb-solver" class="bar-gpu" style="background:#34d399"></div>
-          <div id="mb-mcp" class="bar-gpu" style="background:#60a5fa"></div>
-          <div id="mb-sys" class="bar-gpu" style="background:#94a3b8"></div>
+          <div id="mb-solver" class="bar-gpu" style="background:var(--ok)"></div>
+          <div id="mb-mcp" class="bar-gpu" style="background:var(--chart-a)"></div>
+          <div id="mb-sys" class="bar-gpu" style="background:var(--chart-ref)"></div>
         </div>
         <div class="legend-grid mono small" id="p-mem-legend"></div>
       </div>
 
       <div class="card span-3 disk-card">
-        <div id="p-donut">${buildDonutSvg(0, "--", "D:余量")}</div>
+        <div id="p-donut">${buildDonutSvg(0, "--", "GiB 余")}</div>
         <div class="disk-meta">
           <div class="sec-title">${IC.disk}模拟机存储</div>
           <div class="mono small muted" id="p-disk-sub">--</div>
@@ -415,11 +430,21 @@ export function patchPulseView() {
   // Patch 4-up Hero Telemetry Strip
   setText("h-cpu-val", h.cpu_pct !== null ? `${h.cpu_pct}%` : "N/A");
   setText("h-cpu-sub", solvers.length ? `${solvers.length} 个求解器运行中` : `${h.logical_cores || 32}t · 空闲`);
+  const cpuValEl = document.getElementById("h-cpu-val");
+  if (cpuValEl) {
+    const cCls = h.cpu_pct !== null && h.cpu_pct >= 95 ? " c-err" : h.cpu_pct !== null && h.cpu_pct >= 85 ? " c-warn" : "";
+    cpuValEl.className = `hero-val mono${cCls}`;
+  }
   const hcCard = document.getElementById("hero-cpu-card");
   if (hcCard) hcCard.className = "hero-card";
 
   setText("h-mem-val", `${h.free_mem_gb} GB`);
   setText("h-mem-sub", `已用 ${memUsedPct}% · 总计 ${totMem}G`);
+  const memValEl = document.getElementById("h-mem-val");
+  if (memValEl) {
+    const mCls = memUsedPct >= 95 ? " c-err" : memUsedPct >= 88 ? " c-warn" : "";
+    memValEl.className = `hero-val mono${mCls}`;
+  }
   const hmCard = document.getElementById("hero-mem-card");
   if (hmCard) hmCard.className = "hero-card";
 
@@ -461,6 +486,10 @@ export function patchPulseView() {
 
   setText("p-cpu", h.cpu_pct !== null ? `${h.cpu_pct}%` : "不可用");
   setText("p-ram", `${memUsedPct}%`);
+  const cpuLeg = document.getElementById("p-cpu-legend");
+  if (cpuLeg) cpuLeg.style.color = cpuToneVar(h.cpu_pct);
+  const ramLeg = document.getElementById("p-ram-legend");
+  if (ramLeg) ramLeg.style.color = ramToneVar(memUsedPct);
   const ch = document.getElementById("p-chart");
   if (ch) ch.innerHTML = buildDualChartSvg(store.cpuHistory, store.ramHistory);
 
@@ -488,10 +517,10 @@ export function patchPulseView() {
   const ml = document.getElementById("p-mem-legend");
   if (ml) {
     ml.innerHTML = `
-      <span><i class="lg-dot" style="background:#34d399"></i>求解 ${mp.solver_gb}G</span>
-      <span><i class="lg-dot" style="background:#60a5fa"></i>MCP ${mp.mcp_gb}G</span>
-      <span><i class="lg-dot" style="background:#94a3b8"></i>系统 ${mp.sys_gb}G</span>
-      <span class="muted"><i class="lg-dot" style="background:var(--bg3)"></i>空闲 ${mp.free_gb}G</span>`;
+      <span><i class="lg-dot" style="background:var(--ok)"></i>求解 ${mp.solver_gb}G</span>
+      <span><i class="lg-dot" style="background:var(--chart-a)"></i>MCP ${mp.mcp_gb}G</span>
+      <span><i class="lg-dot" style="background:var(--chart-ref)"></i>系统 ${mp.sys_gb}G</span>
+      <span class="muted"><i class="lg-dot" style="background:var(--chart-idle)"></i>空闲 ${mp.free_gb}G</span>`;
   }
 
   const dn = document.getElementById("p-donut");
@@ -501,10 +530,10 @@ export function patchPulseView() {
     if (arc && texts.length >= 2) {
       const r = 24, c = 2 * Math.PI * r;
       const clamped = Math.max(0, Math.min(100, Number(dd.used_pct || 0)));
-      arc.setAttribute("stroke", clamped > 88 ? "#f59e0b" : "#60a5fa");
+      arc.setAttribute("stroke", clamped > 88 ? "var(--warn)" : "var(--chart-a)");
       arc.style.strokeDashoffset = (c * (1 - clamped / 100)).toFixed(1);
-      texts[0].textContent = `${Math.round(dd.free_gb)}G`;
-      texts[1].textContent = "D:GiB余";
+      texts[0].textContent = `${Math.round(dd.free_gb)}`;
+      texts[1].textContent = "GiB 余";
     }
   }
   setText("p-disk-sub", `${dd.used_gb} / ${dd.total_gb} GiB`);
@@ -552,7 +581,7 @@ export function patchPulseView() {
         solvers
           .map(
             (s) =>
-              `<tr><td class="proc-name" title="${esc(s.name)} (PID ${s.pid})"><span class="dot live pulse sm"></span>${esc(s.name)}</td><td class="r col-hide-sm">${s.pid}</td><td class="r">${s.mem_mb} MB</td><td class="r c-ok">运行中</td></tr>`,
+              `<tr><td class="proc-name" title="${esc(s.name)} (PID ${s.pid})"><span class="proc-cell"><span class="dot live sm"></span><span class="proc-label">${esc(s.name)}</span></span></td><td class="r col-hide-sm">${s.pid}</td><td class="r">${Number(s.mem_mb).toFixed(1)} MB</td><td class="r c-ok">运行中</td></tr>`,
           )
           .join("") +
         `</tbody></table>`

@@ -43,13 +43,17 @@ export function createPollController(onTick: () => Promise<void>): PollControlle
     const btn = document.getElementById("btn-poll");
     if (!btn) return;
     if (circuit === "open") {
-      btn.classList.remove("active");
+      btn.classList.remove("active", "warn");
+      btn.classList.add("err");
       btn.textContent = "● 已熔断";
       btn.title = "连续探针失败已暂停自动轮询，点击立即重连";
       btn.setAttribute("aria-pressed", "false");
       return;
     }
-    btn.classList.toggle("active", enabled);
+    btn.classList.remove("err");
+    const isDegraded = enabled && consecutiveFailures > 0;
+    btn.classList.toggle("warn", isDegraded);
+    btn.classList.toggle("active", enabled && !isDegraded);
     if (!enabled) {
       btn.textContent = "实时";
       btn.title = "切换 12s 自动实时刷新";

@@ -890,17 +890,29 @@ window.addEventListener("message", (ev) => {
       // Test Spotlight quick-query starter pill triggers search directly
       const quickChip = d.querySelector("[data-quick-q]");
       const hasQuickChips = d.querySelectorAll("[data-quick-q]").length >= 3;
+      let ftsSubmitNotDisabled = true;
       if (quickChip) {
         quickChip.click();
+        ftsSubmitNotDisabled = !d.getElementById("fts-submit")?.disabled;
       } else {
         const inp = d.getElementById("fts-input");
         inp.value = "flatjoint";
         inp.dispatchEvent(new Event("input"));
         d.getElementById("fts-submit")?.click();
+        ftsSubmitNotDisabled = !d.getElementById("fts-submit")?.disabled;
       }
       await new Promise(r => setTimeout(r, 140));
       const ftsOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
       const ftsHits = d.querySelectorAll(".fts-item").length;
+      return { hasQuickChips, ftsSubmitNotDisabled, ftsOverflow, ftsHits };
+    })()`);
+    assert(darkFts.hasQuickChips && darkFts.ftsSubmitNotDisabled && !darkFts.ftsOverflow && darkFts.ftsHits > 0, `Dark 1120x760 FTS check failed: ${JSON.stringify(darkFts)}`);
+    const sFtsWide = await shot("dark_1120_fts.png", 1120, 760);
+    if (sFtsWide) screenshots.push(sFtsWide);
+
+    const darkLinks = await evalJS(`(async () => {
+      const w = document.getElementById("f").contentWindow;
+      const d = document.getElementById("f").contentDocument;
       w.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true }));
       await new Promise(r => setTimeout(r, 80));
       // Test Pulse 1-line link strip jumps cleanly to 5·链路
@@ -919,16 +931,24 @@ window.addEventListener("message", (ev) => {
       d.querySelector('#pane-links .topo-node[data-node-id="repos"]')?.click();
       await new Promise(r => setTimeout(r, 50));
       const reposInspTxt = d.getElementById("topo-inspector")?.textContent || "";
-      return { hasQuickChips, ftsOverflow, ftsHits, linksActive, linksNodes, scenarioChips, v2DimmedSsh, linksOverflow, reposInspOk: reposInspTxt.includes("itasca-geolab") && reposInspTxt.includes("itasca-mcp"), reposInspHead: reposInspTxt.replace(/\s+/g, " ").trim().slice(0, 90) };
+      return { linksActive, linksNodes, scenarioChips, v2DimmedSsh, linksOverflow, reposInspOk: reposInspTxt.includes("itasca-geolab") && reposInspTxt.includes("itasca-mcp"), reposInspHead: reposInspTxt.replace(/\s+/g, " ").trim().slice(0, 90) };
     })()`);
-    assert(darkFts.hasQuickChips && !darkFts.ftsOverflow && darkFts.ftsHits > 0, `Dark 1120x760 FTS check failed: ${JSON.stringify(darkFts)}`);
-    assert(darkFts.linksActive && darkFts.linksNodes === 11 && darkFts.scenarioChips === 4 && darkFts.v2DimmedSsh && !darkFts.linksOverflow && darkFts.reposInspOk, `Dark 1120x760 5·链路 check failed: ${JSON.stringify(darkFts)}`);
+    assert(darkLinks.linksActive && darkLinks.linksNodes === 11 && darkLinks.scenarioChips === 4 && darkLinks.v2DimmedSsh && !darkLinks.linksOverflow && darkLinks.reposInspOk, `Dark 1120x760 5·链路 check failed: ${JSON.stringify(darkLinks)}`);
     const sLinksWide = await shot("dark_1120_links.png", 1120, 760);
     if (sLinksWide) screenshots.push(sLinksWide);
 
-    // Fault-injection checks on 5·链路: (A) 9011 hung fault vs 9012 standby + manual override, (B) Tailscale DERP + SSH fallback degraded
+    // Fault-injection checks on 5·链路: (A) 9011 online -> hung fault vs 9012 standby + manual override, (B) Tailscale DERP + SSH fallback degraded
     const linkFaultChecks = await evalJS(`(async () => {
       const d = document.getElementById("f").contentDocument;
+      window.__hostMode = "bridge_9011_online";
+      d.getElementById("btn-links-recheck")?.click();
+      await new Promise(r => setTimeout(r, 100));
+      const b9011Online = Boolean(d.querySelector('.topo-node[data-node-id="b9011"].tone-ok'));
+      d.querySelector('.topo-node[data-node-id="b9011"]')?.click();
+      await new Promise(r => setTimeout(r, 40));
+      const b9011OnlineInsp = d.getElementById("topo-inspector")?.textContent || "";
+      const b9011CapsOk = b9011OnlineInsp.includes("v0.6.16") && b9011OnlineInsp.includes("inst-9011-a") && b9011OnlineInsp.includes("plot_ast_guard");
+
       window.__hostMode = "bridge_9011_fault";
       d.getElementById("btn-links-recheck")?.click();
       await new Promise(r => setTimeout(r, 100));
@@ -946,15 +966,6 @@ window.addEventListener("message", (ev) => {
       const tsWarn = Boolean(d.querySelector('.topo-node[data-node-id="tailscale"].tone-warn'));
       const sshWarn = Boolean(d.querySelector('.topo-node[data-node-id="ssh"].tone-warn'));
       const winStillOk = Boolean(d.querySelector('.topo-node[data-node-id="win"].tone-ok'));
-
-      window.__hostMode = "bridge_9011_online";
-      d.getElementById("btn-links-recheck")?.click();
-      await new Promise(r => setTimeout(r, 100));
-      const b9011Online = Boolean(d.querySelector('.topo-node[data-node-id="b9011"].tone-ok'));
-      d.querySelector('.topo-node[data-node-id="b9011"]')?.click();
-      await new Promise(r => setTimeout(r, 40));
-      const b9011OnlineInsp = d.getElementById("topo-inspector")?.textContent || "";
-      const b9011CapsOk = b9011OnlineInsp.includes("v0.6.16") && b9011OnlineInsp.includes("inst-9011-a") && b9011OnlineInsp.includes("plot_ast_guard");
 
       window.__hostMode = "v2_offline";
       d.getElementById("btn-links-recheck")?.click();
@@ -1165,6 +1176,32 @@ window.addEventListener("message", (ev) => {
     );
     const sLinksFault360 = await shot("light_360_links_fault.png", 360, 780);
     if (sLinksFault360) screenshots.push(sLinksFault360);
+
+    // 360px Light 4·知识库 visual & overflow check
+    const narrowFtsCheck = await evalJS(`(async () => {
+      const d = document.getElementById("f").contentDocument;
+      d.querySelector('.tab-btn[data-tab="fts"]')?.click();
+      await new Promise(r => setTimeout(r, 80));
+      const inp = d.getElementById("fts-input");
+      if (inp) {
+        inp.value = "flatjoint";
+        inp.dispatchEvent(new Event("input"));
+      }
+      d.getElementById("fts-submit")?.click();
+      await new Promise(r => setTimeout(r, 140));
+      return {
+        ftsHits: d.querySelectorAll(".fts-item").length,
+        overflowX: d.documentElement.scrollWidth > d.documentElement.clientWidth,
+      };
+    })()`);
+    assert(narrowFtsCheck.ftsHits > 0 && !narrowFtsCheck.overflowX, `360px 4·知识库 check failed: ${JSON.stringify(narrowFtsCheck)}`);
+    const sFts360 = await shot("light_360_fts.png", 360, 780);
+    if (sFts360) screenshots.push(sFts360);
+    await evalJS(`(async () => {
+      const d = document.getElementById("f").contentDocument;
+      d.querySelector('.tab-btn[data-tab="links"]')?.click();
+      await new Promise(r => setTimeout(r, 60));
+    })()`);
     // 480px split-pane + reduced-motion SVG flow check
     await cdp("Emulation.setDeviceMetricsOverride", { width: 480, height: 780, deviceScaleFactor: 2, mobile: false });
     await evalJS(`(() => { const f = document.getElementById("f"); f.style.width = "480px"; f.style.height = "780px"; })()`);
@@ -1237,6 +1274,7 @@ window.addEventListener("message", (ev) => {
         await new Promise(r => setTimeout(r, 90));
       }
       const after3Fails = d.getElementById("btn-poll")?.textContent;
+      const pollErrStyled = Boolean(d.getElementById("btn-poll")?.classList.contains("err") && !d.getElementById("btn-poll")?.classList.contains("active"));
       const errBarVisible = !d.getElementById("error-bar")?.hidden;
       const blufNotOk = !d.getElementById("bluf-dot")?.className.includes("ok");
       d.getElementById("btn-refresh")?.click();
@@ -1253,7 +1291,7 @@ window.addEventListener("message", (ev) => {
         hasFatalCard, hasRetryBtn, recoveredRows,
         globalContextBtns: c1 + c2 + c3,
         globalContextRpcCalls: window.__rpcMethods.filter(m => m === "ui/update-model-context").length,
-        after3Fails, afterHalfOpenFail, errBarVisible, blufNotOk,
+        after3Fails, pollErrStyled, afterHalfOpenFail, errBarVisible, blufNotOk,
         degradedBannerVisible, degradedBlufWarn,
         cspViolations: window.__cspViolations,
         maxInFlight: window.__maxInFlight,
@@ -1262,7 +1300,7 @@ window.addEventListener("message", (ev) => {
     assert(fatalAndGlobal.hasFatalCard && fatalAndGlobal.hasRetryBtn && fatalAndGlobal.recoveredRows > 0, `Cases fatal/recover failed: ${JSON.stringify(fatalAndGlobal)}`);
     assert(fatalAndGlobal.globalContextBtns === 0, `Global view leaked ${fatalAndGlobal.globalContextBtns} updateModelContext button(s)`);
     assert(fatalAndGlobal.globalContextRpcCalls === 0, `Global view sent ${fatalAndGlobal.globalContextRpcCalls} ui/update-model-context RPC(s)`);
-    assert(fatalAndGlobal.after3Fails === "● 已熔断" && fatalAndGlobal.afterHalfOpenFail === "● 已熔断", `Circuit breaker failed: ${JSON.stringify(fatalAndGlobal)}`);
+    assert(fatalAndGlobal.after3Fails === "● 已熔断" && fatalAndGlobal.pollErrStyled && fatalAndGlobal.afterHalfOpenFail === "● 已熔断", `Circuit breaker failed: ${JSON.stringify(fatalAndGlobal)}`);
     assert(fatalAndGlobal.errBarVisible && fatalAndGlobal.blufNotOk, "Host failure did not display honest error state");
     assert(fatalAndGlobal.degradedBannerVisible && fatalAndGlobal.degradedBlufWarn, "sys_probe_ok=false did not degrade honestly");
     assertCspClean(fatalAndGlobal.cspViolations, "global-fatal");
@@ -1567,7 +1605,7 @@ async function runVerification(opts) {
         fixtures: chromeFixtures,
         skipShots: false,
       });
-      assert(res.screenshots.length === 10, `Expected 10 screenshots, got ${res.screenshots.length}`);
+      assert(res.screenshots.length === 12, `Expected 12 screenshots, got ${res.screenshots.length}`);
       for (const s of res.screenshots) {
         assert(s.bytes > 5000, `Screenshot too small/corrupt: ${s.file} (${s.bytes} B)`);
       }

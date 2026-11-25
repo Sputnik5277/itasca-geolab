@@ -1,4 +1,4 @@
-import { esc, reducedMotion, safeImgDataUri, showToast } from "./dom";
+import { esc, reducedMotion, restoreToastToBody, safeImgDataUri, showToast } from "./dom";
 import {
   acquireComparePriority,
   clearComparePriority,
@@ -11,6 +11,7 @@ import { attachContext } from "./rpc";
 import { store } from "./store";
 
 export type CompareMode = "side" | "blink" | "onion" | "swipe" | "diff";
+export type BackdropMode = "theme" | "light" | "gray";
 
 export interface PlotMeta {
   name: string;
@@ -50,8 +51,21 @@ interface ViewerState {
   panY: number; // normalized [-0.5, 0.5] of viewport height
   sameSize: boolean;
   arDiffPct: number | null;
+  backdrop: BackdropMode;
   titleHint: string;
   onPinChange?: () => void;
+}
+
+function backdropClass(b: BackdropMode): string {
+  return b === "light" ? " cmp-bg-light" : b === "gray" ? " cmp-bg-gray" : "";
+}
+
+function backdropLabel(b: BackdropMode): string {
+  return b === "light" ? "画布:白" : b === "gray" ? "画布:灰" : "画布:自动";
+}
+
+function cycleBackdrop(b: BackdropMode): BackdropMode {
+  return b === "theme" ? "light" : b === "light" ? "gray" : "theme";
 }
 
 function slotRoleLabel(role: string | undefined, slot: "A" | "B"): string {
@@ -64,7 +78,13 @@ let viewer: ViewerState | null = null;
 let keyHandlerBound = false;
 let renderGen = 0;
 let closeSeq = 0;
+let isClosing = false;
 const activeRafs = new Set<number>();
+
+export function isLightboxOpen(): boolean {
+  const dlg = document.getElementById("lightbox") as HTMLDialogElement | null;
+  return Boolean(viewer && !isClosing && dlg?.open && dlg.classList.contains("open"));
+}
 
 function scheduleRaf(fn: () => void): number {
   const gen = renderGen;
@@ -144,6 +164,7 @@ function applyZoomTransformDom() {
     const roundedInt = Math.round(viewer.zoom);
     resetBtn.textContent = Math.abs(viewer.zoom - roundedInt) < 0.05 ? `${roundedInt}×` : `${viewer.zoom.toFixed(1)}×`;
     resetBtn.classList.toggle("active", Math.abs(viewer.zoom - 1) < 0.08);
+    resetBtn.classList.toggle("zoom-dirty", viewer.zoom > 1.001);
   }
   const knob = document.getElementById("cmp-swipe-knob");
   if (knob) {
@@ -239,7 +260,12 @@ async function stepViewerPlot(delta: number) {
 
 function showDialogEl(dlg: HTMLDialogElement) {
   closeSeq++;
+  isClosing = false;
   if (!dlg.open) dlg.showModal();
+  const toast = document.getElementById("toast");
+  if (toast && toast.classList.contains("show") && toast.parentElement !== dlg) {
+    dlg.appendChild(toast);
+  }
   scheduleRaf(() => dlg.classList.add("open"));
 }
 
@@ -286,6 +312,7 @@ export async function openSingleViewer(
       panY: 0,
       sameSize: false,
       arDiffPct: null,
+      backdrop: "theme",
       titleHint: "",
       onPinChange,
     };
@@ -353,6 +380,7 @@ export async function openCompareViewer(
       panY: 0,
       sameSize: g.sameSize,
       arDiffPct: g.arDiffPct,
+      backdrop: "theme",
       titleHint,
       onPinChange,
     };
@@ -515,6 +543,7 @@ function bindSwipeDirectDrag() {
 function renderViewer(focusClose = false) {
   const dlg = document.getElementById("lightbox") as HTMLDialogElement | null;
   if (!dlg || !viewer) return;
+  restoreToastToBody();
   const activeEl = document.activeElement as HTMLElement | null;
   let restoreFocusSel = "";
   if (!focusClose && activeEl && dlg.contains(activeEl)) {
@@ -548,14 +577,16 @@ function renderViewer(focusClose = false) {
            <span class="mono muted small">${v.index + 1}/${v.plotList.length}</span>
            <button type="button" class="btn-ghost-xs" id="btn-lb-next" title="下一张 (→)">→</button>`
         : "";
+    const bgCls = backdropClass(v.backdrop);
     dlg.innerHTML = `
       <div class="lb-box">
-        <div class="sec-row" style="margin-bottom:8px">
+        <div class="sec-row lb-head">
           <span class="mono lb-fn">${esc(pl.filename)}</span>
-          <span class="inline-pills">
+          <span class="inline-pills lb-actions">
             ${navHtml}
             <span class="mono muted small">${esc(pl.width)}×${esc(pl.height)} · ${esc(pl.orig_kb)}K</span>
             ${matchedPair ? `<button type="button" class="btn-action" id="btn-lb-autopair" title="一键对标 ${esc(matchedPair.fig)}">对标 ${esc(matchedPair.fig)}</button>` : ""}
+            <button type="button" class="btn-ghost-xs" id="btn-cmp-bg" title="切换画布底色以看清白底/透明底科研图">${backdropLabel(v.backdrop)}</button>
             <button type="button" class="btn-ghost-xs" id="btn-lb-pin">${isPinned ? "已钉选 A" : "钉选为 A"}</button>
             ${canCompareWithPinned ? `<button type="button" class="btn-action" id="btn-lb-cmp-pin">与 A 同屏对比</button>` : ""}
             ${store.canContext ? `<button type="button" class="btn-action" id="btn-lb-attach">↗ 交给对话分析</button>` : ""}
@@ -563,7 +594,7 @@ function renderViewer(focusClose = false) {
           </span>
         </div>
         <div class="lb-img-wrap">
-          <div class="cmp-viewport"><div class="cmp-zoom-layer"><img src="${safeImgDataUri(pl.data_uri)}" alt="${esc(pl.filename)}"/></div></div>
+          <div class="cmp-viewport${bgCls}"><div class="cmp-zoom-layer"><img src="${safeImgDataUri(pl.data_uri)}" alt="${esc(pl.filename)}"/></div></div>
         </div>
         ${buildFilmstripHtml(v)}
         <div class="mono muted small lb-path">${esc(pl.win_path)}</div>
@@ -573,6 +604,10 @@ function renderViewer(focusClose = false) {
     bindZoomAndPan(dlg);
     applyZoomTransformDom();
     document.getElementById("btn-lb-close")?.addEventListener("click", closeLightbox);
+    document.getElementById("btn-cmp-bg")?.addEventListener("click", () => {
+      v.backdrop = cycleBackdrop(v.backdrop);
+      renderViewer();
+    });
     document.getElementById("btn-lb-prev")?.addEventListener("click", () => void stepViewerPlot(-1));
     document.getElementById("btn-lb-next")?.addEventListener("click", () => void stepViewerPlot(1));
     document.getElementById("btn-lb-autopair")?.addEventListener("click", () => {
@@ -628,10 +663,11 @@ function renderViewer(focusClose = false) {
         ? `<div class="cmp-note small">预览图经有损 JPEG 压缩，像素差值可能含压缩微漂；精确逐像素核对请点「交给对话分析」拉取无损原图。</div>`
         : "";
 
-  const zoomBtns = `<span class="inline-pills" title="滚轮缩放 · 拖拽平移 · 双击或按 0 复位">
-    <button type="button" class="btn-ghost-xs mono${Math.abs(v.zoom - 1) < 0.08 ? " active" : ""}" id="btn-zoom-reset" title="复位 1× (快捷键 0)">${v.zoom.toFixed(v.zoom % 1 === 0 ? 0 : 1)}×</button>
+  const bgCls = backdropClass(v.backdrop);
+  const zoomBtns = `<span class="cmp-btn-group" title="滚轮缩放 · 拖拽平移 · 双击或按 0 复位">
+    <button type="button" class="btn-ghost-xs mono${Math.abs(v.zoom - 1) < 0.08 ? " active" : ""}${v.zoom > 1.001 ? " zoom-dirty" : ""}" id="btn-zoom-reset" title="点击复位 1× (快捷键 0)">${v.zoom.toFixed(v.zoom % 1 === 0 ? 0 : 1)}×</button>
     ${[1.5, 2, 3].map((z) => `<button type="button" class="btn-ghost-xs${Math.abs(v.zoom - z) < 0.08 ? " active" : ""}" data-zoom-preset="${z}">${z}×</button>`).join("")}
-  </span>`;
+  </span><button type="button" class="btn-ghost-xs" id="btn-cmp-bg" title="切换画布底色以看清白底/透明底科研图">${backdropLabel(v.backdrop)}</button>`;
 
   let stageHtml = "";
   let ctrlHtml = "";
@@ -639,11 +675,11 @@ function renderViewer(focusClose = false) {
     stageHtml = `<div class="cmp-side">
       <figure class="cmp-pane">
         <figcaption class="mono small muted">A · ${esc(a.filename)} (${esc(a.width)}×${esc(a.height)})</figcaption>
-        <div class="cmp-viewport"><div class="cmp-zoom-layer"><img src="${safeImgDataUri(a.data_uri)}" alt="${esc(a.filename)}"/></div></div>
+        <div class="cmp-viewport${bgCls}"><div class="cmp-zoom-layer"><img src="${safeImgDataUri(a.data_uri)}" alt="${esc(a.filename)}"/></div></div>
       </figure>
       <figure class="cmp-pane">
         <figcaption class="mono small muted">B · ${esc(b.filename)} (${esc(b.width)}×${esc(b.height)})</figcaption>
-        <div class="cmp-viewport"><div class="cmp-zoom-layer"><img src="${safeImgDataUri(b.data_uri)}" alt="${esc(b.filename)}"/></div></div>
+        <div class="cmp-viewport${bgCls}"><div class="cmp-zoom-layer"><img src="${safeImgDataUri(b.data_uri)}" alt="${esc(b.filename)}"/></div></div>
       </figure>
     </div>`;
   } else if (v.mode === "blink") {
@@ -652,24 +688,24 @@ function renderViewer(focusClose = false) {
     const badgeCls = v.blinkShowB ? "cmp-badge-b" : "cmp-badge-a";
     stageHtml = `<figure class="cmp-pane cmp-blink" id="cmp-blink-stage" title="点击或按 Space 在 A / B 之间瞬切">
       <figcaption class="cmp-badge ${badgeCls} mono small">${tag} · ${esc(active.filename)} (${esc(active.width)}×${esc(active.height)})</figcaption>
-      <div class="cmp-viewport"><div class="cmp-zoom-layer"><img src="${safeImgDataUri(active.data_uri)}" alt="${esc(active.filename)}"/></div></div>
+      <div class="cmp-viewport${bgCls}"><div class="cmp-zoom-layer"><img src="${safeImgDataUri(active.data_uri)}" alt="${esc(active.filename)}"/></div></div>
     </figure>`;
     ctrlHtml = `<button type="button" class="btn-primary" id="btn-cmp-blink">瞬切 ${v.blinkShowB ? "→ 看 A" : "→ 看 B"} (Space)</button>`;
   } else if (v.mode === "onion") {
-    stageHtml = `<div class="cmp-viewport"><div class="cmp-zoom-layer"><div class="cmp-overlay">
+    stageHtml = `<div class="cmp-viewport${bgCls}"><div class="cmp-zoom-layer"><div class="cmp-overlay">
       <img class="cmp-base" src="${safeImgDataUri(a.data_uri)}" alt="${esc(a.filename)}"/>
       <img class="cmp-top" id="cmp-onion-img" src="${safeImgDataUri(b.data_uri)}" alt="${esc(b.filename)}" style="opacity:${(v.onionPct / 100).toFixed(2)}"/>
     </div></div></div>`;
     ctrlHtml = `<label class="cmp-slider-lbl mono small">A 0% <input id="cmp-onion-range" type="range" min="0" max="100" value="${v.onionPct}"/> 100% B (<span id="cmp-onion-val">${v.onionPct}%</span>)</label>`;
   } else if (v.mode === "swipe") {
-    stageHtml = `<div class="cmp-viewport"><div class="cmp-zoom-layer"><div class="cmp-overlay" id="cmp-swipe-overlay">
+    stageHtml = `<div class="cmp-viewport${bgCls}"><div class="cmp-zoom-layer"><div class="cmp-overlay" id="cmp-swipe-overlay">
       <img class="cmp-base" src="${safeImgDataUri(a.data_uri)}" alt="${esc(a.filename)}"/>
       <img class="cmp-top" id="cmp-swipe-img" src="${safeImgDataUri(b.data_uri)}" alt="${esc(b.filename)}" style="clip-path:inset(0 ${100 - v.swipePct}% 0 0)"/>
       <div class="cmp-divider" id="cmp-swipe-line" style="transform:translate3d(${v.swipePct - 100}%,0,0)"><span class="cmp-swipe-knob" id="cmp-swipe-knob" title="左右拖动拉动卷帘；其余区域放大后可拖拽平移">⇆</span></div>
     </div></div></div>`;
     ctrlHtml = `<label class="cmp-slider-lbl mono small">卷帘分割 <input id="cmp-swipe-range" type="range" min="0" max="100" value="${v.swipePct}"/> <span id="cmp-swipe-val">${v.swipePct}%</span></label>`;
   } else {
-    stageHtml = `<div class="cmp-viewport"><div class="cmp-zoom-layer"><div class="cmp-overlay cmp-diff">
+    stageHtml = `<div class="cmp-viewport${bgCls}"><div class="cmp-zoom-layer"><div class="cmp-overlay cmp-diff">
       <img class="cmp-base" src="${safeImgDataUri(a.data_uri)}" alt="${esc(a.filename)}"/>
       <img class="cmp-top cmp-diff-top" src="${safeImgDataUri(b.data_uri)}" alt="${esc(b.filename)}"/>
     </div></div></div>`;
@@ -680,7 +716,7 @@ function renderViewer(focusClose = false) {
     <div class="lb-box lb-compare">
       <div class="sec-row lb-head">
         <span class="mono lb-fn">${esc(v.titleHint || "双图同屏对比")} · ${esc(a.filename)} ↔ ${esc(b.filename)}</span>
-        <span class="inline-pills">
+        <span class="inline-pills lb-actions">
           ${v.plotList.length > 1 ? `<button type="button" class="btn-ghost-xs" id="btn-lb-prev" title="切右图 B (←)">B ←</button><button type="button" class="btn-ghost-xs" id="btn-lb-next" title="切右图 B (→)">B →</button>` : ""}
           <button type="button" class="btn-ghost-xs" id="btn-cmp-swap" title="互换 A / B">A↔B</button>
           ${store.canContext ? `<button type="button" class="btn-action" id="btn-lb-attach">↗ 交给对话分析</button>` : ""}
@@ -688,13 +724,13 @@ function renderViewer(focusClose = false) {
         </span>
       </div>
       <div class="sec-row cmp-toolbar">
-        <div class="inline-pills">
+        <div class="cmp-mode-group">
           ${modes
             .filter(([, , avail]) => avail)
             .map(([mKey, lbl]) => `<button type="button" class="chip ${v.mode === mKey ? "active" : ""}" data-cmp-mode="${mKey}">${lbl}</button>`)
             .join("")}
         </div>
-        <div class="inline-pills">${zoomBtns}${ctrlHtml}</div>
+        <div class="cmp-util-group">${zoomBtns}${ctrlHtml}</div>
       </div>
       ${arWarn}
       <div class="lb-img-wrap">${stageHtml}</div>
@@ -708,6 +744,10 @@ function renderViewer(focusClose = false) {
   if (v.mode === "swipe") bindSwipeDirectDrag();
 
   document.getElementById("btn-lb-close")?.addEventListener("click", closeLightbox);
+  document.getElementById("btn-cmp-bg")?.addEventListener("click", () => {
+    v.backdrop = cycleBackdrop(v.backdrop);
+    renderViewer();
+  });
   document.getElementById("btn-lb-prev")?.addEventListener("click", () => void stepViewerPlot(-1));
   document.getElementById("btn-lb-next")?.addEventListener("click", () => void stepViewerPlot(1));
   document.getElementById("btn-cmp-swap")?.addEventListener("click", () => {
@@ -776,21 +816,32 @@ function renderViewer(focusClose = false) {
 
 export function closeLightbox() {
   const dlg = document.getElementById("lightbox") as HTMLDialogElement | null;
-  if (!dlg || !dlg.open) return;
+  if (!dlg || !dlg.open || isClosing) return;
+  isClosing = true;
   const myCloseSeq = ++closeSeq;
   renderGen++;
   cancelAllRafs();
   store.lightboxReqSeq++;
+  const closingFile = store.lightboxPlot?.filename || "";
   store.lightboxPlot = null;
   viewer = null;
   clearComparePriority();
   dlg.classList.remove("open");
   const finish = () => {
     if (myCloseSeq !== closeSeq) return;
+    isClosing = false;
+    restoreToastToBody();
     if (!store.lightboxPlot && dlg.open) {
       dlg.close();
       dlg.innerHTML = "";
-      store.lightboxTriggerEl?.focus({ preventScroll: true });
+      let target: HTMLElement | null = store.lightboxTriggerEl?.isConnected ? store.lightboxTriggerEl : null;
+      if (!target && closingFile) {
+        target = document.querySelector<HTMLElement>(`#case-sub-body .plot-card[data-file="${CSS.escape(closingFile)}"]`);
+      }
+      if (!target) {
+        target = document.querySelector<HTMLElement>(`.tab-btn.active`);
+      }
+      target?.focus({ preventScroll: true });
       store.lightboxTriggerEl = null;
     }
   };
