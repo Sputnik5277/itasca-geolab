@@ -184,12 +184,18 @@ export function patchCasesView(animateSubPane: boolean) {
       delete v2Box.dataset.sig;
     } else {
       v2Box.hidden = false;
-      const formalJobs = v2Jobs.filter((j) => Boolean(j.is_formal || j.idempotency_key));
+      const isFormalJob = (j: any): boolean => {
+        if (typeof j.is_formal === "boolean") return j.is_formal;
+        const ik = String(j.idempotency_key || "").trim().toLowerCase();
+        if (!ik) return false;
+        return !/(?:e2e|smoke|dryrun|dry-run|probe|selftest|test[-_])/i.test(ik);
+      };
+      const formalJobs = v2Jobs.filter(isFormalJob);
       const effFilter: "formal" | "all" = store.v2JobsFilter === "formal" && formalJobs.length > 0 ? "formal" : "all";
       const shownJobs = effFilter === "formal" ? formalJobs : v2Jobs;
       const selLow = (store.selectedCase || "").toLowerCase();
       const selShort = selLow.split("_")[0] || "";
-      const v2Sig = `${effFilter}|${selLow}|${v2Err}|${v2Jobs.map((j) => `${j.job_id}:${j.status}:${j.exit_code}:${j.updated_at}`).join("|")}`;
+      const v2Sig = `${effFilter}|${selLow}|${v2Err}|${v2Jobs.map((j) => `${j.job_id}:${j.status}:${j.exit_code}:${j.updated_at}:${isFormalJob(j)}`).join("|")}`;
       if (v2Box.dataset.sig !== v2Sig) {
         v2Box.dataset.sig = v2Sig;
         const okCnt = shownJobs.filter((j) => j.status === "SUCCEEDED").length;
@@ -214,12 +220,14 @@ export function patchCasesView(animateSubPane: boolean) {
                 const sha = j.output_cas_sha ? String(j.output_cas_sha).slice(0, 7) : "";
                 const rc = j.exit_code !== null && j.exit_code !== undefined ? `rc=${j.exit_code}` : "";
                 const ik = String(j.idempotency_key || "");
-                const isFormal = Boolean(j.is_formal || ik);
+                const isFormal = isFormalJob(j);
                 const ikLow = ik.toLowerCase();
                 const isMatch = Boolean(isFormal && selLow && (ikLow.includes(selLow) || (selShort.length >= 3 && ikLow.startsWith(selShort))));
                 const lbl = isFormal
                   ? `<strong>${esc(ik.length > 20 ? `${ik.slice(0, 19)}…` : ik)}</strong>`
-                  : `<span class="muted">[调试]</span> <strong>${esc(j.product || "?")}</strong>·${esc(j.operation || "run")}`;
+                  : ik
+                    ? `<span class="muted">[测试]</span> <strong>${esc(ik.length > 16 ? `${ik.slice(0, 15)}…` : ik)}</strong>`
+                    : `<span class="muted">[调试]</span> <strong>${esc(j.product || "?")}</strong>·${esc(j.operation || "run")}`;
                 const tsTxt = j.ts ? `<span class="mono small muted">${esc(j.ts)}</span>` : "";
                 const tip = `Job ${j.job_id} · ${j.product || "?"} ${j.operation || ""} · ${j.driver || ""}${ik ? ` · Key: ${ik}` : " · 无名调试单"}${j.ts ? ` · ${j.ts}` : ""} · CAS ${j.output_cas_sha || "无"}${j.err_hint ? `\n错误: ${j.err_hint}` : ""}`;
                 return `<div class="v2-job-row${isMatch ? " v2-job-match" : ""}" title="${esc(tip)}">

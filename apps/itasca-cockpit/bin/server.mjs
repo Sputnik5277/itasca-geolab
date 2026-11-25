@@ -1556,8 +1556,10 @@ if v2_db.is_file():
             ):
                 _d = dict(_r)
                 _ik = str(_d.get("idempotency_key") or "").strip()
+                _ik_low = _ik.lower()
+                _is_test = any(tok in _ik_low for tok in ("e2e", "smoke", "dryrun", "dry-run", "probe", "selftest", "test-", "test_"))
                 _d["idempotency_key"] = _ik
-                _d["is_formal"] = bool(_ik)
+                _d["is_formal"] = bool(_ik) and not _is_test
                 _ts_v = _d.get("created_at") or _d.get("updated_at")
                 if isinstance(_ts_v, (int, float)) and _ts_v > 0:
                     _dt = datetime.fromtimestamp(_ts_v)

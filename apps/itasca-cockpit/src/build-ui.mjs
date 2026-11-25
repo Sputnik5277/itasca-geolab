@@ -686,7 +686,7 @@ dialog#lightbox.open::backdrop { opacity: 1; }
   display: flex; flex-direction: column; gap: 6px;
 }
 .v2-jobs-hd { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; color: var(--fg); font-weight: 600; }
-.v2-jobs-list { display: flex; flex-direction: column; gap: 5px; max-height: 184px; overflow-y: auto; padding-top: 1px; }
+.v2-jobs-list { display: flex; flex-direction: column; gap: 5px; }
 .v2-job-row {
   flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 6px;
   padding: 5px 7px; border-radius: 8px; background: var(--bg); border: 1px solid var(--bd); min-width: 0;
