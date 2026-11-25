@@ -48,11 +48,12 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         language: Literal["dat", "python"] = "dat",
         expected_sav_name: str | None = None,
         case_id: str | None = None,
+        batch_size: int = 1,
         idempotency_key: str | None = None,
         timeout_seconds: float = 180.0,
     ) -> dict[str, Any]:
-        """Submit a headless solve or UDEC ConPTY job; optional case_id mirrors outputs to own-library/cases/<case_id>/."""
-        extra_opts: dict[str, Any] = {}
+        """Submit a headless solve or UDEC ConPTY job; optional case_id mirrors outputs and batch_size hints concurrent thread budget."""
+        extra_opts: dict[str, Any] = {"batch_size": max(1, int(batch_size))}
         if case_id:
             from .case_bridge import validate_case_id
             extra_opts["case_id"] = validate_case_id(case_id)
@@ -90,10 +91,10 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_render(
         product: Literal["pfc3d", "pfc2d", "flac3d", "flac2d", "3dec"],
-        sav_cas_sha256: str,
+        sav_cas_sha256: str = "",
         plot_title: str = "Itasca-GeoLab v2 Render",
         output_png_name: str = "render_2400x1600.png",
-        sav_origin: Literal["console", "gui"] = "console",
+        sav_origin: Literal["console", "gui", "replay_script"] = "console",
         case_id: str | None = None,
         preset: str | None = None,
         idle_ttl_s: float = 0.0,
@@ -124,15 +125,16 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         sha256: str = "",
         ext: Literal[".sav", ".png", ".p2prj", ".p3prj", ".f3prj", ".3dprj"] = ".sav",
         case_id: str | None = None,
+        mode: Literal["full", "headless_numeric"] = "full",
         write_back: bool = False,
         require_render_review: bool = False,
     ) -> dict[str, Any]:
-        """Verify/locate immutable CAS artifacts or run Block 6 case closeout (write_back defaults False to prevent smoke pollution)."""
+        """Verify/locate immutable CAS artifacts or run Block 6 case closeout (mode='headless_numeric' for 3D 9.00.184 headless runs)."""
         if action == "closeout":
             if not case_id:
                 return {"accepted": False, "error": "case_id required for action='closeout'"}
             from .case_bridge import run_v2_case_closeout
-            return run_v2_case_closeout(case_id, write_back=write_back, require_render_review=require_render_review)
+            return run_v2_case_closeout(case_id, mode=mode, write_back=write_back, require_render_review=require_render_review)
         try:
             p = sup.cas.get_path(sha256, ext)
             ok = sup.cas.verify(sha256, ext) if action == "verify" else True

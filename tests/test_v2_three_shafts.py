@@ -81,3 +81,78 @@ def test_shaft3_continuum_summary_and_smoke_writeback_block(tmp_path: Path, monk
         summary_text="smoke",
     )
     assert receipts[0].status == "SKIPPED"
+
+
+def test_solo_vs_concurrent_thread_budget_and_replay_admission() -> None:
+    from geolab_v2.admission import AdmissionPipeline
+    from geolab_v2.capabilities import CapabilityRegistry
+
+    reg = CapabilityRegistry()
+    assert reg.recommend_threads("pfc3d", concurrent_workers=1) == 16
+    assert reg.recommend_threads("pfc3d", concurrent_workers=3) == 8
+    assert reg.recommend_threads("pfc3d", concurrent_workers=4) == 6
+
+    adm = AdmissionPipeline(reg)
+    # 3D console .sav handoff stays blocked, while replay_script is admitted
+    r_block = adm.evaluate(product="pfc3d", script_text="", operation="render", language="python", sav_origin="console")
+    assert r_block.admitted is False
+    r_replay = adm.evaluate(product="pfc3d", script_text="", operation="render", language="python", sav_origin="replay_script")
+    assert r_replay.admitted is True
+
+
+def test_concurrent_manifest_atomic_write_zero_loss(tmp_path: Path) -> None:
+    import threading
+
+    errs: list[Exception] = []
+    def _worker(i: int) -> None:
+        try:
+            wd = tmp_path / f"job_{i}"
+            wd.mkdir(parents=True, exist_ok=True)
+            sav = wd / f"branch_{i}.sav"
+            sav.write_bytes(f"SAV-{i}".encode())
+            mirror_job_outputs_to_case(
+                case_id="V03a_Concurrent_Test",
+                job_id=f"j_{i}",
+                product="pfc3d",
+                operation="solve",
+                produced_files={"sav": sav},
+                cas_hashes={"sav": f"{i:064x}"},
+                work_dir=wd,
+                cases_root=tmp_path / "cases",
+            )
+        except Exception as exc:
+            errs.append(exc)
+
+    threads = [threading.Thread(target=_worker, args=(i,)) for i in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errs
+    manifest = json.loads((tmp_path / "cases" / "V03a_Concurrent_Test" / "outputs" / "v2_manifest.json").read_text("utf-8"))
+    jids = {r["job_id"] for r in manifest["runs"]}
+    assert jids == {f"j_{i}" for i in range(8)}
+
+
+def test_headless_numeric_closeout_passes_without_png_while_full_blocks(tmp_path: Path) -> None:
+    cdir = tmp_path / "cases" / "V03b_Headless_Check"
+    (cdir / "outputs").mkdir(parents=True)
+    (cdir / "evidence").mkdir(parents=True)
+    (cdir / "outputs" / "results_summary.json").write_text(
+        json.dumps({"peak_stress_mpa": 1.2, "crack_total": 37858, "energy_partition_final_J": {"boundary_work": 0.46, "strain_energy": 0.12}}),
+        encoding="utf-8",
+    )
+    (cdir / "evidence" / "autoloop-closeout.json").write_text('{"status": "PASS"}', encoding="utf-8")
+
+    r_full = run_v2_case_closeout("V03b_Headless_Check", mode="full", write_back=False, cases_root=tmp_path / "cases")
+    assert r_full["accepted"] is False
+
+    r_headless = run_v2_case_closeout("V03b_Headless_Check", mode="headless_numeric", write_back=False, cases_root=tmp_path / "cases")
+    assert r_headless["accepted"] is True
+    assert r_headless["closeout"]["mode"] == "headless_numeric"
+
+
+def test_sidecar_custom_python_code_preserves_dict_literals() -> None:
+    txt = (Path(__file__).resolve().parents[1] / "src" / "geolab_v2" / "drivers" / "gui_render_sidecar.py").read_text("utf-8")
+    assert '.format(sav_str=' not in txt
+    assert '.replace("{png_str}", png_str)' in txt

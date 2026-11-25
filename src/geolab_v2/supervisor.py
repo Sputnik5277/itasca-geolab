@@ -56,6 +56,7 @@ class OutOfProcessSupervisor:
         self._active_lock = threading.Lock()
         self._active_jobs: dict[str, tuple[int, Win32JobObject]] = {}
         self._threads: dict[str, threading.Thread] = {}
+        self._in_flight_jobs: int = 0
         self._concurrency_sem = threading.BoundedSemaphore(max(1, int(max_concurrent_jobs)))
         self._enforce_dual_host_lock = bool(enforce_dual_host_lock)
         self._shutdown_lock = threading.Lock()
@@ -104,14 +105,15 @@ class OutOfProcessSupervisor:
                     "error": {"code": CanonicalErrorCode.ARTIFACT_INTEGRITY_ERROR, "message": str(exc)},
                 }
 
+        batch_hint = max(1, int((extra or {}).get("batch_size") or 1))
         with self._active_lock:
-            active_workers = max(1, len(self._active_jobs) + 1)
+            planned_workers = max(batch_hint, self._in_flight_jobs + 1)
         adm = self.admission.evaluate(
             product=product,
             script_text=script_text,
             operation=operation,
             language=language,
-            concurrent_workers=active_workers,
+            concurrent_workers=planned_workers,
             inject_threads=inject_threads,
             work_dir=work_dir,
             sav_origin=sav_origin,
@@ -145,8 +147,10 @@ class OutOfProcessSupervisor:
             job_wd = self.work_root / job_id
             spec.input_sav_path = self.cas.stage_readonly_copy(input_cas_sha, ".sav", job_wd, "input_cas.sav")
 
-        t = threading.Thread(target=self._run_worker, args=(job_id, adm.driver, spec), daemon=True)
-        self._threads[job_id] = t
+        with self._active_lock:
+            self._in_flight_jobs += 1
+            t = threading.Thread(target=self._run_worker, args=(job_id, adm.driver, spec), daemon=True)
+            self._threads[job_id] = t
         t.start()
         return {"job_id": job_id, "admitted": True, "driver": adm.driver, "mutations_applied": adm.mutations_applied}
 
@@ -161,6 +165,7 @@ class OutOfProcessSupervisor:
                 self._concurrency_sem.release()
             with self._active_lock:
                 self._threads.pop(job_id, None)
+                self._in_flight_jobs = max(0, self._in_flight_jobs - 1)
 
     def _run_worker_leased(self, job_id: str, driver_name: str, spec: DriverJobSpec) -> None:
         fence = self.ledger.acquire_lease(job_id, self.supervisor_id, ttl_seconds=self.lease_ttl_s)

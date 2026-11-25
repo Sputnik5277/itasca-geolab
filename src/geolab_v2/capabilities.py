@@ -81,8 +81,10 @@ class CapabilityRegistry:
 
     def recommend_threads(self, product: str, concurrent_workers: int = 1) -> int:
         cap = self.get_product(product)
-        cores = int(self._raw.get("host_profile", {}).get("physical_cores", 24))
+        hp = self._raw.get("host_profile", {})
+        cores = int(hp.get("physical_cores", 24))
         workers = max(1, int(concurrent_workers))
         if workers == 1:
-            return cap.recommended_threads
+            solo = int(hp.get("solo_threads", 16 if cores >= 16 else cap.recommended_threads))
+            return max(cap.recommended_threads, min(solo, cores))
         return min(cap.recommended_threads, max(2, cores // workers))

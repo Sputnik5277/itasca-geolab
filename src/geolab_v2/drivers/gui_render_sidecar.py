@@ -282,7 +282,12 @@ class GuiRenderSidecarDriver:
                 if spec.extra.get("custom_python_code"):
                     sav_str = str(spec.input_sav_path).replace("\\", "/") if spec.input_sav_path else ""
                     png_str = str(out_png).replace("\\", "/")
-                    render_py = str(spec.extra["custom_python_code"]).format(sav_str=sav_str, png_str=png_str, prj_str=prj_str or "")
+                    render_py = (
+                        str(spec.extra["custom_python_code"])
+                        .replace("{sav_str}", sav_str)
+                        .replace("{png_str}", png_str)
+                        .replace("{prj_str}", prj_str or "")
+                    )
                 else:
                     if not spec.input_sav_path or not spec.input_sav_path.is_file():
                         raise FileNotFoundError(f"Missing input CAS .sav: {spec.input_sav_path}")

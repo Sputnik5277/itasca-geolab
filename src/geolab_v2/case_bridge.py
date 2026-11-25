@@ -3,14 +3,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
+import threading
 import time
 from pathlib import Path
 from typing import Any
 
 SAFE_CASE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,95}$")
 DEFAULT_CASES_ROOT = Path(r"D:\CodexSidecars\itasca-mcp\own-library\cases")
+_MANIFEST_LOCK = threading.Lock()
 
 
 def validate_case_id(case_id: str) -> str:
@@ -22,11 +25,11 @@ def validate_case_id(case_id: str) -> str:
 
 def resolve_case_dir(case_id: str, *, cases_root: Path | None = None) -> Path:
     cid = validate_case_id(case_id)
-    root = (cases_root or DEFAULT_CASES_ROOT).resolve()
-    cdir = (root / cid).resolve()
-    if root not in cdir.parents:
+    root_abs = os.path.abspath(str(cases_root or DEFAULT_CASES_ROOT))
+    cdir_abs = os.path.abspath(os.path.join(root_abs, cid))
+    if not os.path.normcase(cdir_abs).startswith(os.path.normcase(root_abs).rstrip("\\/") + os.sep):
         raise ValueError(f"Path traversal blocked for case_id: {case_id!r}")
-    return cdir
+    return Path(cdir_abs)
 
 
 def mirror_job_outputs_to_case(
@@ -64,26 +67,29 @@ def mirror_job_outputs_to_case(
             mirrored["results_summary"] = str(dst_sum)
 
     manifest_p = cdir / "outputs" / "v2_manifest.json"
-    entries: list[dict[str, Any]] = []
-    if manifest_p.is_file():
-        try:
-            old = json.loads(manifest_p.read_text(encoding="utf-8"))
-            if isinstance(old, dict) and isinstance(old.get("runs"), list):
-                entries = list(old["runs"])
-        except Exception:
-            entries = []
-    entries.append({
-        "job_id": job_id,
-        "product": product,
-        "operation": operation,
-        "cas_hashes": dict(cas_hashes),
-        "mirrored": dict(mirrored),
-        "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-    })
-    manifest_p.write_text(
-        json.dumps({"schema": "geolab.v2_case_manifest@1.0", "case_id": case_id, "runs": entries[-50:]}, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
+    with _MANIFEST_LOCK:
+        entries: list[dict[str, Any]] = []
+        if manifest_p.is_file():
+            try:
+                old = json.loads(manifest_p.read_text(encoding="utf-8"))
+                if isinstance(old, dict) and isinstance(old.get("runs"), list):
+                    entries = list(old["runs"])
+            except Exception:
+                entries = []
+        entries.append({
+            "job_id": job_id,
+            "product": product,
+            "operation": operation,
+            "cas_hashes": dict(cas_hashes),
+            "mirrored": dict(mirrored),
+            "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        })
+        tmp_p = manifest_p.with_name(f".v2_manifest.{job_id}.tmp")
+        tmp_p.write_text(
+            json.dumps({"schema": "geolab.v2_case_manifest@1.0", "case_id": case_id, "runs": entries[-50:]}, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        os.replace(tmp_p, manifest_p)
     return {"case_dir": str(cdir), "mirrored": mirrored, "manifest_path": str(manifest_p)}
 
 
@@ -173,13 +179,14 @@ def build_v2_preset_render_code(
 def run_v2_case_closeout(
     case_id: str,
     *,
+    mode: str = "full",
     write_back: bool = False,
     require_render_review: bool = False,
     product: str = "pfc2d",
     cases_root: Path | None = None,
 ) -> dict[str, Any]:
-    """Shaft 3: Bridge geolab_v2 itasca_artifact(action='closeout') to Block 6 closeout_own_case & safe writeback."""
-    from itasca_geolab.closeout.assertions import _validate_results_summary, closeout_own_case
+    """Shaft 3: Bridge geolab_v2 itasca_artifact(action='closeout') to Block 6 closeout (full or headless_numeric)."""
+    from itasca_geolab.closeout.assertions import _collect_summary_blockers, _validate_results_summary, closeout_own_case
     from itasca_geolab.closeout.contracts import CloseoutInput
     from itasca_geolab.closeout.writeback import emit_closeout_writeback
 
@@ -190,7 +197,25 @@ def run_v2_case_closeout(
 
     try:
         summary_data = _validate_results_summary(summary_p)
-        verdict_doc = closeout_own_case(cdir, require_render_review=require_render_review)
+        if mode == "headless_numeric":
+            blockers = _collect_summary_blockers(summary_data)
+            if blockers:
+                raise ValueError(f"Summary quality gate blocked headless closeout: {', '.join(blockers)}")
+            receipt = cdir / "evidence" / "autoloop-closeout.json"
+            if not receipt.is_file():
+                raise ValueError(f"Missing evidence/autoloop-closeout.json in {cdir}")
+            manifest_p = cdir / "outputs" / "v2_manifest.json"
+            runs = json.loads(manifest_p.read_text(encoding="utf-8")).get("runs", []) if manifest_p.is_file() else []
+            verdict_doc = {
+                "accepted": True,
+                "mode": "headless_numeric",
+                "case_dir": str(cdir),
+                "v2_runs_recorded": len(runs),
+                "png_count": 0,
+                "paired_plots": 0,
+            }
+        else:
+            verdict_doc = closeout_own_case(cdir, require_render_review=require_render_review)
         verdict = "PASS" if verdict_doc.get("accepted") else "FAIL"
     except Exception as exc:
         return {"accepted": False, "case_id": case_id, "case_dir": str(cdir), "error": str(exc)}
