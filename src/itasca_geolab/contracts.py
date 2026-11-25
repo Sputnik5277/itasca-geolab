@@ -121,4 +121,25 @@ def build_ok(*args: Any, **kwargs: Any) -> dict[str, Any]:
 
     return _upstream_build_ok(*args, **kwargs)
 
-from itasca_mcp.contracts import MAX_RESPONSE_CHARS, build_docs_data  # noqa: E402,F401
+MAX_RESPONSE_CHARS = 8000
+
+
+def build_docs_data(
+    *,
+    source: str,
+    action: str,
+    entries: list[dict[str, Any]],
+    summary: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Local fallback matching upstream ``itasca_mcp.contracts.build_docs_data`` without hard-importing ``itasca_mcp``."""
+    try:
+        from itasca_mcp.contracts import build_docs_data as _upstream_build_docs_data
+        return _upstream_build_docs_data(source=source, action=action, entries=entries, summary=summary)
+    except ImportError:
+        return {
+            "source": source,
+            "action": action,
+            "entries": entries,
+            "summary": summary or {},
+        }
+

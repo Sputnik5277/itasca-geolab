@@ -197,3 +197,14 @@ def validate_read_path(raw_path: str) -> Path:
 def validate_index_path(raw_path: str) -> Path:
     """Validate an indexed path using the same read boundary."""
     return validate_read_path(raw_path)
+
+
+_LIVE_RECORDS_ROOT = Path(RECORDS_DIR).resolve()
+
+
+def guard_pytest_live_target(path: Path) -> None:
+    """Block unisolated pytest writes to live local-overlay/knowledge/records/."""
+    if os.environ.get("PYTEST_CURRENT_TEST") and os.environ.get("ITASCA_ALLOW_PYTEST_LIVE_WRITEBACK") != "1":
+        rp = Path(path).resolve()
+        if rp == _LIVE_RECORDS_ROOT or _LIVE_RECORDS_ROOT in rp.parents:
+            raise RuntimeError(f"Blocked unisolated pytest write to live records store: {rp}")

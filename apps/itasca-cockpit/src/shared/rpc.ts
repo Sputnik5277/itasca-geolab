@@ -49,9 +49,16 @@ export async function callCockpitTool(name: string, args: Record<string, unknown
   const isLowPrioThumb = name === "cockpit_get_plot_image" && Number(args?.max_width || 1100) <= 500;
   await acquireRpcSlot(isLowPrioThumb ? 1 : 0);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const rpcPromise = Promise.resolve()
+    .then(() => app.callServerTool({ name, arguments: args }))
+    .finally(() => {
+      releaseRpcSlot();
+    });
+  // Prevent unhandled rejection if caller already timed out before underlying RPC settles
+  rpcPromise.catch(() => {});
   try {
     const res = await Promise.race([
-      app.callServerTool({ name, arguments: args }),
+      rpcPromise,
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error(`RPC timeout (${RPC_TIMEOUT_MS / 1000}s): ${name}`)), RPC_TIMEOUT_MS);
       }),
@@ -59,7 +66,6 @@ export async function callCockpitTool(name: string, args: Record<string, unknown
     return parseToolResult(res);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
-    releaseRpcSlot();
   }
 }
 

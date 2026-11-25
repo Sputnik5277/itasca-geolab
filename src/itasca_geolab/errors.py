@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 import uuid
 from collections import Counter
 from datetime import datetime
@@ -34,6 +35,9 @@ def _validated_version(product_version: str) -> str:
 
 ERRORS_DIR = RECORDS_DIR / "errors"
 ERROR_LOG_PATH = ERRORS_DIR / "error_log.jsonl"
+
+from .config import guard_pytest_live_target as _guard_pytest_live_target
+
 
 VALID_ERROR_TYPES = ("error", "timeout", "terminated", "warning")
 
@@ -109,12 +113,14 @@ def record_error(
     )
     validated_related = [str(validate_read_path(raw)) for raw in related_paths or []]
     record_id = f"error:{datetime.now().strftime('%Y%m%dT%H%M%S')}:{uuid.uuid4().hex[:10]}"
-    ERRORS_DIR.mkdir(parents=True, exist_ok=True)
     filename = (
         f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_"
         f"{_safe_slug(title)}_{uuid.uuid4().hex[:8]}.md"
     )
     record_path = ERRORS_DIR / filename
+    _guard_pytest_live_target(record_path)
+    _guard_pytest_live_target(ERROR_LOG_PATH)
+    ERRORS_DIR.mkdir(parents=True, exist_ok=True)
     body_parts = [
         "---",
         f"id: {record_id}",

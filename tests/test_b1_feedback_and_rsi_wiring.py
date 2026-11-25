@@ -175,11 +175,16 @@ def test_cases_feedback_ingests_wave_m1_summary_and_syncs_idempotently_to_fts5(t
 
 def test_closeout_writeback_pass_triggers_case_feedback_and_fts_in_isolated_dirs(tmp_path: Path, monkeypatch) -> None:
     """Block 6 PASS writeback automatically distills Pipe-3 CFC card + FTS5 upsert without touching live overlay."""
-    from itasca_personal import errors as err_mod, patterns as pat_mod
+    from itasca_personal import errors as err_mod, index as idx_mod, patterns as pat_mod
     from itasca_personal.closeout import writeback as wb_mod
 
+    monkeypatch.setattr(idx_mod, "BASE_DIR", tmp_path)
+    monkeypatch.setattr(idx_mod, "RECORDS_DIR", tmp_path / "records")
+    monkeypatch.setattr(idx_mod, "INDEX_PATH", tmp_path / "unified_search_index.json")
     monkeypatch.setattr(pat_mod, "PATTERNS_DIR", tmp_path / "patterns")
+    monkeypatch.setattr(pat_mod, "PATTERN_LOG_PATH", tmp_path / "patterns" / "pattern_log.jsonl")
     monkeypatch.setattr(err_mod, "ERRORS_DIR", tmp_path / "errors")
+    monkeypatch.setattr(err_mod, "ERROR_LOG_PATH", tmp_path / "errors" / "error_log.jsonl")
     monkeypatch.setattr(wb_mod, "DEFAULT_FEEDBACK_DIR", tmp_path / "parity-bricks" / "cases_feedback")
     monkeypatch.setattr(wb_mod, "DEFAULT_FTS_DB_PATH", tmp_path / "knowledge_fts.sqlite3")
     (tmp_path / "patterns").mkdir(parents=True)

@@ -247,7 +247,15 @@ class AdmissionPipeline:
         """Bridge full 57-rule itasca_geolab rea151_linter (preserving severity stratification)."""
         try:
             from itasca_geolab.code.rea151_linter import find_rea151_violations
-        except ImportError:
+        except ImportError as exc:
+            violations.append(AdmissionViolation(
+                rule_id="LINTER_UNAVAILABLE",
+                severity="CRITICAL",
+                line=1,
+                message=f"REA-151 static linter unavailable: {exc}",
+                remediation="Ensure itasca_geolab.code.rea151_linter imports cleanly without external dependencies.",
+                source_file=src_name,
+            ))
             return
         _ext_by_product = {
             "pfc3d": ".p3dat",

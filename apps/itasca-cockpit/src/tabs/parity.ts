@@ -196,6 +196,13 @@ export function renderParityView() {
           const linterPill = ca?.linter_present && ca?.linter_max_rule
             ? `<span class="pill p-ok" title="实测模拟机 rea151_linter.py 最高规则号">Linter 实装 #1–#${esc(ca.linter_max_rule)}</span>`
             : `<span class="pill p-muted" title="未探测到模拟机 rea151_linter.py">Linter 未探测</span>`;
+          const importErrPill = ca?.import_error
+            ? `<span class="pill p-err" title="${esc(ca.import_error)}">13 签名导入失败</span>`
+            : "";
+          const ledgerMissing = d.ledger_exists === false;
+          const candPill = ledgerMissing
+            ? `<span class="pill p-warn" title="未找到模拟机 evolution_ledger.jsonl，无法确认 CANDIDATE 数量">账本缺失</span>`
+            : `<span class="pill ${candN > 0 ? "p-warn" : "p-ok"}">CANDIDATE ${candN}</span>`;
           const rec3Short = Array.isArray(ca?.recent3_ids) && ca.recent3_ids.length
             ? `<span class="pill p-muted" title="最新 3 个真实算例：${esc(ca.recent3_ids.join(", "))}">近3案 ${esc(ca.recent3_ids.map((x: string) => String(x).split("_")[0]).join("/"))}</span>`
             : "";
@@ -223,8 +230,9 @@ export function renderParityView() {
             : "";
           return `<div class="rsi-audit-strip">
             ${linterPill}
+            ${importErrPill}
             <span class="pill p-ok">${scopeLbl} · 已核验 ${verN}</span>
-            <span class="pill ${candN > 0 ? "p-warn" : "p-ok"}">CANDIDATE ${candN}</span>
+            ${candPill}
             ${rec3Short}
             ${expHtml}
           </div>

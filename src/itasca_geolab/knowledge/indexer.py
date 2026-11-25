@@ -1255,6 +1255,9 @@ def _append_jsonl(path: Path, record: dict[str, Any]) -> None:
         os.close(descriptor)
 
 
+
+from ..config import guard_pytest_live_target as _guard_pytest_live_target
+
 def record_experience(
     *,
     title: str,
@@ -1282,6 +1285,8 @@ def record_experience(
     record_id = f"experience:{datetime.now().strftime('%Y%m%dT%H%M%S')}:{uuid.uuid4().hex[:10]}"
     rec_dir = _shim_var("RECORDS_DIR", RECORDS_DIR)
     exp_log = _shim_var("EXPERIENCE_LOG_PATH", EXPERIENCE_LOG_PATH)
+    _guard_pytest_live_target(rec_dir / "experiences")
+    _guard_pytest_live_target(exp_log)
     rec_dir.mkdir(parents=True, exist_ok=True)
     experience_dir = rec_dir / "experiences"
     experience_dir.mkdir(parents=True, exist_ok=True)

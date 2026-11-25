@@ -67,10 +67,15 @@ async def test_unknown_enum_is_named_with_its_allowed_values(personal_mcp):
     assert "runtime_evidence" in cause
 
 
-async def test_evidence_status_defaults_to_unknown_not_to_the_strongest_claim():
+async def test_evidence_status_defaults_to_unknown_not_to_the_strongest_claim(tmp_path: Path, monkeypatch):
     """A writer must claim runtime evidence; it cannot inherit it by omission."""
+    from itasca_personal import index as index_mod
     from itasca_personal.index import record_experience
 
+    monkeypatch.setattr(index_mod, "BASE_DIR", tmp_path)
+    monkeypatch.setattr(index_mod, "RECORDS_DIR", tmp_path / "records")
+    monkeypatch.setattr(index_mod, "EXPERIENCE_LOG_PATH", tmp_path / "records" / "experience_log.jsonl")
+    monkeypatch.setattr(index_mod, "INDEX_PATH", tmp_path / "unified_search_index.json")
     record = record_experience(title="contract probe", content="body")
     path = Path(record["record_path"])
     try:

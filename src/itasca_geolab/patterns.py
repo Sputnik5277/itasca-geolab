@@ -22,6 +22,9 @@ from .config import EVIDENCE_STATUSES, RECORDS_DIR
 PATTERNS_DIR = RECORDS_DIR / "patterns"
 PATTERN_LOG_PATH = RECORDS_DIR / "pattern_log.jsonl"
 
+from .config import guard_pytest_live_target as _guard_pytest_live_target
+
+
 PATTERN_NAME_RE = re.compile(r"^[a-zA-Z0-9_]+$")
 
 VALID_PATTERN_PRODUCTS = ("flac3d", "pfc3d", "pfc2d", "3dec", "udec")
@@ -124,6 +127,7 @@ def _load_pattern_records(software: str | None = None) -> list[dict[str, Any]]:
 
 
 def _append_pattern_log(record: dict[str, Any]) -> None:
+    _guard_pytest_live_target(PATTERN_LOG_PATH)
     from .index import _append_jsonl
 
     _append_jsonl(PATTERN_LOG_PATH, record)
@@ -182,8 +186,10 @@ def save_pattern(
 
     pattern_id = f"sim-pattern:{product}:{pattern_name}"
     product_dir = PATTERNS_DIR / product
-    product_dir.mkdir(parents=True, exist_ok=True)
     pattern_path = product_dir / f"{pattern_name}.md"
+    _guard_pytest_live_target(pattern_path)
+    _guard_pytest_live_target(PATTERN_LOG_PATH)
+    product_dir.mkdir(parents=True, exist_ok=True)
     overwrite = pattern_path.exists()
     frontmatter = [
         "---",

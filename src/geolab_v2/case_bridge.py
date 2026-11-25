@@ -195,6 +195,9 @@ def run_v2_case_closeout(
     if not summary_p.is_file():
         return {"accepted": False, "case_id": case_id, "error": f"Missing {summary_p}"}
 
+    summary_data: dict[str, Any] = {}
+    verdict_doc: dict[str, Any] = {"accepted": False, "mode": mode, "case_dir": str(cdir)}
+    closeout_exc: Exception | None = None
     try:
         summary_data = _validate_results_summary(summary_p)
         if mode == "headless_numeric":
@@ -218,7 +221,9 @@ def run_v2_case_closeout(
             verdict_doc = closeout_own_case(cdir, require_render_review=require_render_review)
         verdict = "PASS" if verdict_doc.get("accepted") else "FAIL"
     except Exception as exc:
-        return {"accepted": False, "case_id": case_id, "case_dir": str(cdir), "error": str(exc)}
+        closeout_exc = exc
+        verdict = "FAIL"
+        verdict_doc = {"accepted": False, "mode": mode, "case_dir": str(cdir), "error": str(exc)}
 
     manifest_p = cdir / "outputs" / "v2_manifest.json"
     manifest_product = ""
@@ -245,6 +250,15 @@ def run_v2_case_closeout(
         summary_text=f"v2 closeout verified for {case_id}: {json.dumps(summary_data, ensure_ascii=False)[:600]}",
         assertions=verdict_doc,
     )
+    if closeout_exc is not None:
+        return {
+            "accepted": False,
+            "case_id": case_id,
+            "case_dir": str(cdir),
+            "error": str(closeout_exc),
+            "writeback_receipts": [r.__dict__ for r in receipts],
+        }
+
     pngs = sorted((cdir / "outputs" / "plots").glob("*.png")) if (cdir / "outputs" / "plots").is_dir() else []
     png_hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs}
     return {

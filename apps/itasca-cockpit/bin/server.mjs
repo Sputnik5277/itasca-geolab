@@ -993,16 +993,24 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
     t_w32_s = time.perf_counter()
     fut_w32 = ex.submit(_probe_win32_mem_and_procs, *w32_api) if w32_api else None
 
-    lock_p = Path(r"D:\\CodexSidecars\\itasca-mcp\\_state\\active_owner.lock")
+    lock_paths = [
+        Path(r"D:\\CodexSidecars\\itasca-geolab\\_state\\active_owner.lock"),
+        Path(r"D:\\CodexSidecars\\itasca-mcp\\_state\\active_owner.lock"),
+    ]
     lock_info = {"locked": False, "owner": None, "scope": None, "rem_min": 0, "ttl_min": 120}
-    if lock_p.is_file():
+    for lock_p in lock_paths:
+        if not lock_p.is_file():
+            continue
         try:
             ld = json.loads(lock_p.read_text(encoding="utf-8"))
             rem = max(0.0, float(ld.get("expires_at", 0)) - time.time())
             ttl = max(1.0, float(ld.get("ttl_sec", 7200)) / 60.0)
-            lock_info = {"locked": rem > 0, "owner": ld.get("host"), "scope": ld.get("scope"), "pid": ld.get("pid"), "rem_min": round(rem / 60.0, 1), "ttl_min": round(ttl, 1)}
-        except Exception:
-            pass
+            if rem > 0:
+                lock_info = {"locked": True, "owner": ld.get("host"), "scope": ld.get("scope"), "pid": ld.get("pid"), "rem_min": round(rem / 60.0, 1), "ttl_min": round(ttl, 1)}
+                break
+        except Exception as _le:
+            lock_info = {"locked": True, "owner": "CORRUPT_LOCK", "scope": f"{lock_p.parent.parent.name}:{type(_le).__name__}", "rem_min": 0, "ttl_min": 120}
+            break
 
     fts_rows, fts_gb, fts_ok, fts_err, fts_ms = 0, 0.0, False, "", 0.0
     t_fts = time.perf_counter()
@@ -1635,21 +1643,35 @@ if detail is not None:
     import re as _re_tr
     cdir_live = root / sel_id
     sel_low = sel_id.lower()
-    sel_tok = sel_low.split("_")[0]
+    sel_parts = [p for p in sel_low.split("_") if p]
+    sel_pair = f"{sel_parts[0]}_{sel_parts[1]}" if len(sel_parts) >= 2 else sel_low
     is_case_locked = bool(sel_meta.get("active_lock"))
 
-    def _tok_match(tok, hay):
-        if not tok or not hay:
-            return False
-        return bool(_re_tr.search(r"(?:^|[^a-z0-9])" + _re_tr.escape(tok) + r"(?:$|[^a-z0-9])", hay))
+    manifest_job_ids = set()
+    _mf_p = cdir_live / "outputs" / "v2_manifest.json"
+    if _mf_p.is_file():
+        try:
+            _mf_doc = json.loads(_mf_p.read_text(encoding="utf-8", errors="replace"))
+            for _mr in (_mf_doc.get("runs") or []):
+                if isinstance(_mr, dict) and _mr.get("job_id"):
+                    manifest_job_ids.add(str(_mr["job_id"]))
+        except Exception:
+            pass
 
-    case_v2_jobs = [
-        j for j in v2_jobs
-        if j.get("is_formal") and (
-            sel_low in str(j.get("idempotency_key") or "").lower()
-            or (len(sel_tok) >= 3 and _tok_match(sel_tok, str(j.get("idempotency_key") or "").lower()))
-        )
-    ]
+    def _job_matches_case(j):
+        if str(j.get("job_id") or "") in manifest_job_ids:
+            return True
+        if not j.get("is_formal"):
+            return False
+        ik_low = str(j.get("idempotency_key") or "").lower()
+        if not ik_low:
+            return False
+        if sel_low in ik_low:
+            return True
+        ik_norm = ik_low.replace("-", "_")
+        return len(sel_pair) >= 5 and sel_pair in ik_norm
+
+    case_v2_jobs = [j for j in v2_jobs if _job_matches_case(j)]
     running_case_jobs = [j for j in case_v2_jobs if str(j.get("status") or "").upper() == "RUNNING"]
 
     def _parse_trace_human(lines, grp_name, matched_job, live_kb, trace_age_min):
@@ -1965,7 +1987,7 @@ if cases_root.is_dir():
         plots_n = len([p for p in pdir.iterdir() if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg")]) if pdir.is_dir() else 0
         mt = sp.stat().st_mtime if sp.is_file() else d.stat().st_mtime
 
-        peak_mpa, e_gpa, ten_pct, ek_eb_pct, max_err = None, None, None, None, None
+        peak_mpa, e_gpa, ten_pct, ek_eb_pct, max_err, err_pass = None, None, None, None, None, None
         if sp.is_file():
             try:
                 sd = json.loads(sp.read_text(encoding="utf-8", errors="replace"))
@@ -2030,40 +2052,62 @@ matrix = matrix[:16]
 
 incidents, trig_counts, status_counts = [], Counter(), Counter()
 ledger_texts = []
-if ledger_p.is_file():
+ledger_exists = bool(ledger_p.is_file())
+if ledger_exists:
     raw_lines = [l.strip() for l in ledger_p.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip()]
-    for ln in raw_lines:
+    folded_by_id = {}
+    ordered_keys = []
+    for _idx, ln in enumerate(raw_lines):
         try:
             row = json.loads(ln)
+            iid = str(row.get("incident_id") or "").strip() or f"row-{_idx}"
             tt = str(row.get("trigger_type") or "unknown")
             st_raw = str(row.get("status") or "UNKNOWN").upper()
-            trig_counts[tt] += 1
-            status_counts[st_raw] += 1
             prob = str(row.get("problem") or "")
             act = str(row.get("machine_action") or "")
-            ledger_texts.append(f"{prob}\\n{act}")
-            incidents.append({
-                "id": str(row.get("incident_id") or ""),
-                "ts": str(row.get("timestamp") or "")[:16].replace("T", " "),
-                "case_id": str(row.get("case_id") or ""),
-                "trigger": tt,
-                "status": st_raw,
-                "problem": prob[:140],
-            })
+            if prob or act:
+                ledger_texts.append(f"{prob}\\n{act}")
+            if iid not in folded_by_id:
+                ordered_keys.append(iid)
+                folded_by_id[iid] = {
+                    "id": iid,
+                    "ts": str(row.get("timestamp") or "")[:16].replace("T", " "),
+                    "case_id": str(row.get("case_id") or ""),
+                    "trigger": tt,
+                    "status": st_raw,
+                    "problem": prob[:140],
+                }
+            else:
+                prev = folded_by_id[iid]
+                prev["status"] = st_raw
+                if row.get("timestamp"):
+                    prev["ts"] = str(row.get("timestamp") or "")[:16].replace("T", " ")
+                if row.get("case_id"):
+                    prev["case_id"] = str(row.get("case_id"))
+                if tt and tt != "human_review":
+                    prev["trigger"] = tt
+                if prob:
+                    prev["problem"] = prob[:140]
         except Exception:
             pass
+    for iid in ordered_keys:
+        it = folded_by_id[iid]
+        trig_counts[it["trigger"]] += 1
+        status_counts[it["status"]] += 1
+        incidents.append(it)
 incidents.reverse()
 
 # Full 13-signature recurrence audit (historical ledger + older cases vs latest 3 real cases)
 cluster_audit = {
     "recent3_ids": [], "items": [], "exp_total": 0, "exp_noise": 0, "exp_clean": 0,
-    "linter_present": False, "linter_max_rule": None,
+    "linter_present": False, "linter_max_rule": None, "import_error": None,
 }
 try:
     sys.path.insert(0, r"D:\\CodexSidecars\\itasca-geolab\\src")
     from itasca_geolab.code.failure_cluster_ledger import FAILURE_SIGNATURES as _FSIGS
-except Exception:
+except Exception as _fexc:
     _FSIGS = ()
+    cluster_audit["import_error"] = f"{type(_fexc).__name__}: {_fexc}"[:160]
 try:
     _lp_py = Path(r"D:\\CodexSidecars\\itasca-geolab\\src\\itasca_geolab\\code\\rea151_linter.py")
     if _lp_py.is_file():
@@ -2074,15 +2118,18 @@ try:
 except Exception:
     pass
 
-def _read_tail_txt(fp, max_bytes=32768):
+def _read_head_tail_txt(fp, head_bytes=16384, tail_bytes=32768):
     try:
         sz = fp.stat().st_size
         with fp.open("rb") as fh:
-            if sz > max_bytes:
-                fh.seek(sz - max_bytes)
-            return fh.read(min(sz, max_bytes)).decode("utf-8", errors="replace"), True
+            if sz <= head_bytes + tail_bytes:
+                return fh.read(sz).decode("utf-8", errors="replace"), True, False
+            head = fh.read(head_bytes).decode("utf-8", errors="replace")
+            fh.seek(sz - tail_bytes)
+            tail = fh.read(tail_bytes).decode("utf-8", errors="replace")
+            return head + "\\n" + tail, True, True
     except Exception:
-        return "", False
+        return "", False, False
 
 if _FSIGS:
     hist_c, rec_c = Counter(), Counter()
@@ -2114,11 +2161,13 @@ if _FSIGS:
     def _scan_case_dir(cdir, counter, hit_map=None):
         sources = []
         had_unreadable = False
+        had_truncated = False
         va = cdir / "evidence" / "verifier-audit.md"
         if va.is_file():
-            txt, ok = _read_tail_txt(va, 16384)
+            txt, ok, trunc = _read_head_tail_txt(va, 8192, 16384)
             if ok:
                 sources.append(("verifier-audit.md", txt))
+                had_truncated = had_truncated or trunc
             else:
                 had_unreadable = True
         logs = []
@@ -2138,10 +2187,11 @@ if _FSIGS:
             logs.sort(key=lambda x: -x[0])
             read_cnt = 0
             for _, lp in logs[:6]:
-                txt, ok = _read_tail_txt(lp, 32768)
+                txt, ok, trunc = _read_head_tail_txt(lp, 16384, 32768)
                 if ok:
                     sources.append((lp.name, txt))
                     read_cnt += 1
+                    had_truncated = had_truncated or trunc
                 else:
                     had_unreadable = True
             if read_cnt == 0:
@@ -2163,7 +2213,7 @@ if _FSIGS:
                     counter[sig_name] += 1
                     if hit_map is not None:
                         hit_map.setdefault(sig_name, []).append(matched_ev)
-        return had_unreadable
+        return had_unreadable or had_truncated
     for d in older:
         _scan_case_dir(d, hist_c)
     for d in recent3:
@@ -2216,6 +2266,7 @@ print(json.dumps(_p_sanitize({
     "matrix_total": matrix_total,
     "cfc_total": len(cfc_files),
     "recent_cfcs": recent_cfcs,
+    "ledger_exists": ledger_exists,
     "incident_total": len(incidents),
     "status_counts": dict(status_counts),
     "cluster_audit": cluster_audit,
@@ -2223,6 +2274,27 @@ print(json.dumps(_p_sanitize({
     "recent_incidents": incidents[:8],
 }), ensure_ascii=False, allow_nan=False))
 `;
+
+const MAX_STRUCTURED_BYTES = 900 * 1024;
+
+function enforceToolPayloadBudget(data) {
+  if (!data || typeof data !== "object") return data;
+  if (Buffer.byteLength(JSON.stringify(data), "utf8") <= MAX_STRUCTURED_BYTES) return data;
+  const trimmed = { ...data, budget_trimmed: true };
+  if (trimmed.detail && typeof trimmed.detail === "object") {
+    const det = { ...trimmed.detail };
+    if (Array.isArray(det.log_lines) && det.log_lines.length > 40) det.log_lines = det.log_lines.slice(-40);
+    if (Array.isArray(det.plots) && det.plots.length > 24) det.plots = det.plots.slice(0, 24);
+    trimmed.detail = det;
+  }
+  if (Buffer.byteLength(JSON.stringify(trimmed), "utf8") > MAX_STRUCTURED_BYTES && Array.isArray(trimmed.cases) && trimmed.cases.length > 16) {
+    trimmed.cases = trimmed.cases.slice(0, 16);
+  }
+  if (Buffer.byteLength(JSON.stringify(trimmed), "utf8") > MAX_STRUCTURED_BYTES && Array.isArray(trimmed.recent_incidents)) {
+    trimmed.recent_incidents = trimmed.recent_incidents.slice(0, 4);
+  }
+  return trimmed;
+}
 
 const server = new McpServer({
   name: "Itasca Cockpit",
@@ -2318,7 +2390,9 @@ registerAppTool(
         rtt_ms: data?._meta?.probe_ms || 0,
       };
       data.link = buildLinkTopologyPayload({ ok: true, sshMeta, tailscale, v2Supervisor, remoteData: data, errorMsg: "" });
-      return { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data };
+      const safeData = enforceToolPayloadBudget(data);
+      const summaryTxt = `host=${safeData.hostname || "simulation"} cpu=${safeData.cpu_pct ?? "?"}% v2=${v2Supervisor?.ok ? "ok" : "down"}`;
+      return { content: [{ type: "text", text: summaryTxt }], structuredContent: safeData };
     } catch (e) {
       const [tailscale, v2Supervisor] = await Promise.all([tsPromise, v2Promise]);
       const link = buildLinkTopologyPayload({
@@ -2330,7 +2404,7 @@ registerAppTool(
         errorMsg: e.message,
       });
       const err = { ok: false, error: e.message, link };
-      return { isError: true, content: [{ type: "text", text: JSON.stringify(err) }], structuredContent: err };
+      return { isError: true, content: [{ type: "text", text: `host_status error: ${e.message}` }], structuredContent: err };
     }
   },
 );
@@ -2350,7 +2424,9 @@ registerAppTool(
     const cid = case_id || "";
     try {
       const data = await singleflight(`list_cases:${cid}`, () => runSimPython(PY_LIST_CASES, { case_id: cid }, 14000));
-      return { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data };
+      const safeData = enforceToolPayloadBudget(data);
+      const summaryTxt = `cases=${safeData.cases?.length || 0} selected=${safeData.detail?.case_id || cid || "none"}`;
+      return { content: [{ type: "text", text: summaryTxt }], structuredContent: safeData };
     } catch (e) {
       return { isError: true, content: [{ type: "text", text: e.message }], structuredContent: { ok: false, error: e.message } };
     }

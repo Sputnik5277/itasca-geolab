@@ -200,7 +200,7 @@ export function patchCasesView(animateSubPane: boolean) {
       const shownJobs = effFilter === "formal" ? formalJobs : v2Jobs;
       const selLow = (store.selectedCase || "").toLowerCase();
       const selShort = selLow.split("_")[0] || "";
-      const v2Sig = `${effFilter}|${showAllV2Jobs}|${selLow}|${v2Err}|${v2Jobs.map((j) => `${j.job_id}:${j.status}:${j.exit_code}:${j.updated_at}:${isFormalJob(j)}`).join("|")}`;
+      const v2Sig = `${effFilter}|${showAllV2Jobs}|${selLow}|${v2Err}|${v2Jobs.map((j) => `${j.job_id}:${j.status}:${j.exit_code}:${j.updated_at}:${j.elapsed_min ?? ""}:${isFormalJob(j)}`).join("|")}`;
       if (v2Box.dataset.sig !== v2Sig) {
         v2Box.dataset.sig = v2Sig;
         const okCnt = shownJobs.filter((j) => j.status === "SUCCEEDED").length;
