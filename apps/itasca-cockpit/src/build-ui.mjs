@@ -317,9 +317,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 }
 .list-head-btn strong { color: var(--fg); }
 .case-rows { max-height: 280px; overflow-y: auto; }
-.case-list.collapsed .case-rows { display: none; }
+.case-list.collapsed .case-rows, .case-list.collapsed .v2-jobs-box { display: none; }
 @media (min-width: 820px) {
   .case-list.collapsed .case-rows { display: block; max-height: 480px; }
+  .case-list.collapsed .v2-jobs-box { display: flex; }
   .list-head-btn .small { display: none; }
 }
 .case-row {
@@ -674,15 +675,20 @@ dialog#lightbox.open::backdrop { opacity: 1; }
 .topo-node.tone-fault .topo-io-out { color: var(--err); }
 .topo-node.tone-unreachable .topo-io-in, .topo-node.tone-unreachable .topo-io-out { color: var(--fg3); }
 
-/* Tab 2 v2_jobs WAL ledger strip & Tab 3 RSI effectiveness strip */
-.v2-jobs-box {
-  margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--bd);
-  display: flex; flex-direction: column; gap: 5px;
+/* Tab 2 v2_jobs WAL ledger strip, locked-log banner & Tab 3 RSI effectiveness strip */
+.locked-log-banner {
+  display: flex; align-items: center; gap: 7px; padding: 6px 9px; margin-bottom: 6px; border-radius: 8px;
+  background: color-mix(in srgb, var(--ok) 10%, var(--bg)); border: 1px solid color-mix(in srgb, var(--ok) 34%, transparent);
+  color: var(--fg); overflow-wrap: anywhere;
 }
-.v2-jobs-hd { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; color: var(--fg); font-weight: 600; }
-.v2-jobs-list { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; }
+.v2-jobs-box {
+  padding: 8px 10px 10px; border-top: 1px solid var(--bd);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.v2-jobs-hd { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; color: var(--fg); font-weight: 600; }
+.v2-jobs-list { display: flex; flex-direction: column; gap: 5px; max-height: 184px; overflow-y: auto; padding-top: 1px; }
 .v2-job-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 6px;
   padding: 5px 7px; border-radius: 8px; background: var(--bg); border: 1px solid var(--bd); min-width: 0;
 }
 .pill.p-err { color: var(--err); background: color-mix(in srgb, var(--err) 14%, transparent); border-color: color-mix(in srgb, var(--err) 38%, transparent); }
@@ -696,7 +702,16 @@ dialog#lightbox.open::backdrop { opacity: 1; }
 .topo-node:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--bd)); transform: translate3d(0, -1px, 0); }
 .topo-node.active {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 11%, var(--bg));
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg));
+}
+.topo-node.topo-live-stage {
+  border-color: var(--ok);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1.5px color-mix(in srgb, var(--ok) 42%, transparent);
+}
+.topo-live-pill {
+  font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 99px; white-space: nowrap; flex-shrink: 0;
+  color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent);
 }
 .topo-node.tone-fault { border-color: color-mix(in srgb, var(--err) 55%, var(--bd)); background: color-mix(in srgb, var(--err) 8%, var(--bg)); }
 .topo-node.tone-warn { border-color: color-mix(in srgb, var(--warn) 48%, var(--bd)); }

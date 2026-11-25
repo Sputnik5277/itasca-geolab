@@ -1283,7 +1283,7 @@ window.addEventListener("message", (ev) => {
     if (userDataDir) {
       let cleanErr = null;
       try {
-        fs.rmSync(userDataDir, { recursive: true, force: true });
+        fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 80 });
         if (fs.existsSync(userDataDir)) cleanErr = new Error(`Failed to remove Chrome profile dir: ${userDataDir}`);
         else tempDirsToClean.delete(userDataDir);
       } catch (e) {
@@ -1527,7 +1527,18 @@ async function runVerification(opts) {
     }
 
     // G3 + G4 + G5: Headless Chrome using ACTUAL resource HTML returned by MCP server
-    const chromeFixtures = liveFixtures?.fixtures || makeDeterministicFixtures();
+    const detFix = makeDeterministicFixtures();
+    const liveHasRichCase = Boolean(
+      liveFixtures?.fixtures?.cases?.detail?.physics?.groups?.length > 0 &&
+        (liveFixtures?.fixtures?.cases?.detail?.plots?.length || 0) >= 2,
+    );
+    const chromeFixtures = liveFixtures?.fixtures
+      ? {
+          ...liveFixtures.fixtures,
+          // If a brand-new running/draft case is locked at #1 without plots yet, fall back to deterministic rich case for UI feature checks
+          cases: liveHasRichCase ? liveFixtures.fixtures.cases : detFix.cases,
+        }
+      : detFix;
     await runGate("G3_G5", "Chrome strict-CSP, dual-viewport/theme, regressions & 2x screenshots", async () => {
       const res = await runChromeGates({
         appHtml: protoRes.resourceHtml,

@@ -1400,35 +1400,52 @@ if sel_id:
     logs, seen_logs = [], set()
     for pat in ("outputs/sim/trials*/**/*.log", "outputs/**/*.log", "logs/**/*.log", "*.log"):
         for lp in cdir.glob(pat):
-            if lp.is_file():
-                rp = str(lp.resolve())
-                if rp not in seen_logs:
-                    seen_logs.add(rp)
-                    logs.append((lp.stat().st_mtime, lp))
-    log_name, log_lines, err_count = "", [], 0
+            try:
+                if lp.is_file():
+                    rp = str(lp.resolve())
+                    if rp not in seen_logs:
+                        seen_logs.add(rp)
+                        logs.append((lp.stat().st_mtime, lp))
+            except OSError:
+                continue
+    log_name, log_lines, err_count, locked_log = "", [], 0, None
     if logs:
         logs.sort(key=lambda x: -x[0])
-        lp = logs[0][1]
-        log_name = lp.relative_to(cdir).as_posix()
-        try:
-            fsize = lp.stat().st_size
-            read_n = min(fsize, 65536)
-            with lp.open("rb") as fh:
-                if fsize > read_n:
-                    fh.seek(fsize - read_n)
-                chunk = fh.read(read_n).decode("utf-8", errors="replace")
-            raw_lines = chunk.splitlines()
-            if fsize > read_n and raw_lines:
-                raw_lines = raw_lines[1:]
-        except Exception:
-            raw_lines = []
-        tail_lines = raw_lines[-35:]
-        start_no = max(1, len(raw_lines) - len(tail_lines) + 1)
-        for idx, ln in enumerate(tail_lines, start_no):
-            is_err = any(tok in ln for tok in ("*** ", "Traceback", "Error:", "Exception:", "FAILED"))
-            if is_err:
-                err_count += 1
-            log_lines.append({"n": idx, "t": ln[:180], "err": is_err})
+        for _mt, lp in logs:
+            rel_l = lp.relative_to(cdir).as_posix()
+            try:
+                fsize = lp.stat().st_size
+                read_n = min(fsize, 65536)
+                with lp.open("rb") as fh:
+                    if fsize > read_n:
+                        fh.seek(fsize - read_n)
+                    chunk = fh.read(read_n).decode("utf-8", errors="replace")
+                raw_lines = chunk.splitlines()
+                if fsize > read_n and raw_lines:
+                    raw_lines = raw_lines[1:]
+                log_name = rel_l
+                tail_lines = raw_lines[-35:]
+                start_no = max(1, len(raw_lines) - len(tail_lines) + 1)
+                for idx, ln in enumerate(tail_lines, start_no):
+                    is_err = any(tok in ln for tok in ("*** ", "Traceback", "Error:", "Exception:", "FAILED"))
+                    if is_err:
+                        err_count += 1
+                    log_lines.append({"n": idx, "t": ln[:180], "err": is_err})
+                break
+            except PermissionError:
+                if locked_log is None:
+                    try:
+                        st_l = lp.stat()
+                        locked_log = {
+                            "name": rel_l,
+                            "kb": round(st_l.st_size / 1024.0, 1),
+                            "updated": datetime.fromtimestamp(st_l.st_mtime).strftime("%H:%M:%S"),
+                        }
+                    except Exception:
+                        locked_log = {"name": rel_l, "kb": 0.0, "updated": ""}
+                continue
+            except Exception:
+                continue
 
     plots = []
     plot_pairs = []
@@ -1505,7 +1522,7 @@ if sel_id:
         "win_dir": str(cdir),
         "pipeline": {
             "scripts": bool(sel_meta.get("has_scripts")),
-            "logs": bool(log_name),
+            "logs": bool(log_name or locked_log),
             "summary": bool(sel_meta.get("has_summary")),
             "verifier": bool(sel_meta.get("has_verifier")),
             "closeout": bool(sel_meta.get("has_closeout")),
@@ -1513,6 +1530,7 @@ if sel_id:
         "physics": physics,
         "summary_kv": summary_kv,
         "log_name": log_name,
+        "locked_log": locked_log,
         "log_lines": log_lines,
         "err_count": err_count,
         "plots": plots,
@@ -1524,20 +1542,12 @@ v2_jobs_err = ""
 v2_db = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\v2-workflow.sqlite3")
 if v2_db.is_file():
     _shm = Path(str(v2_db) + "-shm")
-    _wal = Path(str(v2_db) + "-wal")
-    # Strict zero-write WAL guard: only open mode=ro when -shm already exists, or immutable=1 when -wal is absent/empty
-    _uri = None
+    # Only open mode=ro when active supervisor already holds -shm (never use immutable=1 on a live WAL DB)
     if _shm.is_file():
-        _uri = f"file:{v2_db.as_posix()}?mode=ro"
-    elif (not _wal.is_file()) or _wal.stat().st_size == 0:
-        _uri = f"file:{v2_db.as_posix()}?mode=ro&immutable=1"
-    else:
-        v2_jobs_err = "supervisor stopped with uncheckpointed WAL (read skipped to avoid creating -shm)"
-    if _uri:
         _con = None
         try:
             import sqlite3 as _sq
-            _con = _sq.connect(_uri, uri=True, timeout=2.0)
+            _con = _sq.connect(f"file:{v2_db.as_posix()}?mode=ro", uri=True, timeout=2.0)
             _con.row_factory = _sq.Row
             for _r in _con.execute(
                 "SELECT job_id, product, driver, operation, status, exit_code, output_cas_sha, updated_at "
@@ -1552,6 +1562,8 @@ if v2_db.is_file():
                     _con.close()
                 except Exception:
                     pass
+    else:
+        v2_jobs_err = "v2-supervisor 离线或无活跃 -shm（只读模式跳过打开 WAL 库）"
 
 print(json.dumps(_sanitize_json({"ok": True, "ts": time.strftime("%H:%M:%S"), "cases": cases, "selected": sel_id, "detail": detail, "v2_jobs": v2_jobs, "v2_jobs_err": v2_jobs_err}), ensure_ascii=False, allow_nan=False))
 `;
@@ -1812,9 +1824,9 @@ def _read_tail_txt(fp, max_bytes=32768):
         with fp.open("rb") as fh:
             if sz > max_bytes:
                 fh.seek(sz - max_bytes)
-            return fh.read(min(sz, max_bytes)).decode("utf-8", errors="replace")
+            return fh.read(min(sz, max_bytes)).decode("utf-8", errors="replace"), True
     except Exception:
-        return ""
+        return "", False
 
 if _FSIGS:
     hist_c, rec_c = Counter(), Counter()
@@ -1825,54 +1837,79 @@ if _FSIGS:
     real_dirs = []
     if cases_root.is_dir():
         for d in cases_root.iterdir():
-            if not d.is_dir() or d.name.startswith(("_", ".")):
+            try:
+                if not d.is_dir() or d.name.startswith(("_", ".")):
+                    continue
+                dl = d.name.lower()
+                if any(k in dl for k in ("e2e", "smoke", "dryrun", "probe", "test_")):
+                    continue
+                sp = d / "outputs" / "results_summary.json"
+                mt = sp.stat().st_mtime if sp.is_file() else d.stat().st_mtime
+                real_dirs.append((mt, d))
+            except OSError:
                 continue
-            dl = d.name.lower()
-            if any(k in dl for k in ("e2e", "smoke", "dryrun", "probe", "test_")):
-                continue
-            sp = d / "outputs" / "results_summary.json"
-            mt = sp.stat().st_mtime if sp.is_file() else d.stat().st_mtime
-            real_dirs.append((mt, d))
     real_dirs.sort(key=lambda x: -x[0])
     recent3 = [d for _, d in real_dirs[:3]]
     older = [d for _, d in real_dirs[3:12]]
     cluster_audit["recent3_ids"] = [d.name for d in recent3]
+    recent_unreadable = 0
     def _scan_case_dir(cdir, counter):
         chunks = []
+        had_unreadable = False
         va = cdir / "evidence" / "verifier-audit.md"
         if va.is_file():
-            chunks.append(_read_tail_txt(va, 16384))
+            txt, ok = _read_tail_txt(va, 16384)
+            if ok:
+                chunks.append(txt)
+            else:
+                had_unreadable = True
         logs = []
         for pat in ("outputs/sim/trials*/**/*.log", "outputs/**/*.log", "*.log"):
             for lp in cdir.glob(pat):
-                if lp.is_file():
-                    logs.append((lp.stat().st_mtime, lp))
+                try:
+                    if lp.is_file():
+                        logs.append((lp.stat().st_mtime, lp))
+                except OSError:
+                    continue
         if logs:
             logs.sort(key=lambda x: -x[0])
-            chunks.append(_read_tail_txt(logs[0][1], 32768))
+            read_any = False
+            for _, lp in logs:
+                txt, ok = _read_tail_txt(lp, 32768)
+                if ok:
+                    chunks.append(txt)
+                    read_any = True
+                    break
+                else:
+                    had_unreadable = True
+            if not read_any:
+                had_unreadable = True
         blob = "\\n".join(chunks)
-        if not blob:
-            return
-        for sig_name, pat, _ in _FSIGS:
-            if pat.search(blob):
-                counter[sig_name] += 1
+        if blob:
+            for sig_name, pat, _ in _FSIGS:
+                if pat.search(blob):
+                    counter[sig_name] += 1
+        return had_unreadable
     for d in older:
         _scan_case_dir(d, hist_c)
     for d in recent3:
-        _scan_case_dir(d, rec_c)
+        if _scan_case_dir(d, rec_c):
+            recent_unreadable += 1
+    cluster_audit["recent_unreadable"] = recent_unreadable
     items = []
     for sig_name, _, fix_hint in _FSIGS:
         hc, rc = int(hist_c.get(sig_name, 0)), int(rec_c.get(sig_name, 0))
         if hc == 0 and rc == 0:
             continue
+        verdict = "recurring" if rc > 0 else ("unverified" if recent_unreadable > 0 else "resolved")
         items.append({
             "sig": sig_name,
             "hist": hc,
             "recent3": rc,
-            "verdict": "recurring" if rc > 0 else "resolved",
+            "verdict": verdict,
             "hint": fix_hint[:90],
         })
-    items.sort(key=lambda x: (x["verdict"] != "recurring", -x["recent3"], -x["hist"]))
+    items.sort(key=lambda x: (0 if x["verdict"] == "recurring" else (1 if x["verdict"] == "unverified" else 2), -x["recent3"], -x["hist"]))
     cluster_audit["items"] = items[:8]
 
 exp_p = Path(r"D:\\CodexSidecars\\itasca-mcp\\local-overlay\\knowledge\\records\\experience_log.jsonl")

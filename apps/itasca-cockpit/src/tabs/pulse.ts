@@ -579,9 +579,9 @@ export async function fetchHostStatus(manual = true) {
         store.ramHistory.push(ramPct);
         if (store.ramHistory.length > 24) store.ramHistory.shift();
 
-        // Only auto-toggle polling on verified sys telemetry (never disable on failed probe!)
+        // Keep 12s auto-polling active whenever solvers are running OR an L1 lock is actively held
         if (pollCtrl && !pollCtrl.isUserOverridden() && Array.isArray(data.solvers)) {
-          const activeRunning = data.solvers.length > 0;
+          const activeRunning = data.solvers.length > 0 || Boolean(data.lock?.locked);
           if (activeRunning && !pollCtrl.isEnabled()) pollCtrl.setEnabled(true, false);
           else if (!activeRunning && pollCtrl.isEnabled()) pollCtrl.setEnabled(false, false);
         }

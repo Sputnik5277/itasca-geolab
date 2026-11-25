@@ -2,7 +2,7 @@ import { esc } from "../shared/dom";
 import { IC } from "../shared/icons";
 import type { PollController } from "../shared/poll";
 import { store } from "../shared/store";
-import { formatClock, type TabId } from "../shared/types";
+import { formatClock, getResourceData, type TabId } from "../shared/types";
 
 type NodeTone = "ok" | "warn" | "fault" | "standby" | "unreachable";
 type LinkScenario = "all" | "v2" | "ssh" | "bridge";
@@ -39,6 +39,7 @@ let cbs: LinksCallbacks = {
 
 let freshnessTimer: number | null = null;
 let lastAutoErrorHop = "";
+let userPickedLinkNode = false;
 
 const SCENARIO_NODES: Record<LinkScenario, Set<string>> = {
   all: new Set(["host", "mcp", "tailscale", "v2_supervisor", "ssh", "win", "b9011", "b9012", "solvers", "fts", "repos"]),
@@ -456,7 +457,44 @@ function buildTopoModel(link: any): {
   };
 }
 
-function resolveDefaultNodeId(link: any, byId: Record<string, TopoNodeInfo>): string {
+function computeLiveActiveStage(link: any): { liveIds: Set<string>; defaultFocusId: string; stageLabel: string } {
+  const v2St = String(link?.local?.v2_supervisor?.status || "disabled");
+  const v2Online = v2St === "online" || v2St === "auth_required";
+  const rem = link?.remote;
+  const reachable = Boolean(rem?.reachable);
+  const solversN = reachable ? Number(rem?.solvers_count || 0) : 0;
+  const locked = reachable && Boolean(rem?.lock?.locked);
+  const casesFresh = store.cases.status === "ready" && Date.now() - store.cases.fetchedAt < 30_000;
+  const v2Jobs: any[] = casesFresh && Array.isArray(getResourceData(store.cases)?.v2_jobs) ? getResourceData(store.cases).v2_jobs : [];
+  const hasRunningV2 = v2Jobs.some((j) => String(j?.status || "").toUpperCase() === "RUNNING");
+
+  const liveIds = new Set<string>();
+  if (link?.error_hop) {
+    return { liveIds, defaultFocusId: v2Online ? "v2_supervisor" : "ssh", stageLabel: "⚠ 检测到异常断点（已自动定位）" };
+  }
+  if (solversN > 0) {
+    if (v2Online) liveIds.add("v2_supervisor");
+    liveIds.add("solvers");
+    return { liveIds, defaultFocusId: "solvers", stageLabel: `⚡ 活跃阶段：${solversN} 个求解器满算中` };
+  }
+  if (locked || hasRunningV2) {
+    if (v2Online) liveIds.add("v2_supervisor");
+    liveIds.add("solvers");
+    const lockScope = rem?.lock?.scope ? String(rem.lock.scope).split("/").pop()?.split("_")[0] || "" : "";
+    return {
+      liveIds,
+      defaultFocusId: v2Online ? "v2_supervisor" : "solvers",
+      stageLabel: `⚡ 活跃阶段：${v2Online ? "19080 主控链" : "执行面"}${lockScope ? ` · ${lockScope} 持锁推进中` : " · 作业执行中"}`,
+    };
+  }
+  return {
+    liveIds,
+    defaultFocusId: v2Online ? "v2_supervisor" : "ssh",
+    stageLabel: "空闲待命（实线绿圈=当前活跃阶段 · 蓝框=正在查看详情）",
+  };
+}
+
+function resolveDefaultNodeId(link: any, byId: Record<string, TopoNodeInfo>, stageDefaultId: string): string {
   const hopMap: Record<string, string> = {
     mcp_stdio: "mcp",
     tailscale: "tailscale",
@@ -471,20 +509,24 @@ function resolveDefaultNodeId(link: any, byId: Record<string, TopoNodeInfo>): st
   if (errHop !== lastAutoErrorHop) {
     lastAutoErrorHop = errHop;
     if (errHop && hopMap[errHop] && byId[hopMap[errHop]]) {
+      userPickedLinkNode = false;
       return hopMap[errHop];
     }
   }
-  if (store.selectedLinkNode && byId[store.selectedLinkNode]) return store.selectedLinkNode;
-  return "ssh";
+  if (userPickedLinkNode && store.selectedLinkNode && byId[store.selectedLinkNode]) return store.selectedLinkNode;
+  if (errHop && hopMap[errHop] && byId[hopMap[errHop]]) return hopMap[errHop];
+  if (stageDefaultId && byId[stageDefaultId]) return stageDefaultId;
+  return "v2_supervisor";
 }
 
-function renderNodeCard(n: TopoNodeInfo, selectedId: string, activeSet: Set<string>): string {
+function renderNodeCard(n: TopoNodeInfo, selectedId: string, activeSet: Set<string>, liveIds: Set<string>): string {
   const active = n.id === selectedId;
+  const isLiveStage = liveIds.has(n.id);
   const dimmed = !activeSet.has(n.id);
-  return `<button type="button" class="topo-node tone-${n.tone}${active ? " active" : ""}${dimmed ? " topo-dim" : ""}" data-node-id="${esc(n.id)}" aria-pressed="${active}">
+  return `<button type="button" class="topo-node tone-${n.tone}${active ? " active" : ""}${isLiveStage ? " topo-live-stage" : ""}${dimmed ? " topo-dim" : ""}" data-node-id="${esc(n.id)}" aria-pressed="${active}">
     <div class="topo-node-top">
-      <span class="topo-node-title"><span class="topo-step mono">${esc(n.step)}</span><span class="dot sm ${toneDotClass(n.tone)}"></span>${esc(n.title)}</span>
-      <span class="topo-badge tone-${n.tone}">${esc(n.badge)}</span>
+      <span class="topo-node-title"><span class="topo-step mono">${esc(n.step)}</span><span class="dot sm ${isLiveStage ? "live pulse" : toneDotClass(n.tone)}"></span>${esc(n.title)}</span>
+      <span class="inline-pills">${isLiveStage ? `<span class="topo-live-pill">⚡活跃</span>` : ""}<span class="topo-badge tone-${n.tone}">${esc(n.badge)}</span></span>
     </div>
     <div class="topo-node-sub truncate" title="${esc(n.subtitle)}">${esc(n.subtitle)}</div>
     <div class="topo-io mono">
@@ -562,7 +604,8 @@ export function renderLinksView() {
         ? `自动轮询 · ${ageSec <= 2 ? "刚刚" : `${ageSec}s 前`}`
         : `空闲已暂停 · ${ageSec <= 2 ? "刚刚" : `${ageSec}s 前`}`;
 
-  const selId = resolveDefaultNodeId(link, m.byId);
+  const liveStage = computeLiveActiveStage(link);
+  const selId = resolveDefaultNodeId(link, m.byId, liveStage.defaultFocusId);
   store.selectedLinkNode = selId;
   const sel = m.byId[selId] || m.nodes[0];
 
@@ -608,15 +651,15 @@ export function renderLinksView() {
       <div class="topo-scenarios" role="tablist" aria-label="调用场景追踪">
         ${SCENARIO_META.map((sc) => `<button type="button" class="chip${scenario === sc.id ? " active" : ""}" data-link-scenario="${sc.id}" aria-pressed="${scenario === sc.id}">${esc(sc.label)}</button>`).join("")}
       </div>
-      <div class="topo-sc-hint small muted">${esc(scMeta.hint)}</div>
+      <div class="topo-sc-hint small muted">${esc(liveStage.stageLabel)} · ${esc(scMeta.hint)}</div>
 
       <div class="topo-diagram">
         <div class="topo-col">
           <div class="topo-col-hd mono small muted">①–② Mac 中控面</div>
           <div class="topo-stack">
-            ${renderNodeCard(macNodes[0], selId, activeSet)}
+            ${renderNodeCard(macNodes[0], selId, activeSet, liveStage.liveIds)}
             ${renderVerticalPipe(m.edges.macToTs, "stdio tools/call", "0-Token JSON", scenario === "v2")}
-            ${renderNodeCard(macNodes[1], selId, activeSet)}
+            ${renderNodeCard(macNodes[1], selId, activeSet, liveStage.liveIds)}
           </div>
         </div>
 
@@ -636,11 +679,11 @@ export function renderLinksView() {
         <div class="topo-col">
           <div class="topo-col-hd mono small muted">③–④ 跨机传输面（双轨）</div>
           <div class="topo-stack">
-            ${renderNodeCard(trNodes[0], selId, activeSet)}
+            ${renderNodeCard(trNodes[0], selId, activeSet, liveStage.liveIds)}
             ${renderVerticalPipe(m.edges.v2ToWin, "HTTP /mcp (6原语)", m.v2EdgeLabel, v2Dim)}
-            ${renderNodeCard(trNodes[1], selId, activeSet)}
+            ${renderNodeCard(trNodes[1], selId, activeSet, liveStage.liveIds)}
             ${renderVerticalPipe(m.edges.sshToWin, "SSH python -B", m.sshEdgeLabel, sshDim)}
-            ${renderNodeCard(trNodes[2], selId, activeSet)}
+            ${renderNodeCard(trNodes[2], selId, activeSet, liveStage.liveIds)}
           </div>
         </div>
 
@@ -668,7 +711,7 @@ export function renderLinksView() {
         <div class="topo-col topo-col-remote">
           <div class="topo-col-hd mono small muted">⑤ 模拟机执行与存储面</div>
           <div class="topo-remote-grid">
-            ${remNodes.map((n) => renderNodeCard(n, selId, activeSet)).join("")}
+            ${remNodes.map((n) => renderNodeCard(n, selId, activeSet, liveStage.liveIds)).join("")}
           </div>
         </div>
       </div>
@@ -702,7 +745,8 @@ export function renderLinksView() {
   });
   pane.querySelectorAll<HTMLButtonElement>(".topo-node").forEach((btn) => {
     btn.addEventListener("click", () => {
-      store.selectedLinkNode = btn.dataset.nodeId || "ssh";
+      userPickedLinkNode = true;
+      store.selectedLinkNode = btn.dataset.nodeId || "v2_supervisor";
       renderLinksView();
     });
   });

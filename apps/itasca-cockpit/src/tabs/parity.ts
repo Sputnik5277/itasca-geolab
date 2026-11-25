@@ -180,11 +180,14 @@ export function renderParityView() {
             ? `<div class="cluster-audit-list">${caItems
                 .map((it) => {
                   const isRec = it.verdict === "recurring";
+                  const isUnv = it.verdict === "unverified";
+                  const pillCls = isRec ? "p-err" : isUnv ? "p-warn" : "p-ok";
+                  const pillTxt = isRec ? "仍在复发 ⚠" : isUnv ? "近3案未读全" : "近3案归零 ✓";
                   return `<div class="cluster-audit-row" title="${esc(it.hint || "")}">
                     <span class="mono small truncate"><strong>${esc(it.sig)}</strong></span>
                     <span class="inline-pills">
                       <span class="mono small muted">历史 ${it.hist} → 近3案 ${it.recent3}</span>
-                      <span class="pill ${isRec ? "p-err" : "p-ok"}">${isRec ? "仍在复发 ⚠" : "近3案归零 ✓"}</span>
+                      <span class="pill ${pillCls}">${pillTxt}</span>
                     </span>
                   </div>`;
                 })

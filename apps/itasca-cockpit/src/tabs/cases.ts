@@ -489,10 +489,34 @@ function renderPhysicsOverview(det: any): string {
       </div>`
     : "";
 
+  const lockedLogBanner = det.locked_log
+    ? `<div class="locked-log-banner mono small">
+        <span class="dot live pulse sm"></span>
+        <span>主日志 <strong>${esc(det.locked_log.name)}</strong> (${esc(det.locked_log.kb)} KB · ${esc(det.locked_log.updated)}) 正被求解器独占写入${det.log_name ? `，已自动回退显示 ${esc(det.log_name)}` : ""}</span>
+      </div>`
+    : "";
+  const liveProgressCard =
+    !kpis.length && !plots.length && (det.log_lines?.length || det.locked_log)
+      ? `<div class="sub-card">
+          <div class="sec-row" style="margin-bottom:6px">
+            <span class="sec-title"><span class="dot live pulse sm"></span>计算运行进展（尚无物性汇总）</span>
+            <button type="button" class="btn-ghost-xs" id="btn-overview-jump-log">查看实时日志 →</button>
+          </div>
+          ${lockedLogBanner}
+          ${
+            det.log_lines?.length
+              ? `<div class="log-box mono" style="max-height:180px">${det.log_lines
+                  .slice(-8)
+                  .map((l: any) => `<div class="log-ln ${l.err ? "log-err" : ""}"><span class="ln-no">${l.n}</span><span>${esc(l.t)}</span></div>`)
+                  .join("")}</div>`
+              : `<div class="small muted">求解器正在写入独占日志，待释放或产出 trace 后自动展示。</div>`
+          }
+        </div>`
+      : "";
   const fallbackKv =
     !kpis.length && !groups.length && det.summary_kv.length
       ? `<div class="tbl-scroll"><table class="tbl kv"><tbody>${det.summary_kv.map((r: any) => `<tr><td class="muted">${esc(r.k)}</td><td class="mono">${esc(r.v)}</td></tr>`).join("")}</tbody></table></div>`
-      : !kpis.length && !plots.length
+      : !kpis.length && !plots.length && !liveProgressCard
         ? `<div class="empty-soft">计算尚未生成物性汇总，可切「实时日志」跟踪进度</div>`
         : "";
 
@@ -503,6 +527,7 @@ function renderPhysicsOverview(det: any): string {
     ${groupHtml}
     ${renderPairsStrip(det)}
     ${stripHtml}
+    ${liveProgressCard}
     ${fallbackKv}
   `;
 }
@@ -571,7 +596,7 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
   });
   requestAnimationFrame(() => moveSlider(subSeg, activeSubEl));
 
-  const logViewKey = `log:${det.case_id}:${det.log_name || ""}:${det.log_lines.length > 0 ? 1 : 0}`;
+  const logViewKey = `log:${det.case_id}:${det.log_name || ""}:${det.locked_log?.name || ""}:${det.locked_log?.kb || 0}:${det.log_lines.length > 0 ? 1 : 0}`;
   if (!animateEntrance && !forceRebuild && store.subTab === "log" && subBody.dataset.viewKey === logViewKey) {
     const logBox = subBody.querySelector<HTMLElement>(".log-box");
     if (logBox) {
@@ -611,7 +636,7 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
     store.subTab === "plots"
       ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}`
       : store.subTab === "overview"
-        ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}:${JSON.stringify({ pp: det.pipeline, phy: det.physics })}`
+        ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}:${det.log_name || ""}:${det.log_lines?.length || 0}:${det.log_lines?.length ? `${det.log_lines[det.log_lines.length - 1].n}:${det.log_lines[det.log_lines.length - 1].t}` : ""}:${det.locked_log?.kb || 0}:${JSON.stringify({ pp: det.pipeline, phy: det.physics })}`
         : "";
   if (!animateEntrance && !forceRebuild && contentHash && subBody.dataset.contentHash === contentHash) {
     return;
@@ -629,14 +654,26 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
 
   if (store.subTab === "overview") {
     subBody.innerHTML = renderPhysicsOverview(det);
+    document.getElementById("btn-overview-jump-log")?.addEventListener("click", () => {
+      store.userPickedSubTab = true;
+      store.subTab = "log";
+      patchCaseDetail(true);
+    });
   } else if (store.subTab === "log") {
     const ctxBtn =
       store.canContext && det.log_lines.length
         ? `<button type="button" class="btn-action" id="btn-attach-log" title="把这段日志附加到下一条对话让 AI 诊断">↗ 交给对话分析</button>`
         : "";
+    const lockedBanner = det.locked_log
+      ? `<div class="locked-log-banner mono small">
+          <span class="dot live pulse sm"></span>
+          <span>主日志 <strong>${esc(det.locked_log.name)}</strong> (${esc(det.locked_log.kb)} KB · ${esc(det.locked_log.updated)}) 正被求解器独占写入${det.log_name ? `，已自动回退显示 ${esc(det.log_name)}` : ""}</span>
+        </div>`
+      : "";
     subBody.innerHTML = `
+      ${lockedBanner}
       <div class="sec-row">
-        <span class="mono muted small truncate" title="${esc(det.log_name)}">${esc(det.log_name || "暂无日志文件")}</span>
+        <span class="mono muted small truncate" title="${esc(det.log_name)}">${esc(det.log_name || (det.locked_log ? `${det.locked_log.name}（独占写入中）` : "暂无日志文件"))}</span>
         ${ctxBtn}
       </div>
       <div class="log-box mono">${
@@ -644,7 +681,7 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
           ? det.log_lines
               .map((l: any) => `<div class="log-ln ${l.err ? "log-err" : ""}" data-line="${l.n}"><span class="ln-no">${l.n}</span><span>${esc(l.t)}</span></div>`)
               .join("")
-          : `<span class="muted">暂无日志输出</span>`
+          : `<span class="muted">${det.locked_log ? "主日志正被 Windows 求解器独占写入，释放后自动展示完整输出" : "暂无日志输出"}</span>`
       }</div>`;
     document.getElementById("btn-attach-log")?.addEventListener("click", () => {
       const d = getResourceData(store.cases)?.detail;

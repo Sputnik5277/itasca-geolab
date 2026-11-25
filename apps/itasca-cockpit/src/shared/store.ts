@@ -51,6 +51,6 @@ export const store = {
   // Tab 5: Links Topology (survives SSH failure & independent of Pulse fatal_error)
   link: null as any,
   linkUpdatedAt: 0,
-  selectedLinkNode: "ssh",
+  selectedLinkNode: "",
   linkScenario: "all" as "all" | "v2" | "ssh" | "bridge",
 };
