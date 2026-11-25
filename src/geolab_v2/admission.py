@@ -1,11 +1,13 @@
 from __future__ import annotations
 import ast
 import re
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from .capabilities import CapabilityRegistry
+from .decision_log import append_decision_records, build_decision_record, resolve_enforcement_action
 
 _DAT_CALL_RE = re.compile(r"(?i)^\s*(?:program\s+)?call\s+(?:'([^']+)'|\"([^\"]+)\"|(\S+))")
 
@@ -41,6 +43,7 @@ class AdmissionViolation:
     remediation: str
     evidence_id: str = ""
     source_file: str = "<inline>"
+    enforcement_action: str = "deny"
 
 
 @dataclass
@@ -53,16 +56,20 @@ class AdmissionResult:
     mutations_applied: list[str] = field(default_factory=list)
     violations: list[AdmissionViolation] = field(default_factory=list)
     recommended_threads: int = 8
+    trace_id: str = ""
+    lineage_receipt: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "admitted": self.admitted,
+            "trace_id": self.trace_id,
             "product": self.product,
             "driver": self.driver,
             "operation": self.operation,
             "mutations_applied": list(self.mutations_applied),
             "recommended_threads": self.recommended_threads,
             "violations": [v.__dict__ for v in self.violations],
+            "lineage_receipt": dict(self.lineage_receipt),
         }
 
 
@@ -83,7 +90,12 @@ class AdmissionPipeline:
         inject_threads: bool = True,
         work_dir: Path | str | None = None,
         sav_origin: str | None = None,
+        trace_id: str | None = None,
+        enforcement_policy: dict[str, str] | None = None,
+        decision_log_path: Path | None = None,
+        source: str = "submit",
     ) -> AdmissionResult:
+        eff_trace_id = (trace_id or "").strip() or f"trc-{uuid.uuid4().hex[:12]}"
         cap = self.registry.get_product(product)
         driver = self.registry.route_driver(product, operation)
         rec_threads = self.registry.recommend_threads(product, concurrent_workers)
@@ -155,9 +167,61 @@ class AdmissionPipeline:
                 evidence_id="ev_b532cb2eb8374b18f6ff04256b2303441347bb7ba72ae198c93b60c4b9958946",
             ))
 
-        critical = [v for v in violations if v.severity in ("CRITICAL", "ERROR")]
+        intercepted_by: list[str] = []
+        warned_by: list[str] = []
+        dryrun_preview: list[str] = []
+        decision_records: list[dict[str, Any]] = []
+        for v in violations:
+            action = resolve_enforcement_action(v.rule_id, v.severity, enforcement_policy)
+            v.enforcement_action = action
+            if action == "deny":
+                intercepted_by.append(v.rule_id)
+                verdict = "DENY"
+            elif action == "dryrun":
+                dryrun_preview.append(v.rule_id)
+                verdict = "DRYRUN"
+            else:
+                warned_by.append(v.rule_id)
+                verdict = "WARN"
+            decision_records.append(build_decision_record(
+                trace_id=eff_trace_id,
+                product=cap.product,
+                operation=operation,
+                source=source,
+                rule_id=v.rule_id,
+                enforcement_action=action,
+                verdict=verdict,
+                line=v.line,
+                severity=v.severity,
+            ))
+        if not decision_records:
+            decision_records.append(build_decision_record(
+                trace_id=eff_trace_id,
+                product=cap.product,
+                operation=operation,
+                source=source,
+                rule_id="ADMISSION_CLEAN",
+                enforcement_action="allow",
+                verdict="ALLOW",
+                line=0,
+                severity="INFO",
+            ))
+        decision_written = append_decision_records(decision_records, log_path=decision_log_path)
+        receipt = {
+            "trace_id": eff_trace_id,
+            "rules_evaluated": 57 + len(self.registry.rules),
+            "rsi_rules_active": [
+                "PFC9_PLOT_VIEW_ORTHOGRAPHIC_EXTRA",
+                "PFC9_RESTORE_CHART_HISTORY_EMPTY",
+                "PFC9_LINEARPBOND_LIN_MODE_INVALID",
+            ],
+            "intercepted_by": sorted(set(intercepted_by)),
+            "warned_by": sorted(set(warned_by)),
+            "dryrun_preview": sorted(set(dryrun_preview)),
+            "decision_log_written": decision_written,
+        }
         return AdmissionResult(
-            admitted=(len(critical) == 0),
+            admitted=(len(intercepted_by) == 0),
             product=cap.product,
             driver=driver,
             operation=operation,
@@ -165,6 +229,8 @@ class AdmissionPipeline:
             mutations_applied=mutations,
             violations=violations,
             recommended_threads=rec_threads,
+            trace_id=eff_trace_id,
+            lineage_receipt=receipt,
         )
 
     def _expand_dat_calls(

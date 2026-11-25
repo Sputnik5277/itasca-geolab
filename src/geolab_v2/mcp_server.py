@@ -50,6 +50,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         case_id: str | None = None,
         batch_size: int = 1,
         idempotency_key: str | None = None,
+        trace_id: str | None = None,
         timeout_seconds: float = 180.0,
     ) -> dict[str, Any]:
         """Submit a headless solve or UDEC ConPTY job; optional case_id mirrors outputs and batch_size hints concurrent thread budget."""
@@ -60,7 +61,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         return sup.submit_job(
             product=product, script_text=script_text, operation="solve", language=language,
             expected_sav_name=expected_sav_name, idempotency_key=idempotency_key,
-            timeout_seconds=timeout_seconds, extra=extra_opts,
+            trace_id=trace_id, timeout_seconds=timeout_seconds, extra=extra_opts,
         )
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
@@ -100,6 +101,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         idle_ttl_s: float = 0.0,
         save_project: bool = True,
         custom_python_code: str | None = None,
+        trace_id: str | None = None,
         timeout_seconds: float = 90.0,
     ) -> dict[str, Any]:
         """Render an immutable CAS .sav to 2400x1600 PNG + paired project via GuiRenderSidecarDriver (supports Block 3 preset & case_id mirror)."""
@@ -128,7 +130,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
             product=product, script_text=custom_python_code or "", operation="render", language="python",
             input_cas_sha=sav_cas_sha256, sav_origin=sav_origin,
             output_png_name=output_png_name, plot_title=plot_title,
-            timeout_seconds=timeout_seconds, inject_threads=False,
+            trace_id=trace_id, timeout_seconds=timeout_seconds, inject_threads=False,
             extra=extra_opts,
         )
 
@@ -141,13 +143,14 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         mode: Literal["full", "headless_numeric"] = "full",
         write_back: bool = False,
         require_render_review: bool = False,
+        trace_id: str | None = None,
     ) -> dict[str, Any]:
         """Verify/locate immutable CAS artifacts or run Block 6 case closeout (mode='headless_numeric' for 3D 9.00.184 headless runs)."""
         if action == "closeout":
             if not case_id:
                 return {"accepted": False, "error": "case_id required for action='closeout'"}
             from .case_bridge import run_v2_case_closeout
-            return run_v2_case_closeout(case_id, mode=mode, write_back=write_back, require_render_review=require_render_review)
+            return run_v2_case_closeout(case_id, mode=mode, write_back=write_back, require_render_review=require_render_review, trace_id=trace_id)
         try:
             p = sup.cas.get_path(sha256, ext)
             ok = sup.cas.verify(sha256, ext) if action == "verify" else True
@@ -172,10 +175,11 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         operation: Literal["solve", "render"] = "solve",
         language: Literal["dat", "python"] = "dat",
         sav_origin: Literal["console", "gui", "replay_script"] = "console",
+        trace_id: str | None = None,
     ) -> dict[str, Any]:
         """Dry-run the single Mutating->Validating AdmissionPipeline without executing the solver."""
         res = sup.admission.evaluate(
-            product=product, script_text=script_text, operation=operation, language=language, sav_origin=sav_origin
+            product=product, script_text=script_text, operation=operation, language=language, sav_origin=sav_origin, trace_id=trace_id, source='verify'
         )
         return res.to_dict()
 

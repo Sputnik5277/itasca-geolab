@@ -101,10 +101,18 @@ class DurableLedger:
                     );
                     """
                 )
-                # Backward-compatible migration if older test DB lacks fence_token
+                # Backward-compatible migrations for older DBs
                 cols = {r[1] for r in con.execute("PRAGMA table_info(jobs)").fetchall()}
                 if "fence_token" not in cols:
                     con.execute("ALTER TABLE jobs ADD COLUMN fence_token INTEGER NOT NULL DEFAULT 0")
+                if "trace_id" not in cols:
+                    con.execute("ALTER TABLE jobs ADD COLUMN trace_id TEXT NOT NULL DEFAULT ''")
+                if "threads_assigned" not in cols:
+                    con.execute("ALTER TABLE jobs ADD COLUMN threads_assigned INTEGER")
+                ev_cols = {r[1] for r in con.execute("PRAGMA table_info(job_events)").fetchall()}
+                if "trace_id" not in ev_cols:
+                    con.execute("ALTER TABLE job_events ADD COLUMN trace_id TEXT NOT NULL DEFAULT ''")
+                con.execute("CREATE INDEX IF NOT EXISTS idx_jobs_trace_id ON jobs(trace_id)")
             finally:
                 con.close()
 
@@ -117,6 +125,8 @@ class DurableLedger:
         admission: dict[str, Any],
         idempotency_key: str | None = None,
         input_cas_sha: str | None = None,
+        trace_id: str | None = None,
+        threads_assigned: int | None = None,
     ) -> tuple[str, bool]:
         now = time.time()
         with self._tx() as con:
@@ -126,6 +136,7 @@ class DurableLedger:
                 if row:
                     return str(row["job_id"]), False
             job_id = uuid.uuid4().hex[:16]
+            eff_trace_id = (trace_id or admission.get("trace_id") or "").strip() or f"trc-{uuid.uuid4().hex[:12]}"
             status = "ADMITTED" if admitted else "FAILED"
             # Do not poison idempotency_key when rejected at admission so fixed resubmissions succeed.
             stored_idem_key = idempotency_key if admitted else None
@@ -137,17 +148,19 @@ class DurableLedger:
                 """
                 INSERT INTO jobs (
                     job_id, idempotency_key, product, driver, operation, status,
-                    input_cas_sha, admission_json, error_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    input_cas_sha, admission_json, error_json, created_at, updated_at,
+                    trace_id, threads_assigned
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     job_id, stored_idem_key, product, driver, operation, status,
                     input_cas_sha, json.dumps(admission, ensure_ascii=False), err_json, now, now,
+                    eff_trace_id, threads_assigned,
                 ),
             )
             con.execute(
-                "INSERT INTO job_events(job_id, event_type, payload_json, occurred_at) VALUES (?, ?, ?, ?)",
-                (job_id, f"JOB_{status}", json.dumps({"driver": driver, "operation": operation}), now),
+                "INSERT INTO job_events(job_id, trace_id, event_type, payload_json, occurred_at) VALUES (?, ?, ?, ?, ?)",
+                (job_id, eff_trace_id, f"JOB_{status}", json.dumps({"driver": driver, "operation": operation, "trace_id": eff_trace_id}), now),
             )
             return job_id, True
 
@@ -231,18 +244,24 @@ class DurableLedger:
             cur = con.execute(f"UPDATE jobs SET {', '.join(sets)} WHERE {where}", vals)
             if cur.rowcount != 1:
                 return False
+            r_tr = con.execute("SELECT trace_id FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+            eff_tid = str(r_tr["trace_id"] or "") if r_tr else ""
             con.execute(
-                "INSERT INTO job_events(job_id, event_type, payload_json, occurred_at) VALUES (?, ?, ?, ?)",
-                (job_id, event_type or f"JOB_{status}", json.dumps(event_payload or {}, ensure_ascii=False), now),
+                "INSERT INTO job_events(job_id, trace_id, event_type, payload_json, occurred_at) VALUES (?, ?, ?, ?, ?)",
+                (job_id, eff_tid, event_type or f"JOB_{status}", json.dumps(event_payload or {}, ensure_ascii=False), now),
             )
             return True
 
-    def append_event(self, job_id: str, event_type: str, payload: dict[str, Any]) -> int:
+    def append_event(self, job_id: str, event_type: str, payload: dict[str, Any], *, trace_id: str = "") -> int:
         now = time.time()
         with self._tx() as con:
+            tid = trace_id
+            if not tid:
+                r = con.execute("SELECT trace_id FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+                tid = str(r["trace_id"] or "") if r else ""
             cur = con.execute(
-                "INSERT INTO job_events(job_id, event_type, payload_json, occurred_at) VALUES (?, ?, ?, ?)",
-                (job_id, event_type, json.dumps(payload, ensure_ascii=False), now),
+                "INSERT INTO job_events(job_id, trace_id, event_type, payload_json, occurred_at) VALUES (?, ?, ?, ?, ?)",
+                (job_id, tid, event_type, json.dumps(payload, ensure_ascii=False), now),
             )
             return int(cur.lastrowid)
 
@@ -272,7 +291,7 @@ class DurableLedger:
         con = self._connect(readonly=True)
         try:
             rows = con.execute(
-                "SELECT job_id, product, driver, operation, status, fence_token, worker_pid, exit_code, output_cas_sha, created_at, updated_at "
+                "SELECT job_id, trace_id, threads_assigned, product, driver, operation, status, fence_token, worker_pid, exit_code, output_cas_sha, created_at, updated_at "
                 "FROM jobs ORDER BY created_at DESC LIMIT ? OFFSET ?",
                 (limit + 1, offset),
             ).fetchall()
@@ -287,13 +306,13 @@ class DurableLedger:
         try:
             if job_id:
                 rows = con.execute(
-                    "SELECT seq, job_id, event_type, payload_json, occurred_at FROM job_events "
+                    "SELECT seq, job_id, trace_id, event_type, payload_json, occurred_at FROM job_events "
                     "WHERE job_id = ? AND seq > ? ORDER BY seq ASC LIMIT ?",
                     (job_id, last_seq, limit),
                 ).fetchall()
             else:
                 rows = con.execute(
-                    "SELECT seq, job_id, event_type, payload_json, occurred_at FROM job_events "
+                    "SELECT seq, job_id, trace_id, event_type, payload_json, occurred_at FROM job_events "
                     "WHERE seq > ? ORDER BY seq ASC LIMIT ?",
                     (last_seq, limit),
                 ).fetchall()

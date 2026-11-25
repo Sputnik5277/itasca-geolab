@@ -1197,6 +1197,96 @@ from pathlib import Path
 
 root = Path(r"D:\\CodexSidecars\\itasca-mcp\\own-library\\cases")
 wanted = str(PAYLOAD.get("case_id") or "").strip()
+wanted_trace = str(PAYLOAD.get("trace_id") or "").strip()
+
+def _open_v2_db_ro(v2_db):
+    import sqlite3 as _sq
+    if not v2_db.is_file():
+        return None, "missing"
+    _shm = Path(str(v2_db) + "-shm")
+    _wal = Path(str(v2_db) + "-wal")
+    _wal_empty = (not _wal.is_file()) or _wal.stat().st_size == 0
+    if _wal_empty:
+        _buf = bytearray(v2_db.read_bytes())
+        if len(_buf) >= 20 and _buf[18] == 2:
+            _buf[18] = 1
+            _buf[19] = 1
+        _con = _sq.connect(":memory:")
+        _con.deserialize(bytes(_buf))
+        return _con, ""
+    if _shm.is_file():
+        return _sq.connect(f"file:{v2_db.as_posix()}?mode=ro", uri=True, timeout=2.0), ""
+    return None, "存在未合并 WAL 且无活跃 -shm（只读模式跳过打开）"
+
+if wanted_trace:
+    v2_db = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\v2-workflow.sqlite3")
+    job_info = None
+    _con, _err = _open_v2_db_ro(v2_db)
+    if _con is not None:
+        try:
+            _con.row_factory = _sq.Row
+            _cols = {r[1] for r in _con.execute("PRAGMA table_info(jobs)")}
+            _sel_cols = ["job_id", "idempotency_key", "product", "driver", "operation", "status", "worker_pid", "exit_code", "output_cas_sha", "created_at", "updated_at"]
+            if "trace_id" in _cols:
+                _sel_cols.append("trace_id")
+            if "threads_assigned" in _cols:
+                _sel_cols.append("threads_assigned")
+            if "trace_id" in _cols:
+                _row = _con.execute(f"SELECT {', '.join(_sel_cols)} FROM jobs WHERE trace_id = ? LIMIT 1", (wanted_trace,)).fetchone()
+            else:
+                _row = None
+            if _row is None:
+                _row = _con.execute(f"SELECT {', '.join(_sel_cols)} FROM jobs WHERE job_id = ? LIMIT 1", (wanted_trace,)).fetchone()
+            if _row:
+                job_info = dict(_row)
+        finally:
+            _con.close()
+    spans = []
+    seen_spans = set()
+    _idx_p = Path(r"D:\\CodexSidecars\\itasca-mcp\\local-overlay\\knowledge\\records\\timing-runs-index.jsonl")
+    _tl_candidates = [Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\timing-ledger.jsonl")]
+    if root.is_dir():
+        _tl_candidates.extend(root.glob("*/evidence/timing-ledger.jsonl"))
+    for _tlp in _tl_candidates:
+        if not _tlp.is_file():
+            continue
+        try:
+            for _ln in _tlp.read_text(encoding="utf-8", errors="replace").splitlines()[-300:]:
+                if wanted_trace not in _ln:
+                    continue
+                _sp = json.loads(_ln)
+                if _sp.get("trace_id") == wanted_trace or _sp.get("execution_id") == wanted_trace:
+                    _sid = _sp.get("span_id") or f"{_sp.get('phase')}:{_sp.get('duration_ms')}"
+                    if _sid not in seen_spans:
+                        seen_spans.add(_sid)
+                        spans.append({"phase": _sp.get("phase"), "duration_ms": _sp.get("duration_ms"), "threads": _sp.get("threads"), "status": _sp.get("status"), "source_tool": _sp.get("source_tool"), "breakdown": _sp.get("breakdown")})
+        except Exception:
+            pass
+    decisions = []
+    _dlp = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\decision_logs.jsonl")
+    if _dlp.is_file():
+        try:
+            for _ln in _dlp.read_text(encoding="utf-8", errors="replace").splitlines()[-400:]:
+                if wanted_trace not in _ln:
+                    continue
+                _dr = json.loads(_ln)
+                if _dr.get("trace_id") == wanted_trace:
+                    decisions.append(_dr)
+        except Exception:
+            pass
+    incidents_tr = []
+    _evp = Path(r"D:\\CodexSidecars\\itasca-geolab\\src\\itasca_geolab\\evolution_ledger.jsonl")
+    if _evp.is_file():
+        try:
+            for _ln in _evp.read_text(encoding="utf-8", errors="replace").splitlines():
+                if wanted_trace in _ln:
+                    _ir = json.loads(_ln)
+                    if _ir.get("trace_id") == wanted_trace:
+                        incidents_tr.append({"incident_id": _ir.get("incident_id"), "status": _ir.get("status"), "trigger_type": _ir.get("trigger_type"), "problem": str(_ir.get("problem") or "")[:140]})
+        except Exception:
+            pass
+    print(json.dumps({"ok": True, "trace_detail": {"trace_id": wanted_trace, "job": job_info, "timing_spans": spans[:20], "decisions": decisions[:20], "incidents": incidents_tr[:10]}}, ensure_ascii=False))
+    raise SystemExit(0)
 
 lock_scope = ""
 lock_p = Path(r"D:\\CodexSidecars\\itasca-mcp\\_state\\active_owner.lock")
@@ -1593,11 +1683,19 @@ if v2_db.is_file():
             _con.row_factory = _sq.Row
             _today = datetime.now().strftime("%m-%d")
             _now_s = time.time()
+            _jcols = {r[1] for r in _con.execute("PRAGMA table_info(jobs)")}
+            _sel = ["job_id", "idempotency_key", "product", "driver", "operation", "status", "worker_pid", "exit_code", "output_cas_sha", "error_json", "created_at", "updated_at"]
+            if "trace_id" in _jcols:
+                _sel.append("trace_id")
+            if "threads_assigned" in _jcols:
+                _sel.append("threads_assigned")
             for _r in _con.execute(
-                "SELECT job_id, idempotency_key, product, driver, operation, status, worker_pid, exit_code, output_cas_sha, error_json, created_at, updated_at "
+                f"SELECT {', '.join(_sel)} "
                 "FROM jobs ORDER BY (status = 'RUNNING') DESC, created_at DESC LIMIT 24"
             ):
                 _d = dict(_r)
+                _d.setdefault("trace_id", "")
+                _d.setdefault("threads_assigned", None)
                 _ik = str(_d.get("idempotency_key") or "").strip()
                 _ik_low = _ik.lower()
                 _is_test = any(tok in _ik_low for tok in ("e2e", "smoke", "dryrun", "dry-run", "probe", "selftest", "test-", "test_"))
@@ -1648,17 +1746,23 @@ if detail is not None:
     is_case_locked = bool(sel_meta.get("active_lock"))
 
     manifest_job_ids = set()
+    manifest_trace_ids = set()
     _mf_p = cdir_live / "outputs" / "v2_manifest.json"
     if _mf_p.is_file():
         try:
             _mf_doc = json.loads(_mf_p.read_text(encoding="utf-8", errors="replace"))
             for _mr in (_mf_doc.get("runs") or []):
-                if isinstance(_mr, dict) and _mr.get("job_id"):
-                    manifest_job_ids.add(str(_mr["job_id"]))
+                if isinstance(_mr, dict):
+                    if _mr.get("job_id"):
+                        manifest_job_ids.add(str(_mr["job_id"]))
+                    if _mr.get("trace_id"):
+                        manifest_trace_ids.add(str(_mr["trace_id"]))
         except Exception:
             pass
 
     def _job_matches_case(j):
+        if str(j.get("trace_id") or "") in manifest_trace_ids and j.get("trace_id"):
+            return True
         if str(j.get("job_id") or "") in manifest_job_ids:
             return True
         if not j.get("is_formal"):
@@ -1824,6 +1928,77 @@ if detail is not None:
             })
         live_groups.sort(key=lambda g: (0 if g["status"] == "running" else (1 if g["status"] == "failed" else 2), g["group"]))
     detail["live_groups"] = live_groups
+
+    # Compact timing_rollup (Summary Rollup + thread-normalized P50 ETA, < 2 KiB)
+    _EFF_PHASES = {"specimen_gen", "bonding_gate", "precond", "loading_solve"}
+    _tl_p = cdir_live / "evidence" / "timing-ledger.jsonl"
+    _phase_ms = {}
+    _trace_ids = []
+    _span_cnt = 0
+    _norm_core_s = 0.0
+    _case_threads = None
+    for _cj in case_v2_jobs:
+        if _cj.get("trace_id") and _cj["trace_id"] not in _trace_ids:
+            _trace_ids.append(str(_cj["trace_id"]))
+        if _case_threads is None and _cj.get("threads_assigned"):
+            _case_threads = int(_cj["threads_assigned"])
+    for _mt in manifest_trace_ids:
+        if _mt not in _trace_ids:
+            _trace_ids.append(_mt)
+    if _tl_p.is_file():
+        try:
+            for _ln in _tl_p.read_text(encoding="utf-8", errors="replace").splitlines():
+                if not _ln.strip():
+                    continue
+                _sp = json.loads(_ln)
+                _span_cnt += 1
+                _ph = str(_sp.get("phase") or "other")
+                _dm = float(_sp.get("duration_ms") or 0.0)
+                _phase_ms[_ph] = _phase_ms.get(_ph, 0.0) + _dm
+                _th = int(_sp.get("threads") or _case_threads or 1)
+                _norm_core_s += (_dm / 1000.0) * max(1, _th)
+                if _sp.get("trace_id") and _sp["trace_id"] not in _trace_ids:
+                    _trace_ids.append(str(_sp["trace_id"]))
+        except Exception:
+            pass
+    _tot_ms = sum(_phase_ms.values())
+    _eff_ms = sum(v for k, v in _phase_ms.items() if k in _EFF_PHASES)
+    _eff_pct = round(100.0 * _eff_ms / _tot_ms, 1) if _tot_ms > 0 else None
+    _phase_bars = [
+        {"phase": k, "sec": round(v / 1000.0, 1), "pct": round(100.0 * v / _tot_ms, 1) if _tot_ms > 0 else 0.0}
+        for k, v in sorted(_phase_ms.items(), key=lambda x: -x[1])[:5]
+    ]
+    # Thread-normalized P50 ETA from global timing-runs-index.jsonl
+    _eta_p50_sec = None
+    _idx_p = Path(r"D:\\CodexSidecars\\itasca-mcp\\local-overlay\\knowledge\\records\\timing-runs-index.jsonl")
+    if _idx_p.is_file():
+        try:
+            _durs = []
+            for _ln in _idx_p.read_text(encoding="utf-8", errors="replace").splitlines()[-300:]:
+                if not _ln.strip():
+                    continue
+                _ir = json.loads(_ln)
+                if _finite_num(_ir.get("duration_ms")) and float(_ir["duration_ms"]) > 1000:
+                    _s = float(_ir["duration_ms"]) / 1000.0
+                    _ith = int(_ir.get("threads") or 0)
+                    if _case_threads and _ith > 0 and _ith != _case_threads:
+                        _s = _s * (_ith / float(_case_threads))
+                    _durs.append(_s)
+            if _durs:
+                _durs.sort()
+                _eta_p50_sec = round(_durs[len(_durs) // 2], 1)
+        except Exception:
+            pass
+    detail["timing_rollup"] = {
+        "span_count": _span_cnt,
+        "total_sec": round(_tot_ms / 1000.0, 1),
+        "effective_solve_pct": _eff_pct,
+        "normalized_core_sec": round(_norm_core_s, 1),
+        "threads": _case_threads,
+        "eta_p50_sec": _eta_p50_sec,
+        "phase_bars": _phase_bars,
+        "trace_ids": _trace_ids[:6],
+    }
 
 print(json.dumps(_sanitize_json({"ok": True, "ts": time.strftime("%H:%M:%S"), "cases": cases, "selected": sel_id, "detail": detail, "v2_jobs": v2_jobs, "v2_jobs_err": v2_jobs_err}), ensure_ascii=False, allow_nan=False))
 `;
@@ -2259,6 +2434,54 @@ if exp_p.is_file():
     except Exception:
         pass
 
+# Structured Admission Decision Log summary (strictly separated from .log cluster_audit)
+admission_summary = {
+    "log_exists": False, "total_evals": 0, "deny_cnt": 0, "warn_cnt": 0,
+    "dryrun_cnt": 0, "allow_cnt": 0, "top_intercepts": [], "recent_decisions": [],
+}
+_dlog_p = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\decision_logs.jsonl")
+if _dlog_p.is_file():
+    admission_summary["log_exists"] = True
+    try:
+        _icount = Counter()
+        _isig = {}
+        _rec_dec = []
+        for _ln in _dlog_p.read_text(encoding="utf-8", errors="replace").splitlines()[-500:]:
+            if not _ln.strip():
+                continue
+            try:
+                _dr = json.loads(_ln)
+            except Exception:
+                continue
+            admission_summary["total_evals"] += 1
+            _vd = str(_dr.get("verdict") or "").upper()
+            if _vd == "DENY":
+                admission_summary["deny_cnt"] += 1
+            elif _vd == "WARN":
+                admission_summary["warn_cnt"] += 1
+            elif _vd == "DRYRUN":
+                admission_summary["dryrun_cnt"] += 1
+            elif _vd == "ALLOW":
+                admission_summary["allow_cnt"] += 1
+            _rid = str(_dr.get("rule_id") or "")
+            if _vd in ("DENY", "WARN", "DRYRUN") and _rid:
+                _icount[(_rid, _vd)] += 1
+                _isig[_rid] = str(_dr.get("cluster_sig") or "")
+            _rec_dec.append({
+                "ts": str(_dr.get("ts") or "")[:19],
+                "trace_id": str(_dr.get("trace_id") or ""),
+                "rule_id": _rid,
+                "verdict": _vd,
+                "product": str(_dr.get("product") or ""),
+            })
+        admission_summary["top_intercepts"] = [
+            {"rule_id": k[0], "verdict": k[1], "sig": _isig.get(k[0], ""), "count": v}
+            for k, v in _icount.most_common(6)
+        ]
+        admission_summary["recent_decisions"] = list(reversed(_rec_dec[-6:]))
+    except Exception:
+        pass
+
 print(json.dumps(_p_sanitize({
     "ok": True,
     "ts": time.strftime("%H:%M:%S"),
@@ -2270,6 +2493,7 @@ print(json.dumps(_p_sanitize({
     "incident_total": len(incidents),
     "status_counts": dict(status_counts),
     "cluster_audit": cluster_audit,
+    "admission_summary": admission_summary,
     "trigger_dist": [{"trigger": k, "count": v} for k, v in trig_counts.most_common(8)],
     "recent_incidents": incidents[:8],
 }), ensure_ascii=False, allow_nan=False))
@@ -2413,19 +2637,25 @@ registerAppTool(
   server,
   "cockpit_list_cases",
   {
-    description: "Read-only list of recent simulation cases, extracted rock-mechanics physics, pipeline stages, logs, and plots.",
-    inputSchema: z.object({ case_id: z.string().optional() }),
+    description: "Read-only list of recent simulation cases, extracted rock-mechanics physics, pipeline stages, logs, plots, and optional on-demand trace_id detail.",
+    inputSchema: z.object({ case_id: z.string().optional(), trace_id: z.string().optional() }),
     _meta: { ui: { visibility: ["app"] } },
   },
-  async ({ case_id }) => {
+  async ({ case_id, trace_id }) => {
     if (case_id && !isSafeCaseId(case_id)) {
       return { isError: true, content: [{ type: "text", text: "Invalid case_id" }] };
     }
+    const tid = (trace_id || "").trim();
+    if (tid && !/^[A-Za-z0-9._-]{3,64}$/.test(tid)) {
+      return { isError: true, content: [{ type: "text", text: "Invalid trace_id" }] };
+    }
     const cid = case_id || "";
     try {
-      const data = await singleflight(`list_cases:${cid}`, () => runSimPython(PY_LIST_CASES, { case_id: cid }, 14000));
+      const data = await singleflight(`list_cases:${cid}:${tid}`, () => runSimPython(PY_LIST_CASES, { case_id: cid, trace_id: tid }, 14000));
       const safeData = enforceToolPayloadBudget(data);
-      const summaryTxt = `cases=${safeData.cases?.length || 0} selected=${safeData.detail?.case_id || cid || "none"}`;
+      const summaryTxt = tid
+        ? `trace=${tid} spans=${safeData.trace_detail?.timing_spans?.length || 0} decisions=${safeData.trace_detail?.decisions?.length || 0}`
+        : `cases=${safeData.cases?.length || 0} selected=${safeData.detail?.case_id || cid || "none"}`;
       return { content: [{ type: "text", text: summaryTxt }], structuredContent: safeData };
     } catch (e) {
       return { isError: true, content: [{ type: "text", text: e.message }], structuredContent: { ok: false, error: e.message } };

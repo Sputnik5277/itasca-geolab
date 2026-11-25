@@ -101,6 +101,7 @@ def record_incident(
     problem: str,
     machine_action: str,
     attempts: int = 1,
+    trace_id: str | None = None,
     path: Path | None = None,
 ) -> dict[str, Any]:
     """Machine-side entry point. Always lands in CANDIDATE."""
@@ -116,6 +117,7 @@ def record_incident(
         "machine_action": machine_action,
         "status": "CANDIDATE",
         "review": None,
+        **({"trace_id": trace_id} if trace_id else {}),
     }
     return _append(entry, path)
 

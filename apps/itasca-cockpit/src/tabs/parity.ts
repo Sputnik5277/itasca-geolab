@@ -228,7 +228,37 @@ export function renderParityView() {
                 })
                 .join("")}</div>`
             : "";
-          return `<div class="rsi-audit-strip">
+          const adm = d.admission_summary && typeof d.admission_summary === "object" ? d.admission_summary : null;
+          const admHtml = adm
+            ? (() => {
+                const topHtml = Array.isArray(adm.top_intercepts) && adm.top_intercepts.length
+                  ? `<div class="cluster-audit-list" style="margin-top:5px">${adm.top_intercepts
+                      .map((it: any) => {
+                        const vd = String(it.verdict || "").toUpperCase();
+                        const pCls = vd === "DENY" ? "p-err" : vd === "DRYRUN" ? "p-muted" : "p-warn";
+                        return `<div class="cluster-audit-row">
+                          <span class="mono small truncate"><strong>${esc(it.rule_id)}</strong>${it.sig ? ` <span class="muted">(${esc(it.sig)})</span>` : ""}</span>
+                          <span class="inline-pills"><span class="pill ${pCls}">${esc(vd)} ×${esc(it.count)}</span></span>
+                        </div>`;
+                      })
+                      .join("")}</div>`
+                  : `<div class="small muted" style="margin-top:4px">${adm.log_exists ? "暂无拦截/灰度命中记录" : "尚无 decision_logs.jsonl（首次 V2 准入后自动生成）"}</div>`;
+                return `<div style="margin-top:8px;padding-top:7px;border-top:1px dashed var(--line)">
+                  <div class="sec-row" style="margin-bottom:4px">
+                    <span class="small muted"><strong>② 准入拦截 Admission</strong>（结构化 decision_logs，与存量 .log 隔离）</span>
+                  </div>
+                  <div class="rsi-audit-strip">
+                    <span class="pill ${adm.deny_cnt > 0 ? "p-err" : "p-ok"}">拦截 DENY ${adm.deny_cnt || 0}</span>
+                    <span class="pill ${adm.warn_cnt > 0 ? "p-warn" : "p-muted"}">预警 WARN ${adm.warn_cnt || 0}</span>
+                    <span class="pill p-muted" title="仅灰度预览，绝不计入存量复发">灰度 DRYRUN ${adm.dryrun_cnt || 0}</span>
+                    <span class="pill p-ok">放行 ALLOW ${adm.allow_cnt || 0}</span>
+                  </div>
+                  ${topHtml}
+                </div>`;
+              })()
+            : "";
+          return `<div class="small muted" style="margin-bottom:4px"><strong>① 存量审计 Audit</strong>（13 签名历史日志复发核验）</div>
+          <div class="rsi-audit-strip">
             ${linterPill}
             ${importErrPill}
             <span class="pill p-ok">${scopeLbl} · 已核验 ${verN}</span>
@@ -236,7 +266,8 @@ export function renderParityView() {
             ${rec3Short}
             ${expHtml}
           </div>
-          ${caListHtml}`;
+          ${caListHtml}
+          ${admHtml}`;
         })()}
         ${(() => {
           if (!trigs.length) return "";

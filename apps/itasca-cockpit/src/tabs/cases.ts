@@ -239,14 +239,19 @@ export function patchCasesView(animateSubPane: boolean) {
                 const tsTxt = isRun && j.elapsed_min != null
                   ? `<span class="mono small c-ok">已跑 ${esc(j.elapsed_min)}m</span>`
                   : j.ts ? `<span class="mono small muted">${esc(j.ts)}</span>` : "";
-                const tip = `Job ${j.job_id} · ${j.product || "?"} ${j.operation || ""} · ${j.driver || ""}${j.worker_pid ? ` · PID ${j.worker_pid}` : ""}${ik ? ` · Key: ${ik}` : " · 无名调试单"}${j.ts ? ` · ${j.ts}` : ""} · CAS ${j.output_cas_sha || "无"}${j.err_hint ? `\n错误: ${j.err_hint}` : ""}`;
+                const trId = String(j.trace_id || "").trim();
+                const trBtn = trId
+                  ? `<button type="button" class="btn-ghost-xs" data-trace-id="${esc(trId)}" title="按需展开 trace ${esc(trId)}">${esc(trId.slice(0, 10))} ▾</button>`
+                  : "";
+                const tip = `Job ${j.job_id}${trId ? ` · Trace ${trId}` : ""}${j.threads_assigned ? ` · ${j.threads_assigned}核` : ""} · ${j.product || "?"} ${j.operation || ""} · ${j.driver || ""}${j.worker_pid ? ` · PID ${j.worker_pid}` : ""}${ik ? ` · Key: ${ik}` : " · 无名调试单"}${j.ts ? ` · ${j.ts}` : ""} · CAS ${j.output_cas_sha || "无"}${j.err_hint ? `\n错误: ${j.err_hint}` : ""}`;
                 return `<div class="v2-job-row${isMatch ? " v2-job-match" : ""}" title="${esc(tip)}">
                   <span class="mono small truncate">${isRun ? `<span class="dot live pulse sm"></span>` : ""}${lbl} ${tsTxt}</span>
-                  <span class="inline-pills"><span class="pill ${cls}">${esc(jobStatusZh(st))}</span>${rc ? `<span class="mono small muted">${esc(rc)}</span>` : ""}${sha ? `<span class="mono small muted">${esc(sha)}</span>` : ""}</span>
+                  <span class="inline-pills">${trBtn}<span class="pill ${cls}">${esc(jobStatusZh(st))}</span>${rc ? `<span class="mono small muted">${esc(rc)}</span>` : ""}${sha ? `<span class="mono small muted">${esc(sha)}</span>` : ""}</span>
                 </div>`;
               })
               .join("")}
-          </div>${
+          </div>
+          <div id="v2-trace-drawer" hidden></div>${
             shownJobs.length > 3
               ? `<button type="button" class="parity-more-btn" id="btn-v2-jobs-fold">${showAllV2Jobs ? "收起作业账本（仅看最新 3 条）▴" : `展开其余 ${hidJobs} 条作业 ▾`}</button>`
               : ""
@@ -255,6 +260,13 @@ export function patchCasesView(animateSubPane: boolean) {
           btn.addEventListener("click", () => {
             store.v2JobsFilter = btn.dataset.v2Filter === "all" ? "all" : "formal";
             patchCasesView(false);
+          });
+        });
+        v2Box.querySelectorAll<HTMLButtonElement>("[data-trace-id]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const tid = btn.dataset.traceId || "";
+            const drawer = document.getElementById("v2-trace-drawer");
+            if (tid && drawer) void loadTraceDetailInto(tid, drawer);
           });
         });
         document.getElementById("btn-v2-jobs-fold")?.addEventListener("click", () => {
@@ -268,6 +280,81 @@ export function patchCasesView(animateSubPane: boolean) {
 }
 
 /* ==================== VISUAL ENCODING HELPERS (BULLET GRAPH + SPARKLINE + BRUSH) ==================== */
+
+async function loadTraceDetailInto(traceId: string, hostEl: HTMLElement) {
+  if (hostEl.dataset.openTrace === traceId && !hostEl.hidden) {
+    hostEl.hidden = true;
+    hostEl.dataset.openTrace = "";
+    return;
+  }
+  hostEl.hidden = false;
+  hostEl.dataset.openTrace = traceId;
+  hostEl.innerHTML = `<div class="sub-card mono small muted">正在按需加载 ${esc(traceId)} 血缘与耗时详情…</div>`;
+  try {
+    const res = await callCockpitTool("cockpit_list_cases", { trace_id: traceId });
+    const td = res?.trace_detail;
+    if (!td) {
+      hostEl.innerHTML = `<div class="sub-card small c-warn">未查到 ${esc(traceId)} 详情</div>`;
+      return;
+    }
+    const spans: any[] = Array.isArray(td.timing_spans) ? td.timing_spans : [];
+    const decs: any[] = Array.isArray(td.decisions) ? td.decisions : [];
+    const incs: any[] = Array.isArray(td.incidents) ? td.incidents : [];
+    const job = td.job;
+    hostEl.innerHTML = `<div class="sub-card" style="margin-top:6px">
+      <div class="sec-row" style="margin-bottom:4px">
+        <span class="mono small"><strong>Trace ${esc(traceId)}</strong>${job ? ` · ${esc(job.product || "")} ${esc(job.status || "")}${job.threads_assigned ? ` · ${esc(job.threads_assigned)}核` : ""}` : ""}</span>
+        <button type="button" class="btn-ghost-xs" data-close-trace="1">收起 ×</button>
+      </div>
+      <div class="small muted">阶段耗时 (${spans.length}): ${spans.length ? spans.map((s) => `${esc(s.phase)}=${esc((Number(s.duration_ms || 0) / 1000).toFixed(1))}s`).join(" · ") : "暂无 Span"}</div>
+      <div class="small muted">准入决策 (${decs.length}): ${decs.length ? decs.map((d) => `${esc(d.verdict)}:${esc(d.rule_id)}`).join(" · ") : "暂无记录"}</div>
+      ${incs.length ? `<div class="small muted">关联事故 (${incs.length}): ${incs.map((i) => `${esc(i.incident_id)}[${esc(i.status)}]`).join(" · ")}</div>` : ""}
+    </div>`;
+    hostEl.querySelector("[data-close-trace]")?.addEventListener("click", () => {
+      hostEl.hidden = true;
+      hostEl.dataset.openTrace = "";
+    });
+  } catch (e: any) {
+    hostEl.innerHTML = `<div class="sub-card small c-err">展开 trace 失败：${esc(e?.message || e)}</div>`;
+  }
+}
+
+function renderTimingRollupCard(det: any): string {
+  const tr = det?.timing_rollup;
+  if (!tr || (Number(tr.span_count || 0) === 0 && tr.eta_p50_sec == null && !(tr.trace_ids || []).length)) return "";
+  const bars: any[] = Array.isArray(tr.phase_bars) ? tr.phase_bars : [];
+  const tids: string[] = Array.isArray(tr.trace_ids) ? tr.trace_ids : [];
+  const effStr = tr.effective_solve_pct != null ? `${tr.effective_solve_pct}%` : "—";
+  const etaStr = tr.eta_p50_sec != null ? `${tr.eta_p50_sec}s${tr.threads ? ` (@${tr.threads}核)` : ""}` : "—";
+  const barsHtml = bars.length
+    ? `<div class="trig-bars" style="margin-top:5px">${bars
+        .map(
+          (b) => `<div class="trig-row">
+            <span class="mono small truncate" title="${esc(b.phase)}">${esc(b.phase)}</span>
+            <div class="bar-track" style="flex:1"><div class="bar-fill-gpu bg-ok" style="transform:scaleX(${(Math.min(100, Number(b.pct || 0)) / 100).toFixed(3)})"></div></div>
+            <span class="mono small muted" style="min-width:52px;text-align:right">${esc(b.sec)}s</span>
+          </div>`,
+        )
+        .join("")}</div>`
+    : "";
+  const traceBtns = tids.length
+    ? `<div class="inline-pills" style="margin-top:5px;flex-wrap:wrap">${tids
+        .map((id) => `<button type="button" class="btn-ghost-xs" data-trace-id="${esc(id)}">↗ ${esc(id)}</button>`)
+        .join("")}</div><div id="case-trace-drawer" hidden></div>`
+    : "";
+  return `<div class="sub-card">
+    <div class="sec-row">
+      <span class="sec-title">时间包线与有效算力比</span>
+      <span class="inline-pills">
+        <span class="pill p-ok">有效求解 ${esc(effStr)}</span>
+        <span class="pill p-muted">总计 ${esc(tr.total_sec ?? 0)}s · 核时 ${esc(tr.normalized_core_sec ?? 0)}s</span>
+        <span class="pill p-muted" title="按核数归一化的历史同类 P50 耗时基线">基线 P50 ${esc(etaStr)}</span>
+      </span>
+    </div>
+    ${barsHtml}
+    ${traceBtns}
+  </div>`;
+}
 
 function evalQuasiStatic(ekPct: unknown, explicitOk: unknown): "ok" | "warn" | "unknown" {
   if (explicitOk === false) return "warn";
@@ -629,6 +716,7 @@ function renderPhysicsOverview(det: any): string {
 
   return `
     ${liveGroupsBoard}
+    ${renderTimingRollupCard(det)}
     ${phy?.title ? `<div class="case-title">${esc(phy.title)}</div>` : ""}
     ${kpiHtml}
     ${crackHtml || energyHtml ? `<div class="two-col">${crackHtml}${energyHtml}</div>` : ""}
@@ -745,7 +833,7 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
     store.subTab === "plots"
       ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}`
       : store.subTab === "overview"
-        ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}:${det.log_name || ""}:${det.log_lines?.length || 0}:${det.log_lines?.length ? `${det.log_lines[det.log_lines.length - 1].n}:${det.log_lines[det.log_lines.length - 1].t}` : ""}:${det.locked_log?.name || ""}:${det.locked_log?.kb || 0}:${det.locked_log?.updated || ""}:${JSON.stringify({ pp: det.pipeline, phy: det.physics, lg: det.live_groups, kv: det.summary_kv })}`
+        ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}:${det.log_name || ""}:${det.log_lines?.length || 0}:${det.log_lines?.length ? `${det.log_lines[det.log_lines.length - 1].n}:${det.log_lines[det.log_lines.length - 1].t}` : ""}:${det.locked_log?.name || ""}:${det.locked_log?.kb || 0}:${det.locked_log?.updated || ""}:${JSON.stringify({ pp: det.pipeline, phy: det.physics, lg: det.live_groups, kv: det.summary_kv, tr: det.timing_rollup })}`
         : "";
   if (!animateEntrance && !forceRebuild && contentHash && subBody.dataset.contentHash === contentHash) {
     return;
@@ -767,6 +855,13 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
       store.userPickedSubTab = true;
       store.subTab = "log";
       patchCaseDetail(true);
+    });
+    subBody.querySelectorAll<HTMLButtonElement>("[data-trace-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tid = btn.dataset.traceId || "";
+        const drawer = document.getElementById("case-trace-drawer");
+        if (tid && drawer) void loadTraceDetailInto(tid, drawer);
+      });
     });
   } else if (store.subTab === "log") {
     const ctxBtn =

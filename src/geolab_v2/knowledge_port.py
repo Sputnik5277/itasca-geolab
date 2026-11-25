@@ -103,6 +103,9 @@ class KnowledgePort:
             except Exception:
                 delta_meta = None
 
+        hydrated_fts = [str(h.get("id") or "") for h in fts_hits if h.get("id")]
+        hydrated_errs = [str(e.get("record_id") or e.get("entry_id") or e.get("id") or "") for e in error_warnings if (e.get("record_id") or e.get("entry_id") or e.get("id"))]
+        hydrated_rules = [str(r.get("rule_id") or "") for r in rule_hits[:12] if r.get("rule_id")]
         return {
             "query": q,
             "product": prod_info,
@@ -113,4 +116,12 @@ class KnowledgePort:
             "known_error_warnings": error_warnings,
             "verified_900_delta": delta_meta,
             "fts_warning": fts_warning,
+            "lineage_receipt": {
+                "hydrated_from": {
+                    "fts_ids": hydrated_fts,
+                    "error_ids": hydrated_errs,
+                    "capability_rule_ids": hydrated_rules,
+                },
+                "total_hydrated": len(hydrated_fts) + len(hydrated_errs) + len(hydrated_rules),
+            },
         }

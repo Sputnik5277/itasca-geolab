@@ -79,8 +79,10 @@ class OutOfProcessSupervisor:
         plot_title: str = "Itasca-GeoLab v2 Benchmark",
         inject_threads: bool = True,
         work_dir: Path | str | None = None,
+        trace_id: str | None = None,
         extra: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        eff_trace_id = (trace_id or "").strip() or f"trc-{uuid.uuid4().hex[:12]}"
         if self._enforce_dual_host_lock:
             try:
                 from itasca_geolab.code.dual_host_lock import DualHostLockConflict, assert_host_lock_available
@@ -121,6 +123,8 @@ class OutOfProcessSupervisor:
             inject_threads=inject_threads,
             work_dir=work_dir,
             sav_origin=sav_origin,
+            trace_id=eff_trace_id,
+            source=f"submit:{operation}",
         )
         job_id, created = self.ledger.create_job(
             product=adm.product,
@@ -129,11 +133,14 @@ class OutOfProcessSupervisor:
             admission=adm.to_dict(),
             idempotency_key=idempotency_key,
             input_cas_sha=input_cas_sha,
+            trace_id=adm.trace_id,
+            threads_assigned=adm.recommended_threads,
         )
         if not created:
-            return {"job_id": job_id, "deduplicated": True, "job": self.ledger.get_job(job_id)}
+            existing_job = self.ledger.get_job(job_id) or {}
+            return {"job_id": job_id, "trace_id": existing_job.get("trace_id") or adm.trace_id, "deduplicated": True, "job": existing_job}
         if not adm.admitted:
-            return {"job_id": job_id, "admitted": False, "admission": adm.to_dict(), "job": self.ledger.get_job(job_id)}
+            return {"job_id": job_id, "trace_id": adm.trace_id, "admitted": False, "admission": adm.to_dict(), "lineage_receipt": adm.lineage_receipt, "job": self.ledger.get_job(job_id)}
 
         spec = DriverJobSpec(
             job_id=job_id,
@@ -145,7 +152,7 @@ class OutOfProcessSupervisor:
             expected_sav_name=expected_sav_name,
             output_png_name=output_png_name,
             plot_title=plot_title,
-            extra=dict(extra or {}),
+            extra={**dict(extra or {}), "trace_id": adm.trace_id, "threads_assigned": adm.recommended_threads},
         )
         if input_cas_sha:
             job_wd = self.work_root / job_id
@@ -156,7 +163,15 @@ class OutOfProcessSupervisor:
             t = threading.Thread(target=self._run_worker, args=(job_id, adm.driver, spec), daemon=True)
             self._threads[job_id] = t
         t.start()
-        return {"job_id": job_id, "admitted": True, "driver": adm.driver, "mutations_applied": adm.mutations_applied}
+        return {
+            "job_id": job_id,
+            "trace_id": adm.trace_id,
+            "admitted": True,
+            "driver": adm.driver,
+            "threads_assigned": adm.recommended_threads,
+            "mutations_applied": adm.mutations_applied,
+            "lineage_receipt": adm.lineage_receipt,
+        }
 
     def _run_worker(self, job_id: str, driver_name: str, spec: DriverJobSpec) -> None:
         acquired_sem = False
@@ -204,8 +219,10 @@ class OutOfProcessSupervisor:
                 event_type="WORKER_PID_BOUND", event_payload={"pid": pid, "fence_token": fence},
             )
 
+        t0_mono = time.perf_counter()
         try:
             outcome = driver.run(spec, work_dir, self.dump_dir, _on_event, _on_pid)
+            dur_ms = round(max(0.0, (time.perf_counter() - t0_mono) * 1000.0), 2)
             out_sha = None
             cas_hashes: dict[str, str] = {}
             for kind, fpath in outcome.produced_files.items():
@@ -218,6 +235,10 @@ class OutOfProcessSupervisor:
                     outcome.result[f"{kind}_cas_sha256"] = blob.sha256
                     outcome.result[f"{kind}_cas_path"] = str(blob.path)
             case_id = spec.extra.get("case_id")
+            trace_id_val = str(spec.extra.get("trace_id") or "")
+            threads_val = int(spec.extra.get("threads_assigned") or 1)
+            cases_root_opt = spec.extra.get("cases_root")
+            mir: dict[str, Any] | None = None
             if case_id and outcome.status == "SUCCEEDED":
                 from .case_bridge import mirror_job_outputs_to_case
                 mir = mirror_job_outputs_to_case(
@@ -228,10 +249,42 @@ class OutOfProcessSupervisor:
                     produced_files=outcome.produced_files,
                     cas_hashes=cas_hashes,
                     work_dir=work_dir,
+                    trace_id=trace_id_val,
+                    threads_assigned=threads_val,
+                    cases_root=Path(cases_root_opt) if cases_root_opt else None,
                 )
                 outcome.result["case_mirror"] = mir
             cur = self.ledger.get_job(job_id)
             final_status = "CANCELLED" if (cur and cur["status"] == "CANCELLED") else outcome.status
+            try:
+                from itasca_geolab.execution.timing_ledger import record_timing_span
+                t_phase = "plotting_render" if spec.operation == "render" else "loading_solve"
+                tl_path = (Path(mir["case_dir"]) / "evidence" / "timing-ledger.jsonl") if (mir and mir.get("case_dir")) else (self.runtime_dir / "timing-ledger.jsonl")
+                g_idx = spec.extra.get("global_index_path")
+                span = record_timing_span(
+                    tl_path,
+                    case_id=str(case_id or job_id),
+                    source_tool="geolab_v2",
+                    phase=t_phase,
+                    duration_ms=dur_ms,
+                    status=final_status,
+                    execution_id=job_id,
+                    trace_id=trace_id_val,
+                    threads=threads_val,
+                    artifacts=list(cas_hashes.values()),
+                    breakdown={
+                        "job_id": job_id,
+                        "product": spec.product,
+                        "operation": spec.operation,
+                        "normalized_core_sec": round((dur_ms / 1000.0) * max(1, threads_val), 3),
+                    },
+                    update_global_index=True,
+                    global_index_path=Path(g_idx) if g_idx else None,
+                )
+                outcome.result["timing_span_id"] = span.get("span_id")
+                outcome.result["trace_id"] = trace_id_val
+            except Exception as _te:
+                outcome.result["timing_warning"] = f"{type(_te).__name__}: {_te}"
             self.ledger.transition(
                 job_id, status=final_status, fence_token=fence,
                 worker_pid=outcome.worker_pid, exit_code=outcome.exit_code,

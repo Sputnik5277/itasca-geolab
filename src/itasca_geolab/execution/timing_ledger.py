@@ -29,6 +29,7 @@ VALID_SOURCE_TOOLS = frozenset({
     "user_figure",
     "calibrate",
     "closeout",
+    "geolab_v2",
     "other",
 })
 
@@ -115,6 +116,7 @@ def record_timing_span(
     duration_ms: float,
     status: str = "SUCCEEDED",
     execution_id: str | None = None,
+    trace_id: str | None = None,
     branch_tag: str = "global",
     started_at: str | None = None,
     ended_at: str | None = None,
@@ -135,6 +137,7 @@ def record_timing_span(
         "span_id": f"sp_{uuid.uuid4().hex[:12]}",
         "case_id": str(case_id),
         "execution_id": execution_id,
+        "trace_id": str(trace_id) if trace_id else None,
         "source_tool": tool,
         "phase": ph,
         "branch_tag": str(branch_tag or "global"),
@@ -156,6 +159,9 @@ def record_timing_span(
         idx_entry = {
             "schema_version": SCHEMA_VERSION,
             "case_id": span["case_id"],
+            "trace_id": span.get("trace_id"),
+            "threads": span.get("threads"),
+            "duration_ms": dur,
             "ledger_path": str(target),
             "last_phase": ph,
             "last_tool": tool,

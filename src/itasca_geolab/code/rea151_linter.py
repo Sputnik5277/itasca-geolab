@@ -895,8 +895,7 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
     # #53: PFC 9.0 `range x/y/z <num>` bare axis syntax (must use `position-x`/`position-y`/`position-z`)
     if ext in {".p3dat", ".p3fis", ".dat", ".fis", ""}:
         for ln, c in code_lines:
-            if re.search(r"\bwall\s+delete\b", c, re.IGNORECASE):
-                if not re.search(r"\bwall\s+delete\s+(?:walls|facets)\b", c, re.IGNORECASE):
+            if re.search(r"\bwall\s+delete\s+(?!(?:walls|facets)\b)[a-zA-Z0-9_-]", c, re.IGNORECASE):
                     violations.append({
                         "rule": "PFC9_WALL_DELETE_NO_WALLS",
                         "severity": "CRITICAL",

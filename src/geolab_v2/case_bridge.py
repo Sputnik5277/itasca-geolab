@@ -8,6 +8,7 @@ import re
 import shutil
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +42,8 @@ def mirror_job_outputs_to_case(
     produced_files: dict[str, Path],
     cas_hashes: dict[str, str],
     work_dir: Path | None = None,
+    trace_id: str | None = None,
+    threads_assigned: int | None = None,
     cases_root: Path | None = None,
 ) -> dict[str, Any]:
     """Shaft 1: Mirror immutable CAS artifacts into own-library/cases/<case_id>/outputs/ with v2_manifest provenance."""
@@ -78,6 +81,8 @@ def mirror_job_outputs_to_case(
                 entries = []
         entries.append({
             "job_id": job_id,
+            "trace_id": trace_id or "",
+            "threads_assigned": threads_assigned,
             "product": product,
             "operation": operation,
             "cas_hashes": dict(cas_hashes),
@@ -183,6 +188,7 @@ def run_v2_case_closeout(
     write_back: bool = False,
     require_render_review: bool = False,
     product: str = "pfc2d",
+    trace_id: str | None = None,
     cases_root: Path | None = None,
 ) -> dict[str, Any]:
     """Shaft 3: Bridge geolab_v2 itasca_artifact(action='closeout') to Block 6 closeout (full or headless_numeric)."""
@@ -227,16 +233,22 @@ def run_v2_case_closeout(
 
     manifest_p = cdir / "outputs" / "v2_manifest.json"
     manifest_product = ""
+    manifest_trace_id = ""
     if manifest_p.is_file():
         try:
             _mruns = json.loads(manifest_p.read_text(encoding="utf-8")).get("runs", [])
             for _item in reversed(_mruns):
-                if isinstance(_item, dict) and _item.get("product"):
-                    manifest_product = str(_item["product"]).strip()
-                    break
+                if isinstance(_item, dict):
+                    if not manifest_product and _item.get("product"):
+                        manifest_product = str(_item["product"]).strip()
+                    if not manifest_trace_id and _item.get("trace_id"):
+                        manifest_trace_id = str(_item["trace_id"]).strip()
+                    if manifest_product and manifest_trace_id:
+                        break
         except Exception:
             manifest_product = ""
     resolved_product = str(summary_data.get("product") or summary_data.get("engine") or manifest_product or product)
+    resolved_trace_id = (trace_id or "").strip() or manifest_trace_id or f"trc-{uuid.uuid4().hex[:12]}"
 
     receipts = emit_closeout_writeback(
         CloseoutInput(
@@ -247,25 +259,39 @@ def run_v2_case_closeout(
             write_back=bool(write_back),
         ),
         verdict=verdict,
-        summary_text=f"v2 closeout verified for {case_id}: {json.dumps(summary_data, ensure_ascii=False)[:600]}",
+        summary_text=f"v2 closeout verified for {case_id} ({resolved_trace_id}): {json.dumps(summary_data, ensure_ascii=False)[:600]}",
         assertions=verdict_doc,
     )
+    lineage_receipt = {
+        "trace_id": resolved_trace_id,
+        "write_back": bool(write_back),
+        "fed_into": [
+            f"{r.substore}:{getattr(r, 'record_id', None)}"
+            for r in receipts
+            if getattr(r, "record_id", None) and "SKIP" not in r.status and "ERROR" not in r.status
+        ],
+        "skipped": [r.substore for r in receipts if "SKIP" in r.status],
+    }
     if closeout_exc is not None:
         return {
             "accepted": False,
+            "trace_id": resolved_trace_id,
             "case_id": case_id,
             "case_dir": str(cdir),
             "error": str(closeout_exc),
             "writeback_receipts": [r.__dict__ for r in receipts],
+            "lineage_receipt": lineage_receipt,
         }
 
     pngs = sorted((cdir / "outputs" / "plots").glob("*.png")) if (cdir / "outputs" / "plots").is_dir() else []
     png_hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs}
     return {
         "accepted": True,
+        "trace_id": resolved_trace_id,
         "case_id": case_id,
         "case_dir": str(cdir),
         "closeout": verdict_doc,
         "png_sha256": png_hashes,
         "writeback_receipts": [r.__dict__ for r in receipts],
+        "lineage_receipt": lineage_receipt,
     }

@@ -14,7 +14,8 @@ def find_rsi_promoted_violations(
 
     # #55: `plot view projection orthographic` -> ValueError: Unused extra parameter (orthographic)
     for ln, c in code_lines:
-        if re.search(r"\bplot\b[^\n;]*\b(?:view|projection)\b[^\n;]*\borthographic\b", c, re.IGNORECASE):
+        _c_unquoted = re.sub(r"'[^']*'|\"[^\"]*\"", "''", c)
+        if re.search(r"\bplot\b[^\n;]*\b(?:view|projection)\b[^\n;]*\borthographic\b", _c_unquoted, re.IGNORECASE):
             violations.append({
                 "rule": "PFC9_PLOT_VIEW_ORTHOGRAPHIC_EXTRA",
                 "severity": "CRITICAL",
