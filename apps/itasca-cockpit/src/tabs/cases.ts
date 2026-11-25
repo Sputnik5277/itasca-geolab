@@ -305,6 +305,7 @@ let selectedLineageMod = "";
 function renderAssetLineagePipeline(pipeEl: HTMLElement, det: any) {
   const al = det.asset_lineage as AssetLineagePayload | undefined;
   if (!al || !Array.isArray(al.modules) || al.modules.length !== 7) {
+    pipeEl.dataset.lineageHash = "";
     pipeEl.className = "pipeline";
     const pp = det.pipeline || {};
     const steps: [string, boolean][] = [
@@ -327,6 +328,21 @@ function renderAssetLineagePipeline(pipeEl: HTMLElement, det: any) {
   const mods = al.modules as ModuleLineageNode[];
   if (selectedLineageMod && !mods.some((m) => m.id === selectedLineageMod)) selectedLineageMod = "";
 
+  const lHash = `${det.case_id || ""}|${al.active_module}|${al.rework_count}|${al.has_stale}|${selectedLineageMod}|${mods.map((m) => `${m.id}:${m.status}:${m.artifact_count}:${m.latest_mtime_ms}`).join(",")}|${al.active_agent?.state || ""}:${al.active_agent?.model_label || ""}`;
+  if (pipeEl.dataset.lineageHash === lHash) {
+    return;
+  }
+  pipeEl.dataset.lineageHash = lHash;
+
+  const modZh: Record<string, string> = {
+    prompt: "M1 指令",
+    theory: "M2 理论",
+    code: "M3 脚本",
+    monitor: "M4 监控",
+    plot: "M5 成图",
+    history: "M6 经验",
+    post_processing: "M7 收口",
+  };
   const statusGlyph = (st: string) => {
     if (st === "done") return "✓";
     if (st === "active") return "●";
@@ -342,43 +358,61 @@ function renderAssetLineagePipeline(pipeEl: HTMLElement, det: any) {
     return "待命";
   };
 
-  const agentModel = al.active_agent?.model
-    ? `${al.active_agent.model}${al.active_agent.effort ? ` (${al.active_agent.effort})` : ""}`
-    : "";
+  const agentModel = al.active_agent?.model_label
+    || (al.active_agent?.model ? `${al.active_agent.model}${al.active_agent.effort ? ` (${al.active_agent.effort})` : ""}` : "");
+  const agentTone = al.active_agent?.state === "running"
+    ? "p-ok"
+    : al.active_agent?.state === "scheduled"
+      ? "p-warn"
+      : "p-muted";
   const agentChip = al.active_agent
-    ? `<span class="pill ${al.active_agent.state === "running" ? "p-ok" : "p-muted"}">${esc(al.active_agent.role || "主代理")}${agentModel ? ` · ${esc(agentModel)}` : ""}</span>`
+    ? `<span class="pill ${agentTone}">${esc(al.active_agent.role || "主代理")}${agentModel ? ` · ${esc(agentModel)}` : ""}</span>`
     : "";
 
   const reworkCount = Number(al.rework_count || 0);
   const edges = Array.isArray(al.rework_edges) ? al.rework_edges : [];
-  const staleCnt = mods.filter((m) => m.status === "stale").length;
+  const staleMods = mods.filter((m) => m.status === "stale");
   const edgeTxt = edges
     .slice(0, 2)
-    .map((e) => `${e.from}→${e.to}`)
+    .map((e) => `${modZh[e.from] || e.from}→${modZh[e.to] || e.to}`)
     .join(" · ");
+  const firstStaleReason = staleMods[0]?.stale_reason ? ` · ${staleMods[0].stale_reason}` : "";
   const reworkBanner =
     reworkCount > 0 || al.has_stale
       ? `<div class="lineage-rework-banner small">
           <span class="pill p-warn">返工 ×${reworkCount}</span>
-          <span>${edgeTxt ? `回边 ${esc(edgeTxt)}` : "检测到返工"} · ${staleCnt > 0 ? `${staleCnt} 个下游模块已标 stale（禁假绿）` : "上游待重算"}</span>
+          <span>${edgeTxt ? `回边 ${esc(edgeTxt)}` : "检测到返工"} · ${staleMods.length > 0 ? `${staleMods.length} 个下游模块已标 stale${esc(firstStaleReason)}` : "上游待重算"}</span>
         </div>`
       : "";
+
+  const loops = Array.isArray(al.closed_loops) ? al.closed_loops : [];
+  const loopsHtml = loops.length
+    ? `<div class="lineage-loops small">${loops
+        .map((lp) => {
+          const cls = lp.status === "active" ? "p-warn" : lp.status === "done" ? "p-ok" : "p-muted";
+          return `<span class="pill ${cls}" title="${esc(lp.detail || "")}">${esc(lp.id)} ${esc(lp.label)} · ${esc(lp.detail || lp.status)}</span>`;
+        })
+        .join("")}${al.files_truncated ? `<span class="pill p-muted" title="已优先保留关键目录，其余文件按最新 mtime 采样">大算例采样</span>` : ""}</div>`
+    : "";
 
   const gridHtml = mods
     .map((m, i) => {
       const selCls = selectedLineageMod === m.id ? " selected" : "";
-      const subMeta = m.status === "stale"
-        ? "stale"
-        : m.is_rework
-          ? "返工"
-          : m.artifact_count > 0
-            ? `${m.artifact_count}件`
-            : statusZh(m.status);
-      const tip = `${m.label} (${m.id}) · 状态=${statusZh(m.status)}${m.updated_hms ? ` · ${m.updated_hms}` : ""}${m.note ? `\n${m.note}` : ""}`;
+      const modTag = m.geolab_module || `M${i + 1}`;
+      const subMeta = m.status === "active"
+        ? "活跃"
+        : m.status === "stale"
+          ? "stale"
+          : m.is_rework
+            ? "返工"
+            : m.artifact_count > 0
+              ? `${m.artifact_count}件`
+              : statusZh(m.status);
+      const tip = `${modTag} ${m.label} (${m.id}) · 状态=${statusZh(m.status)}${m.updated_hms ? ` · ${m.updated_hms}` : ""}${m.note ? `\n${m.note}` : ""}`;
       return `<button type="button" class="pipe-step ${esc(m.status)}${selCls}" data-lineage-mod="${esc(m.id)}" title="${esc(tip)}">
         <span class="pipe-num">${statusGlyph(m.status)}</span>
         <span class="pipe-lbl-col">
-          <span class="pipe-lbl">${i + 1}.${esc(m.label)}</span>
+          <span class="pipe-lbl">${esc(modTag)} ${esc(m.label)}</span>
           <span class="pipe-sub mono">${esc(subMeta)}</span>
         </span>
       </button>`;
@@ -389,7 +423,7 @@ function renderAssetLineagePipeline(pipeEl: HTMLElement, det: any) {
   const detailHtml = picked
     ? `<div class="lineage-detail-box small">
         <div class="sec-row">
-          <strong>${esc(picked.label)} (${esc(picked.id)}) · ${esc(statusZh(picked.status))}</strong>
+          <strong>${esc(picked.geolab_module || "")} ${esc(picked.label)} (${esc(picked.id)}) · ${esc(statusZh(picked.status))}</strong>
           <span class="mono muted">${picked.updated_hms ? `最新 ${esc(picked.updated_hms)}` : "暂无落盘产物"}${picked.agent_model ? ` · ${esc(picked.agent_role)} (${esc(picked.agent_model)}${picked.agent_effort ? `/${esc(picked.agent_effort)}` : ""})` : ""}</span>
         </div>
         ${picked.note ? `<div class="${picked.status === "stale" || picked.status === "rework" ? "c-warn" : "muted"}">${esc(picked.note)}</div>` : ""}
@@ -399,10 +433,11 @@ function renderAssetLineagePipeline(pipeEl: HTMLElement, det: any) {
 
   pipeEl.innerHTML = `
     <div class="lineage-head">
-      <span class="mono small muted">7模块血缘链 · 当前：<strong>${esc(al.active_module_label || "指令")}</strong></span>
+      <span class="mono small muted">GeoLab M1–M7 闭环链 · 当前：<strong>${esc(al.active_module_label || "M1 指令")}</strong></span>
       <span class="inline-pills">${agentChip}</span>
     </div>
     <div class="lineage-grid">${gridHtml}</div>
+    ${loopsHtml}
     ${reworkBanner}
     ${detailHtml}
   `;
@@ -411,6 +446,7 @@ function renderAssetLineagePipeline(pipeEl: HTMLElement, det: any) {
     btn.addEventListener("click", () => {
       const id = btn.dataset.lineageMod || "";
       selectedLineageMod = selectedLineageMod === id ? "" : id;
+      pipeEl.dataset.lineageHash = "";
       renderAssetLineagePipeline(pipeEl, det);
     });
   });
@@ -905,37 +941,75 @@ function renderPhysicsOverview(det: any): string {
         </div>`
       : "";
   const rm = det.roadmap;
-  const roadmapHtml = rm && rm.available && rm.png
+  const rmItems: any[] = rm && rm.available
+    ? (Array.isArray(rm.items) && rm.items.length > 0
+        ? rm.items
+        : rm.png
+          ? [{
+              source: "roadmap",
+              kind: rm.archetype || "FLOW-ADAPTIVE",
+              label: "自适应拓展路线图",
+              png: rm.png,
+              ver: rm.ver || rm.ir_hash || "",
+              svg: rm.svg || "",
+              crossings: rm.crossings ?? 0,
+              overlaps: rm.overlaps ?? 0,
+              generated_at: rm.generated_at || "",
+            }]
+          : [])
+    : [];
+  const roadmapHtml = rmItems.length > 0
     ? (() => {
-        const rmVer = String(rm.ir_hash || "");
-        const slotKey = `${det.case_id}/${rm.png}`;
-        const ck = plotCacheKey(det.case_id, rm.png, 480, rmVer, "roadmap");
-        const cached = plotCache.get(ck);
-        const failed = plotFailed.has(ck);
-        const thumbInner = cached?.ok && cached.data_uri
-          ? `<img class="thumb-img loaded" src="${safeImgDataUri(cached.data_uri)}" alt="${esc(rm.png)}"/>`
-          : failed
-            ? `<span class="thumb-err">加载失败 · 点此重试</span>`
-            : `<div class="skel skel-fill"></div>`;
-        const ovCls = Number(rm.overlaps || 0) === 0 ? "p-ok" : "p-err";
+        const totalOv = rmItems.reduce((s, it) => s + Number(it.overlaps || 0), 0) + Number(rm?.overlaps || 0);
+        const totalCr = rmItems.reduce((s, it) => s + Number(it.crossings || 0), 0) + Number(rm?.crossings || 0);
+        const hasGeomIssue = totalOv > 0 || totalCr > 0;
+        const hasAdaptive = rmItems.some((it) => it.source === "roadmap");
+        const hasBaseFlows = rmItems.some((it) => it.kind === "FLOW-01" || it.kind === "FLOW-02");
+        const badgeTxt = hasGeomIssue
+          ? `待复核 · 交叉${totalCr} 重叠${totalOv}`
+          : hasAdaptive && hasBaseFlows
+            ? "双母版 + 自适应 · 零交叉"
+            : hasAdaptive
+              ? "标准拓展 · 零重叠零交叉"
+              : `标准方法母版 ${rmItems.length} 张`;
+        const cardsHtml = rmItems
+          .map((it, idx) => {
+            const itSrc = it.source === "roadmap" ? "roadmap" : "case";
+            const itVer = String(it.ver || rm?.ir_hash || "");
+            const slotKey = `${det.case_id}/${it.png}`;
+            const ck = plotCacheKey(det.case_id, it.png, 480, itVer, itSrc);
+            const cached = plotCache.get(ck);
+            const failed = plotFailed.has(ck);
+            const thumbInner = cached?.ok && cached.data_uri
+              ? `<img class="thumb-img loaded" src="${safeImgDataUri(cached.data_uri)}" alt="${esc(it.label || it.png)}"/>`
+              : failed
+                ? `<span class="thumb-err">加载失败 · 点此重试</span>`
+                : `<div class="skel skel-fill"></div>`;
+            const subLine = it.generated_at
+              ? `生成于 ${it.generated_at}${it.svg ? " · 含 SVG" : ""}`
+              : it.updated
+                ? `${it.updated}${it.kb ? ` · ${it.kb} KB` : ""}`
+                : "点击放大核查";
+            return `<div class="roadmap-item">
+              <button type="button" class="roadmap-thumb-btn" data-roadmap-plot="${esc(it.png)}" data-ver="${esc(itVer)}" data-source="${esc(itSrc)}" data-rm-idx="${idx}">
+                <div class="plot-thumb sm" data-slot="${esc(slotKey)}" data-ver="${esc(itVer)}" data-source="${esc(itSrc)}">${thumbInner}</div>
+              </button>
+              <div class="roadmap-item-cap">
+                <div class="roadmap-item-title truncate" title="${esc(it.label || it.png)}">${esc(it.label || it.png)}</div>
+                <div class="small muted truncate" title="${esc(it.png)}">${esc(subLine)}</div>
+              </div>
+            </div>`;
+          })
+          .join("");
         return `<div class="sub-card" id="case-roadmap-card">
-          <div class="sec-row" style="margin-bottom:6px">
-            <span class="sec-title">自适应技术路线图（Declarative Graph IR）</span>
+          <div class="sec-row" style="margin-bottom:8px">
+            <span class="sec-title">技术路线图与方法流程</span>
             <span class="inline-pills">
-              <span class="pill p-muted">节点 ${esc(rm.nodes ?? 0)} · 边 ${esc(rm.edges ?? 0)} · 回边 ${esc(rm.back_edges ?? 0)}</span>
-              <span class="pill ${ovCls}">交叉 ${esc(rm.crossings ?? 0)} · 重叠 ${esc(rm.overlaps ?? 0)}</span>
+              <span class="pill p-muted">共 ${rmItems.length} 张</span>
+              <span class="pill ${hasGeomIssue ? "p-err" : "p-ok"}">${esc(badgeTxt)}</span>
             </span>
           </div>
-          <div class="roadmap-card">
-            <button type="button" class="roadmap-thumb-btn" data-roadmap-plot="${esc(rm.png)}" data-ver="${esc(rmVer)}">
-              <div class="plot-thumb sm" data-slot="${esc(slotKey)}" data-ver="${esc(rmVer)}" data-source="roadmap">${thumbInner}</div>
-            </button>
-            <div class="roadmap-meta">
-              <div class="mono small">哈希 <strong>${esc(rmVer.slice(0, 8))}</strong>${rm.template ? ` · 模板 ${esc(rm.template)}` : ""}</div>
-              <div class="small muted">${rm.generated_at ? `生成于 ${esc(rm.generated_at)}` : "纯 Python Sugiyama 带环分层渲染"} · 点击左侧缩略图放大核查</div>
-              ${rm.svg ? `<div class="mono small muted truncate" title="${esc(rm.svg)}">SVG 矢量产物：${esc(rm.svg)}</div>` : ""}
-            </div>
-          </div>
+          <div class="roadmap-grid">${cardsHtml}</div>
         </div>`;
       })()
     : "";
@@ -1071,7 +1145,7 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
     store.subTab === "plots"
       ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}`
       : store.subTab === "overview"
-        ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}:${det.log_name || ""}:${det.log_lines?.length || 0}:${det.log_lines?.length ? `${det.log_lines[det.log_lines.length - 1].n}:${det.log_lines[det.log_lines.length - 1].t}` : ""}:${det.locked_log?.name || ""}:${det.locked_log?.kb || 0}:${det.locked_log?.updated || ""}:${JSON.stringify({ pp: det.pipeline, al: det.asset_lineage ? { am: det.asset_lineage.active_module, rc: det.asset_lineage.rework_count, hs: det.asset_lineage.has_stale, ms: det.asset_lineage.modules?.map((m: any) => `${m.id}:${m.status}:${m.latest_mtime_ms}`) } : null, rm: det.roadmap?.available ? `${det.roadmap.ir_hash}:${det.roadmap.png}:${det.roadmap.overlaps}` : "", phy: det.physics, lg: det.live_groups, kv: det.summary_kv, tr: det.timing_rollup })}`
+        ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}:${det.log_name || ""}:${det.log_lines?.length || 0}:${det.log_lines?.length ? `${det.log_lines[det.log_lines.length - 1].n}:${det.log_lines[det.log_lines.length - 1].t}` : ""}:${det.locked_log?.name || ""}:${det.locked_log?.kb || 0}:${det.locked_log?.updated || ""}:${JSON.stringify({ pp: det.pipeline, al: det.asset_lineage ? { am: det.asset_lineage.active_module, rc: det.asset_lineage.rework_count, hs: det.asset_lineage.has_stale, ms: det.asset_lineage.modules?.map((m: any) => `${m.id}:${m.status}:${m.latest_mtime_ms}`) } : null, rm: det.roadmap?.available ? { png: det.roadmap.png, ver: det.roadmap.ver || det.roadmap.ir_hash, tpl: det.roadmap.template || det.roadmap.archetype || "", nodes: det.roadmap.nodes || 0, edges: det.roadmap.edges || 0, be: det.roadmap.back_edges || 0, cr: det.roadmap.crossings || 0, ov: det.roadmap.overlaps || 0, ga: det.roadmap.generated_at || "", items: (det.roadmap.items || []).map((it: any) => `${it.kind}:${it.png}:${it.ver}:${it.crossings ?? 0}:${it.overlaps ?? 0}`) } : "", phy: det.physics, lg: det.live_groups, kv: det.summary_kv, tr: det.timing_rollup })}`
         : "";
   if (!animateEntrance && !forceRebuild && contentHash && subBody.dataset.contentHash === contentHash) {
     return;
@@ -1304,22 +1378,36 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
     });
   });
 
-  // Bind Roadmap preview click / retry
+  // Bind Roadmap preview click / retry (supports multiple FLOW-01/02 + adaptive diagrams with Prev/Next)
   subBody.querySelectorAll<HTMLButtonElement>(".roadmap-thumb-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const fname = btn.dataset.roadmapPlot || "";
       const ver = btn.dataset.ver || "";
-      const cid = getResourceData(store.cases)?.detail?.case_id || "";
+      const srcKind: "case" | "roadmap" = btn.dataset.source === "roadmap" ? "roadmap" : "case";
+      const curDet = getResourceData(store.cases)?.detail;
+      const cid = curDet?.case_id || "";
       if (!fname || !cid) return;
       const thumbSlot = btn.querySelector<HTMLElement>(".plot-thumb");
-      const thumbKey = plotCacheKey(cid, fname, 480, ver, "roadmap");
+      const thumbKey = plotCacheKey(cid, fname, 480, ver, srcKind);
       if (plotFailed.has(thumbKey) && thumbSlot) {
         plotFailed.delete(thumbKey);
         thumbSlot.innerHTML = `<div class="skel skel-fill"></div>`;
-        enqueueThumb(cid, fname, ver, "roadmap");
+        enqueueThumb(cid, fname, ver, srcKind);
         return;
       }
-      void openSingleViewer(cid, [{ name: fname, ver, source: "roadmap" }], 0, btn, undefined, []);
+      const rmObj = curDet?.roadmap;
+      const rmItems: any[] = Array.isArray(rmObj?.items) && rmObj.items.length > 0
+        ? rmObj.items
+        : [{ name: fname, png: fname, ver, source: srcKind }];
+      const plotList = rmItems.map((it) => ({
+        name: String(it.png || it.name || fname),
+        ver: String(it.ver || rmObj?.ir_hash || ""),
+        source: (it.source === "roadmap" ? "roadmap" : "case") as "case" | "roadmap",
+        kb: it.kb,
+        updated: it.updated,
+      }));
+      const clickedIdx = Math.max(0, Number(btn.dataset.rmIdx || 0));
+      void openSingleViewer(cid, plotList, Math.min(clickedIdx, plotList.length - 1), btn, undefined, []);
     });
   });
 

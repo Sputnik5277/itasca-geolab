@@ -85,6 +85,7 @@ test("M2-1: monitor->code rework invalidates old summary/verifier/closeout/plot 
       { path: "scripts/solve_Dry_36m_cal5.py", mtime_ms: t0 + 60000, kb: 35.4 },
       { path: "evidence/timing-ledger.jsonl", mtime_ms: t0 - 10000, kb: 5.0 },
       { path: "outputs/sim/energy_profile_Dry_36m_cal4.csv", mtime_ms: t0 - 5000, kb: 250.0 },
+      { path: "evidence/fuse_ledger.tsv", mtime_ms: t0 - 2000, kb: 1.0 },
       { path: "outputs/results_summary.json", mtime_ms: t0, kb: 6.5 },
       { path: "evidence/verifier-audit.md", mtime_ms: t0, kb: 12.0 },
       { path: "evidence/autoloop-closeout.json", mtime_ms: t0, kb: 1.4 },
@@ -98,15 +99,15 @@ test("M2-1: monitor->code rework invalidates old summary/verifier/closeout/plot 
   assert.equal(al.modules.length, 7);
   assert.equal(byId.code.status, "rework");
   assert.equal(byId.monitor.status, "stale");
+  assert.equal(byId.plot.status, "stale");
   assert.equal(byId.history.status, "stale");
   assert.equal(byId.post_processing.status, "stale");
-  assert.equal(byId.plot.status, "stale");
   assert.ok(al.rework_count >= 1, `Expected rework_count >= 1, got ${al.rework_count}`);
   assert.equal(al.has_stale, true);
   assert.ok(al.rework_edges.some((e) => e.to === "code"), `Missing rework edge to code: ${JSON.stringify(al.rework_edges)}`);
 });
 
-test("M2-2: post_processing->theory rework marks code..plot stale", async () => {
+test("M2-2: post_processing->theory rework marks code..post_processing stale", async () => {
   const { computeAssetLineage } = await import("../bin/asset-lineage.mjs");
   const t0 = 1795600000000;
   const facts = {
@@ -117,6 +118,7 @@ test("M2-2: post_processing->theory rework marks code..plot stale", async () => 
       { path: "scripts/solve_main.py", mtime_ms: t0 - 20000, kb: 20.0 },
       { path: "evidence/timing-ledger.jsonl", mtime_ms: t0 - 10000, kb: 4.0 },
       { path: "outputs/sim/stress_profile.csv", mtime_ms: t0 - 5000, kb: 12.0 },
+      { path: "evidence/fuse_ledger.tsv", mtime_ms: t0 - 2000, kb: 1.0 },
       { path: "outputs/results_summary.json", mtime_ms: t0, kb: 5.0 },
       { path: "evidence/verifier-audit.md", mtime_ms: t0, kb: 10.0 },
     ],
@@ -148,25 +150,26 @@ test("M2-3: flow*.png does not falsely green plot, and render script edits do no
   assert.equal(preMap.code.status, "idle");
   assert.equal(preMap.plot.status, "idle");
 
-  // Post-solve render tweak: editing v03b_render_stage3_offline.py + updating plot must keep code/monitor/history/post_processing done
+  // Post-solve render tweak: editing v03b_render_stage3_offline.py + updating plot must keep code/monitor/post_processing done
   const postFacts = {
     files: [
       { path: "outputs/paper_extraction.json", mtime_ms: t0 - 50000, kb: 27.0 },
       { path: "scripts/v03b_solve.py", mtime_ms: t0 - 40000, kb: 18.0 },
       { path: "evidence/timing-ledger.jsonl", mtime_ms: t0 - 30000, kb: 10.0 },
       { path: "outputs/sim/histories/a1.tab", mtime_ms: t0 - 20000, kb: 8.9 },
-      { path: "outputs/results_summary.json", mtime_ms: t0 - 10000, kb: 8.5 },
       { path: "scripts/v03b_render_stage3_offline.py", mtime_ms: t0 + 60000, kb: 23.0 },
       { path: "outputs/plots/v03b_par01_parity_board.png", mtime_ms: t0 + 65000, kb: 1066.0 },
+      { path: "evidence/fuse_ledger.tsv", mtime_ms: t0 + 66000, kb: 1.0 },
+      { path: "outputs/results_summary.json", mtime_ms: t0 + 68000, kb: 8.5 },
     ],
   };
   const postAl = computeAssetLineage({ caseId: "V03b_post", facts: postFacts, localAgentContext: null });
   const postMap = Object.fromEntries(postAl.modules.map((m) => [m.id, m]));
   assert.equal(postMap.code.status, "done");
   assert.equal(postMap.monitor.status, "done");
+  assert.equal(postMap.plot.status, "done");
   assert.equal(postMap.history.status, "done");
   assert.equal(postMap.post_processing.status, "done");
-  assert.equal(postMap.plot.status, "done");
   assert.equal(postAl.has_stale, false);
 });
 
@@ -261,4 +264,136 @@ print("R4_PY_OK")
 `;
   const out = execFileSync("python3", ["-B", "-c", pyCheck], { encoding: "utf8" });
   assert.ok(out.includes("R4_PY_OK"));
+});
+
+test("M2-8 (Cross-verify #1/#2): canonical M1..M7 order + timing-ledger per-module isolation yields zero false stale", async () => {
+  const { MODULE_ORDER, computeAssetLineage } = await import("../bin/asset-lineage.mjs");
+  assert.deepEqual(MODULE_ORDER, [
+    "prompt",
+    "theory",
+    "code",
+    "monitor",
+    "plot",
+    "history",
+    "post_processing",
+  ]);
+  const t0 = 1795600000000;
+  const al = computeAssetLineage({
+    caseId: "V04_normal_closed",
+    facts: {
+      is_locked: false,
+      running_jobs: 0,
+      failed_jobs: 0,
+      verifier_blocking_fail: false,
+      module_span_mtime_ms: {
+        monitor: t0 + 20000,
+        plot: t0 + 30000,
+        post_processing: t0 + 45000,
+      },
+      files: [
+        { path: "outputs/paper_extraction.json", mtime_ms: t0, kb: 36.0 },
+        { path: "scripts/solve_main.py", mtime_ms: t0 + 10000, kb: 30.0 },
+        { path: "outputs/sim/energy.csv", mtime_ms: t0 + 20000, kb: 120.0 },
+        { path: "outputs/plots/fig1.png", mtime_ms: t0 + 30000, kb: 800.0 },
+        { path: "evidence/autoloop-closeout.json", mtime_ms: t0 + 40000, kb: 2.0 },
+        // Entire ledger file mtime updated later by closeout_audit must NOT mark monitor as rework or plot stale!
+        { path: "evidence/timing-ledger.jsonl", mtime_ms: t0 + 45000, kb: 8.0 },
+      ],
+    },
+    localAgentContext: null,
+  });
+  const byId = Object.fromEntries(al.modules.map((m) => [m.id, m]));
+  assert.equal(byId.prompt.geolab_module, "M1");
+  assert.equal(byId.theory.geolab_module, "M2");
+  assert.equal(byId.code.geolab_module, "M3");
+  assert.equal(byId.monitor.geolab_module, "M4");
+  assert.equal(byId.plot.geolab_module, "M5");
+  assert.equal(byId.history.geolab_module, "M6");
+  assert.equal(byId.post_processing.geolab_module, "M7");
+  assert.equal(byId.monitor.status, "done");
+  assert.equal(byId.plot.status, "done");
+  assert.equal(byId.post_processing.status, "done");
+  assert.equal(al.has_stale, false);
+  assert.equal(al.rework_count, 0);
+});
+
+test("M2-9 (Cross-verify #5): event-driven rework (M7->M2 / D1->M6->M3) propagates stale downstream + closed_loops", async () => {
+  const { computeAssetLineage } = await import("../bin/asset-lineage.mjs");
+  const t0 = 1795600000000;
+  const al = computeAssetLineage({
+    caseId: "V04_loop_event",
+    facts: {
+      files: [
+        { path: "outputs/paper_extraction.json", mtime_ms: t0, kb: 36.0 },
+        { path: "scripts/solve_main.py", mtime_ms: t0 + 10000, kb: 30.0 },
+        { path: "outputs/sim/energy.csv", mtime_ms: t0 + 20000, kb: 120.0 },
+        { path: "outputs/plots/fig1.png", mtime_ms: t0 + 30000, kb: 800.0 },
+        { path: "evidence/autoloop-closeout.json", mtime_ms: t0 + 40000, kb: 2.0 },
+      ],
+    },
+    events: [
+      { from: "post_processing", to: "theory", reason: "M7->M2 论文参数回写", at_ms: t0 + 60000 },
+    ],
+  });
+  const byId = Object.fromEntries(al.modules.map((m) => [m.id, m]));
+  assert.equal(byId.theory.status, "rework");
+  assert.equal(byId.code.status, "stale");
+  assert.equal(byId.monitor.status, "stale");
+  assert.equal(byId.plot.status, "stale");
+  assert.equal(byId.post_processing.status, "stale");
+  assert.equal(al.has_stale, true);
+  assert.ok(Array.isArray(al.closed_loops) && al.closed_loops.some((l) => l.id === "D1->M6->M3") && al.closed_loops.some((l) => l.id === "M7->M2"));
+});
+
+test("M2-10 (Cross-verify #3): historical BLOCKING FAIL in verifier-audit.md must not override final CLOSED PASS", () => {
+  const srvSrc = fs.readFileSync(path.join(PLUGIN_ROOT, "bin", "server.mjs"), "utf8");
+  const vetoBlock = srvSrc.split("def _verifier_blocking_veto(")[1].split("\n\n")[0].replaceAll("\\\\", "\\");
+  const pyCheck = `
+import os, re, tempfile
+from pathlib import Path
+
+def _verifier_blocking_veto(${vetoBlock}
+
+with tempfile.TemporaryDirectory() as td:
+    d = Path(td)
+    ev = d / "evidence"
+    ev.mkdir()
+    cls_p = ev / "autoloop-closeout.json"
+    ver_p = ev / "verifier-audit.md"
+    cls_p.write_text('{"status": "closed"}', encoding="utf-8")
+    os.utime(cls_p, (1000, 1000))
+    ver_p.write_text(
+        "## Checkpoint 1\\n- BLOCKING FAIL: Ek/Eeb 2.13% > 1%\\n"
+        "## Final Verdict\\n- Coordinator Closeout Signal: PASS\\n- **Audit Status**: **CLOSED — FULL PIPELINE PASS**\\n",
+        encoding="utf-8",
+    )
+    os.utime(ver_p, (2000, 2000))
+    assert _verifier_blocking_veto(d, cls_p) is False, "Final CLOSED PASS was falsely vetoed by historical BLOCKING FAIL!"
+print("M2_10_OK")
+`;
+  const out = execFileSync("python3", ["-B", "-c", pyCheck], { encoding: "utf8" });
+  assert.ok(out.includes("M2_10_OK"));
+});
+
+test("M2-11 (Cross-verify #6): singleflight factory encapsulates asset_lineage so shared object is never mutated after return", () => {
+  const srvSrc = fs.readFileSync(path.join(PLUGIN_ROOT, "bin", "server.mjs"), "utf8");
+  const handlerIdx = srvSrc.indexOf('"cockpit_list_cases"');
+  const tail = srvSrc.slice(handlerIdx, handlerIdx + 2600);
+  const sfCall = tail.indexOf("singleflight(");
+  const delMatch = tail.match(/delete\s+\w+\.detail\.lineage_facts/);
+  const delCall = delMatch ? delMatch.index : -1;
+  assert.ok(sfCall >= 0 && delCall >= 0, "Missing singleflight or lineage_facts cleanup");
+  const afterSf = tail.slice(sfCall);
+  const sfEnd = afterSf.indexOf("      });\n");
+  assert.ok(sfEnd > 0 && delCall - sfCall < sfEnd, "delete *.detail.lineage_facts must happen INSIDE singleflight factory!");
+});
+
+test("M2-12 (Cross-verify #4): root-level scripts, 5-deep paths, and 600+ file cases are not dropped", async () => {
+  const { classifyCaseArtifact } = await import("../bin/asset-lineage.mjs");
+  assert.equal(classifyCaseArtifact("02_build_dry_specimen.p3dat"), "code");
+  assert.equal(classifyCaseArtifact("02b_prepare.py"), "code");
+  assert.equal(classifyCaseArtifact("v03b_render_stage3.py"), "plot");
+  assert.equal(classifyCaseArtifact("build_v01_closeout.py"), "post_processing");
+  assert.equal(classifyCaseArtifact("outputs/sim/histories/group/a.tab"), "monitor");
+  assert.equal(classifyCaseArtifact("evidence/fuse_ledger.tsv"), "history");
 });

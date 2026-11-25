@@ -359,19 +359,23 @@ function makeDeterministicFixtures() {
       asset_lineage: {
         case_id: "V03a_Zhu2025_Water_BTS",
         active_module: "code",
-        active_module_label: "脚本",
+        active_module_label: "M3 脚本",
         active_agent: { role: "主代理", state: "running", model: "Gemini 4 Neon", effort: "High", model_label: "Gemini 4 Neon (High)", inferred_module: "code" },
         rework_count: 1,
         has_stale: true,
         rework_edges: [{ from: "monitor", to: "code", reason: "返工重调脚本", at_ms: 1795605100000 }],
+        closed_loops: [
+          { id: "D1->M6->M3", label: "RSI 失败聚类反哺", status: "active", count: 1, detail: "正在反哺脚本修正" },
+          { id: "M7->M2", label: "论文↔Theory 回写", status: "idle", count: 0, detail: "待结案回写" },
+        ],
         modules: [
-          { id: "prompt", label: "指令", status: "done", is_rework: false, latest_mtime_ms: 1795604000000, updated_hms: "18:53:20", artifact_count: 1, artifacts: [], stale_by: "", stale_reason: "", note: "", agent_role: "", agent_model: "", agent_effort: "" },
-          { id: "theory", label: "理论", status: "done", is_rework: false, latest_mtime_ms: 1795604100000, updated_hms: "18:55:00", artifact_count: 2, artifacts: [{ path: "outputs/paper_extraction.json", mtime_ms: 1795604100000, kb: 27.4 }], stale_by: "", stale_reason: "", note: "", agent_role: "", agent_model: "", agent_effort: "" },
-          { id: "code", label: "脚本", status: "rework", is_rework: true, latest_mtime_ms: 1795605100000, updated_hms: "19:11:40", artifact_count: 2, artifacts: [{ path: "scripts/solve_cal5.py", mtime_ms: 1795605100000, kb: 35.4 }], stale_by: "", stale_reason: "", note: "monitor已有旧产物，回退更新「脚本」", agent_role: "主代理", agent_model: "Gemini 4 Neon", agent_effort: "High" },
-          { id: "monitor", label: "监控", status: "stale", is_rework: false, latest_mtime_ms: 1795604800000, updated_hms: "19:06:40", artifact_count: 1, artifacts: [{ path: "evidence/timing-ledger.jsonl", mtime_ms: 1795604800000, kb: 5.0 }], stale_by: "code", stale_reason: "上游「脚本」更新晚于本模块产物", note: "上游「脚本」更新晚于本模块产物", agent_role: "", agent_model: "", agent_effort: "" },
-          { id: "history", label: "时程", status: "stale", is_rework: false, latest_mtime_ms: 1795604810000, updated_hms: "19:06:50", artifact_count: 1, artifacts: [], stale_by: "code", stale_reason: "上游「脚本」更新晚于本模块产物", note: "上游「脚本」更新晚于本模块产物", agent_role: "", agent_model: "", agent_effort: "" },
-          { id: "post_processing", label: "后处理", status: "stale", is_rework: false, latest_mtime_ms: 1795604900000, updated_hms: "19:08:20", artifact_count: 2, artifacts: [], stale_by: "code", stale_reason: "上游「脚本」更新晚于本模块产物", note: "上游「脚本」更新晚于本模块产物", agent_role: "", agent_model: "", agent_effort: "" },
-          { id: "plot", label: "成图", status: "stale", is_rework: false, latest_mtime_ms: 1795604950000, updated_hms: "19:09:10", artifact_count: 3, artifacts: [], stale_by: "code", stale_reason: "上游「脚本」更新晚于本模块产物", note: "上游「脚本」更新晚于本模块产物", agent_role: "", agent_model: "", agent_effort: "" },
+          { id: "prompt", geolab_module: "M1", label: "指令", status: "done", is_rework: false, latest_mtime_ms: 1795604000000, updated_hms: "18:53:20", artifact_count: 1, artifacts: [], stale_by: "", stale_reason: "", note: "", agent_role: "", agent_model: "", agent_effort: "" },
+          { id: "theory", geolab_module: "M2", label: "理论", status: "done", is_rework: false, latest_mtime_ms: 1795604100000, updated_hms: "18:55:00", artifact_count: 2, artifacts: [{ path: "outputs/paper_extraction.json", mtime_ms: 1795604100000, kb: 27.4 }], stale_by: "", stale_reason: "", note: "", agent_role: "", agent_model: "", agent_effort: "" },
+          { id: "code", geolab_module: "M3", label: "脚本", status: "rework", is_rework: true, latest_mtime_ms: 1795605100000, updated_hms: "19:11:40", artifact_count: 2, artifacts: [{ path: "scripts/solve_cal5.py", mtime_ms: 1795605100000, kb: 35.4 }], stale_by: "", stale_reason: "", note: "M4 监控已有旧产物，回退更新「M3 脚本」", agent_role: "主代理", agent_model: "Gemini 4 Neon", agent_effort: "High" },
+          { id: "monitor", geolab_module: "M4", label: "监控", status: "stale", is_rework: false, latest_mtime_ms: 1795604800000, updated_hms: "19:06:40", artifact_count: 1, artifacts: [{ path: "outputs/sim/energy.csv", mtime_ms: 1795604800000, kb: 5.0 }], stale_by: "code", stale_reason: "上游「M3 脚本」更新晚于本模块产物", note: "上游「M3 脚本」更新晚于本模块产物", agent_role: "", agent_model: "", agent_effort: "" },
+          { id: "plot", geolab_module: "M5", label: "成图", status: "stale", is_rework: false, latest_mtime_ms: 1795604950000, updated_hms: "19:09:10", artifact_count: 3, artifacts: [], stale_by: "code", stale_reason: "上游「M3 脚本」更新晚于本模块产物", note: "上游「M3 脚本」更新晚于本模块产物", agent_role: "", agent_model: "", agent_effort: "" },
+          { id: "history", geolab_module: "M6", label: "经验", status: "stale", is_rework: false, latest_mtime_ms: 1795604810000, updated_hms: "19:06:50", artifact_count: 1, artifacts: [], stale_by: "code", stale_reason: "上游「M3 脚本」更新晚于本模块产物", note: "上游「M3 脚本」更新晚于本模块产物", agent_role: "", agent_model: "", agent_effort: "" },
+          { id: "post_processing", geolab_module: "M7", label: "收口", status: "stale", is_rework: false, latest_mtime_ms: 1795604900000, updated_hms: "19:08:20", artifact_count: 2, artifacts: [], stale_by: "code", stale_reason: "上游「M3 脚本」更新晚于本模块产物", note: "上游「M3 脚本」更新晚于本模块产物", agent_role: "", agent_model: "", agent_effort: "" },
         ],
       },
       physics: {
@@ -411,7 +415,11 @@ function makeDeterministicFixtures() {
         crossings: 0,
         overlaps: 0,
         generated_at: "2026-11-25 22:10:00",
-        template: "three_stage_calibration_loop",
+        template: "flow02_floor",
+        items: [
+          { source: "case", kind: "FLOW-01", label: "方法耦合环 (FLOW-01)", png: "flow01_water_weakening_loop.png", ver: "1730000001:250", kb: 250.0, updated: "11-24 19:40" },
+          { source: "roadmap", kind: "FLOW-ADAPTIVE", label: "自适应拓展路线图", png: "roadmap_1a2b3c4d.png", ver: "1a2b3c4d5e6f7890abcdef1234567890", svg: "roadmap_1a2b3c4d.svg", crossings: 0, overlaps: 0, generated_at: "2026-11-25 22:10:00" },
+        ],
       },
     },
     v2_jobs: [
@@ -692,7 +700,7 @@ window.addEventListener("message", (ev) => {
       } else if (name === "cockpit_get_plot_image") {
         finish({
           ok: true, data_uri: "${TINY_PNG}", case_id: args.case_id, filename: args.filename,
-          width: 1100, height: 760, orig_kb: 184, win_path: "D:\\\\mock\\\\" + args.filename
+          ver: "1795616000000000000:184", width: 1100, height: 760, orig_kb: 184, win_path: "D:\\\\mock\\\\" + args.filename
         });
       } else if (name === "cockpit_trace_timeline") {
         const nowMs = Date.now();
@@ -1085,14 +1093,32 @@ window.addEventListener("message", (ev) => {
       w.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       await new Promise(r => setTimeout(r, 260));
       const lbClosed = !d.getElementById("lightbox")?.open;
-      const hasRoadmapCard = Boolean(d.getElementById("case-roadmap-card"));
-      const roadmapThumbLoaded = !hasRoadmapCard || Boolean(d.querySelector(".roadmap-thumb-btn .plot-thumb"));
-      return { casesOverflow, lineageSteps, hasLineageRework, lineageDetailOpened, hasRoadmapCard, roadmapThumbLoaded, bulletCount, sparkCount, brushActive, brushCleared, lbOpen, lbSingleWidth, lbClosed };
+      const rmCard = d.getElementById("case-roadmap-card");
+      const hasRoadmapCard = Boolean(rmCard);
+      let roadmapThumbCount = 0;
+      let roadmapThumbLoaded = !hasRoadmapCard;
+      if (rmCard) {
+        rmCard.scrollIntoView({ block: "center" });
+        for (let t = 0; t < 20; t++) {
+          const slots = Array.from(d.querySelectorAll(".roadmap-thumb-btn .plot-thumb"));
+          roadmapThumbCount = slots.length;
+          const loadedCnt = slots.filter((s) => {
+            const img = s.querySelector("img.thumb-img");
+            return Boolean(img && img.classList.contains("loaded") && img.complete && img.naturalWidth > 0);
+          }).length;
+          if (roadmapThumbCount > 0 && loadedCnt === roadmapThumbCount) {
+            roadmapThumbLoaded = true;
+            break;
+          }
+          await new Promise(r => setTimeout(r, 100));
+        }
+      }
+      return { casesOverflow, lineageSteps, hasLineageRework, lineageDetailOpened, hasRoadmapCard, roadmapThumbCount, roadmapThumbLoaded, bulletCount, sparkCount, brushActive, brushCleared, lbOpen, lbSingleWidth, lbClosed };
     })()`);
     assert(!darkInteract.casesOverflow, "Dark 1120x760 Cases overflowX=true");
     assert((darkInteract.lineageSteps === 7 || darkInteract.lineageSteps === 5) && darkInteract.hasLineageRework && darkInteract.lineageDetailOpened, `Cases 7-module lineage check failed: ${JSON.stringify(darkInteract)}`);
     if (fixtures.cases?.detail?.roadmap?.available) {
-      assert(darkInteract.hasRoadmapCard && darkInteract.roadmapThumbLoaded, `Cases roadmap card check failed: ${JSON.stringify(darkInteract)}`);
+      assert(darkInteract.hasRoadmapCard && darkInteract.roadmapThumbCount > 0 && darkInteract.roadmapThumbLoaded, `Cases roadmap real image check failed (S3): ${JSON.stringify(darkInteract)}`);
     }
     assert(darkInteract.bulletCount > 0, `Expected Bullet Graph SVGs > 0, got ${darkInteract.bulletCount}`);
     assert(darkInteract.brushActive && darkInteract.brushCleared, `Brushing & Linking toggle failed: ${JSON.stringify(darkInteract)}`);

@@ -459,3 +459,48 @@ test("M1-7: Remote Windows M4 spans normalize geolab_module (M1-M7), preserve pa
   assert.equal(cal[2].geolab_module, "M5");
   assert.equal(cal[3].geolab_module, "M4");
 });
+
+test("X1 (Red->Green): buildTraceTimeline filters out unrelated case_id or out-of-window remote spans", async () => {
+  const { buildTraceTimeline } = await import("../bin/trace-timeline.mjs");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "cockpit-x1-"));
+  try {
+    const convDir = path.join(tmpDir, "conversations");
+    fs.mkdirSync(convDir, { recursive: true });
+    const rootId = "11111111-1111-4111-8111-111111111111";
+    const baseSec = Math.floor(Date.now() / 1000) - 30;
+    const mkTs = (sec) => Buffer.concat([pbVarField(1, sec), pbVarField(2, 0)]);
+    const stepMeta = Buffer.concat([pbBytes(1, mkTs(baseSec)), pbBytes(8, mkTs(baseSec + 2))]);
+    createTestConvDb(
+      convDir,
+      rootId,
+      makeTmb({ initId: rootId }),
+      [
+        { idx: 0, type: 14, status: 3, meta: stepMeta, pay: Buffer.from("CaseA run") },
+        { idx: 1, type: 132, status: 3, meta: stepMeta, pay: makeToolPayload("call_x1_1", "run_command", { CommandLine: "echo CaseA" }) },
+      ],
+      [
+        { idx: 0, data: makeGenMetaWrapper({ modelLabel: "Gemini 4 Neon (High)", lastStepIndex: 1, ttftSec: 1, streamSec: 1, tokens: { input_uncached: 100, output: 20 } }) },
+      ],
+    );
+
+    const baseMs = baseSec * 1000;
+    const tl = buildTraceTimeline({
+      agyDataDir: tmpDir,
+      DatabaseSyncCtor: DatabaseSync,
+      rootId,
+      caseId: "CaseA",
+      clockOffsetMs: 0,
+      remoteSpans: [
+        { span_id: "sp_a", case_id: "CaseA", trace_id: "trA", start_epoch_ms: baseMs, end_epoch_ms: baseMs + 1500 },
+        { span_id: "sp_b", case_id: "CaseB", trace_id: "trB", start_epoch_ms: baseMs + 20000, end_epoch_ms: baseMs + 40000 },
+        { span_id: "sp_old", case_id: "", trace_id: "trOld", start_epoch_ms: baseMs - 3600_000, end_epoch_ms: baseMs - 3590_000 },
+      ],
+    });
+    assert.equal(tl.ok, true);
+    assert.equal(tl.remote_spans.length, 1, `Expected only CaseA span, got ${JSON.stringify(tl.remote_spans)}`);
+    assert.equal(tl.remote_spans[0].span_id, "sp_a");
+    assert.ok(tl.total_wall_s <= 5, `Expected <=5s wall time, got ${tl.total_wall_s}s`);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

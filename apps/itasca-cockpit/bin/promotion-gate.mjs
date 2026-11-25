@@ -14,11 +14,20 @@ export function evaluatePromotionGate({
 } = {}) {
   const vetoSet = new Set((Array.isArray(closeoutVetoes) ? closeoutVetoes : []).map((x) => String(x || "").trim()).filter(Boolean));
   const recurringSigs = new Set();
+  const unverifiedSigs = new Set();
   for (const it of Array.isArray(clusterAudit?.items) ? clusterAudit.items : []) {
-    if (String(it?.verdict || "").toLowerCase() === "recurring" && it?.sig) {
+    const v = String(it?.verdict || "").toLowerCase();
+    if (v === "recurring" && it?.sig) {
       recurringSigs.add(String(it.sig).trim().toUpperCase());
+    } else if (v === "unverified" && it?.sig) {
+      unverifiedSigs.add(String(it.sig).trim().toUpperCase());
     }
   }
+  const hasExplicitCoverage = Array.isArray(clusterAudit?.recent3_ids) || clusterAudit?.recent_unreadable != null;
+  const auditIncomplete = hasExplicitCoverage && (
+    (Array.isArray(clusterAudit?.recent3_ids) && clusterAudit.recent3_ids.length < 3) ||
+    Number(clusterAudit?.recent_unreadable || 0) > 0
+  );
 
   const items = [];
 
@@ -93,7 +102,7 @@ export function evaluatePromotionGate({
       gap = "需重跑修复 BLOCKING FAIL 并重新标定";
     } else if (evStatus === "verified_on_case" && !hasUncalC) {
       state = "PROMOTED";
-      reason = `已完成实算验证且 Grade-C 全标定 (${gcCal}/${gcTotal || gcCal})`;
+      reason = gcTotal > 0 ? `已完成实算验证且 Grade-C 全标定 (${gcCal}/${gcTotal})` : "已完成实算验证（无待标定 C 级参数）";
       gap = "";
     } else if (evStatus === "single_case_provisional") {
       state = "WATCH";
@@ -123,8 +132,11 @@ export function evaluatePromotionGate({
     const st = String(inc?.status || "UNKNOWN").toUpperCase();
     const trig = String(inc?.trigger || "");
     const trigUp = trig.toUpperCase();
+    const sigText = `${trig} ${inc?.signature || ""} ${inc?.rule_id || ""} ${inc?.title || ""} ${inc?.problem || ""}`.toUpperCase();
     const caseId = String(inc?.case_id || "").trim();
-    const isRecurring = recurringSigs.has(trigUp);
+    const matchedSig = Array.from(recurringSigs).find((rs) => sigText.includes(rs)) || "";
+    const isRecurring = Boolean(matchedSig);
+    const isUnverifiedAudit = unverifiedSigs.has(trigUp) || (matchedSig ? unverifiedSigs.has(matchedSig) : false) || auditIncomplete;
     const isVetoed = Boolean(caseId && vetoSet.has(caseId));
 
     let state = "HELD";
@@ -134,9 +146,15 @@ export function evaluatePromotionGate({
     if (isRecurring || (isVetoed && (st === "VERIFIED" || st === "ACCEPTED"))) {
       state = "DEMOTED";
       reason = isRecurring
-        ? `错因 ${trig} 在近 3 案日志中再次复发，已核验状态降级`
+        ? `错因 ${matchedSig || trig} 在近 3 案日志中再次复发，已核验状态降级`
         : `关联算例 ${caseId} 触发 BLOCKING FAIL 否决`;
       gap = "需升级机械门禁并消除近 3 案复发";
+    } else if ((st === "VERIFIED" || st === "ACCEPTED") && isUnverifiedAudit) {
+      state = "WATCH";
+      const covN = Array.isArray(clusterAudit?.recent3_ids) ? clusterAudit.recent3_ids.length : 0;
+      const unrd = Number(clusterAudit?.recent_unreadable || 0);
+      reason = `账本状态 ${st}，近 3 案复发审计未完整覆盖（coverage=${covN}/3, unreadable=${unrd}）`;
+      gap = "需补齐近 3 案完整日志复发核验后再升格 PROMOTED";
     } else if (st === "VERIFIED" || st === "ACCEPTED") {
       state = "PROMOTED";
       reason = `账本状态 ${st}，近 3 案零复发`;

@@ -259,9 +259,9 @@ export type ModuleStageId =
   | "theory"
   | "code"
   | "monitor"
+  | "plot"
   | "history"
-  | "post_processing"
-  | "plot";
+  | "post_processing";
 
 export type ModuleLineageStatus = "idle" | "active" | "done" | "stale" | "rework";
 
@@ -273,6 +273,7 @@ export interface ModuleArtifactRef {
 
 export interface ModuleLineageNode {
   id: ModuleStageId;
+  geolab_module?: string;
   label: string;
   status: ModuleLineageStatus;
   is_rework: boolean;
@@ -295,6 +296,14 @@ export interface ReworkEdge {
   at_ms: number;
 }
 
+export interface ClosedLoopStatus {
+  id: "D1->M6->M3" | "M7->M2" | string;
+  label: string;
+  status: "idle" | "active" | "done" | string;
+  count: number;
+  detail: string;
+}
+
 export interface AssetLineagePayload {
   case_id: string;
   active_module: ModuleStageId;
@@ -309,7 +318,9 @@ export interface AssetLineagePayload {
   } | null;
   rework_count: number;
   has_stale: boolean;
+  files_truncated?: boolean;
   rework_edges: ReworkEdge[];
+  closed_loops?: ClosedLoopStatus[];
   modules: ModuleLineageNode[];
 }
 
@@ -364,7 +375,7 @@ export interface RunComparisonDiff {
 }
 
 export interface StratifiedModelRow {
-  module: string;
+  module: ModuleStageId | string;
   complexity: string;
   model: string;
   effort: string;

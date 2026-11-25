@@ -114,11 +114,15 @@ export async function loadPlotImage(
           latestPlotKeyByPrefix.set(prefix, actualKey);
           plotCache.evictPrefixExcept(prefix, actualKey);
           plotCache.set(actualKey, data);
+          if (actualKey !== key) plotCache.set(key, data);
           plotFailed.delete(actualKey);
+          plotFailed.delete(key);
           if (actualKey !== key && data.ver) {
             const slotKey = `${caseId}/${filename}`;
             document.querySelectorAll<HTMLElement>(`.plot-thumb[data-slot="${CSS.escape(slotKey)}"]`).forEach((slot) => {
-              slot.dataset.ver = String(data.ver);
+              if ((slot.dataset.source || "case") === srcKind) {
+                slot.dataset.ver = String(data.ver);
+              }
             });
           }
         }
@@ -164,7 +168,7 @@ export function enqueueThumb(caseId: string, filename: string, ver = "", source:
   const cacheKey = plotCacheKey(caseId, filename, 480, ver, srcKind);
   const cached = plotCache.get(cacheKey);
   if (cached?.ok && cached.data_uri) {
-    renderThumbIntoSlots(slotKey, ver, filename, cached.data_uri);
+    renderThumbIntoSlots(slotKey, ver, filename, cached.data_uri, ver, srcKind);
     return;
   }
   if (pendingThumbs.has(cacheKey)) return;
@@ -190,16 +194,17 @@ function drainThumbQueue() {
       .then((data) => {
         if (job.epoch !== thumbEpoch) return;
         if (data?.ok && data.data_uri) {
-          renderThumbIntoSlots(job.slotKey, job.ver, job.filename, data.data_uri);
+          const resolvedVer = String(data.ver || job.ver);
+          renderThumbIntoSlots(job.slotKey, resolvedVer, job.filename, data.data_uri, job.ver, srcKind);
         } else {
           plotFailed.add(cacheKey);
-          renderThumbError(job.slotKey, job.ver, job.caseId, job.filename);
+          renderThumbError(job.slotKey, job.ver, job.caseId, job.filename, srcKind);
         }
       })
       .catch(() => {
         if (job.epoch !== thumbEpoch) return;
         plotFailed.add(cacheKey);
-        renderThumbError(job.slotKey, job.ver, job.caseId, job.filename);
+        renderThumbError(job.slotKey, job.ver, job.caseId, job.filename, srcKind);
       })
       .finally(() => {
         pendingThumbs.delete(cacheKey);
@@ -209,11 +214,13 @@ function drainThumbQueue() {
   }
 }
 
-function renderThumbIntoSlots(slotKey: string, ver: string, filename: string, dataUri: string) {
+function renderThumbIntoSlots(slotKey: string, ver: string, filename: string, dataUri: string, fallbackVer = ver, source = "case") {
   const safeUri = safeImgDataUri(dataUri);
   if (!safeUri) return;
   document.querySelectorAll<HTMLElement>(`.plot-thumb[data-slot="${CSS.escape(slotKey)}"]`).forEach((slot) => {
-    if ((slot.dataset.ver || "") !== ver) return;
+    if ((slot.dataset.source || "case") !== source) return;
+    const sv = slot.dataset.ver || "";
+    if (sv !== ver && sv !== fallbackVer) return;
     if (slot.querySelector("img")) return;
     const roleTag = slot.querySelector(".plot-role-tag");
     const img = document.createElement("img");
@@ -227,8 +234,9 @@ function renderThumbIntoSlots(slotKey: string, ver: string, filename: string, da
   });
 }
 
-function renderThumbError(slotKey: string, ver: string, caseId: string, filename: string) {
+function renderThumbError(slotKey: string, ver: string, caseId: string, filename: string, source = "case") {
   document.querySelectorAll<HTMLElement>(`.plot-thumb[data-slot="${CSS.escape(slotKey)}"]`).forEach((slot) => {
+    if ((slot.dataset.source || "case") !== source) return;
     if ((slot.dataset.ver || "") !== ver) return;
     const roleTag = slot.querySelector(".plot-role-tag");
     slot.innerHTML = `<span class="thumb-err">加载失败 · 点此重试</span>`;

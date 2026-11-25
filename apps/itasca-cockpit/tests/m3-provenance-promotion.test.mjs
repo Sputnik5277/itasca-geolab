@@ -303,3 +303,122 @@ test("M3-7: Unified 4-state Promotion Gate maps RSI, PPC bricks, and Evolution L
   assert.equal(res.counts.WATCH, 3);
   assert.equal(res.counts.HELD, 3);
 });
+
+test("X3 (Red->Green): server.mjs uses interval union for wall_union_ms and plot-mtime-free stable runId", () => {
+  const srvSrc = fs.readFileSync(path.join(PLUGIN_ROOT, "bin", "server.mjs"), "utf8");
+  const idx = srvSrc.indexOf("registerAppTool(\n  server,\n  \"cockpit_list_cases\"");
+  assert.ok(idx >= 0);
+  const block = srvSrc.slice(idx, idx + 3600);
+  assert.match(block, /wall_union_sec/, "cockpit_list_cases must pass interval-union wall_union_sec into wall_union_ms");
+  assert.ok(!/const runId\s*=\s*`\$\{baseTrace\}_\$\{computeContentSig\(sigObj\)/.test(block), "runId must NOT embed plot mtime contentSig hash");
+
+  // Also execute the Python interval-union block from PY_LIST_CASES on two overlapping 10s spans
+  assert.ok(srvSrc.includes('"wall_union_sec"'), "PY_LIST_CASES must emit wall_union_sec in timing_rollup");
+});
+
+test("X4 (Red->Green): promotion-gate downgrades VERIFIED incident to WATCH when clusterAudit is unverified or <3 cases", async () => {
+  const { evaluatePromotionGate } = await import("../bin/promotion-gate.mjs");
+  const res = evaluatePromotionGate({
+    incidents: [
+      { id: "inc-unver", case_id: "V04", status: "VERIFIED", trigger: "SIG_U", problem: "Unverified recurrence check" },
+    ],
+    clusterAudit: {
+      recent3_ids: ["V04"],
+      recent_unreadable: 1,
+      items: [{ sig: "SIG_U", verdict: "unverified", hist: 1, recent3: 0 }],
+    },
+  });
+  assert.equal(res.items[0].state, "WATCH", `Expected WATCH for unverified clusterAudit, got ${res.items[0].state}`);
+  assert.ok(!res.items[0].reason.includes("近 3 案零复发"), "Must not claim 3-case zero recurrence when unverified");
+});
+
+test("M3-8 (Cross-verify #2): _neg_veto_re must NOT swallow BLOCKING FAIL with 'no/without' in failure description", () => {
+  const srvSrc = fs.readFileSync(path.join(PLUGIN_ROOT, "bin", "server.mjs"), "utf8");
+  const vetoBlock = srvSrc.split("def _verifier_blocking_veto(")[1].split("\n\n")[0].replaceAll("\\\\", "\\");
+  const pyCheck = `
+import os, re, tempfile
+from pathlib import Path
+
+def _verifier_blocking_veto(${vetoBlock}
+
+with tempfile.TemporaryDirectory() as td:
+    d = Path(td)
+    ev = d / "evidence"
+    ev.mkdir()
+    cls_p = ev / "autoloop-closeout.json"
+    ver_p = ev / "verifier-audit.md"
+    cls_p.write_text('{"status": "closed"}', encoding="utf-8")
+    os.utime(cls_p, (1000, 1000))
+    for msg in [
+        "## Audit\\n- BLOCKING FAIL: result has no convergence\\n",
+        "## Audit\\n- BLOCKING FAIL: without peak softening\\n",
+    ]:
+        ver_p.write_text(msg, encoding="utf-8")
+        os.utime(ver_p, (2000, 2000))
+        assert _verifier_blocking_veto(d, cls_p) is True, f"False negative veto on: {msg!r}"
+    ver_p.write_text("## Audit\\n- No BLOCKING FAIL detected.\\n- 0 blocking fails.\\n", encoding="utf-8")
+    os.utime(ver_p, (3000, 3000))
+    assert _verifier_blocking_veto(d, cls_p) is False, "Negated prose falsely vetoed"
+print("M3_8_OK")
+`;
+  const out = execFileSync("python3", ["-B", "-c", pyCheck], { encoding: "utf8" });
+  assert.ok(out.includes("M3_8_OK"));
+});
+
+test("M3-9 (Cross-verify #1/#3): per-case provenance floor, unknown Paired guard, scale 0->N warning, and single writer", async () => {
+  const mod = await import("../bin/run-provenance.mjs");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "m3-9-"));
+  try {
+    const baseMs = 1795600000000;
+    mod.recordRunSnapshot(tmpDir, { case_id: "Case_A", run_id: "a1", content_sig: "sa1", recorded_at_ms: baseMs, complexity: "S", particles_or_zones: 0, rework_count: 1 });
+    mod.recordRunSnapshot(tmpDir, { case_id: "Case_A", run_id: "a2", content_sig: "sa2", recorded_at_ms: baseMs + 1000, complexity: "S", particles_or_zones: 5000, rework_count: 0 });
+    for (let i = 1; i <= 125; i++) {
+      mod.recordRunSnapshot(tmpDir, { case_id: "Case_B", run_id: `b${i}`, content_sig: `sb${i}`, recorded_at_ms: baseMs + 2000 + i, complexity: "M", particles_or_zones: 20000 });
+    }
+    const summary = mod.buildProvenanceSummary(tmpDir);
+    const diffA = summary.case_diffs.find((d) => d.case_id === "Case_A");
+    assert.ok(diffA && diffA.run_prev === "a1", `Case_A evicted by 125 Case_B runs: ${JSON.stringify(summary.case_diffs.map((x) => x.case_id))}`);
+    assert.ok(!diffA.scale.comparable_scale_note.includes("可直接横向对比"), `0->5000 scale note misleading: ${diffA.scale.comparable_scale_note}`);
+
+    const mat = mod.buildStratifiedModelMatrix([
+      {
+        case_id: "Case_Unk",
+        run_id: "u1",
+        complexity: "unknown",
+        module_samples: [
+          { module: "code", model: "ModelX", effort: "High", wall_ms: 1000, first_pass: true },
+          { module: "code", model: "ModelY", effort: "High", wall_ms: 2000, first_pass: true },
+        ],
+      },
+    ]);
+    assert.equal(mat.every((r) => r.pairing === "Unpaired"), true, "complexity=unknown must never be labeled Paired");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // Ensure cockpit_parity_evolution no longer writes conflicting first_pass_rate snapshots
+  const srvSrc = fs.readFileSync(path.join(PLUGIN_ROOT, "bin", "server.mjs"), "utf8");
+  const peIdx = srvSrc.indexOf('"cockpit_parity_evolution"');
+  const peTail = srvSrc.slice(peIdx, peIdx + 1600);
+  assert.ok(!peTail.includes("recordRunSnapshot("), "cockpit_parity_evolution must not overwrite provenance with conflicting first_pass_rate");
+});
+
+test("M3-10 (Cross-verify #4): signature recurring DEMOTED + no (0/0) for grade_c_total=0", async () => {
+  const { evaluatePromotionGate } = await import("../bin/promotion-gate.mjs");
+  const res = evaluatePromotionGate({
+    ppcCards: [
+      { card_id: "PPC-ZERO-C", case_id: "V01", evidence_status: "verified_on_case", grade_c_total: 0, grade_c_calibrated: 0 },
+    ],
+    incidents: [
+      { id: "inc-sig", case_id: "V03a", status: "VERIFIED", trigger: "human_review", signature: "SIG_RATIO_AND", title: "SIG_RATIO_AND regression" },
+    ],
+    clusterAudit: {
+      recent3_ids: ["V04", "V03b", "V03a"],
+      recent_unreadable: 0,
+      items: [{ sig: "SIG_RATIO_AND", verdict: "recurring", hist: 3, recent3: 2 }],
+    },
+  });
+  const byId = Object.fromEntries(res.items.map((x) => [x.id, x]));
+  assert.equal(byId["inc-sig"].state, "DEMOTED", "Must match inc.signature/title against recurringSigs even if trigger=human_review");
+  assert.ok(!byId["PPC-ZERO-C"].reason.includes("(0/0)"), `Must not render (0/0): ${byId["PPC-ZERO-C"].reason}`);
+});

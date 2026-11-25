@@ -25,6 +25,8 @@ let showAllParityRows = false;
 let showAllTrigs = false;
 let showAllIncs = false;
 let showAllCfcs = false;
+let showAllPromoItems = false;
+let selectedDiffCaseId = "";
 let promoFilterState: "ALL" | PromotionGateState = "ALL";
 
 export function bindParityNavigation(onOpenCase: (caseId: string) => void) {
@@ -323,7 +325,7 @@ export function renderParityView() {
               shownIncs
                 .map((inc, idx) => {
                   const st = String(inc.status || "").toUpperCase();
-                  const stCls = st === "VERIFIED" ? "c-ok" : st === "CANDIDATE" ? "c-warn" : "muted";
+                  const stCls = st === "VERIFIED" || st === "ACCEPTED" ? "c-ok" : st === "CANDIDATE" || st === "REVIEWED" ? "c-warn" : "muted";
                   return `<div class="inc-row">
             <div class="sec-row">
               <span class="mono small truncate"><strong>${esc(inc.case_id || inc.trigger)}</strong> <span class="muted">· ${esc(inc.ts)}</span></span>
@@ -388,13 +390,15 @@ export function renderParityView() {
             return `<button type="button" class="v2-filter-btn${promoFilterState === st ? " active" : ""}" data-promo-filter="${st}">${esc(lbl)}</button>`;
           })
           .join("");
+        const shownPromoRows = showAllPromoItems || shownPg.length <= 12 ? shownPg : shownPg.slice(0, 12);
+        const hidPromo = shownPg.length - shownPromoRows.length;
         return `<div class="card span-12" id="parity-promo-card">
           <div class="sec-row" style="margin-bottom:7px">
             <span class="sec-title">统一晋升门禁四态（RSI · PPC积木 · 进化账本）</span>
             <span class="inline-pills">${filterBtns}</span>
           </div>
           <div class="promo-grid">
-            ${shownPg.slice(0, 12).map((it: any) => `<div class="promo-row">
+            ${shownPromoRows.map((it: any) => `<div class="promo-row">
               <div class="sec-row">
                 <span class="mono small truncate"><strong>${esc(it.id)}</strong> <span class="pill p-muted">${esc(it.source)}</span></span>
                 <span class="pill ${stateCls(it.state)}">${esc(stateZh(it.state))}</span>
@@ -403,13 +407,18 @@ export function renderParityView() {
               <div class="small ${it.state === "DEMOTED" ? "c-err" : it.state === "WATCH" ? "c-warn" : "muted"}">${esc(it.reason)}${it.gap ? ` · 缺口：${esc(it.gap)}` : ""}</div>
             </div>`).join("") || `<div class="empty-soft">当前筛选态暂无条目</div>`}
           </div>
+          ${shownPg.length > 12 ? `<button type="button" class="parity-more-btn" id="btn-promo-fold" style="margin-top:6px">${showAllPromoItems ? "收起门禁条目（仅看前 12 项）▴" : `展开其余 ${hidPromo} 项门禁条目 ▾`}</button>` : ""}
         </div>`;
       })()}
 
       ${(() => {
         const ps = d.provenance_summary;
         if (!ps) return "";
-        const diff = ps.latest_diff;
+        const diffs: any[] = Array.isArray(ps.case_diffs) && ps.case_diffs.length ? ps.case_diffs : (ps.latest_diff ? [ps.latest_diff] : []);
+        const diff = (selectedDiffCaseId && diffs.find((x) => x.case_id === selectedDiffCaseId)) || diffs[0] || null;
+        const diffSwitchHtml = diffs.length > 1
+          ? `<div class="inline-pills" style="margin-bottom:6px;flex-wrap:wrap">${diffs.map((cd) => `<button type="button" class="v2-filter-btn${cd.case_id === diff?.case_id ? " active" : ""}" data-diff-case="${esc(cd.case_id)}">${esc(cd.case_id.split("_")[0])}${cd.baseline_only ? "·基线" : "·N/N-1"}</button>`).join("")}</div>`
+          : "";
         const fmtDelta = (v: number | null, unit = "", invertGood = false) => {
           if (v == null || !Number.isFinite(v)) return "";
           const sign = v > 0 ? "+" : "";
@@ -417,7 +426,7 @@ export function renderParityView() {
           return ` <span class="${cls}">(${sign}${v}${unit})</span>`;
         };
         const diffHtml = diff
-          ? `<div class="diff-split">
+          ? `${diffSwitchHtml}<div class="diff-split">
               <div class="diff-col">
                 <div class="small" style="font-weight:600;margin-bottom:4px">可比流程效率指标 (${esc(diff.case_id)} · ${diff.baseline_only ? "第1轮基线" : `${esc(diff.run_prev)} → ${esc(diff.run_n)}`})</div>
                 <div class="mono small">首过率：<strong>${diff.efficiency.first_pass_rate != null ? `${Math.round(diff.efficiency.first_pass_rate * 100)}%` : "--"}</strong>${fmtDelta(diff.efficiency.first_pass_delta != null ? Math.round(diff.efficiency.first_pass_delta * 100) : null, "%")}</div>
@@ -497,11 +506,22 @@ export function renderParityView() {
     showAllCfcs = !showAllCfcs;
     rerenderPreservingFocus("#btn-cfcs-fold");
   });
+  document.getElementById("btn-promo-fold")?.addEventListener("click", () => {
+    showAllPromoItems = !showAllPromoItems;
+    rerenderPreservingFocus("#btn-promo-fold");
+  });
   pane.querySelectorAll<HTMLButtonElement>("[data-promo-filter]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const st = String(btn.dataset.promoFilter || "ALL");
       promoFilterState = st === "PROMOTED" || st === "HELD" || st === "WATCH" || st === "DEMOTED" ? st : "ALL";
-      rerenderPreservingFocus();
+      rerenderPreservingFocus(`[data-promo-filter="${CSS.escape(promoFilterState)}"]`);
+    });
+  });
+  pane.querySelectorAll<HTMLButtonElement>("[data-diff-case]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cid = String(btn.dataset.diffCase || "");
+      selectedDiffCaseId = cid;
+      rerenderPreservingFocus(`[data-diff-case="${CSS.escape(cid)}"]`);
     });
   });
   pane.querySelectorAll<HTMLElement>(".sort-th").forEach((el) => {

@@ -808,6 +808,7 @@ export function buildTraceTimeline({
   agyDataDir,
   DatabaseSyncCtor,
   rootId = "",
+  caseId = "",
   maxTurns = 60,
   clockOffsetMs = null,
   clockMeta = null,
@@ -1030,19 +1031,35 @@ export function buildTraceTimeline({
     }
   }
 
-  const calRemote = calibrateRemoteSpans(remoteSpans, clockOffsetMs);
-  let tMin = Infinity;
-  let tMax = 0;
+  const targetCaseLow = typeof caseId === "string" ? caseId.trim().toLowerCase() : "";
+  const rawCalRemote = calibrateRemoteSpans(remoteSpans, clockOffsetMs);
+  let localMin = Infinity;
+  let localMax = 0;
   for (const lane of orderedNodes) {
     for (const t of lane.turns) {
-      if (t.start_ts_ms > 0 && t.start_ts_ms < tMin) tMin = t.start_ts_ms;
-      if (t.end_ts_ms > tMax) tMax = t.end_ts_ms;
+      if (t.start_ts_ms > 0 && t.start_ts_ms < localMin) localMin = t.start_ts_ms;
+      if (t.end_ts_ms > localMax) localMax = t.end_ts_ms;
     }
     for (const sp of lane.spans) {
-      if (sp.start_ts_ms > 0 && sp.start_ts_ms < tMin) tMin = sp.start_ts_ms;
-      if (sp.end_ts_ms > tMax) tMax = sp.end_ts_ms;
+      if (sp.start_ts_ms > 0 && sp.start_ts_ms < localMin) localMin = sp.start_ts_ms;
+      if (sp.end_ts_ms > localMax) localMax = sp.end_ts_ms;
     }
   }
+  const hasLocalWindow = Number.isFinite(localMin) && localMax > 0;
+  const winPadMs = 5 * 60 * 1000;
+  const calRemote = rawCalRemote.filter((rsp) => {
+    const rCid = String(rsp.case_id || "").trim().toLowerCase();
+    if (targetCaseLow && rCid && rCid !== targetCaseLow) return false;
+    if (hasLocalWindow) {
+      const rs = Number(rsp.calibrated_start_ms || 0);
+      const re = Number(rsp.calibrated_end_ms || rs);
+      if (rs > 0 && (re < localMin - winPadMs || rs > localMax + winPadMs)) return false;
+    }
+    return true;
+  });
+
+  let tMin = localMin;
+  let tMax = localMax;
   for (const rsp of calRemote) {
     if (rsp.calibrated_start_ms && rsp.calibrated_start_ms < tMin) tMin = rsp.calibrated_start_ms;
     if (rsp.calibrated_end_ms && rsp.calibrated_end_ms > tMax) tMax = rsp.calibrated_end_ms;
@@ -1085,33 +1102,44 @@ function inferModuleFromToolAndFocus(pc, focus = "") {
     const s = String(pc.summary || "").toLowerCase();
     if (s.includes("itasca_render")) return "plot";
     if (s.includes("itasca_submit") || s.includes("itasca_job")) return "monitor";
-    if (s.includes("itasca_verify") || s.includes("itasca_artifact")) return "post_processing";
+    if (s.includes("itasca_verify")) return "code";
+    if (s.includes("itasca_artifact")) return "post_processing";
     if (s.includes("itasca_knowledge")) return "theory";
   }
   if (pc?.toolName === "schedule") return "monitor";
   if (pc?.toolName === "edit_file" || pc?.toolName === "write_file") {
     const hint = String(pc.caseHintText || pc.summary || "").toLowerCase();
-    if (hint.includes("paper_extract") || hint.includes("flow")) return "theory";
+    if (hint.includes("paper_extract") || hint.includes("theory")) return "theory";
     if (hint.includes("render") || hint.includes("plot")) return "plot";
-    if (hint.includes("eval") || hint.includes("summary") || hint.includes("verifier")) return "post_processing";
+    if (hint.includes("rsi") || hint.includes("failure_cluster") || hint.includes("evolution_ledger")) return "history";
+    if (hint.includes("eval") || hint.includes("summary") || hint.includes("verifier") || hint.includes("closeout")) return "post_processing";
     if (hint.endsWith(".py") || hint.endsWith(".p3dat") || hint.endsWith(".f3dat") || hint.endsWith(".3ddat") || hint.endsWith(".udat")) return "code";
   }
   if (/成图|render|plot|可视化/.test(fLow)) return "plot";
+  if (/rsi|failure_cluster|evolution_ledger|晋升|经验库/.test(fLow)) return "history";
   if (/后处理|对标|summary|verifier|closeout|audit|eval/.test(fLow)) return "post_processing";
-  if (/时程|history|extract|stress|energy/.test(fLow)) return "history";
-  if (/求解|监控|submit|monitor|cal\d+/.test(fLow)) return "monitor";
-  if (/脚本|code|建模|build_/.test(fLow)) return "code";
+  if (/时程|求解|监控|submit|monitor|extract|stress|energy|cal\d+/.test(fLow)) return "monitor";
+  if (/脚本|code|建模|build_|verify|lint/.test(fLow)) return "code";
   if (/理论|文献|paper_extraction|theory/.test(fLow)) return "theory";
   return "prompt";
 }
 
+const _agentSignalCache = new Map(); // `${agyDataDir}::${caseId}` -> { expiresAt, value }
+
 export function extractCaseAgentSignal(agyDataDir, DatabaseSyncCtor, caseId = "") {
   if (!DatabaseSyncCtor || !agyDataDir) return null;
+  const cidTarget = String(caseId || "").trim();
+  const cacheKey = `${agyDataDir}::${cidTarget}`;
+  const nowMs = Date.now();
+  const cached = _agentSignalCache.get(cacheKey);
+  if (cached && cached.expiresAt > nowMs) {
+    return cached.value;
+  }
+
   const convDir = path.join(agyDataDir, "conversations");
   if (!fsSync.existsSync(convDir)) return null;
-  const cidTarget = String(caseId || "").trim();
   const cShort = cidTarget ? cidTarget.split("_")[0] : "";
-  const cutoffMs = Date.now() - 24 * 3600 * 1000;
+  const cutoffMs = nowMs - 24 * 3600 * 1000;
 
   let cands = [];
   try {
@@ -1141,6 +1169,7 @@ export function extractCaseAgentSignal(agyDataDir, DatabaseSyncCtor, caseId = ""
   cands.sort((a, b) => b.mtimeMs - a.mtimeMs);
   cands = cands.slice(0, 14);
 
+  const matches = [];
   for (const cand of cands) {
     const opened = safeOpenReadonlyConvDb(cand.dbPath, DatabaseSyncCtor);
     if (!opened.db) continue;
@@ -1151,53 +1180,81 @@ export function extractCaseAgentSignal(agyDataDir, DatabaseSyncCtor, caseId = ""
       const tmb = parseTrajectoryMetadataBlob(tmbRow?.data);
       if (tmb.unknownSchema) continue;
 
-      const lastRows = db.prepare("SELECT idx, step_type, status, metadata, step_payload FROM steps ORDER BY idx DESC LIMIT 12").all();
+      const lastRows = db.prepare("SELECT idx, step_type, status, metadata, step_payload FROM steps ORDER BY idx DESC LIMIT 24").all();
       if (!lastRows.length) continue;
 
       const firstRow = db.prepare("SELECT metadata FROM steps ORDER BY idx ASC LIMIT 1").get();
       const firstTs = firstRow?.metadata ? parseStepTimestamps(firstRow.metadata).start_ts_ms : 0;
       const latestTs = parseStepTimestamps(lastRows[0].metadata).end_ts_ms || Math.floor(cand.mtimeMs);
 
+      const isSub = Boolean(tmb.parentId && tmb.parentId !== cand.cid) || Boolean(tmb.rootId && tmb.rootId !== cand.cid) || Boolean(tmb.role);
       let hasActiveTail = false;
       let focus = "";
       let latestTool = null;
-      let matched = false;
+      let titleOrFocusMatch = false;
+      let stepHintMatch = false;
       const title = tmb.role ? tmb.role : (readAnnotationTitle(agyDataDir, cand.cid) || `会话 ${cand.cid.slice(0, 8)}`);
-      if (cidTarget && matchesCaseHint(title, cidTarget, cShort)) matched = true;
+      if (cidTarget && matchesCaseHint(title, cidTarget, cShort)) titleOrFocusMatch = true;
+      // Reject sessions whose title explicitly names another V0x/Sxx case ID
+      const titleOtherCase = title.match(/\b([VS]\d{2}[a-z]?)\b/i);
+      if (titleOtherCase && cShort && titleOtherCase[1].toUpperCase() !== cShort.toUpperCase()) {
+        continue;
+      }
 
       for (const r of lastRows) {
         const st = Number(r.status || 0);
         let pc = null;
         if (Number(r.step_type) === 132 && r.step_payload) {
           pc = parseToolCallStep(r.step_payload);
-          if (pc?.caseHintText && cidTarget && matchesCaseHint(pc.caseHintText, cidTarget, cShort)) matched = true;
+          if (pc?.caseHintText && cidTarget && matchesCaseHint(pc.caseHintText, cidTarget, cShort)) stepHintMatch = true;
           if (pc && !focus && pc.kind === "focus" && pc.focus) focus = pc.focus;
           if (pc && !latestTool && pc.kind !== "focus" && pc.kind !== "steps") latestTool = pc;
         }
         if ((st === 1 || st === 2 || st === 8) && pc?.kind !== "schedule") hasActiveTail = true;
       }
-      if (cidTarget && matchesCaseHint(focus, cidTarget, cShort)) matched = true;
+      if (cidTarget && matchesCaseHint(focus, cidTarget, cShort)) titleOrFocusMatch = true;
+      const matched = titleOrFocusMatch || (!isSub && stepHintMatch);
+      if (!matched) continue;
 
       const gen = readDbGenSummary(db);
       const state = hasActiveTail ? "running" : "idle";
-      const sig = {
-        id: cand.cid,
-        role: tmb.role || title,
-        state,
-        prompt_ts_ms: firstTs || latestTs,
-        latest_ts_ms: latestTs,
-        focus,
-        current_model: gen?.current_model || "",
-        current_effort: gen?.current_effort || "",
-        current_model_label: gen?.current_model_label || "",
-        inferred_module: inferModuleFromToolAndFocus(latestTool, focus),
-      };
-      if (matched) return sig;
+      matches.push({
+        isSub,
+        mtimeMs: cand.mtimeMs,
+        sig: {
+          id: cand.cid,
+          role: tmb.role || title,
+          state,
+          prompt_ts_ms: firstTs || latestTs,
+          latest_ts_ms: latestTs,
+          focus,
+          current_model: gen?.current_model || "",
+          current_effort: gen?.current_effort || "",
+          current_model_label: gen?.current_model_label || "",
+          inferred_module: inferModuleFromToolAndFocus(latestTool, focus),
+        },
+      });
     } catch {
       continue;
     } finally {
       try { db.close(); } catch {}
     }
   }
-  return null;
+
+  let best = null;
+  if (matches.length > 0) {
+    matches.sort((a, b) => {
+      const score = (x) => (x.sig.state === "running" ? 4 : 0) + (!x.isSub ? 2 : 0);
+      const sd = score(b) - score(a);
+      return sd !== 0 ? sd : b.mtimeMs - a.mtimeMs;
+    });
+    best = matches[0].sig;
+  }
+
+  if (_agentSignalCache.size >= 16) {
+    const oldestKey = _agentSignalCache.keys().next().value;
+    if (oldestKey) _agentSignalCache.delete(oldestKey);
+  }
+  _agentSignalCache.set(cacheKey, { expiresAt: nowMs + 3000, value: best });
+  return best;
 }

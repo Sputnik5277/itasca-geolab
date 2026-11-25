@@ -160,7 +160,25 @@ function loadIndexCache(idxPath) {
 }
 
 function compactIndexIfNeeded(idxPath, records) {
-  const kept = records.slice(-INDEX_KEEP_LINES);
+  let merged = Array.isArray(records) ? [...records] : [];
+  try {
+    if (fsSync.existsSync(idxPath)) {
+      const seen = new Set(merged.map((r) => `${r.case_id}::${r.run_id}::${r.content_sig || ""}`));
+      for (const ln of fsSync.readFileSync(idxPath, "utf8").split("\n")) {
+        if (!ln.trim()) continue;
+        try {
+          const obj = JSON.parse(ln);
+          if (!obj || typeof obj !== "object" || !obj.case_id || !obj.run_id) continue;
+          const k = `${obj.case_id}::${obj.run_id}::${obj.content_sig || ""}`;
+          if (!seen.has(k)) {
+            seen.add(k);
+            merged.push(obj);
+          }
+        } catch {}
+      }
+    }
+  } catch {}
+  const kept = merged.slice(-INDEX_KEEP_LINES);
   const tmpPath = `${idxPath}.tmp.${process.pid}.${Date.now()}`;
   fsSync.writeFileSync(tmpPath, kept.map((r) => JSON.stringify(r)).join("\n") + (kept.length ? "\n" : ""), { encoding: "utf8" });
   fsSync.renameSync(tmpPath, idxPath);
@@ -175,11 +193,23 @@ function compactIndexIfNeeded(idxPath, records) {
   indexCache.set(idxPath, { mtimeMs: st.mtimeMs, size: st.size, sigsByCase, lines: kept.length, records: kept });
 }
 
-export function loadAllRunSnapshots(dataDir = defaultProvenanceDir(), { limit = 120 } = {}) {
+export function loadAllRunSnapshots(dataDir = defaultProvenanceDir(), { limit = 120, perCaseMin = 8 } = {}) {
   const idxPath = path.join(dataDir, "run_provenance_index.jsonl");
   try {
     const cached = loadIndexCache(idxPath);
-    return cached.records.slice(-limit);
+    const all = cached.records;
+    if (all.length <= limit) return all;
+    const byCase = new Map();
+    for (const r of all) {
+      if (!byCase.has(r.case_id)) byCase.set(r.case_id, []);
+      byCase.get(r.case_id).push(r);
+    }
+    const picked = new Set();
+    for (const list of byCase.values()) {
+      for (const r of list.slice(-Math.max(1, perCaseMin))) picked.add(r);
+    }
+    for (const r of all.slice(-limit)) picked.add(r);
+    return all.filter((r) => picked.has(r));
   } catch {
     return [];
   }
@@ -293,12 +323,15 @@ export function diffRunComparison(runN, runPrev) {
   }
 
   const sameComplexity = (runN.complexity || "unknown") === (runPrev.complexity || "unknown");
+  const missingParticles = (runPrev.particles_or_zones === 0 && runN.particles_or_zones > 0) || (runN.particles_or_zones === 0 && runPrev.particles_or_zones > 0);
   const pRatio = runPrev.particles_or_zones > 0 && runN.particles_or_zones > 0
     ? Math.max(runN.particles_or_zones / runPrev.particles_or_zones, runPrev.particles_or_zones / runN.particles_or_zones)
     : 1;
-  const scaleShiftNote = !sameComplexity || pRatio > 1.5
-    ? `规模跨度变化（${runPrev.complexity || "?"} → ${runN.complexity || "?"}），请勿将求解秒数直接当作模型效率对比`
-    : "同量级规模，效率指标可直接横向对比";
+  const scaleShiftNote = missingParticles
+    ? "规模基线不完整（其中一轮未记录颗粒/单元数），请结合工况核对"
+    : !sameComplexity || pRatio > 1.5
+      ? `规模跨度变化（${runPrev.complexity || "?"} → ${runN.complexity || "?"}），请勿将求解秒数直接当作模型效率对比`
+      : "同量级规模，效率指标可直接横向对比";
 
   return {
     case_id: runN.case_id,
@@ -334,9 +367,11 @@ export function buildStratifiedModelMatrix(runs = []) {
       const mod = GEOLAB_MOD_TO_STAGE[modRaw.toUpperCase()] || modRaw;
       const model = String(s.model || "unknown");
       const effort = String(s.effort || "-");
-      const pairCell = `${cid}||${mod}||${cpx}`;
-      if (!pairVariantsByCell.has(pairCell)) pairVariantsByCell.set(pairCell, new Set());
-      pairVariantsByCell.get(pairCell).add(`${model}::${effort}`);
+      if (cpx !== "unknown" && model !== "unknown") {
+        const pairCell = `${cid}||${mod}||${cpx}`;
+        if (!pairVariantsByCell.has(pairCell)) pairVariantsByCell.set(pairCell, new Set());
+        pairVariantsByCell.get(pairCell).add(`${model}::${effort}`);
+      }
     }
   }
 
@@ -352,7 +387,7 @@ export function buildStratifiedModelMatrix(runs = []) {
       const model = String(s.model || "unknown");
       const effort = String(s.effort || "-");
       const pairCell = `${cid}||${mod}||${cpx}`;
-      const isPairedSample = (pairVariantsByCell.get(pairCell)?.size || 0) >= 2;
+      const isPairedSample = cpx !== "unknown" && model !== "unknown" && (pairVariantsByCell.get(pairCell)?.size || 0) >= 2;
       const pairing = isPairedSample ? "Paired" : "Unpaired";
 
       const bKey = `${mod}||${cpx}||${model}||${effort}||${pairing}`;
@@ -372,6 +407,7 @@ export function buildStratifiedModelMatrix(runs = []) {
           tok_sum: 0,
           tok_n: 0,
           wall_sum: 0,
+          wall_intervals: [],
           first_pass_hits: 0,
           rework_hits: 0,
         });
@@ -382,7 +418,11 @@ export function buildStratifiedModelMatrix(runs = []) {
       if (Number.isFinite(Number(s.ttft_s))) { b.ttft_sum += Number(s.ttft_s); b.ttft_n += 1; }
       if (Number.isFinite(Number(s.llm_total_s))) { b.llm_sum += Number(s.llm_total_s); b.llm_n += 1; }
       if (Number.isFinite(Number(s.tokens))) { b.tok_sum += Number(s.tokens); b.tok_n += 1; }
-      if (Number.isFinite(Number(s.wall_ms))) { b.wall_sum += Number(s.wall_ms); }
+      if (Number.isFinite(Number(s.start_ms)) && Number.isFinite(Number(s.end_ms)) && Number(s.end_ms) > Number(s.start_ms)) {
+        b.wall_intervals.push([Number(s.start_ms), Number(s.end_ms)]);
+      } else if (Number.isFinite(Number(s.wall_ms))) {
+        b.wall_sum += Number(s.wall_ms);
+      }
       if (s.first_pass) b.first_pass_hits += 1;
       if (s.reworked) b.rework_hits += 1;
     }
@@ -391,6 +431,7 @@ export function buildStratifiedModelMatrix(runs = []) {
   const out = [];
   for (const b of buckets.values()) {
     const isPaired = b.pairing === "Paired";
+    const wallUnionMs = b.wall_intervals.length > 0 ? computeIntervalUnionMs(b.wall_intervals) : b.wall_sum;
     out.push({
       module: b.module,
       complexity: b.complexity,
@@ -401,7 +442,7 @@ export function buildStratifiedModelMatrix(runs = []) {
       avg_ttft_s: b.ttft_n ? roundNum(b.ttft_sum / b.ttft_n, 2) : null,
       avg_llm_total_s: b.llm_n ? roundNum(b.llm_sum / b.llm_n, 2) : null,
       avg_tokens: b.tok_n ? Math.round(b.tok_sum / b.tok_n) : null,
-      wall_union_s: roundNum(b.wall_sum / 1000, 1),
+      wall_union_s: roundNum(wallUnionMs / 1000, 1),
       first_pass_rate: roundNum(b.first_pass_hits / Math.max(1, b.samples), 2),
       rework_rate: roundNum(b.rework_hits / Math.max(1, b.samples), 2),
       pairing: b.pairing,
@@ -409,7 +450,7 @@ export function buildStratifiedModelMatrix(runs = []) {
     });
   }
   out.sort((a, b) => (a.pairing === b.pairing ? b.samples - a.samples : a.pairing === "Paired" ? -1 : 1));
-  return out.slice(0, 24);
+  return out;
 }
 
 export function buildProvenanceSummary(dataDir = defaultProvenanceDir()) {
@@ -437,16 +478,16 @@ export function buildProvenanceSummary(dataDir = defaultProvenanceDir()) {
   }
   caseDiffs.sort((a, b) => (b.baseline_only !== a.baseline_only ? (a.baseline_only ? 1 : -1) : b.recorded_at_ms - a.recorded_at_ms));
 
-  const stratified = buildStratifiedModelMatrix(runs);
-  const pairedCount = stratified.filter((x) => x.pairing === "Paired").length;
-  const unpairedCount = stratified.filter((x) => x.pairing === "Unpaired").length;
+  const stratifiedAll = buildStratifiedModelMatrix(runs);
+  const pairedCount = stratifiedAll.filter((x) => x.pairing === "Paired").length;
+  const unpairedCount = stratifiedAll.filter((x) => x.pairing === "Unpaired").length;
 
   return {
     total_runs: runs.length,
     total_cases: byCase.size,
     latest_diff: caseDiffs[0] || null,
-    case_diffs: caseDiffs.slice(0, 6),
-    stratified_matrix: stratified,
+    case_diffs: caseDiffs.slice(0, 8),
+    stratified_matrix: stratifiedAll.slice(0, 24),
     paired_count: pairedCount,
     unpaired_count: unpairedCount,
   };

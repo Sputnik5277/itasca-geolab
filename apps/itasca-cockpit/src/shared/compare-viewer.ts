@@ -219,7 +219,8 @@ async function selectViewerIndex(nextIdx: number) {
   const reqId = ++store.lightboxReqSeq;
   acquireComparePriority(reqId);
   try {
-    const img = await loadPlotImage(v.caseId, nextMeta.name, 1100, plotVersion(nextMeta));
+    const nextSrc = nextMeta.source === "roadmap" ? "roadmap" : "case";
+    const img = await loadPlotImage(v.caseId, nextMeta.name, 1100, plotVersion(nextMeta), nextSrc);
     if (reqId !== store.lightboxReqSeq || !viewer) return;
     if (!img?.ok) {
       viewer.targetIndex = viewer.index;
@@ -397,7 +398,8 @@ function buildFilmstripHtml(v: ViewerState): string {
   const activeName = v.kind === "single" ? v.imgA?.filename : v.imgB?.filename;
   return `<div class="cmp-filmstrip" id="cmp-filmstrip" role="listbox" aria-label="图件胶片条">${v.plotList
     .map((p, idx) => {
-      const ck = plotCacheKey(v.caseId, p.name, 480, plotVersion(p));
+      const pSrc = p.source === "roadmap" ? "roadmap" : "case";
+      const ck = plotCacheKey(v.caseId, p.name, 480, plotVersion(p), pSrc);
       const cached = plotCache.get(ck);
       const isAct = p.name === activeName;
       const safeUri = safeImgDataUri(cached?.data_uri);

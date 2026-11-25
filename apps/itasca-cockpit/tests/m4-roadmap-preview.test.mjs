@@ -196,3 +196,62 @@ test("M4-lineage & plotCacheKey: roadmap PNG excluded from asset-lineage and plo
   const k2 = mod.plotCacheKey("Case1", "roadmap_1a2b3c4d.png", 480, "v1");
   assert.notEqual(k1, k2);
 });
+
+test("S1 (Red->Green): roadmap thumbnail renders even when backend ver differs from initial ir_hash/ver", async () => {
+  const pcSrc = fs.readFileSync(path.join(PLUGIN_ROOT, "src", "shared", "plot-cache.ts"), "utf8");
+  const js = stripTypeScriptTypes(pcSrc)
+    .replace(/^import .*$/gm, "")
+    .replace(/^export /gm, "");
+  const slot = {
+    dataset: { slot: "CaseA/roadmap_12345678.png", ver: "ir_hash_abc", source: "roadmap" },
+    img: null,
+    innerHTML: "",
+    querySelector(sel) {
+      return sel === "img" ? this.img : null;
+    },
+    appendChild(el) {
+      if (el?.tagName === "IMG" || el?.src) this.img = el;
+    },
+  };
+  const doc = {
+    querySelectorAll(selector) {
+      return selector.includes("CaseA/roadmap_12345678.png") ? [slot] : [];
+    },
+    createElement(tag) {
+      return { tagName: tag.toUpperCase(), className: "", classList: { add() {} } };
+    },
+  };
+  const tool = async () => ({ ok: true, ver: "1730000000000000000:512", data_uri: "data:image/png;base64,AA==" });
+  const mod = new Function("callCockpitTool", "safeImgDataUri", "document", "CSS", `${js}\nreturn { loadPlotImage, enqueueThumb, plotCache, plotCacheKey };`)(
+    tool,
+    (x) => x,
+    doc,
+    { escape: (x) => x },
+  );
+  mod.enqueueThumb("CaseA", "roadmap_12345678.png", "ir_hash_abc", "roadmap");
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(slot.img, "Thumbnail <img> must be inserted into slot when backend returns mtime:size ver");
+  const hit = mod.plotCache.get(mod.plotCacheKey("CaseA", "roadmap_12345678.png", 480, "ir_hash_abc", "roadmap"));
+  assert.equal(hit?.ok, true, "Alias cache entry under initial ver must hit on re-render");
+});
+
+test("S2 (Red->Green): compare-viewer preserves plot source across Prev/Next navigation and filmstrip", () => {
+  const cvSrc = fs.readFileSync(path.join(PLUGIN_ROOT, "src", "shared", "compare-viewer.ts"), "utf8");
+  assert.match(cvSrc, /loadPlotImage\(v\.caseId,\s*nextMeta\.name,\s*1100,\s*plotVersion\(nextMeta\),\s*nextSrc\)/, "selectViewerIndex must forward nextMeta.source");
+  assert.match(cvSrc, /plotCacheKey\(v\.caseId,\s*p\.name,\s*480,\s*plotVersion\(p\),\s*pSrc\)/, "filmstrip lookup must forward p.source");
+});
+
+test("M4-H6 (Cross-verify #8): roadmap regex guard, explicit PIL decode errors, clean singleflight, and complete contentHash", () => {
+  const srvSrc = fs.readFileSync(path.join(PLUGIN_ROOT, "bin", "server.mjs"), "utf8");
+  assert.match(srvSrc, /roadmap_\[0-9a-f\]\{8,16\}/i, "PY_LIST_CASES must validate roadmap PNG regex before available=true");
+  const getPlotIdx = srvSrc.indexOf("const PY_GET_PLOT = `");
+  const getPlotBlock = srvSrc.slice(getPlotIdx, srvSrc.indexOf("const PY_SEARCH_FTS", getPlotIdx));
+  assert.ok(!/except Exception:\s*\n\s*pass/.test(getPlotBlock), "PY_GET_PLOT must not silently swallow PIL decode exceptions");
+  const gpToolIdx = srvSrc.indexOf('"cockpit_get_plot_image"');
+  const gpToolBlock = srvSrc.slice(gpToolIdx, gpToolIdx + 900);
+  assert.ok(!gpToolBlock.includes("#${verKey}"), "singleflight key in cockpit_get_plot_image must not fragment on unused verKey");
+
+  const casesSrc = fs.readFileSync(path.join(PLUGIN_ROOT, "src", "tabs", "cases.ts"), "utf8");
+  const hashLine = casesSrc.split("\n").find((l) => l.includes("det.roadmap?.available")) || "";
+  assert.ok(hashLine.includes("nodes") && hashLine.includes("edges") && hashLine.includes("template"), `cases.ts contentHash missing roadmap fields: ${hashLine}`);
+});

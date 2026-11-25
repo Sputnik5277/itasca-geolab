@@ -861,7 +861,7 @@ function renderTraceTimeline() {
   });
 }
 
-async function fetchTraceTimeline(rootId = "", manual = false) {
+async function fetchTraceTimeline(rootId = "", manual = false, explicitCaseId = "") {
   if (store.traceInFlight && !manual) return;
   const seq = ++traceReqSeq;
   store.traceInFlight = true;
@@ -870,10 +870,20 @@ async function fetchTraceTimeline(rootId = "", manual = false) {
   try {
     const args: Record<string, unknown> = { max_turns: 60 };
     if (rootId) args.root_id = rootId;
-    const hData = getResourceData(store.host);
-    const lockScope = hData?.lock?.locked ? String(hData.lock.scope || "") : "";
-    const lockCase = lockScope ? lockScope.split(/[\\/]/).pop() || "" : "";
-    if (lockCase) args.case_id = lockCase;
+    if (explicitCaseId) {
+      args.case_id = explicitCaseId;
+    } else {
+      const hData = getResourceData(store.host);
+      const roots: any[] = Array.isArray(hData?.agents?.roots) ? hData.agents.roots : [];
+      const chosenRoot = roots.find((r) => r.id === (rootId || store.selectedAgentRootId)) || roots[0];
+      const lockScope = hData?.lock?.locked ? String(hData.lock.scope || "") : "";
+      const lockCase = lockScope ? lockScope.split(/[\\/]/).pop() || "" : "";
+      if (chosenRoot?.matches_lock && lockCase) {
+        args.case_id = lockCase;
+      } else if (Array.isArray(chosenRoot?.case_hints) && chosenRoot.case_hints.length > 0) {
+        args.case_id = String(chosenRoot.case_hints[0]);
+      }
+    }
     const data = await callCockpitTool("cockpit_trace_timeline", args);
     if (seq !== traceReqSeq) return;
     if (data && data.ok !== false) {
@@ -957,8 +967,11 @@ function renderAgentsSection(agents: any) {
   const activeCount = Number(agents.active_count || 0);
   if (dot) dot.className = activeCount > 0 ? "dot live sm" : root.state === "scheduled" ? "dot warn sm" : "dot ok sm";
   if (badge) {
-    badge.className = `pill ${activeCount > 0 ? "p-ok" : "p-muted"}`;
-    badge.textContent = activeCount > 0 ? `${activeCount} 代理活跃` : `${subs.length} 子代理 · ${root.state_label || "待命"}`;
+    const casesData = store.cases.status === "ready" ? getResourceData(store.cases) : null;
+    const al = casesData?.detail?.asset_lineage;
+    const stageTag = al?.active_module_label ? ` · ${al.active_module_label}${al.has_stale ? "(stale)" : ""}` : "";
+    badge.className = `pill ${activeCount > 0 ? "p-ok" : al?.has_stale ? "p-warn" : "p-muted"}`;
+    badge.textContent = (activeCount > 0 ? `${activeCount} 代理活跃` : `${subs.length} 子代理 · ${root.state_label || "待命"}`) + stageTag;
   }
 
   const steps: any[] = Array.isArray(root.steps) ? root.steps : [];

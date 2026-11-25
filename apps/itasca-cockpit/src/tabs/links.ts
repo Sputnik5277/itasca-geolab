@@ -474,8 +474,11 @@ function computeLiveActiveStage(link: any): { liveIds: Set<string>; defaultFocus
   const solversN = reachable ? Number(rem?.solvers_count || 0) : 0;
   const locked = reachable && Boolean(rem?.lock?.locked);
   const casesFresh = store.cases.status === "ready" && Date.now() - store.cases.fetchedAt < 30_000;
-  const v2Jobs: any[] = casesFresh && Array.isArray(getResourceData(store.cases)?.v2_jobs) ? getResourceData(store.cases).v2_jobs : [];
+  const casesData = casesFresh ? getResourceData(store.cases) : null;
+  const v2Jobs: any[] = casesFresh && Array.isArray(casesData?.v2_jobs) ? casesData.v2_jobs : [];
   const hasRunningV2 = v2Jobs.some((j) => String(j?.status || "").toUpperCase() === "RUNNING");
+  const al = casesData?.detail?.asset_lineage;
+  const alTag = al?.active_module_label ? ` · ${al.active_module_label}` : "";
 
   const liveIds = new Set<string>();
   if (link?.error_hop) {
@@ -484,7 +487,7 @@ function computeLiveActiveStage(link: any): { liveIds: Set<string>; defaultFocus
   if (solversN > 0) {
     if (v2Online) liveIds.add("v2_supervisor");
     liveIds.add("solvers");
-    return { liveIds, defaultFocusId: "solvers", stageLabel: `活跃：${solversN} 个求解器运行中` };
+    return { liveIds, defaultFocusId: "solvers", stageLabel: `活跃：${solversN} 个求解器运行中${alTag}` };
   }
   if (locked || hasRunningV2) {
     if (v2Online) liveIds.add("v2_supervisor");
@@ -493,13 +496,13 @@ function computeLiveActiveStage(link: any): { liveIds: Set<string>; defaultFocus
     return {
       liveIds,
       defaultFocusId: v2Online ? "v2_supervisor" : "solvers",
-      stageLabel: `活跃：${v2Online ? "19080 主控链" : "执行面"}${lockScope ? ` · ${lockScope} 持锁` : " · 作业执行中"}`,
+      stageLabel: `活跃：${v2Online ? "19080 主控链" : "执行面"}${lockScope ? ` · ${lockScope} 持锁` : " · 作业执行中"}${alTag}`,
     };
   }
   return {
     liveIds,
     defaultFocusId: v2Online ? "v2_supervisor" : "ssh",
-    stageLabel: "空闲待命",
+    stageLabel: al?.active_module_label ? `空闲待命 · 最近阶段 ${al.active_module_label}${al.rework_count ? ` (返工×${al.rework_count})` : ""}` : "空闲待命",
   };
 }
 

@@ -1274,7 +1274,7 @@ print(json.dumps(_hs_san(res), ensure_ascii=False, allow_nan=False))
 `;
 
 const PY_LIST_CASES = `
-import json, re, time
+import json, os, re, time
 from datetime import datetime
 from pathlib import Path
 
@@ -1611,7 +1611,8 @@ def _verifier_blocking_veto(d, cls_p):
     ver_p = d / "evidence" / "verifier-audit.md"
     if not ver_p.is_file():
         return False
-    _neg_veto_re = re.compile(r"(?:\\b(?:no|none|zero|without)\\b|未出现|未发现|无异常|未发生|\\b0\\s+(?:blocking|fail))", re.IGNORECASE)
+    _neg_veto_re = re.compile(r"(?:(?:\\b(?:no|none|zero|without|0)\\b\\s+(?:active\\s+|new\\s+|open\\s+)?(?:blocking\\s+fail|blocking|fail))|(?:(?:未出现|未发现|无异常|未发生|零|没有)\\s*[^\\n]{0,12}?blocking\\s+fail))", re.IGNORECASE)
+    _pass_tail_re = re.compile(r"(?:CLOSED\\s*[—–-]+\\s*FULL\\s+PIPELINE\\s+PASS|PASS\\s*[—–-]+\\s*CLEARED\\s+FOR\\s+CLOSEOUT|Full-Pipeline\\s+Audit\\*{0,2}\\s*[:：]\\s*\\*{0,2}\\s*PASS|Audit\\s+Status\\*{0,2}\\s*[:：]\\s*\\*{0,2}\\s*(?:CLOSED|PASS)|FINAL\\s+VERDICT\\*{0,2}\\s*[:：]\\s*\\*{0,2}\\s*PASS)", re.IGNORECASE)
     try:
         st_v = ver_p.stat()
         if cls_p.is_file() and st_v.st_mtime < cls_p.stat().st_mtime - 2.0:
@@ -1619,7 +1620,12 @@ def _verifier_blocking_veto(d, cls_p):
         rn = min(st_v.st_size, 1048576)
         with ver_p.open("rb") as fh:
             txt = fh.read(rn).decode("utf-8", errors="replace")
-        for ln in txt.splitlines():
+        lines = txt.splitlines()
+        _secs = re.split(r"(?m)^#{1,3}\\s+", txt)
+        _tail_lines = _secs[-1].splitlines() if len(_secs) > 1 else (lines[-12:] if len(lines) > 12 else lines)
+        if _pass_tail_re.search("\\n".join(_tail_lines)) and not any("BLOCKING FAIL" in _tl.upper() and not _neg_veto_re.search(_tl) for _tl in _tail_lines):
+            return False
+        for ln in lines:
             if "BLOCKING FAIL" in ln.upper() and not _neg_veto_re.search(ln):
                 return True
     except Exception:
@@ -1666,18 +1672,30 @@ detail = None
 if sel_id:
     cdir = root / sel_id
     sel_meta = next((c for c in cases if c["case_id"] == sel_id), {})
-    summary_kv, physics = [], None
+    summary_kv, physics, _scale_particles, _writeback_detected = [], None, 0, False
     sp = cdir / "outputs" / "results_summary.json"
     if sp.is_file():
         try:
             sd = json.loads(sp.read_text(encoding="utf-8", errors="replace"))
             if isinstance(sd, dict):
                 physics = extract_physics(sd)
+                for _pk in ("n_balls", "ball_count", "n_particles", "zone_count", "n_zones"):
+                    if _finite_num(sd.get(_pk)):
+                        _scale_particles = max(_scale_particles, int(float(sd[_pk])))
                 for k, v in list(sd.items())[:24]:
                     if isinstance(v, (str, int, float, bool)):
                         summary_kv.append({"k": str(k), "v": str(v)[:140]})
         except Exception as e:
             summary_kv.append({"k": "parse_error", "v": str(e)[:100]})
+    _cls_f = cdir / "evidence" / "autoloop-closeout.json"
+    if _cls_f.is_file():
+        try:
+            _clsd = json.loads(_cls_f.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(_clsd, dict):
+                if _clsd.get("write_back") or _clsd.get("writeback") or _clsd.get("parity_writeback") or str(_clsd.get("status") or "").lower() in ("closed", "pass", "passed"):
+                    _writeback_detected = True
+        except Exception:
+            pass
 
     logs, seen_logs = [], set()
     for pat in ("outputs/sim/trials*/**/*.log", "outputs/**/*.log", "logs/**/*.log", "*.log"):
@@ -1799,9 +1817,61 @@ if sel_id:
             if len(plot_pairs) >= 16:
                 break
 
+    # Single-pass prioritized walk (depth <= 6) shared by pre_run and M2 asset-lineage
+    _prio_files = []
+    _other_files = []
+    _files_truncated = False
+    _skip_dirs = {"_backup", ".git", "__pycache__", "node_modules"}
+    try:
+        for _cur_root, _dirnames, _filenames in os.walk(cdir):
+            _rel_dir = Path(_cur_root).relative_to(cdir)
+            _depth = len(_rel_dir.parts)
+            _dirnames[:] = [dn for dn in _dirnames if not dn.startswith(".") and dn.lower() not in _skip_dirs] if _depth < 5 else []
+            for _fn in _filenames:
+                if _fn.startswith(".") or _fn.endswith(".tmp"):
+                    continue
+                _fp = Path(_cur_root) / _fn
+                try:
+                    _st_lf = _fp.stat()
+                except OSError:
+                    continue
+                _rel_s = (_rel_dir / _fn).as_posix() if _depth > 0 else _fn
+                _rec = {
+                    "path": _rel_s,
+                    "mtime_ms": int(_st_lf.st_mtime * 1000),
+                    "kb": round(_st_lf.st_size / 1024.0, 1),
+                    "_mt": _st_lf.st_mtime,
+                    "_sz": _st_lf.st_size,
+                }
+                _low_s = _rel_s.lower()
+                _is_prio = (
+                    _depth == 0
+                    or _low_s.startswith("evidence/")
+                    or _low_s.startswith("scripts/")
+                    or _low_s.startswith("outputs/plots/")
+                    or _low_s.startswith("outputs/plots_")
+                    or _low_s.startswith("outputs/paper_extract")
+                    or _low_s == "outputs/results_summary.json"
+                )
+                if _is_prio:
+                    if len(_prio_files) < 260:
+                        _prio_files.append(_rec)
+                    else:
+                        _files_truncated = True
+                else:
+                    _other_files.append(_rec)
+    except Exception:
+        pass
+    if len(_other_files) > 220:
+        _other_files.sort(key=lambda x: -x["_mt"])
+        _other_files = _other_files[:220]
+        _files_truncated = True
+    _all_walk_files = _prio_files + _other_files
+
     detail = {
         "case_id": sel_id,
         "win_dir": str(cdir),
+        "scale_particles": _scale_particles,
         "pipeline": {
             "scripts": bool(sel_meta.get("has_scripts")),
             "logs": bool(log_name or locked_log),
@@ -1839,29 +1909,14 @@ if sel_id:
                 pass
         _rec_files = []
         _now_pr = time.time()
-        try:
-            _cands_pr = []
-            for _fp in cdir.rglob("*"):
-                if len(_cands_pr) >= 120:
-                    break
-                try:
-                    _rel_parts = _fp.relative_to(cdir).parts
-                    if len(_rel_parts) > 3 or not _fp.is_file():
-                        continue
-                    _st_f = _fp.stat()
-                    _cands_pr.append((_st_f.st_mtime, _fp.relative_to(cdir).as_posix(), _st_f.st_size))
-                except OSError:
-                    continue
-            _cands_pr.sort(key=lambda x: -x[0])
-            for _mt_f, _rel_f, _sz_f in _cands_pr[:8]:
-                _rec_files.append({
-                    "name": _rel_f,
-                    "kb": round(_sz_f / 1024.0, 1),
-                    "updated": datetime.fromtimestamp(_mt_f).strftime("%H:%M:%S"),
-                    "age_s": int(max(0.0, _now_pr - _mt_f)),
-                })
-        except Exception:
-            pass
+        _cands_pr = sorted(_all_walk_files, key=lambda x: -x["_mt"])[:8]
+        for _rf in _cands_pr:
+            _rec_files.append({
+                "name": _rf["path"],
+                "kb": _rf["kb"],
+                "updated": datetime.fromtimestamp(_rf["_mt"]).strftime("%H:%M:%S"),
+                "age_s": int(max(0.0, _now_pr - _rf["_mt"])),
+            })
         if _pr_lines or _rec_files:
             _fver = ",".join(f"{rf['name']}:{rf['kb']}:{rf['updated']}" for rf in _rec_files[:4])
             detail["pre_run"] = {
@@ -2182,10 +2237,27 @@ if detail is not None:
     _EFF_PHASES = {"specimen_gen", "bonding_gate", "precond", "loading_solve"}
     _tl_p = cdir_live / "evidence" / "timing-ledger.jsonl"
     _phase_ms = {}
+    _phase_ms = {}
+    _intervals_ms = []
     _trace_ids = []
     _span_cnt = 0
     _norm_core_s = 0.0
     _case_threads = None
+    _mod_span_ms = {}
+    _mod_norm_map = {
+        "m1": "prompt", "prompt": "prompt", "prompts": "prompt",
+        "m2": "theory", "theory": "theory",
+        "m3": "code", "code": "code", "verify": "code",
+        "m4": "monitor", "monitor": "monitor", "solve": "monitor", "d1": "monitor",
+        "m5": "plot", "plot": "plot", "render": "plot",
+        "m6": "history", "history": "history", "rsi": "history",
+        "m7": "post_processing", "post_processing": "post_processing", "closeout": "post_processing",
+    }
+    _phase_mod_map = {
+        "specimen_gen": "monitor", "bonding_gate": "monitor", "precond": "monitor",
+        "loading_solve": "monitor", "post_extract": "monitor", "open_gui": "monitor", "close_gui": "monitor",
+        "plotting_render": "plot", "calibrate": "code", "closeout_audit": "post_processing",
+    }
     for _cj in case_v2_jobs:
         if _cj.get("trace_id") and _cj["trace_id"] not in _trace_ids:
             _trace_ids.append(str(_cj["trace_id"]))
@@ -2214,6 +2286,24 @@ if detail is not None:
                 _dm = float(_dm_raw)
                 _th_raw = _sp.get("threads")
                 _th = int(_th_raw) if _finite_num(_th_raw) and int(_th_raw) > 0 else (_case_threads or 1)
+                _sp_mod = _mod_norm_map.get(str(_sp.get("geolab_module") or _sp.get("module_stage") or "").strip().lower()) or _phase_mod_map.get(_ph, "")
+                _sp_end_ms = 0
+                if _finite_num(_sp.get("end_epoch_ms")) and float(_sp["end_epoch_ms"]) > 0:
+                    _sp_end_ms = int(float(_sp["end_epoch_ms"]))
+                elif _sp.get("ended_at"):
+                    try:
+                        _sp_end_ms = int(datetime.fromisoformat(str(_sp["ended_at"]).replace("Z", "+00:00")).timestamp() * 1000)
+                    except Exception:
+                        _sp_end_ms = 0
+                _sp_start_ms = 0
+                if _finite_num(_sp.get("start_epoch_ms")) and float(_sp["start_epoch_ms"]) > 0:
+                    _sp_start_ms = int(float(_sp["start_epoch_ms"]))
+                elif _sp_end_ms > 0 and _dm > 0:
+                    _sp_start_ms = max(0, int(_sp_end_ms - _dm))
+                if _sp_start_ms > 0 and _sp_end_ms > _sp_start_ms:
+                    _intervals_ms.append((_sp_start_ms, _sp_end_ms))
+                if _sp_mod and _sp_end_ms > _mod_span_ms.get(_sp_mod, 0):
+                    _mod_span_ms[_sp_mod] = _sp_end_ms
             except Exception:
                 continue
             _span_cnt += 1
@@ -2222,6 +2312,20 @@ if detail is not None:
             if _sp.get("trace_id") and _sp["trace_id"] not in _trace_ids:
                 _trace_ids.append(str(_sp["trace_id"]))
     _tot_ms = sum(_phase_ms.values())
+    _union_ms = 0
+    if _intervals_ms:
+        _intervals_ms.sort(key=lambda iv: (iv[0], iv[1]))
+        _cur_s, _cur_e = _intervals_ms[0]
+        for _ns, _ne in _intervals_ms[1:]:
+            if _ns <= _cur_e:
+                if _ne > _cur_e:
+                    _cur_e = _ne
+            else:
+                _union_ms += (_cur_e - _cur_s)
+                _cur_s, _cur_e = _ns, _ne
+        _union_ms += (_cur_e - _cur_s)
+    else:
+        _union_ms = int(_tot_ms)
     _eff_ms = sum(v for k, v in _phase_ms.items() if k in _EFF_PHASES)
     _eff_pct = round(100.0 * _eff_ms / _tot_ms, 1) if _tot_ms > 0 else None
     _phase_bars = [
@@ -2259,6 +2363,7 @@ if detail is not None:
     detail["timing_rollup"] = {
         "span_count": _span_cnt,
         "total_sec": round(_tot_ms / 1000.0, 1),
+        "wall_union_sec": round(_union_ms / 1000.0, 1),
         "effective_solve_pct": _eff_pct,
         "normalized_core_sec": round(_norm_core_s, 1),
         "threads": _case_threads,
@@ -2267,64 +2372,112 @@ if detail is not None:
         "trace_ids": _trace_ids[:6],
     }
 
-    # M2 Asset-Lineage facts (pure read-only file mtime + job/audit status)
-    _lin_files = []
-    try:
-        for _fp in cdir_live.rglob("*"):
-            if len(_lin_files) >= 420:
-                break
-            try:
-                _rel_p = _fp.relative_to(cdir_live)
-                if len(_rel_p.parts) > 4 or not _fp.is_file():
-                    continue
-                _rel_s = _rel_p.as_posix()
-                _st_lf = _fp.stat()
-                _lin_files.append({
-                    "path": _rel_s,
-                    "mtime_ms": int(_st_lf.st_mtime * 1000),
-                    "kb": round(_st_lf.st_size / 1024.0, 1),
-                })
-            except OSError:
-                continue
-    except Exception:
-        pass
-    _va_blocking = False
-    _va_lf = cdir_live / "evidence" / "verifier-audit.md"
-    if _va_lf.is_file():
+    # M2 Asset-Lineage facts (single-pass file mtime + per-module span times + unrecovered failed jobs)
+    _lin_files = [{"path": _wf["path"], "mtime_ms": _wf["mtime_ms"], "kb": _wf["kb"]} for _wf in _all_walk_files]
+    _va_blocking = bool(sel_meta.get("closeout_vetoed"))
+    def _job_ts_val(jb):
+        for _tk in ("finished_at", "updated_at", "created_at"):
+            _tv = jb.get(_tk)
+            if isinstance(_tv, (int, float)) and _tv > 0:
+                return float(_tv) / 1000.0 if _tv > 1e11 else float(_tv)
+        return 0.0
+    _ok_ts_vals = [_job_ts_val(_oj) for _oj in case_v2_jobs if str(_oj.get("status") or "").upper() == "SUCCEEDED"]
+    _last_ok_ts = max(_ok_ts_vals) if _ok_ts_vals else 0.0
+    _failed_jobs = sum(1 for _fj in case_v2_jobs if str(_fj.get("status") or "").upper() in ("FAILED", "CRASHED"))
+    _unrecovered_failed = sum(1 for _fj in case_v2_jobs if str(_fj.get("status") or "").upper() in ("FAILED", "CRASHED") and (_last_ok_ts <= 0.0 or _job_ts_val(_fj) >= _last_ok_ts))
+    _rsi_case_events = []
+    _evo_p = Path(r"D:\\CodexSidecars\\itasca-geolab\\src\\itasca_geolab\\evolution_ledger.jsonl")
+    if _evo_p.is_file():
         try:
-            _st_vaf = _va_lf.stat()
-            _rn_vaf = min(_st_vaf.st_size, 1048576)
-            with _va_lf.open("rb") as _fh_v:
-                _vchunk = _fh_v.read(_rn_vaf).decode("utf-8", errors="replace")
-            _neg_v2 = re.compile(r"(?:\\b(?:no|none|zero|without)\\b|未出现|未发现|无异常|未发生|\\b0\\s+(?:blocking|fail))", re.IGNORECASE)
-            for _vln in _vchunk.splitlines():
-                if "BLOCKING FAIL" in _vln.upper() and not _neg_v2.search(_vln):
-                    _va_blocking = True
-                    break
+            for _eln in _evo_p.read_text(encoding="utf-8", errors="replace").splitlines()[-80:]:
+                if not _eln.strip():
+                    continue
+                _ed = json.loads(_eln)
+                if not isinstance(_ed, dict):
+                    continue
+                _ecid = str(_ed.get("case_id") or "").lower()
+                if sel_low in _ecid or (sel_parts and len(sel_parts[0]) >= 3 and _re_tr.search(rf"(?:^|[^a-z0-9]){_re_tr.escape(sel_parts[0])}(?:[^a-z0-9]|$)", _ecid)):
+                    _eat = 0
+                    if _finite_num(_ed.get("ts_ms")):
+                        _eat = int(float(_ed["ts_ms"]))
+                    elif _ed.get("timestamp"):
+                        try:
+                            _eat = int(datetime.fromisoformat(str(_ed["timestamp"]).replace("Z", "+00:00")).timestamp() * 1000)
+                        except Exception:
+                            _eat = 0
+                    _rsi_case_events.append({
+                        "kind": str(_ed.get("status") or _ed.get("action") or "rsi")[:24],
+                        "summary": str(_ed.get("rule_id") or _ed.get("signature") or "rsi_event")[:60],
+                        "at_ms": _eat,
+                    })
         except Exception:
             pass
-    _failed_jobs = sum(1 for _fj in case_v2_jobs if str(_fj.get("status") or "").upper() in ("FAILED", "CRASHED"))
     detail["lineage_facts"] = {
         "is_locked": is_case_locked,
         "running_jobs": len(running_case_jobs),
         "failed_jobs": _failed_jobs,
+        "unrecovered_failed_jobs": _unrecovered_failed,
         "verifier_blocking_fail": _va_blocking,
+        "writeback_detected": _writeback_detected,
+        "files_truncated": _files_truncated,
+        "module_span_mtime_ms": _mod_span_ms,
+        "rsi_case_events": _rsi_case_events[-8:],
         "files": _lin_files,
     }
 
-    _rm_root = Path(r"D:\\\\CodexSidecars\\\\itasca-geolab\\\\runtime\\\\roadmaps").resolve()
+    _rm_items = []
+    _case_plots_dir = cdir / "outputs" / "plots"
+    if _case_plots_dir.is_dir():
+        _flow_cands = []
+        for _fp in _case_plots_dir.iterdir():
+            if not _fp.is_file() or _fp.suffix.lower() not in (".png", ".jpg", ".jpeg"):
+                continue
+            _fn_low = _fp.name.lower()
+            if "flow01" in _fn_low or "flow02" in _fn_low or "flow_" in _fn_low or _fn_low.startswith("flow"):
+                _pri = 0 if "flow01" in _fn_low else (1 if "flow02" in _fn_low else 2)
+                _flow_cands.append((_pri, _fp.name, _fp))
+        _flow_cands.sort(key=lambda x: (x[0], x[1]))
+        for _pri, _, _fp in _flow_cands[:4]:
+            try:
+                _fst = _fp.stat()
+                _kind = "FLOW-01" if _pri == 0 else ("FLOW-02" if _pri == 1 else "FLOW")
+                _lbl = "方法耦合环 (FLOW-01)" if _pri == 0 else ("解耦标定闭环 (FLOW-02)" if _pri == 1 else "方法流程图")
+                _rm_items.append({
+                    "source": "case",
+                    "kind": _kind,
+                    "label": _lbl,
+                    "png": _fp.name,
+                    "ver": f"{_fst.st_mtime_ns}:{_fst.st_size}",
+                    "kb": round(_fst.st_size / 1024.0, 1),
+                    "updated": datetime.fromtimestamp(_fst.st_mtime).strftime("%m-%d %H:%M"),
+                })
+            except Exception:
+                pass
+
+    _rm_root = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\roadmaps").resolve()
     _rm_dir = (_rm_root / sel_id).resolve()
-    _rm_info = {"available": False}
+    _rm_primary = None
+    _rm_png_re = re.compile(r"^roadmap_[0-9a-f]{8,16}\\.png$", re.IGNORECASE)
     if _rm_dir.is_relative_to(_rm_root):
         _rm_man = _rm_dir / "manifest.json"
         if _rm_man.is_file():
             try:
                 _rmd = json.loads(_rm_man.read_text(encoding="utf-8", errors="replace"))
-                if isinstance(_rmd, dict) and _rmd.get("png"):
-                    _rm_info = {
-                        "available": True,
+                _rm_png_name = str(_rmd.get("png") or "")[:120] if isinstance(_rmd, dict) else ""
+                _rm_png_p = (_rm_dir / _rm_png_name).resolve() if (_rm_png_name and _rm_png_re.match(_rm_png_name)) else None
+                if _rm_png_p and _rm_png_p.is_relative_to(_rm_dir) and _rm_png_p.is_file():
+                    _rm_pst = _rm_png_p.stat()
+                    _rm_ver = f"{_rm_pst.st_mtime_ns}:{_rm_pst.st_size}"
+                    _arch = str(_rmd.get("archetype") or _rmd.get("template") or "adaptive_floor")[:64]
+                    _rm_primary = {
+                        "source": "roadmap",
+                        "kind": "FLOW-ADAPTIVE",
+                        "label": "自适应拓展路线图",
+                        "archetype": _arch,
+                        "template": str(_rmd.get("template") or _arch)[:64],
                         "ir_hash": str(_rmd.get("ir_hash") or "")[:64],
-                        "png": str(_rmd.get("png") or "")[:120],
+                        "ver": _rm_ver,
+                        "png": _rm_png_name,
                         "svg": str(_rmd.get("svg") or "")[:120],
                         "nodes": int(_rmd.get("nodes") or 0),
                         "edges": int(_rmd.get("edges") or 0),
@@ -2332,10 +2485,23 @@ if detail is not None:
                         "crossings": int(_rmd.get("crossings") or 0),
                         "overlaps": int(_rmd.get("overlaps") or 0),
                         "generated_at": str(_rmd.get("generated_at") or "")[:40],
-                        "template": str(_rmd.get("template") or "")[:64],
                     }
+                    _rm_items.append(_rm_primary)
             except Exception:
                 pass
+    _rm_info = {
+        "available": len(_rm_items) > 0,
+        "items": _rm_items,
+    }
+    if _rm_primary:
+        _rm_info.update({k: v for k, v in _rm_primary.items() if k not in ("source", "kind", "label")})
+    elif _rm_items:
+        _rm_info.update({
+            "png": _rm_items[0]["png"],
+            "ver": _rm_items[0]["ver"],
+            "crossings": 0,
+            "overlaps": 0,
+        })
     detail["roadmap"] = _rm_info
 
 print(json.dumps(_sanitize_json({"ok": True, "ts": time.strftime("%H:%M:%S"), "cases": cases, "selected": sel_id, "detail": detail, "v2_jobs": v2_jobs, "v2_jobs_err": v2_jobs_err}), ensure_ascii=False, allow_nan=False))
@@ -2408,7 +2574,7 @@ print(json.dumps({"ok": True, "case_id": target_cid, "spans": spans}, ensure_asc
 `;
 
 const PY_GET_PLOT = `
-import base64, io, json
+import base64, io, json, sys
 from pathlib import Path
 
 cid = str(PAYLOAD["case_id"])
@@ -2472,8 +2638,9 @@ try:
             im_out.close()
             out_bytes = buf.getvalue()
             mime = "image/jpeg"
-except Exception:
-    pass
+except Exception as _pil_exc:
+    print(json.dumps({"ok": False, "error": f"PIL decode failed: {str(_pil_exc)[:120]}", "win_path": str(p)}))
+    sys.exit(0)
 
 if len(out_bytes) > 650_000:
     print(json.dumps({"ok": False, "error": f"Image too large ({len(out_bytes)} B) after compression", "win_path": str(p)}))
@@ -2592,6 +2759,7 @@ if cases_root.is_dir():
         mt = sp.stat().st_mtime if sp.is_file() else d.stat().st_mtime
 
         peak_mpa, e_gpa, ten_pct, ek_eb_pct, max_err, err_pass = None, None, None, None, None, None
+        _p_cnt, _g_cnt = 0, 0
         if sp.is_file():
             try:
                 sd = json.loads(sp.read_text(encoding="utf-8", errors="replace"))
@@ -2614,19 +2782,31 @@ if cases_root.is_dir():
                         if bw > 0:
                             ek_eb_pct = round(kn / bw * 100.0, 4)
                     errs = []
-                    ERR_KEYS = {"bts_rel_err_pct", "ucs_rel_err_pct", "bts_err_vs_exp_pct", "ucs_err_vs_exp_pct", "dry_err_vs_exp_pct", "err_vs_exp_pct", "rel_err_pct", "error_pct", "err_pct"}
-                    def _collect_errs(obj):
-                        if not isinstance(obj, dict):
+                    ERR_KEYS = {"bts_rel_err_pct", "ucs_rel_err_pct", "bts_err_vs_exp_pct", "ucs_err_vs_exp_pct", "dry_err_vs_exp_pct", "err_vs_exp_pct", "rel_err_pct", "error_pct", "err_pct", "max_err_pct", "max_rel_err_pct"}
+                    SCALE_KEYS = ("n_balls", "ball_count", "n_particles", "zone_count", "n_zones")
+                    _scale_acc = [0]
+                    def _walk_summary(obj, depth=0):
+                        if depth > 4:
                             return
-                        for k, val in obj.items():
-                            kl = str(k).lower()
-                            if (kl in ERR_KEYS or kl.endswith(("_err_pct", "_err_vs_exp_pct", "_rel_err_pct"))) and _p_num(val):
-                                errs.append(abs(float(val)))
-                    _collect_errs(sd)
-                    for v in sd.values():
-                        if isinstance(v, list) and v and isinstance(v[0], dict):
-                            for it in v:
-                                _collect_errs(it)
+                        if isinstance(obj, dict):
+                            for _sk in SCALE_KEYS:
+                                if _p_num(obj.get(_sk)):
+                                    _scale_acc[0] = max(_scale_acc[0], int(float(obj[_sk])))
+                            for k, val in obj.items():
+                                kl = str(k).lower()
+                                if (kl in ERR_KEYS or kl.endswith(("_err_pct", "_err_vs_exp_pct", "_rel_err_pct"))) and _p_num(val):
+                                    errs.append(abs(float(val)))
+                                elif isinstance(val, (dict, list)):
+                                    _walk_summary(val, depth + 1)
+                        elif isinstance(obj, list):
+                            for it in obj[:32]:
+                                if isinstance(it, (dict, list)):
+                                    _walk_summary(it, depth + 1)
+                    _walk_summary(sd, 0)
+                    _p_cnt = _scale_acc[0]
+                    for _gk in ("groups", "conditions", "cases", "sweeps"):
+                        if isinstance(sd.get(_gk), (list, dict)):
+                            _g_cnt = max(_g_cnt, len(sd[_gk]))
                     err_pass = None
                     if errs:
                         raw_max_err = max(errs)
@@ -2648,27 +2828,19 @@ if cases_root.is_dir():
                     _szv = min(_stv.st_size, 1048576)
                     with ver_p.open("rb") as _fhv:
                         _txtv = _fhv.read(_szv).decode("utf-8", errors="replace")
-                    for _lnv in _txtv.splitlines():
-                        if "BLOCKING FAIL" in _lnv.upper() and not re.search(r"(?:\\b(?:no|none|zero|without)\\b|未出现|未发现|无异常|未发生|\\b0\\s+(?:blocking|fail))", _lnv, re.IGNORECASE):
-                            closeout_vetoed = True
-                            break
+                    _neg_ev_re = re.compile(r"(?:(?:\\b(?:no|none|zero|without|0)\\b\\s+(?:active\\s+|new\\s+|open\\s+)?(?:blocking\\s+fail|blocking|fail))|(?:(?:未出现|未发现|无异常|未发生|零|没有)\\s*[^\\n]{0,12}?blocking\\s+fail))", re.IGNORECASE)
+                    _pass_ev_re = re.compile(r"(?:CLOSED\\s*[—–-]+\\s*FULL\\s+PIPELINE\\s+PASS|PASS\\s*[—–-]+\\s*CLEARED\\s+FOR\\s+CLOSEOUT|Full-Pipeline\\s+Audit\\*{0,2}\\s*[:：]\\s*\\*{0,2}\\s*PASS|Audit\\s+Status\\*{0,2}\\s*[:：]\\s*\\*{0,2}\\s*(?:CLOSED|PASS)|FINAL\\s+VERDICT\\*{0,2}\\s*[:：]\\s*\\*{0,2}\\s*PASS)", re.IGNORECASE)
+                    _vlines = _txtv.splitlines()
+                    _vsecs = re.split(r"(?m)^#{1,3}\\s+", _txtv)
+                    _vtail = _vsecs[-1].splitlines() if len(_vsecs) > 1 else (_vlines[-12:] if len(_vlines) > 12 else _vlines)
+                    if not (_pass_ev_re.search("\\n".join(_vtail)) and not any("BLOCKING FAIL" in _tl.upper() and not _neg_ev_re.search(_tl) for _tl in _vtail)):
+                        for _lnv in _vlines:
+                            if "BLOCKING FAIL" in _lnv.upper() and not _neg_ev_re.search(_lnv):
+                                closeout_vetoed = True
+                                break
             except Exception:
                 pass
         stage = "running" if is_locked else ("blocked" if closeout_vetoed else ("closed" if has_cls else ("verified" if has_ver else ("summary" if sp.is_file() else "draft"))))
-        _p_cnt = 0
-        _g_cnt = 0
-        if sp.is_file():
-            try:
-                _sd2 = json.loads(sp.read_text(encoding="utf-8", errors="replace"))
-                if isinstance(_sd2, dict):
-                    for _pk in ("n_balls", "ball_count", "n_particles", "zone_count", "n_zones"):
-                        if _p_num(_sd2.get(_pk)):
-                            _p_cnt = max(_p_cnt, int(float(_sd2[_pk])))
-                    for _gk in ("groups", "conditions", "cases", "sweeps"):
-                        if isinstance(_sd2.get(_gk), (list, dict)):
-                            _g_cnt = max(_g_cnt, len(_sd2[_gk]))
-            except Exception:
-                pass
         matrix.append({
             "case_id": d.name,
             "stage": stage,
@@ -2900,7 +3072,7 @@ if _FSIGS:
             "hits": rec_hits.get(sig_name, [])[:3],
         })
     items.sort(key=lambda x: (0 if x["verdict"] == "recurring" else (1 if x["verdict"] == "unverified" else 2), -x["recent3"], -x["hist"]))
-    cluster_audit["items"] = items[:8]
+    cluster_audit["items"] = items[:16]
 
 exp_p = Path(r"D:\\CodexSidecars\\itasca-mcp\\local-overlay\\knowledge\\records\\experience_log.jsonl")
 if exp_p.is_file():
@@ -3049,7 +3221,7 @@ print(json.dumps(_p_sanitize({
     "cluster_audit": cluster_audit,
     "admission_summary": admission_summary,
     "trigger_dist": [{"trigger": k, "count": v} for k, v in trig_counts.most_common(8)],
-    "recent_incidents": incidents[:8],
+    "recent_incidents": incidents[:18],
 }), ensure_ascii=False, allow_nan=False))
 `;
 
@@ -3522,63 +3694,73 @@ registerAppTool(
     }
     const cid = case_id || "";
     try {
-      const data = await singleflight(`list_cases:${cid}:${tid}`, () => runSimPython(PY_LIST_CASES, { case_id: cid, trace_id: tid }, 14000));
-      if (data && data.ok !== false && data.detail && typeof data.detail === "object") {
-        const facts = data.detail.lineage_facts || {};
-        delete data.detail.lineage_facts;
-        const agentSig = extractCaseAgentSignal(AGY_DATA_DIR, _DatabaseSync, data.detail.case_id || cid);
-        data.detail.asset_lineage = computeAssetLineage({
-          caseId: data.detail.case_id || cid,
-          facts,
-          localAgentContext: agentSig,
-        });
-        try {
-          const detCaseId = String(data.detail.case_id || cid || "");
-          const al = data.detail.asset_lineage;
-          const tr = data.detail.timing_rollup || {};
-          const phy = data.detail.physics || {};
-          const groupsN = Array.isArray(phy.groups) ? phy.groups.length : 0;
-          const pCount = Number(phy.cracks?.total || 0);
-          const doneMods = (al?.modules || []).filter((m) => m.status === "done" || m.status === "active").length;
-          const sigObj = {
-            am: al?.active_module,
-            rc: al?.rework_count,
-            sc: tr.span_count,
-            ts: tr.total_sec,
-            tr: tr.trace_ids || [],
-            ms: (al?.modules || []).map((m) => `${m.id}:${m.status}:${m.latest_mtime_ms}`),
-          };
-          const sigStr = `${detCaseId}:${computeContentSig(sigObj)}`;
-          const baseTrace = (tr.trace_ids && tr.trace_ids[0]) ? String(tr.trace_ids[0]) : "snap";
-          const runId = `${baseTrace}_${computeContentSig(sigObj).slice(0, 8)}`;
-          const modSamples = agentSig && agentSig.current_model
-            ? [{
-                module: al?.active_module || "prompt",
-                model: agentSig.current_model,
-                effort: agentSig.current_effort || "-",
-                wall_ms: Math.round(Number(tr.total_sec || 0) * 1000),
-                first_pass: Number(al?.rework_count || 0) === 0,
-                reworked: Number(al?.rework_count || 0) > 0,
-              }]
-            : [];
-          recordRunSnapshot(defaultProvenanceDir(), {
-            case_id: detCaseId,
-            run_id: runId,
-            content_sig: sigStr,
-            recorded_at_ms: Date.now(),
-            complexity: classifyComplexityTier({ particles: pCount, groups: groupsN }),
-            particles_or_zones: pCount,
-            groups_count: groupsN,
-            threads: tr.threads ?? null,
-            solve_sec: tr.total_sec ?? null,
-            wall_union_ms: Math.round(Number(tr.total_sec || 0) * 1000),
-            first_pass_rate: Number(al?.rework_count || 0) === 0 && doneMods >= 4 ? 1.0 : (doneMods >= 4 ? 0.5 : null),
-            rework_count: Number(al?.rework_count || 0),
-            effective_solve_pct: tr.effective_solve_pct ?? null,
-            module_samples: modSamples,
+      const data = await singleflight(`list_cases:${cid}:${tid}`, async () => {
+        const resData = await runSimPython(PY_LIST_CASES, { case_id: cid, trace_id: tid }, 14000);
+        if (resData && resData.ok !== false && resData.detail && typeof resData.detail === "object") {
+          const facts = resData.detail.lineage_facts || {};
+          delete resData.detail.lineage_facts;
+          const agentSig = extractCaseAgentSignal(AGY_DATA_DIR, _DatabaseSync, resData.detail.case_id || cid);
+          resData.detail.asset_lineage = computeAssetLineage({
+            caseId: resData.detail.case_id || cid,
+            facts,
+            localAgentContext: agentSig,
+            clockOffsetMs: lastClockCalibration.clock_offset_ms,
           });
-        } catch {}
-      }
+          try {
+            const detCaseId = String(resData.detail.case_id || cid || "");
+            const al = resData.detail.asset_lineage;
+            const tr = resData.detail.timing_rollup || {};
+            const phy = resData.detail.physics || {};
+            const groupsN = Array.isArray(phy.groups) ? phy.groups.length : 0;
+            const pCount = Number(resData.detail.scale_particles || 0);
+            const doneMods = (al?.modules || []).filter((m) => m.status === "done" || m.status === "active").length;
+            const sigObj = {
+              am: al?.active_module,
+              rc: al?.rework_count,
+              sc: tr.span_count,
+              ts: tr.total_sec,
+              wu: tr.wall_union_sec,
+              p: pCount,
+              g: groupsN,
+              th: tr.threads ?? null,
+              eff: tr.effective_solve_pct ?? null,
+              tr: tr.trace_ids || [],
+              ms: (al?.modules || []).map((m) => `${m.id}:${m.status}:${m.latest_mtime_ms}`),
+            };
+            const sigHash = computeContentSig(sigObj);
+            const sigStr = `${detCaseId}:${sigHash}`;
+            const baseTrace = (tr.trace_ids && tr.trace_ids[0]) ? String(tr.trace_ids[0]) : `${detCaseId}_snap`;
+            const runId = baseTrace;
+            const modSamples = agentSig && agentSig.current_model && al?.active_module
+              ? [{
+                  module: al.active_module,
+                  model: agentSig.current_model,
+                  effort: agentSig.current_effort || "-",
+                  wall_ms: null,
+                  first_pass: Number(al?.rework_count || 0) === 0,
+                  reworked: Number(al?.rework_count || 0) > 0,
+                }]
+              : [];
+            recordRunSnapshot(defaultProvenanceDir(), {
+              case_id: detCaseId,
+              run_id: runId,
+              content_sig: sigStr,
+              recorded_at_ms: Date.now(),
+              complexity: classifyComplexityTier({ particles: pCount, groups: groupsN }),
+              particles_or_zones: pCount,
+              groups_count: groupsN,
+              threads: tr.threads ?? null,
+              solve_sec: tr.total_sec ?? null,
+              wall_union_ms: Math.round(Number(tr.wall_union_sec ?? tr.total_sec ?? 0) * 1000),
+              first_pass_rate: Number(al?.rework_count || 0) === 0 && doneMods >= 4 ? 1.0 : (doneMods >= 4 ? 0.5 : null),
+              rework_count: Number(al?.rework_count || 0),
+              effective_solve_pct: tr.effective_solve_pct ?? null,
+              module_samples: modSamples,
+            });
+          } catch {}
+        }
+        return resData;
+      });
       const safeData = enforceToolPayloadBudget(data);
       const summaryTxt = tid
         ? `trace=${tid} spans=${safeData.trace_detail?.timing_spans?.length || 0} decisions=${safeData.trace_detail?.decisions?.length || 0}`
@@ -3613,7 +3795,7 @@ registerAppTool(
     const mw = max_width || 1100;
     const verKey = typeof ver === "string" ? ver : "";
     try {
-      const data = await singleflight(`plot:${srcKind}:${case_id}/${filename}@${mw}#${verKey}`, () =>
+      const data = await singleflight(`plot:${srcKind}:${case_id}/${filename}@${mw}`, () =>
         runSimPython(PY_GET_PLOT, { case_id, filename, max_width: mw, source: srcKind }, 15000),
       );
       return { content: [{ type: "text", text: data.ok ? `${filename} (${data.sent_kb} KB)` : data.error }], structuredContent: data };
@@ -3675,23 +3857,7 @@ registerAppTool(
           closeoutVetoes,
         });
         try {
-          const provDir = defaultProvenanceDir();
-          for (const row of Array.isArray(data.matrix) ? data.matrix.slice(0, 6) : []) {
-            if (!row?.case_id || (row.max_err_pct == null && row.peak_mpa == null)) continue;
-            const mtxSig = computeContentSig({ c: row.case_id, s: row.stage, e: row.max_err_pct, m: row.mtime });
-            recordRunSnapshot(provDir, {
-              case_id: String(row.case_id),
-              run_id: `matrix_${row.mtime || 0}`,
-              content_sig: `mtx:${row.case_id}:${mtxSig}`,
-              recorded_at_ms: (Number(row.mtime) || 0) * 1000 || Date.now(),
-              complexity: classifyComplexityTier({ particles: row.particles_or_zones, groups: row.groups_count }),
-              particles_or_zones: Number(row.particles_or_zones || 0),
-              groups_count: Number(row.groups_count || 0),
-              first_pass_rate: row.max_err_pct != null && Number(row.max_err_pct) <= 2.0 ? 1.0 : 0.0,
-              rework_count: row.closeout_vetoed ? 1 : 0,
-            });
-          }
-          data.provenance_summary = buildProvenanceSummary(provDir);
+          data.provenance_summary = buildProvenanceSummary(defaultProvenanceDir());
         } catch {}
       }
       const safeData = enforceToolPayloadBudget(data);
@@ -3728,25 +3894,43 @@ registerAppTool(
       if (!V2_HEALTH_DISABLE && (!lastClockCalibration.calibrated_at || Date.now() - lastClockCalibration.calibrated_at > 30_000)) {
         await probeV2SupervisorHealth();
       }
-      let remoteSpans = [];
-      let remoteSpansErr = "";
-      if (!V2_HEALTH_DISABLE) {
-        try {
-          const rSp = await singleflight(`case_spans:${cid || "_latest"}`, () => runSimPython(PY_CASE_TIMING_SPANS, { case_id: cid }, 2500));
-          if (rSp && Array.isArray(rSp.spans)) remoteSpans = rSp.spans;
-        } catch (re) {
-          remoteSpansErr = String(re?.message || re).slice(0, 120);
-        }
-      }
-      const data = buildTraceTimeline({
+      let localData = buildTraceTimeline({
         agyDataDir: AGY_DATA_DIR,
         DatabaseSyncCtor: _DatabaseSync,
         rootId: rid,
         maxTurns: max_turns || 60,
         clockOffsetMs: lastClockCalibration.clock_offset_ms,
         clockMeta: lastClockCalibration,
-        remoteSpans,
+        remoteSpans: [],
       });
+      let targetCid = cid;
+      if (!targetCid && localData?.ok !== false && Array.isArray(localData?.lanes) && localData.lanes.length > 0) {
+        const hintSrc = `${localData.lanes[0]?.title || ""} ${localData.lanes[0]?.focus || ""}`;
+        const mCid = hintSrc.match(/\b((?:V\d{2}[a-z]?|S\d{2})(?:_[A-Za-z0-9_]+)?)\b/);
+        if (mCid && isSafeCaseId(mCid[1])) targetCid = mCid[1];
+      }
+      let remoteSpans = [];
+      let remoteSpansErr = "";
+      if (!V2_HEALTH_DISABLE && targetCid) {
+        try {
+          const rSp = await singleflight(`case_spans:${targetCid}`, () => runSimPython(PY_CASE_TIMING_SPANS, { case_id: targetCid }, 2500));
+          if (rSp && Array.isArray(rSp.spans)) remoteSpans = rSp.spans;
+        } catch (re) {
+          remoteSpansErr = String(re?.message || re).slice(0, 120);
+        }
+      }
+      const data = remoteSpans.length > 0
+        ? buildTraceTimeline({
+            agyDataDir: AGY_DATA_DIR,
+            DatabaseSyncCtor: _DatabaseSync,
+            rootId: rid,
+            caseId: targetCid,
+            maxTurns: max_turns || 60,
+            clockOffsetMs: lastClockCalibration.clock_offset_ms,
+            clockMeta: lastClockCalibration,
+            remoteSpans,
+          })
+        : localData;
       if (remoteSpansErr) data.remote_spans_err = remoteSpansErr;
       const safeData = enforceToolPayloadBudget(data);
       return {

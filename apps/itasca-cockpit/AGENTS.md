@@ -1,16 +1,16 @@
 # Itasca Cockpit (`itasca-cockpit` v5.3.0)
 
 > Antigravity MCP App 插件：0-Token 只读监控 Windows 模拟机（`win@100.68.108.108`）的五维实景驾驶舱。
-> 状态：`live verified`（2026-11-25，Mac Mini + 模拟机双轨 `19080` + `SSH` 实机门禁与热重载通过）。
+> 状态：`live verified`（2026-11-26，Mac Mini + 模拟机双轨 `19080` + `SSH` 实机门禁与热重载通过）。
 
 ## 五维结构与目录边界
 
-- 入口与服务端：[bin/server.mjs](bin/server.mjs) 暴露 **7 个 MCP 工具**（`open_itasca_cockpit`、`cockpit_host_status`、`cockpit_list_cases`、`cockpit_get_plot_image`（支持 `source="case" | "roadmap"` 声明式流程图预览）、`cockpit_search_fts`、`cockpit_parity_evolution` 及 app-only `cockpit_trace_timeline`），联动 Mac 直连 `100.68.108.108:19080/health`（`server_epoch_ms` 跨机时钟校准）+ 代际隔离 SSH `ControlMaster` + `singleflight` + `itasca_geolab` 统一只读调度，并由 4 个领域模块支撑：[bin/trace-timeline.mjs](bin/trace-timeline.mjs)（多级 Agent 轨迹瀑布与远端 span）、[bin/asset-lineage.mjs](bin/asset-lineage.mjs)（7 模块资产血缘与返工失效）、[bin/run-provenance.mjs](bin/run-provenance.mjs)（跨 Run 区间并集与 Paired/Unpaired 留痕）与 [bin/promotion-gate.mjs](bin/promotion-gate.mjs)（4 态 `PROMOTED/HELD/WATCH/DEMOTED` 准入门禁）。
+- 入口与服务端：[bin/server.mjs](bin/server.mjs) 暴露 **7 个 MCP 工具**（`open_itasca_cockpit`、`cockpit_host_status`、`cockpit_list_cases`、`cockpit_get_plot_image`（支持 `source="case" | "roadmap"` 算例流程图与自适应路线图预览）、`cockpit_search_fts`、`cockpit_parity_evolution` 及 app-only `cockpit_trace_timeline`），联动 Mac 直连 `100.68.108.108:19080/health`（`server_epoch_ms` 跨机时钟校准）+ 代际隔离 SSH `ControlMaster` + `singleflight` + `itasca_geolab` 统一只读调度，并由 4 个领域模块支撑：[bin/trace-timeline.mjs](bin/trace-timeline.mjs)（多级 Agent 轨迹瀑布与远端 span）、[bin/asset-lineage.mjs](bin/asset-lineage.mjs)（7 模块资产血缘与返工失效）、[bin/run-provenance.mjs](bin/run-provenance.mjs)（跨 Run 区间并集与 Paired/Unpaired 留痕）与 [bin/promotion-gate.mjs](bin/promotion-gate.mjs)（4 态 `PROMOTED/HELD/WATCH/DEMOTED` 准入门禁）。
 - 前端 FSD 切片（严禁跨 Tab 导入）：
   - `src/ui.ts`：统一 Tab 注册表（`ALL_TABS`）与跨 Tab 回调注入。
   - `src/shared/{types,dom,rpc,store,plot-cache,poll,icons,compare-viewer,parity-utils}.ts`：共享协议（内置 4 槽全局优先级信号量）、精确 `mtime_ns:bytes` 与 `source` 隔离 LRU 图缓存、熔断轮询、5 模式同屏对比器与对标容差辅助。
   - `src/tabs/{pulse,cases,parity,fts,links}.ts`：`1·脉搏` / `2·算例` / `3·对标` / `4·知识库` / `5·链路`。
-- 测试集与留痕面：`tests/m{1..4}-*.test.mjs`（26 项 M1–M4 单元测试）；持久化 Run Provenance 快照仅落盘于 Mac 本地 `~/.gemini/antigravity/itasca-cockpit/provenance/`。
+- 测试集与留痕面：`tests/m{1..4}-*.test.mjs`（40 项 M1–M4 单元测试）；持久化 Run Provenance 快照仅落盘于 Mac 本地 `~/.gemini/antigravity/itasca-cockpit/provenance/`。
 - 构建与产物：[src/build-ui.mjs](src/build-ui.mjs) 通过 `esbuild` 内联全部 CSS/JS 与 [assets/logo.svg](assets/logo.svg) 到单文件 [dist/app.html](dist/app.html)（`< 10 MiB`，零外链）。
 - 共享数据面（2026-11-25 源码实证）：模拟机主力仓 `D:\CodexSidecars\itasca-geolab` 与 `D:\CodexSidecars\itasca-mcp` 共用 `_state\active_owner.lock`、`local-overlay\knowledge\knowledge_fts_v2.sqlite3` 与 `own-library`。
 
@@ -18,7 +18,7 @@
 
 ```bash
 npm run build:ui                              # 打包 dist/app.html
-/Users/l/.local/bin/node --test tests/m*.test.mjs  # M1–M4 单元测试 (26 项)
+/Users/l/.local/bin/node --test tests/m*.test.mjs  # M1–M4 单元测试 (40 项)
 npm run verify:cockpit                        # Live 全套门禁（G1 + G2A + G2B + G3_G5 双视口/300px/故障注入）
 npm run verify:cockpit:offline                # 离线 Mock 门禁
 node scripts/verify-cockpit.mjs --self-test   # 4 组红绿变异体自检

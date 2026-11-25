@@ -440,6 +440,9 @@ button:focus-visible, input:focus-visible, .sort-th:focus-visible, .click-row:fo
   display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border-radius: 6px;
   background: var(--bg2); border: 1px solid var(--bd); overflow-wrap: anywhere;
 }
+.lineage-loops {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0;
+}
 .promo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; min-width: 0; }
 .promo-row {
   display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border-radius: 7px;
@@ -453,19 +456,21 @@ button:focus-visible, input:focus-visible, .sort-th:focus-visible, .click-row:fo
 @container (max-width: 560px) {
   .promo-grid, .diff-split { grid-template-columns: 1fr; }
 }
-.roadmap-card {
-  display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 10px; align-items: center; min-width: 0;
+.roadmap-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; min-width: 0;
 }
+.roadmap-item { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.roadmap-item-cap { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.roadmap-item-title { font-size: var(--text-meta); font-weight: 600; color: var(--fg); }
 .roadmap-thumb-btn {
   display: block; width: 100%; padding: 0; border: 1px solid var(--bd); border-radius: 7px;
   overflow: hidden; background: var(--surface-sub); cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease-out);
 }
 .roadmap-thumb-btn:hover { border-color: var(--accent); }
-.roadmap-thumb-btn .plot-thumb { aspect-ratio: 16 / 10; width: 100%; }
-.roadmap-meta { display: flex; flex-direction: column; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
-@container (max-width: 520px) {
-  .roadmap-card { grid-template-columns: 1fr; }
+.roadmap-thumb-btn .plot-thumb { aspect-ratio: 4 / 3; width: 100%; }
+@container (max-width: 340px) {
+  .roadmap-grid { grid-template-columns: 1fr; }
 }
 
 .detail-card { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
