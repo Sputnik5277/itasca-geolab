@@ -50,9 +50,9 @@ const SCENARIO_NODES: Record<LinkScenario, Set<string>> = {
 
 const SCENARIO_META: Array<{ id: LinkScenario; label: string; hint: string }> = [
   { id: "all", label: "全景双轨", hint: "同时显示 19080 执行主链 + SSH 遥测支链的双向调用流" },
-  { id: "v2", label: "⚡ 仿真执行流 (19080)", hint: "① 宿主 → ③ Tailscale P2P → ④A 19080 Streamable HTTP 派发 6 原语 → ⑤ 模拟机求解/CAS 回流" },
-  { id: "ssh", label: "📊 遥测审图流 (SSH)", hint: "① 宿主 → ② stdio MCP → ③ Tailscale → ④B SSH Mux 只读 python -B → ⑤ 硬件/图件/FTS 回流" },
-  { id: "bridge", label: "🧪 传统桥接流 (9011/9012)", hint: "经模拟机本地环回探测 9011 FLAC3D / 9012 PFC3D /health 能力协商与求解器进程" },
+  { id: "v2", label: "仿真执行流 (19080)", hint: "① 宿主 → ③ Tailscale → ④A 19080 Streamable HTTP → ⑤ 模拟机求解/CAS" },
+  { id: "ssh", label: "遥测审图流 (SSH)", hint: "① 宿主 → ② stdio MCP → ③ Tailscale → ④B SSH Mux 只读 → ⑤ 硬件/图件/FTS" },
+  { id: "bridge", label: "传统桥接流 (9011/9012)", hint: "本地环回探测 9011 FLAC3D / 9012 PFC3D /health 与求解器进程" },
 ];
 
 export function bindLinksCallbacks(next: LinksCallbacks) {
@@ -470,12 +470,12 @@ function computeLiveActiveStage(link: any): { liveIds: Set<string>; defaultFocus
 
   const liveIds = new Set<string>();
   if (link?.error_hop) {
-    return { liveIds, defaultFocusId: v2Online ? "v2_supervisor" : "ssh", stageLabel: "⚠ 检测到异常断点（已自动定位）" };
+    return { liveIds, defaultFocusId: v2Online ? "v2_supervisor" : "ssh", stageLabel: "检测到异常断点（已定位）" };
   }
   if (solversN > 0) {
     if (v2Online) liveIds.add("v2_supervisor");
     liveIds.add("solvers");
-    return { liveIds, defaultFocusId: "solvers", stageLabel: `⚡ 活跃阶段：${solversN} 个求解器满算中` };
+    return { liveIds, defaultFocusId: "solvers", stageLabel: `活跃：${solversN} 个求解器运行中` };
   }
   if (locked || hasRunningV2) {
     if (v2Online) liveIds.add("v2_supervisor");
@@ -484,13 +484,13 @@ function computeLiveActiveStage(link: any): { liveIds: Set<string>; defaultFocus
     return {
       liveIds,
       defaultFocusId: v2Online ? "v2_supervisor" : "solvers",
-      stageLabel: `⚡ 活跃阶段：${v2Online ? "19080 主控链" : "执行面"}${lockScope ? ` · ${lockScope} 持锁推进中` : " · 作业执行中"}`,
+      stageLabel: `活跃：${v2Online ? "19080 主控链" : "执行面"}${lockScope ? ` · ${lockScope} 持锁` : " · 作业执行中"}`,
     };
   }
   return {
     liveIds,
     defaultFocusId: v2Online ? "v2_supervisor" : "ssh",
-    stageLabel: "空闲待命（实线绿圈=当前活跃阶段 · 蓝框=正在查看详情）",
+    stageLabel: "空闲待命",
   };
 }
 
@@ -525,8 +525,8 @@ function renderNodeCard(n: TopoNodeInfo, selectedId: string, activeSet: Set<stri
   const dimmed = !activeSet.has(n.id);
   return `<button type="button" class="topo-node tone-${n.tone}${active ? " active" : ""}${isLiveStage ? " topo-live-stage" : ""}${dimmed ? " topo-dim" : ""}" data-node-id="${esc(n.id)}" aria-pressed="${active}">
     <div class="topo-node-top">
-      <span class="topo-node-title"><span class="topo-step mono">${esc(n.step)}</span><span class="dot sm ${isLiveStage ? "live pulse" : toneDotClass(n.tone)}"></span>${esc(n.title)}</span>
-      <span class="inline-pills">${isLiveStage ? `<span class="topo-live-pill">⚡活跃</span>` : ""}<span class="topo-badge tone-${n.tone}">${esc(n.badge)}</span></span>
+      <span class="topo-node-title"><span class="topo-step mono">${esc(n.step)}</span><span class="dot sm ${isLiveStage ? "live" : toneDotClass(n.tone)}"></span>${esc(n.title)}</span>
+      <span class="inline-pills">${isLiveStage ? `<span class="topo-live-pill">活跃</span>` : ""}<span class="topo-badge tone-${n.tone}">${esc(n.badge)}</span></span>
     </div>
     <div class="topo-node-sub truncate" title="${esc(n.subtitle)}">${esc(n.subtitle)}</div>
     <div class="topo-io mono">

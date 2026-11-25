@@ -1,4 +1,4 @@
-import { esc, reducedMotion, showToast } from "./dom";
+import { esc, reducedMotion, safeImgDataUri, showToast } from "./dom";
 import {
   acquireComparePriority,
   clearComparePriority,
@@ -347,7 +347,8 @@ function buildFilmstripHtml(v: ViewerState): string {
       const ck = plotCacheKey(v.caseId, p.name, 480, plotVersion(p));
       const cached = plotCache.get(ck);
       const isAct = p.name === activeName;
-      const thumb = cached?.data_uri ? `<img src="${cached.data_uri}" alt=""/>` : "";
+      const safeUri = safeImgDataUri(cached?.data_uri);
+      const thumb = safeUri ? `<img src="${safeUri}" alt=""/>` : "";
       const short = p.name.replace(/\.(png|jpg|jpeg)$/i, "").slice(0, 14);
       const tag = p.role === "ref" ? "原 " : "";
       return `<button type="button" class="film-item${isAct ? " active" : ""}" data-film-idx="${idx}" title="${esc(p.name)}" aria-selected="${isAct}">${thumb}<span class="truncate">${tag}${esc(short)}</span></button>`;
@@ -522,7 +523,7 @@ function renderViewer(focusClose = false) {
           </span>
         </div>
         <div class="lb-img-wrap">
-          <div class="cmp-viewport"><div class="cmp-zoom-layer"><img src="${pl.data_uri}" alt="${esc(pl.filename)}"/></div></div>
+          <div class="cmp-viewport"><div class="cmp-zoom-layer"><img src="${safeImgDataUri(pl.data_uri)}" alt="${esc(pl.filename)}"/></div></div>
         </div>
         ${buildFilmstripHtml(v)}
         <div class="mono muted small lb-path">${esc(pl.win_path)}</div>
@@ -593,11 +594,11 @@ function renderViewer(focusClose = false) {
     stageHtml = `<div class="cmp-side">
       <figure class="cmp-pane">
         <figcaption class="mono small muted">A · ${esc(a.filename)} (${esc(a.width)}×${esc(a.height)})</figcaption>
-        <div class="cmp-viewport"><div class="cmp-zoom-layer"><img src="${a.data_uri}" alt="${esc(a.filename)}"/></div></div>
+        <div class="cmp-viewport"><div class="cmp-zoom-layer"><img src="${safeImgDataUri(a.data_uri)}" alt="${esc(a.filename)}"/></div></div>
       </figure>
       <figure class="cmp-pane">
         <figcaption class="mono small muted">B · ${esc(b.filename)} (${esc(b.width)}×${esc(b.height)})</figcaption>
-        <div class="cmp-viewport"><div class="cmp-zoom-layer"><img src="${b.data_uri}" alt="${esc(b.filename)}"/></div></div>
+        <div class="cmp-viewport"><div class="cmp-zoom-layer"><img src="${safeImgDataUri(b.data_uri)}" alt="${esc(b.filename)}"/></div></div>
       </figure>
     </div>`;
   } else if (v.mode === "blink") {
@@ -606,26 +607,26 @@ function renderViewer(focusClose = false) {
     const badgeCls = v.blinkShowB ? "cmp-badge-b" : "cmp-badge-a";
     stageHtml = `<figure class="cmp-pane cmp-blink" id="cmp-blink-stage" title="点击或按 Space 在 A / B 之间瞬切">
       <figcaption class="cmp-badge ${badgeCls} mono small">${tag} · ${esc(active.filename)} (${esc(active.width)}×${esc(active.height)})</figcaption>
-      <div class="cmp-viewport"><div class="cmp-zoom-layer"><img src="${active.data_uri}" alt="${esc(active.filename)}"/></div></div>
+      <div class="cmp-viewport"><div class="cmp-zoom-layer"><img src="${safeImgDataUri(active.data_uri)}" alt="${esc(active.filename)}"/></div></div>
     </figure>`;
     ctrlHtml = `<button type="button" class="btn-primary" id="btn-cmp-blink">瞬切 ${v.blinkShowB ? "→ 看 A" : "→ 看 B"} (Space)</button>`;
   } else if (v.mode === "onion") {
     stageHtml = `<div class="cmp-viewport"><div class="cmp-zoom-layer"><div class="cmp-overlay">
-      <img class="cmp-base" src="${a.data_uri}" alt="${esc(a.filename)}"/>
-      <img class="cmp-top" id="cmp-onion-img" src="${b.data_uri}" alt="${esc(b.filename)}" style="opacity:${(v.onionPct / 100).toFixed(2)}"/>
+      <img class="cmp-base" src="${safeImgDataUri(a.data_uri)}" alt="${esc(a.filename)}"/>
+      <img class="cmp-top" id="cmp-onion-img" src="${safeImgDataUri(b.data_uri)}" alt="${esc(b.filename)}" style="opacity:${(v.onionPct / 100).toFixed(2)}"/>
     </div></div></div>`;
     ctrlHtml = `<label class="cmp-slider-lbl mono small">A 0% <input id="cmp-onion-range" type="range" min="0" max="100" value="${v.onionPct}"/> 100% B (<span id="cmp-onion-val">${v.onionPct}%</span>)</label>`;
   } else if (v.mode === "swipe") {
     stageHtml = `<div class="cmp-viewport"><div class="cmp-zoom-layer"><div class="cmp-overlay" id="cmp-swipe-overlay">
-      <img class="cmp-base" src="${a.data_uri}" alt="${esc(a.filename)}"/>
-      <img class="cmp-top" id="cmp-swipe-img" src="${b.data_uri}" alt="${esc(b.filename)}" style="clip-path:inset(0 ${100 - v.swipePct}% 0 0)"/>
+      <img class="cmp-base" src="${safeImgDataUri(a.data_uri)}" alt="${esc(a.filename)}"/>
+      <img class="cmp-top" id="cmp-swipe-img" src="${safeImgDataUri(b.data_uri)}" alt="${esc(b.filename)}" style="clip-path:inset(0 ${100 - v.swipePct}% 0 0)"/>
       <div class="cmp-divider" id="cmp-swipe-line" style="transform:translate3d(${v.swipePct - 100}%,0,0)"><span class="cmp-swipe-knob" id="cmp-swipe-knob" title="左右拖动拉动卷帘；其余区域放大后可拖拽平移">⇆</span></div>
     </div></div></div>`;
     ctrlHtml = `<label class="cmp-slider-lbl mono small">卷帘分割 <input id="cmp-swipe-range" type="range" min="0" max="100" value="${v.swipePct}"/> <span id="cmp-swipe-val">${v.swipePct}%</span></label>`;
   } else {
     stageHtml = `<div class="cmp-viewport"><div class="cmp-zoom-layer"><div class="cmp-overlay cmp-diff">
-      <img class="cmp-base" src="${a.data_uri}" alt="${esc(a.filename)}"/>
-      <img class="cmp-top cmp-diff-top" src="${b.data_uri}" alt="${esc(b.filename)}"/>
+      <img class="cmp-base" src="${safeImgDataUri(a.data_uri)}" alt="${esc(a.filename)}"/>
+      <img class="cmp-top cmp-diff-top" src="${safeImgDataUri(b.data_uri)}" alt="${esc(b.filename)}"/>
     </div></div></div>`;
     ctrlHtml = `<span class="mono small muted">像素差值模式（黑色=完全一致，高亮=差异区域）</span>`;
   }

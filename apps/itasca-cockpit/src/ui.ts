@@ -76,7 +76,7 @@ function switchTab(t: TabId) {
 }
 
 function triggerManualRefresh() {
-  poll.resetCircuitForManualRetry();
+  if (!store.hostInFlight) poll.resetCircuitForManualRetry();
   void fetchHostStatus(true);
   if (store.tab === "cases") void fetchCases(undefined, false);
   else if (store.tab === "parity") void fetchParityEvolution(true);

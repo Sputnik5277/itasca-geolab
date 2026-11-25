@@ -73,11 +73,11 @@ export function mountFtsShellOnce() {
     ["generation_6_7", "6/7"],
   ];
   pane.innerHTML = `
-    <div class="card glass">
+    <div class="card">
       <form id="fts-form" class="search-row">
         <div class="input-wrap">
           ${IC.search}
-          <input id="fts-input" type="text" placeholder="搜 104,498 条 Itasca 命令、报错或论文积木（按 / 聚焦）…" autocomplete="off" />
+          <input id="fts-input" type="text" placeholder="搜索 Itasca 命令、报错或论文积木（/）" autocomplete="off" />
           <button type="button" id="fts-clear" class="input-clear" hidden title="清空搜索">×</button>
         </div>
         <button class="btn-primary" id="fts-submit" type="submit">检索</button>
@@ -162,7 +162,7 @@ export function renderFtsResultsOnly() {
     } else {
       const starters = ["flatjoint", "巴西劈裂", "bond_break", "ratio-average"];
       box.innerHTML = `<div class="card empty-soft">
-        <div>输入中文或 Itasca 命令关键词，0-Token 毫秒检索全量 FTS5 知识库</div>
+        <div>输入命令或中文关键词检索 FTS5 知识库</div>
         <div class="fts-quick-row">${starters.map((q) => `<button type="button" class="chip" data-quick-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
       </div>`;
       box.querySelectorAll<HTMLButtonElement>("[data-quick-q]").forEach((qb) => {

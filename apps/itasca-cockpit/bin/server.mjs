@@ -164,6 +164,8 @@ function execSimPythonOnce(wrapped, timeoutMs, muxGen) {
         }
       },
     );
+    // Guard against unhandled EPIPE when ssh exits before stdin write finishes
+    child.stdin?.on("error", () => {});
     child.stdin?.end(wrapped, "utf-8");
   });
 }
@@ -348,7 +350,15 @@ async function probeV2SupervisorHealth() {
     if (!resp.ok) {
       return { ok: false, status: "offline", url, ms, http_status: resp.status, error: `HTTP ${resp.status}` };
     }
-    const body = await resp.json().catch(() => ({}));
+    let body = null;
+    try {
+      body = await resp.json();
+    } catch {
+      return { ok: false, status: "offline", url, ms, http_status: resp.status, error: "Non-JSON /health response" };
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body) || (body.service == null && body.status == null && body.tools_count == null && body.pid == null)) {
+      return { ok: false, status: "offline", url, ms, http_status: resp.status, error: "Unexpected /health payload" };
+    }
     return {
       ok: true,
       status: "online",
@@ -1581,9 +1591,14 @@ if v2_db.is_file():
                 _d["is_formal"] = bool(_ik) and not _is_test
                 _ts_v = _d.get("created_at") or _d.get("updated_at")
                 if isinstance(_ts_v, (int, float)) and _ts_v > 0:
-                    _dt = datetime.fromtimestamp(_ts_v)
-                    _d["ts"] = _dt.strftime("%H:%M") if _dt.strftime("%m-%d") == _today else _dt.strftime("%m-%d %H:%M")
-                    _d["elapsed_min"] = round(max(0.0, (_now_s - float(_ts_v)) / 60.0), 1)
+                    try:
+                        _ts_s = float(_ts_v) / 1000.0 if _ts_v > 1e11 else float(_ts_v)
+                        _dt = datetime.fromtimestamp(_ts_s)
+                        _d["ts"] = _dt.strftime("%H:%M") if _dt.strftime("%m-%d") == _today else _dt.strftime("%m-%d %H:%M")
+                        _d["elapsed_min"] = round(max(0.0, (_now_s - _ts_s) / 60.0), 1)
+                    except (OSError, OverflowError, ValueError):
+                        _d["ts"] = ""
+                        _d["elapsed_min"] = None
                 else:
                     _d["ts"] = ""
                     _d["elapsed_min"] = None
@@ -1616,11 +1631,17 @@ if detail is not None:
     sel_low = sel_id.lower()
     sel_tok = sel_low.split("_")[0]
     is_case_locked = bool(sel_meta.get("active_lock"))
+
+    def _tok_match(tok, hay):
+        if not tok or not hay:
+            return False
+        return bool(_re_tr.search(r"(?:^|[^a-z0-9])" + _re_tr.escape(tok) + r"(?:$|[^a-z0-9])", hay))
+
     case_v2_jobs = [
         j for j in v2_jobs
         if j.get("is_formal") and (
             sel_low in str(j.get("idempotency_key") or "").lower()
-            or (len(sel_tok) >= 3 and str(j.get("idempotency_key") or "").lower().startswith(sel_tok))
+            or (len(sel_tok) >= 3 and _tok_match(sel_tok, str(j.get("idempotency_key") or "").lower()))
         )
     ]
     running_case_jobs = [j for j in case_v2_jobs if str(j.get("status") or "").upper() == "RUNNING"]
@@ -1652,18 +1673,19 @@ if detail is not None:
         cracks_n = _mnum(r"cracks=(\\d+)")
 
         jst = str((matched_job or {}).get("status") or "").upper()
-        is_running = (jst == "RUNNING") or (not jst and is_case_locked and stage_idx < 5)
-        is_failed = jst == "FAILED"
-        is_done = (stage_idx >= 5) or (jst == "SUCCEEDED")
-        if is_done:
-            status = "done"
-            stage_idx = 5
-            action_zh = f"已完成落盘{f' · 峰值 {peak_val} MPa' if peak_val else ''}{f' · 裂纹 {int(cracks_n):,}' if cracks_n else ''}"
-        elif is_failed:
+        is_failed = jst in ("FAILED", "CANCELLED")
+        is_explicit_running = jst == "RUNNING"
+        is_done = (not is_failed) and ((jst == "SUCCEEDED") or (not is_explicit_running and not jst and stage_idx >= 5))
+        is_running = is_explicit_running or (not jst and is_case_locked and not is_done and trace_age_min <= 45.0)
+        if is_failed:
             status = "failed"
-            action_zh = f"运行失败（{(matched_job or {}).get('err_hint') or f'rc={(matched_job or {}).get(\"exit_code\")}' }）"
+            _lbl_f = "已取消" if jst == "CANCELLED" else "运行失败"
+            _err_hint = (matched_job or {}).get("err_hint") or ("rc=" + str((matched_job or {}).get("exit_code")))
+            action_zh = f"{_lbl_f}（{_err_hint}）"
         elif is_running:
             status = "running"
+            if stage_idx >= 5:
+                stage_idx = 3
             if stage_idx >= 3 or _re_tr.search(r"solve_start", blob):
                 action_zh = "正在主循环加载求解中…"
             elif stage_idx == 2:
@@ -1672,6 +1694,12 @@ if detail is not None:
                 action_zh = "试样建样完成，正在生成粘结接触…"
             else:
                 action_zh = "正在初始化建样…"
+        elif is_done:
+            status = "done"
+            stage_idx = 5
+            _peak_s = f" · 峰值 {peak_val} MPa" if peak_val else ""
+            _crack_s = f" · 裂纹 {int(cracks_n):,}" if cracks_n else ""
+            action_zh = f"已完成落盘{_peak_s}{_crack_s}"
         else:
             status = "stopped"
             action_zh = "已停止（未检测到活跃求解进程）"
@@ -1736,16 +1764,16 @@ if detail is not None:
             gname = tp.stem[6:] if tp.stem.startswith("trace_") else tp.stem
             g_low = gname.lower()
             m_job = next(
-                (j for j in running_case_jobs if g_low in str(j.get("idempotency_key") or "").lower()),
+                (j for j in running_case_jobs if j.get("job_id") not in used_job_ids and _tok_match(g_low, str(j.get("idempotency_key") or "").lower())),
                 None,
             ) or next(
-                (j for j in case_v2_jobs if g_low in str(j.get("idempotency_key") or "").lower()),
+                (j for j in case_v2_jobs if j.get("job_id") not in used_job_ids and _tok_match(g_low, str(j.get("idempotency_key") or "").lower())),
                 None,
             )
             if m_job:
                 used_job_ids.add(m_job.get("job_id"))
             try:
-                t_lines = tp.read_text(encoding="utf-8", errors="replace").splitlines()[-16:]
+                t_lines = tp.read_text(encoding="utf-8", errors="replace").splitlines()[-64:]
             except Exception:
                 t_lines = []
             t_age = round(max(0.0, (time.time() - t_mt) / 60.0), 1)
@@ -2068,10 +2096,15 @@ if _FSIGS:
             else:
                 had_unreadable = True
         logs = []
-        for pat in ("outputs/sim/trials*/**/*.log", "outputs/**/*.log", "*.log"):
+        seen_logs = set()
+        for pat in ("outputs/sim/trials*/**/*.log", "outputs/**/*.log", "logs/**/*.log", "*.log"):
             for lp in cdir.glob(pat):
                 try:
                     if lp.is_file():
+                        lk = str(lp.resolve()).lower()
+                        if lk in seen_logs:
+                            continue
+                        seen_logs.add(lk)
                         logs.append((lp.stat().st_mtime, lp))
                 except OSError:
                     continue
@@ -2106,7 +2139,7 @@ if _FSIGS:
         hc, rc = int(hist_c.get(sig_name, 0)), int(rec_c.get(sig_name, 0))
         if hc == 0 and rc == 0:
             continue
-        verdict = "recurring" if rc > 0 else ("unverified" if recent_unreadable > 0 else "resolved")
+        verdict = "recurring" if rc > 0 else ("unverified" if (recent_unreadable > 0 or len(recent3) < 3) else "resolved")
         items.append({
             "sig": sig_name,
             "hist": hc,

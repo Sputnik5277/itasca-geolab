@@ -46,28 +46,32 @@ function smoothPath(pts: Array<[number, number]>): string {
 }
 
 function buildDualChartSvg(cpuPts: number[], ramPts: number[]): string {
-  const cArr = cpuPts.length >= 2 ? cpuPts : [cpuPts[0] ?? 0, cpuPts[0] ?? 0];
-  const rArr = ramPts.length >= 2 ? ramPts : [ramPts[0] ?? 0, ramPts[0] ?? 0];
+  const cleanC = cpuPts.filter((v) => Number.isFinite(v));
+  const cleanR = ramPts.filter((v) => Number.isFinite(v));
+  const cArr = cleanC.length >= 2 ? cleanC : [cleanC[0] ?? 0, cleanC[0] ?? 0];
+  const rArr = cleanR.length >= 2 ? cleanR : [cleanR[0] ?? 0, cleanR[0] ?? 0];
   const n = cArr.length;
+  const nR = rArr.length;
   const W = 380, H = 104, padL = 26, padR = 10, padT = 10, padB = 15;
   const cw = W - padL - padR, ch = H - padT - padB;
-  const xAt = (i: number) => padL + (i / Math.max(1, n - 1)) * cw;
-  const yAt = (v: number) => padT + ch - (Math.max(0, Math.min(100, v)) / 100) * ch;
+  const xAtC = (i: number) => padL + (i / Math.max(1, n - 1)) * cw;
+  const xAtR = (i: number) => padL + (i / Math.max(1, nR - 1)) * cw;
+  const yAt = (v: number) => padT + ch - (Math.max(0, Math.min(100, Number.isFinite(v) ? v : 0)) / 100) * ch;
 
-  const cCoords: Array<[number, number]> = cArr.map((v, i) => [xAt(i), yAt(v)]);
-  const rCoords: Array<[number, number]> = rArr.map((v, i) => [xAt(i), yAt(v)]);
+  const cCoords: Array<[number, number]> = cArr.map((v, i) => [xAtC(i), yAt(v)]);
+  const rCoords: Array<[number, number]> = rArr.map((v, i) => [xAtR(i), yAt(v)]);
   const cPath = smoothPath(cCoords);
   const rPath = smoothPath(rCoords);
   const baseY = (padT + ch).toFixed(1);
-  const cArea = `${cPath} L${xAt(n - 1).toFixed(1)},${baseY} L${padL},${baseY} Z`;
-  const rArea = `${rPath} L${xAt(n - 1).toFixed(1)},${baseY} L${padL},${baseY} Z`;
-  const lastC = cArr[n - 1], lastR = rArr[rArr.length - 1];
+  const cArea = `${cPath} L${xAtC(n - 1).toFixed(1)},${baseY} L${padL},${baseY} Z`;
+  const rArea = `${rPath} L${xAtR(nR - 1).toFixed(1)},${baseY} L${padL},${baseY} Z`;
+  const lastC = cArr[n - 1], lastR = rArr[nR - 1];
   const peakC = Math.max(...cArr);
 
   const hoverDots = cArr
     .map((cv, i) => {
-      const rv = rArr[i] ?? lastR;
-      return `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(cv).toFixed(1)}" r="4.5" fill="transparent" stroke="none"><title>采样 #${i + 1} · CPU ${cv.toFixed(1)}% · 内存 ${rv.toFixed(0)}%</title></circle>`;
+      const rv = rArr[Math.min(i, nR - 1)] ?? lastR;
+      return `<circle cx="${xAtC(i).toFixed(1)}" cy="${yAt(cv).toFixed(1)}" r="4.5" fill="transparent" stroke="none"><title>采样 #${i + 1} · CPU ${cv.toFixed(1)}% · 内存 ${rv.toFixed(0)}%</title></circle>`;
     })
     .join("");
 
@@ -91,9 +95,9 @@ function buildDualChartSvg(cpuPts: number[], ramPts: number[]): string {
     <path d="${cArea}" fill="url(#cpuGradV4)"/>
     <path d="${rPath}" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="3 2.5" opacity="0.88"/>
     <path d="${cPath}" fill="none" stroke="var(--ok)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-    <circle cx="${xAt(n - 1).toFixed(1)}" cy="${yAt(lastC).toFixed(1)}" r="6.5" fill="var(--ok)" opacity="0.20"/>
-    <circle cx="${xAt(n - 1).toFixed(1)}" cy="${yAt(lastC).toFixed(1)}" r="3.3" fill="var(--ok)"/>
-    <circle cx="${xAt(n - 1).toFixed(1)}" cy="${yAt(lastR).toFixed(1)}" r="2.5" fill="var(--accent)"/>
+    <circle cx="${xAtC(n - 1).toFixed(1)}" cy="${yAt(lastC).toFixed(1)}" r="6.5" fill="var(--ok)" opacity="0.20"/>
+    <circle cx="${xAtC(n - 1).toFixed(1)}" cy="${yAt(lastC).toFixed(1)}" r="3.3" fill="var(--ok)"/>
+    <circle cx="${xAtR(nR - 1).toFixed(1)}" cy="${yAt(lastR).toFixed(1)}" r="2.5" fill="var(--accent)"/>
     ${hoverDots}
     <text x="${W - padR}" y="${H - 2}" text-anchor="end" fill="currentColor" opacity="0.52" font-size="8.5" font-family="ui-monospace,monospace">峰值 CPU ${peakC.toFixed(0)}% · ${n} 次采样</text>
   </svg>`;
@@ -203,7 +207,7 @@ export function renderBluf() {
   const scopeShort = h.lock?.scope ? String(h.lock.scope).split("/").pop()?.split("_")[0] : "";
   const cpuStr = h.cpu_pct !== null ? `${h.cpu_pct}%` : "N/A";
   if (solversN > 0) {
-    dot.className = "dot live pulse";
+    dot.className = "dot live";
     bar.textContent = `${solversN} 个求解器满算 · ${locked ? `${scopeShort} 持锁 ${Math.round(h.lock.rem_min)}m` : "锁空闲"} · CPU ${cpuStr} · 可用 ${h.free_mem_gb}G`;
   } else if (locked) {
     dot.className = "dot warn";
@@ -249,18 +253,18 @@ function ensurePulseShell(): boolean {
   pane.dataset.mounted = "1";
   pane.innerHTML = `
     <div class="hero-strip">
-      <div class="hero-card tone-ok" id="hero-cpu-card">
-        <span class="hero-lbl">${IC.pulse}CPU 实时负载</span>
+      <div class="hero-card" id="hero-cpu-card">
+        <span class="hero-lbl">${IC.pulse}CPU 负载</span>
         <span class="hero-val mono" id="h-cpu-val">--</span>
         <span class="hero-sub mono" id="h-cpu-sub">32 逻辑核心</span>
       </div>
-      <div class="hero-card tone-accent" id="hero-mem-card">
-        <span class="hero-lbl">${IC.mem}可用物理内存</span>
+      <div class="hero-card" id="hero-mem-card">
+        <span class="hero-lbl">${IC.mem}可用内存</span>
         <span class="hero-val mono" id="h-mem-val">--</span>
         <span class="hero-sub mono" id="h-mem-sub">--</span>
       </div>
       <div class="hero-card" id="hero-budget-card">
-        <span class="hero-lbl">${IC.threads}动态调度预算</span>
+        <span class="hero-lbl">${IC.threads}调度预算</span>
         <span class="hero-val mono" id="h-budget-val">--</span>
         <span class="hero-sub mono" id="h-budget-sub">--</span>
       </div>
@@ -270,18 +274,18 @@ function ensurePulseShell(): boolean {
         <span class="hero-sub mono" id="h-lock-sub">--</span>
       </button>
     </div>
-    <button type="button" class="pulse-link-strip" id="pulse-link-strip" title="点击打开 5·链路 查看实时端到端架构拓扑">
+    <button type="button" class="pulse-link-strip" id="pulse-link-strip" title="查看 5·链路 实时架构拓扑">
       <span class="pls-left">
         <span class="dot sm ok" id="pls-dot"></span>
         ${IC.link}
-        <span class="mono small truncate" id="pls-text">正在检测端到端 MCP 链路…</span>
+        <span class="mono small truncate" id="pls-text">正在检测 MCP 链路…</span>
       </span>
       <span class="pls-cta mono small">5·链路 →</span>
     </button>
     <div class="bento">
-      <div class="card glass span-7">
+      <div class="card span-7">
         <div class="sec-row" style="margin-bottom:6px">
-          <span class="sec-title">${IC.pulse}实时算力走势</span>
+          <span class="sec-title">${IC.pulse}算力走势</span>
           <div class="inline-pills mono small">
             <span style="color:var(--ok)">● CPU <span id="p-cpu">--</span></span>
             <span style="color:var(--accent)">┈ 内存 <span id="p-ram">--</span></span>
@@ -290,9 +294,9 @@ function ensurePulseShell(): boolean {
         <div id="p-chart"></div>
       </div>
 
-      <div class="card glass span-5">
+      <div class="card span-5">
         <div class="sec-row" style="margin-bottom:6px">
-          <span class="sec-title">${IC.threads}动态调度线程预算</span>
+          <span class="sec-title">${IC.threads}线程预算矩阵</span>
           <span class="pill p-ok" id="p-budget-pill" title="基于实时可用内存与在跑求解器动态计算的重算例并发上限">--</span>
         </div>
         <div id="p-matrix"></div>
@@ -371,24 +375,24 @@ export function patchPulseView() {
   };
   // Patch 4-up Hero Telemetry Strip
   setText("h-cpu-val", h.cpu_pct !== null ? `${h.cpu_pct}%` : "N/A");
-  setText("h-cpu-sub", solvers.length ? `${solvers.length} 个求解器满算中` : `${h.logical_cores || 32}t · 系统空闲`);
+  setText("h-cpu-sub", solvers.length ? `${solvers.length} 个求解器运行中` : `${h.logical_cores || 32}t · 空闲`);
   const hcCard = document.getElementById("hero-cpu-card");
-  if (hcCard) hcCard.className = `hero-card ${(h.cpu_pct ?? 0) >= 85 ? "tone-warn" : "tone-ok"}`;
+  if (hcCard) hcCard.className = "hero-card";
 
   setText("h-mem-val", `${h.free_mem_gb} GB`);
   setText("h-mem-sub", `已用 ${memUsedPct}% · 总计 ${totMem}G`);
   const hmCard = document.getElementById("hero-mem-card");
-  if (hmCard) hmCard.className = `hero-card ${memUsedPct >= 88 ? "tone-warn" : "tone-accent"}`;
+  if (hmCard) hmCard.className = "hero-card";
 
   setText("h-budget-val", `${b.max_heavy_conc ?? 4}×${b.max_threads_per_worker ?? 8}`);
   setText("h-budget-sub", `可派 ${b.max_total_threads ?? 32}t · 模式 ${b.mode || "auto"}`);
 
   const lockScopeCase = lock.locked && lock.scope ? String(lock.scope).split("/").pop() || "" : "";
   setText("h-lock-val", lock.locked ? (lockScopeCase.split("_")[0] || "已持锁") : "空闲可写");
-  setText("h-lock-sub", lock.locked ? `剩 ${Math.round(lock.rem_min)}m · 点此看算例 →` : `${(h.fts_rows / 1000).toFixed(1)}K 条知识就绪`);
+  setText("h-lock-sub", lock.locked ? `剩 ${Math.round(lock.rem_min)}m · 查看算例 →` : `${(h.fts_rows / 1000).toFixed(1)}K 条知识就绪`);
   const hlCard = document.getElementById("hero-lock-card") as HTMLButtonElement | null;
   if (hlCard) {
-    hlCard.className = `hero-card ${lock.locked ? "tone-warn clickable" : ""}`;
+    hlCard.className = `hero-card${lock.locked ? " clickable" : ""}`;
     hlCard.disabled = !lockScopeCase;
     hlCard.dataset.jumpCase = lockScopeCase;
     hlCard.onclick = lockScopeCase ? () => onOpenCaseCb?.(lockScopeCase) : null;
@@ -568,13 +572,15 @@ export async function fetchHostStatus(manual = true) {
       const okTs = data.sys_probe_ok !== false ? (data.ts || undefined) : getResourceTsLabel(store.host) || undefined;
       store.host = toReady(data, okTs);
       if (data.sys_probe_ok !== false) {
-        if (typeof data.cpu_pct === "number") {
+        if (typeof data.cpu_pct === "number" && Number.isFinite(data.cpu_pct)) {
           store.cpuHistory.push(Math.max(0, Math.min(100, data.cpu_pct)));
           if (store.cpuHistory.length > 24) store.cpuHistory.shift();
         }
+        const totG = Number(data.total_mem_gb);
+        const freeG = Number(data.free_mem_gb);
         const ramPct =
-          data.total_mem_gb > 0
-            ? Math.round(((data.total_mem_gb - data.free_mem_gb) / data.total_mem_gb) * 100)
+          Number.isFinite(totG) && totG > 0 && Number.isFinite(freeG)
+            ? Math.max(0, Math.min(100, Math.round(((totG - freeG) / totG) * 100)))
             : 0;
         store.ramHistory.push(ramPct);
         if (store.ramHistory.length > 24) store.ramHistory.shift();

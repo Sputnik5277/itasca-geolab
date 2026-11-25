@@ -43,13 +43,22 @@ export function parseToolResult(res: any): any {
   return { ok: false, error: "Empty response" };
 }
 
+const RPC_TIMEOUT_MS = 30_000;
+
 export async function callCockpitTool(name: string, args: Record<string, unknown> = {}): Promise<any> {
   const isLowPrioThumb = name === "cockpit_get_plot_image" && Number(args?.max_width || 1100) <= 500;
   await acquireRpcSlot(isLowPrioThumb ? 1 : 0);
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const res = await app.callServerTool({ name, arguments: args });
+    const res = await Promise.race([
+      app.callServerTool({ name, arguments: args }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`RPC timeout (${RPC_TIMEOUT_MS / 1000}s): ${name}`)), RPC_TIMEOUT_MS);
+      }),
+    ]);
     return parseToolResult(res);
   } finally {
+    if (timer !== undefined) clearTimeout(timer);
     releaseRpcSlot();
   }
 }

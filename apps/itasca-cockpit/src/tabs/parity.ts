@@ -101,15 +101,15 @@ export function renderParityView() {
   pane.innerHTML = `
     ${staleHtml}
     <div class="parity-kpis">
-      <div class="hero-card tone-accent">
+      <div class="hero-card">
         <span class="hero-lbl">${IC.matrix}已纳管算例</span>
         <span class="hero-val mono">${rows.length}</span>
-        <span class="hero-sub">点击下方行直跳详情</span>
+        <span class="hero-sub">全仓汇总</span>
       </div>
-      <div class="hero-card tone-ok">
+      <div class="hero-card">
         <span class="hero-lbl">${IC.calib}≤2% 标定达标</span>
         <span class="hero-val mono">${passRate}</span>
-        <span class="hero-sub">物理误差硬门禁</span>
+        <span class="hero-sub">误差硬门禁</span>
       </div>
       <div class="hero-card">
         <span class="hero-lbl">${IC.cfc}CFC 闭环卡</span>
@@ -118,9 +118,9 @@ export function renderParityView() {
       </div>
     </div>
     <div class="bento">
-      <div class="card glass span-12">
+      <div class="card span-12">
         <div class="sec-row" style="margin-bottom:7px">
-          <span class="sec-title">${IC.matrix}跨算例横向对标矩阵 (${rows.length} 案 · 点击行直跳详情)</span>
+          <span class="sec-title">${IC.matrix}跨算例对标矩阵 (${rows.length})</span>
           <span class="inline-pills">
             ${store.canContext && rows.length ? `<button type="button" class="btn-action" id="btn-attach-parity">↗ 交给对话分析</button>` : ""}
           </span>
@@ -163,8 +163,7 @@ export function renderParityView() {
 
       <div class="card span-7">
         <div class="sec-row" style="margin-bottom:7px">
-          <span class="sec-title">${IC.radar}聚类 & RSI 自进化实效体检 (${d.incident_total} 记账)</span>
-          <span class="small muted">点选条目可交对话复盘</span>
+          <span class="sec-title">${IC.radar}聚类与 RSI 门禁核验 (${d.incident_total})</span>
         </div>
         ${(() => {
           const sc = d.status_counts && typeof d.status_counts === "object" ? d.status_counts : null;
@@ -182,7 +181,7 @@ export function renderParityView() {
                   const isRec = it.verdict === "recurring";
                   const isUnv = it.verdict === "unverified";
                   const pillCls = isRec ? "p-err" : isUnv ? "p-warn" : "p-ok";
-                  const pillTxt = isRec ? "仍在复发 ⚠" : isUnv ? "近3案未读全" : "近3案归零 ✓";
+                  const pillTxt = isRec ? "仍在复发" : isUnv ? "近3案未读全" : "近3案归零";
                   return `<div class="cluster-audit-row" title="${esc(it.hint || "")}">
                     <span class="mono small truncate"><strong>${esc(it.sig)}</strong></span>
                     <span class="inline-pills">
@@ -194,13 +193,12 @@ export function renderParityView() {
                 .join("")}</div>`
             : "";
           return `<div class="rsi-audit-strip">
-            <span class="pill p-ok">已固化门禁 #55–#57</span>
+            <span class="pill p-ok">门禁 #55–#57</span>
             <span class="pill p-ok">${scopeLbl} · 已核验 ${verN}</span>
-            <span class="pill ${candN > 0 ? "p-warn" : "p-ok"}">${scopeLbl} · 悬空 CANDIDATE ${candN}</span>
+            <span class="pill ${candN > 0 ? "p-warn" : "p-ok"}">CANDIDATE ${candN}</span>
             ${expHtml}
           </div>
-          ${caListHtml}
-          <div class="small muted rsi-audit-note">RSI 硬规则（#55 禁 orthographic · #56 拦 restore 空 chart-history · #57 拦冻融 lin_mode 1）每次提交前自动拦截；上方 13 类签名对照真实最新 3 案日志核验是否归零。</div>`;
+          ${caListHtml}`;
         })()}
         ${
           trigs.length

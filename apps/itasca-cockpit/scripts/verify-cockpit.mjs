@@ -909,7 +909,7 @@ window.addEventListener("message", (ev) => {
       d.querySelector('#pane-links .topo-node[data-node-id="repos"]')?.click();
       await new Promise(r => setTimeout(r, 50));
       const reposInspTxt = d.getElementById("topo-inspector")?.textContent || "";
-      return { hasQuickChips, ftsOverflow, ftsHits, linksActive, linksNodes, scenarioChips, v2DimmedSsh, linksOverflow, reposInspOk: reposInspTxt.includes("itasca-geolab") && reposInspTxt.includes("itasca-mcp") };
+      return { hasQuickChips, ftsOverflow, ftsHits, linksActive, linksNodes, scenarioChips, v2DimmedSsh, linksOverflow, reposInspOk: reposInspTxt.includes("itasca-geolab") && reposInspTxt.includes("itasca-mcp"), reposInspHead: reposInspTxt.replace(/\s+/g, " ").trim().slice(0, 90) };
     })()`);
     assert(darkFts.hasQuickChips && !darkFts.ftsOverflow && darkFts.ftsHits > 0, `Dark 1120x760 FTS check failed: ${JSON.stringify(darkFts)}`);
     assert(darkFts.linksActive && darkFts.linksNodes === 11 && darkFts.scenarioChips === 4 && darkFts.v2DimmedSsh && !darkFts.linksOverflow && darkFts.reposInspOk, `Dark 1120x760 5·链路 check failed: ${JSON.stringify(darkFts)}`);

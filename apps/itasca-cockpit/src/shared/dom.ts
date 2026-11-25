@@ -12,6 +12,12 @@ export function esc(s: unknown): string {
     .replace(/"/g, "&quot;");
 }
 
+const SAFE_IMG_DATA_URI_RE = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+export function safeImgDataUri(uri: unknown): string {
+  const s = String(uri ?? "").trim();
+  return SAFE_IMG_DATA_URI_RE.test(s) ? esc(s) : "";
+}
+
 export function showToast(msg: string) {
   const el = document.getElementById("toast");
   if (!el) return;
@@ -41,7 +47,8 @@ export function moveSlider(container: HTMLElement | null, activeBtn: HTMLElement
 
 export function setScaleBar(el: HTMLElement | null, pct: number) {
   if (!el) return;
-  const s = Math.max(0, Math.min(100, pct)) / 100;
+  const safe = Number.isFinite(pct) ? pct : 0;
+  const s = Math.max(0, Math.min(100, safe)) / 100;
   el.style.transform = `scaleX(${s.toFixed(4)})`;
 }
 

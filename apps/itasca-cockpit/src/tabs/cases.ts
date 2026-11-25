@@ -10,6 +10,7 @@ import {
   esc,
   jobStatusZh,
   moveSlider,
+  safeImgDataUri,
   showToast,
   stageBadge,
 } from "../shared/dom";
@@ -208,7 +209,7 @@ export function patchCasesView(animateSubPane: boolean) {
             </span>`
           : `<span class="mono small muted">${shownJobs.length ? `${okCnt}/${shownJobs.length} 成功` : "只读跳过"}</span>`;
         v2Box.innerHTML = `<div class="v2-jobs-hd">
-            <span class="mono small">⚡ v2 作业账本</span>
+            <span class="mono small">v2 作业账本</span>
             ${filterBtns}
           </div>
           ${errRow}
@@ -395,7 +396,7 @@ function renderPhysicsOverview(det: any): string {
             return `<button type="button" class="sm-row${isSel ? " active" : ""}" data-brush-group="${esc(g.label)}" title="点击筛选/联动 ${esc(g.label)} 工况">
               <span class="mono small truncate">${esc(g.label)}</span>
               <span class="stack-bar sm-bar"><span style="width:${esc(g.cracks.tension_pct)}%;background:#60a5fa"></span><span style="width:${esc(g.cracks.shear_pct)}%;background:#f59e0b"></span></span>
-              <span class="mono small muted r">${esc(g.cracks.total.toLocaleString())}</span>
+              <span class="mono small muted r">${esc(Number(g.cracks.total || 0).toLocaleString())}</span>
             </button>`;
           })
           .join("")}</div>`
@@ -407,13 +408,13 @@ function renderPhysicsOverview(det: any): string {
           <span class="sec-title">${IC.crack}裂纹类型分布${activeGrp?.cracks ? ` · <span class="c-ok">${esc(activeGrp.label)}</span>` : ""}</span>
           <span class="inline-pills">
             ${activeGrp?.cracks ? `<button type="button" class="btn-ghost-xs" data-clear-brush="1">清除 ×</button>` : ""}
-            <span class="mono small">${esc(cracks.total.toLocaleString())} 条</span>
+            <span class="mono small">${esc(Number(cracks.total || 0).toLocaleString())} 条</span>
           </span>
         </div>
-        <div class="stack-bar"><div style="width:${esc(cracks.tension_pct)}%;background:#60a5fa"></div><div style="width:${esc(cracks.shear_pct)}%;background:#f59e0b"></div></div>
+        <div class="stack-bar"><div style="width:${esc(cracks.tension_pct ?? 0)}%;background:#60a5fa"></div><div style="width:${esc(cracks.shear_pct ?? 0)}%;background:#f59e0b"></div></div>
         <div class="sec-row mono small" style="margin-top:5px">
-          <span style="color:#60a5fa">■ 张拉 ${esc(cracks.tension_pct)}% (${esc(cracks.tension.toLocaleString())})</span>
-          <span style="color:#f59e0b">■ 剪切 ${esc(cracks.shear_pct)}% (${esc(cracks.shear.toLocaleString())})</span>
+          <span style="color:#60a5fa">■ 张拉 ${esc(cracks.tension_pct ?? 0)}% (${esc(Number(cracks.tension || 0).toLocaleString())})</span>
+          <span style="color:#f59e0b">■ 剪切 ${esc(cracks.shear_pct ?? 0)}% (${esc(Number(cracks.shear || 0).toLocaleString())})</span>
         </div>
         ${smCracksHtml}
       </div>`
@@ -529,10 +530,14 @@ function renderPhysicsOverview(det: any): string {
 
   const liveGroups: any[] = Array.isArray(det.live_groups) ? det.live_groups : [];
   const stepLabels = ["建样", "胶结", "标定", "求解", "落盘"];
+  const runningLgCnt = liveGroups.filter((g) => String(g.status || "") === "running").length;
+  const lgHeaderTxt = runningLgCnt > 0
+    ? `工况进度（${runningLgCnt} 运行中 / 共 ${liveGroups.length} 组）`
+    : `工况进度（共 ${liveGroups.length} 组）`;
   const liveGroupsBoard = liveGroups.length
     ? `<div class="sub-card live-groups-board">
         <div class="sec-row" style="margin-bottom:7px">
-          <span class="sec-title"><span class="dot live pulse sm"></span>实时工况人话进度（${liveGroups.length} 组并行）</span>
+          <span class="sec-title">${runningLgCnt > 0 ? `<span class="dot live sm"></span>` : ""}${lgHeaderTxt}</span>
           <button type="button" class="btn-ghost-xs" id="btn-overview-jump-log">查看原始日志 →</button>
         </div>
         <div class="lg-grid">
@@ -544,12 +549,13 @@ function renderPhysicsOverview(det: any): string {
               const isFail = st === "failed";
               const sIdx = Math.max(0, Math.min(5, Number(g.stage_idx || 0)));
               const pillCls = isDone ? "p-ok" : isFail ? "p-err" : isRun ? "p-ok" : "p-muted";
+              const runStageTxt = sIdx >= 3 ? "求解中" : sIdx === 2 ? "准备求解" : sIdx === 1 ? "胶结中" : "建样中";
               const pillTxt = isDone
                 ? "已完成 ✓"
                 : isFail
-                  ? "运行失败"
+                  ? "已失败/取消"
                   : isRun
-                    ? `求解中${g.elapsed_min != null ? ` · 已跑 ${g.elapsed_min}m` : ""}`
+                    ? `${runStageTxt}${g.elapsed_min != null ? ` · 已跑 ${g.elapsed_min}m` : ""}`
                     : "已停止";
               const stepsHtml = stepLabels
                 .map((sl, i) => {
@@ -630,8 +636,9 @@ function renderPlotButton(caseId: string, p: any, compact: boolean): string {
   const hasOtherPin = Boolean(store.pinnedPlot && store.pinnedPlot.caseId === caseId && store.pinnedPlot.name !== p.name);
   const isMatched = plotMatchesBrushedGroup(p.name, store.brushedGroup);
   const roleTag = p.role === "ref" ? `<span class="plot-role-tag">原图</span>` : "";
-  const thumbInner = cached?.data_uri
-    ? `<img class="thumb-img loaded" src="${cached.data_uri}" alt="${esc(p.name)}"/>`
+  const safeThumbUri = safeImgDataUri(cached?.data_uri);
+  const thumbInner = safeThumbUri
+    ? `<img class="thumb-img loaded" src="${safeThumbUri}" alt="${esc(p.name)}"/>`
     : failed
       ? `<span class="thumb-err">加载失败 · 点此重试</span>`
       : `<div class="skel skel-fill"></div>`;
@@ -724,7 +731,7 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
     store.subTab === "plots"
       ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}`
       : store.subTab === "overview"
-        ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}:${det.log_name || ""}:${det.log_lines?.length || 0}:${det.log_lines?.length ? `${det.log_lines[det.log_lines.length - 1].n}:${det.log_lines[det.log_lines.length - 1].t}` : ""}:${det.locked_log?.kb || 0}:${JSON.stringify({ pp: det.pipeline, phy: det.physics, lg: det.live_groups })}`
+        ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}:${det.log_name || ""}:${det.log_lines?.length || 0}:${det.log_lines?.length ? `${det.log_lines[det.log_lines.length - 1].n}:${det.log_lines[det.log_lines.length - 1].t}` : ""}:${det.locked_log?.name || ""}:${det.locked_log?.kb || 0}:${det.locked_log?.updated || ""}:${JSON.stringify({ pp: det.pipeline, phy: det.physics, lg: det.live_groups, kv: det.summary_kv })}`
         : "";
   if (!animateEntrance && !forceRebuild && contentHash && subBody.dataset.contentHash === contentHash) {
     return;
