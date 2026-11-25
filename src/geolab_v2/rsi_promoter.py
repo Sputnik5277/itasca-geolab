@@ -328,16 +328,22 @@ def run_cycle(
         if last_bypass_at is not None:
             metrics["last_bypass_at"] = last_bypass_at
 
-        # Reverse circuit-breaker tracking on closeout PASS after bypass
+        # Reverse circuit-breaker tracking on closeout PASS after bypass (deduped by case_id:trace_id)
         if closeout_verdict == "PASS" and closeout_case_id and not _is_test_token(closeout_case_id):
             trace_bypassed = any(
                 b.get("rule_id") == rid and (b.get("trace_id") == closeout_trace_id or trace_job.get(str(b.get("trace_id") or ""), ("", ""))[1] == closeout_case_id)
                 for b in bypass_rows
             )
+            seen_keys = list(metrics.get("bypass_pass_keys") or [])
+            pass_key = f"{closeout_case_id}:{closeout_trace_id or 'no_trace'}"
             if trace_bypassed and (not closeout_trace_id or trace_job.get(closeout_trace_id, ("SUCCEEDED", ""))[0] in ("", "SUCCEEDED")):
-                metrics["bypass_pass_streak"] = int(metrics.get("bypass_pass_streak") or 0) + 1
+                if pass_key not in seen_keys:
+                    metrics["bypass_pass_streak"] = int(metrics.get("bypass_pass_streak") or 0) + 1
+                    seen_keys.append(pass_key)
+                    metrics["bypass_pass_keys"] = seen_keys[-20:]
             elif any(h.get("trace_id") == closeout_trace_id for h in hits):
                 metrics["bypass_pass_streak"] = 0
+                metrics["bypass_pass_keys"] = []
 
         # State transitions
         if st == "deny" and int(metrics.get("bypass_pass_streak") or 0) >= 2:
@@ -345,6 +351,7 @@ def run_cycle(
             r["cooldown_until"] = now + 14 * 86400.0
             r["updated_at"] = now
             metrics["bypass_pass_streak"] = 0
+            metrics["bypass_pass_keys"] = []
             demoted.append({"rule_id": rid, "from": "deny", "to": "warn", "reason": "2x_bypass_succeeded_closeout_pass"})
             continue
 

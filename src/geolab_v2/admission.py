@@ -160,17 +160,23 @@ class AdmissionPipeline:
             lint_text = src_text.replace("\n", "\r\n") if (src_name == "<inline>" and "\r\n" in script_text) else src_text
             self._apply_rea151_full_linter(cap.product, language, src_name, lint_text, violations)
 
-        # V2.5: Declarative Auto-RSI rules (rsi_rules_auto.json)
+        # V2.5: Declarative Auto-RSI rules (rsi_rules_auto.json) across inline + expanded program-call sources
         from .rsi_promoter import load_auto_rules
-        from itasca_geolab.code.rea151_rsi_rules import strip_comments_safe, strip_non_command_quotes
+        from itasca_geolab.code.rea151_rsi_rules import (
+            extract_python_command_calls,
+            strip_comments_safe,
+            strip_non_command_quotes,
+        )
         _auto_rules = load_auto_rules(auto_rules_path)
         _auto_stage_map: dict[str, str] = {}
         if _auto_rules:
-            _ext_auto = ".py" if language == "python" else ".dat"
-            _auto_lines = [(ln, strip_non_command_quotes(c, _ext_auto)) for ln, c in strip_comments_safe(text, _ext_auto)]
-            if language == "python":
-                from itasca_geolab.code.rea151_rsi_rules import extract_python_command_calls
-                _auto_lines.extend(extract_python_command_calls(text))
+            _auto_sources: list[tuple[str, list[tuple[int, str]]]] = []
+            for _sname, _stext in sources:
+                _sext = ".py" if (language == "python" and _sname == "<inline>") else (Path(_sname).suffix.lower() or ".dat")
+                _slines = [(ln, strip_non_command_quotes(c, _sext)) for ln, c in strip_comments_safe(_stext, _sext)]
+                if _sext == ".py":
+                    _slines.extend(extract_python_command_calls(_stext))
+                _auto_sources.append((_sname, _slines))
             for ar in _auto_rules:
                 _prods = ar.get("products") or []
                 if _prods and cap.product not in _prods:
@@ -184,17 +190,22 @@ class AdmissionPipeline:
                     _apat = re.compile(str(ar.get("pattern") or ""), re.IGNORECASE)
                 except re.error:
                     continue
-                for _aln, _ac in _auto_lines:
-                    if _ac.strip() and _apat.search(_ac):
-                        violations.append(AdmissionViolation(
-                            rule_id=_rid,
-                            severity="CRITICAL" if _st == "deny" else "WARNING",
-                            line=_aln,
-                            message=str(ar.get("message") or _rid),
-                            remediation=str(ar.get("remediation") or "Review auto-RSI hazard."),
-                            evidence_id=f"auto_rsi:{ar.get('cluster_sig', '')}",
-                            source_file="<inline>",
-                        ))
+                _matched = False
+                for _sname, _slines in _auto_sources:
+                    for _aln, _ac in _slines:
+                        if _ac.strip() and _apat.search(_ac):
+                            violations.append(AdmissionViolation(
+                                rule_id=_rid,
+                                severity="CRITICAL" if _st == "deny" else "WARNING",
+                                line=_aln,
+                                message=str(ar.get("message") or _rid),
+                                remediation=str(ar.get("remediation") or "Review auto-RSI hazard."),
+                                evidence_id=f"auto_rsi:{ar.get('cluster_sig', '')}",
+                                source_file=_sname,
+                            ))
+                            _matched = True
+                            break
+                    if _matched:
                         break
 
         # V3: Headless driver cannot execute plot bitmap export

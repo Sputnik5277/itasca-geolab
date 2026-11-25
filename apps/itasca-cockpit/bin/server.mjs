@@ -1836,10 +1836,12 @@ if detail is not None:
         ik_low = str(j.get("idempotency_key") or "").lower()
         if not ik_low:
             return False
-        if sel_low in ik_low:
+        if ("compare" in ik_low) != ("compare" in sel_low):
+            return False
+        if _re_tr.search(rf"(?<![a-z0-9]){_re_tr.escape(sel_low)}(?![a-z0-9])", ik_low):
             return True
         ik_norm = ik_low.replace("-", "_")
-        return len(sel_pair) >= 5 and sel_pair in ik_norm
+        return len(sel_pair) >= 5 and bool(_re_tr.search(rf"(?<![a-z0-9]){_re_tr.escape(sel_pair)}(?![a-z0-9])", ik_norm))
 
     case_v2_jobs = [j for j in v2_jobs if _job_matches_case(j)]
     running_case_jobs = [j for j in case_v2_jobs if str(j.get("status") or "").upper() == "RUNNING"]
@@ -2799,7 +2801,7 @@ registerAppTool(
         remoteData: null,
         errorMsg: em,
       });
-      const err = { ok: false, error: em, link };
+      const err = enforceToolPayloadBudget({ ok: false, error: em, link });
       return { isError: true, content: [{ type: "text", text: `host_status error: ${em}` }], structuredContent: err };
     }
   },

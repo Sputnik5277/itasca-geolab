@@ -813,7 +813,19 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
   const det = getResourceData(store.cases)?.detail;
   const pipeEl = document.getElementById("case-pipeline");
   const subBody = document.getElementById("case-sub-body");
-  if (!det || !pipeEl || !subBody) return;
+  if (!det) {
+    activeOpenTrace = null;
+    for (const did of ["case-trace-drawer", "v2-trace-drawer"]) {
+      const dEl = document.getElementById(did);
+      if (dEl) {
+        dEl.hidden = true;
+        dEl.dataset.openTrace = "";
+        dEl.innerHTML = "";
+      }
+    }
+    return;
+  }
+  if (!pipeEl || !subBody) return;
 
   const pp = det.pipeline || {};
   const steps: [string, boolean][] = [

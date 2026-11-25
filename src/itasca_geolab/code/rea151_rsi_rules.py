@@ -91,7 +91,13 @@ def _eval_py_str_expr(node: ast.AST) -> str | None:
             if isinstance(v, ast.Constant) and isinstance(v.value, str):
                 parts.append(v.value)
             elif isinstance(v, ast.FormattedValue):
-                parts.append("0")
+                inner = _eval_py_str_expr(v.value)
+                if inner is not None:
+                    parts.append(inner)
+                elif isinstance(v.value, ast.Constant):
+                    parts.append(str(v.value.value))
+                else:
+                    parts.append("0")
         return "".join(parts)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         left, right = _eval_py_str_expr(node.left), _eval_py_str_expr(node.right)

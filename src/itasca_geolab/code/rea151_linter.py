@@ -271,8 +271,9 @@ def _check_fish_perf_and_batch4b_rules(
             "Move in-step monitoring into model solve fish-halt @fn or event bond_break.",
         ),
     )
+    from .rea151_rsi_rules import strip_non_command_quotes as _snq_syn
     for idx, line in code_lines:
-        clean = line.strip()
+        clean = (_snq_syn(line, ".py") if line.strip().startswith(("'", '"')) else line).strip()
         if not clean:
             continue
         for rule_id, pat, msg, fix_act in syntax_rules:
@@ -545,11 +546,13 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
     code_lines = _strip_comments(script_text, ext)
     _py_cmd_lines: list[tuple[int, str]] = []
     if ext == ".py" or (ext == "" and re.search(r"\b(?:itasca|it)\s*\.\s*commands?\s*\(", script_text)):
-        from .rea151_rsi_rules import extract_python_command_calls
+        from .rea151_rsi_rules import _PY_CMD_RE, extract_python_command_calls
         _py_cmd_lines = extract_python_command_calls(script_text)
+        _py_cmd_line_nos = {ln for ln, _ in _py_cmd_lines}
         if _py_cmd_lines:
-            code_lines = code_lines + _py_cmd_lines
-    _py_cmd_line_nos = {ln for ln, _ in _py_cmd_lines}
+            code_lines = [(ln, re.sub(r"'[^']*'|\"[^\"]*\"", "''", t) if (ln in _py_cmd_line_nos and _PY_CMD_RE.search(t)) else t) for ln, t in code_lines] + _py_cmd_lines
+    else:
+        _py_cmd_line_nos = set()
     full_code = "\n".join(text for _, text in code_lines)
     full_lower = full_code.lower()
 
