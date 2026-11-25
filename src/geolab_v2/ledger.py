@@ -287,13 +287,30 @@ class DurableLedger:
         finally:
             con.close()
 
-    def list_jobs(self, *, offset: int = 0, limit: int = 20) -> dict[str, Any]:
+    def list_jobs(
+        self,
+        *,
+        offset: int = 0,
+        limit: int = 20,
+        case_id: str | None = None,
+        trace_id: str | None = None,
+    ) -> dict[str, Any]:
         con = self._connect(readonly=True)
         try:
+            clauses: list[str] = []
+            params: list[Any] = []
+            if trace_id and trace_id.strip():
+                clauses.append("trace_id = ?")
+                params.append(trace_id.strip())
+            if case_id and case_id.strip():
+                pat = f"%{case_id.strip()}%"
+                clauses.append("(idempotency_key LIKE ? OR result_json LIKE ?)")
+                params.extend([pat, pat])
+            where_sql = f"WHERE {' AND '.join(clauses)} " if clauses else ""
             rows = con.execute(
                 "SELECT job_id, trace_id, threads_assigned, product, driver, operation, status, fence_token, worker_pid, exit_code, output_cas_sha, created_at, updated_at "
-                "FROM jobs ORDER BY created_at DESC LIMIT ? OFFSET ?",
-                (limit + 1, offset),
+                f"FROM jobs {where_sql}ORDER BY created_at DESC LIMIT ? OFFSET ?",
+                (*params, limit + 1, offset),
             ).fetchall()
             has_more = len(rows) > limit
             items = [dict(r) for r in rows[:limit]]

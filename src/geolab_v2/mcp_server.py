@@ -11,23 +11,21 @@ from .errors import CanonicalErrorCode
 from .knowledge_port import KnowledgePort
 from .supervisor import OutOfProcessSupervisor
 
-V2_INSTRUCTIONS = """Itasca-GeoLab v2 Execution Kernel (Approved 1A/2A/3A: Out-of-Process Supervisor + Headless-First).
+V2_INSTRUCTIONS = """Itasca-GeoLab v2 Execution Kernel (Out-of-Process Supervisor + Headless-First, 6 Core Primitives).
 
-Core workflow (6 primitives):
-1. `itasca_knowledge`: Query product capabilities, thread knee, driver route, or REA-151 hazards.
-2. `itasca_verify`: Preflight-check scripts through the single Mutating->Validating AdmissionPipeline.
-3. `itasca_submit`: Submit headless solve (PFC/FLAC/3DEC ConsoleBatchDriver) or UDEC ConPTY jobs.
-4. `itasca_job`: Poll status, paginate jobs, read out-of-process logs/events, or cancel (Win32 Job Object).
-5. `itasca_render`: Hand off an immutable CAS `.sav` SHA-256 to GuiRenderSidecarDriver (default ephemeral; pass idle_ttl_s=300 for batch plots) for 2400x1600 PNG export.
-6. `itasca_artifact`: Verify CAS `.sav`/`.png` SHA-256 integrity or locate blobs.
+Workflow:
+1. `itasca_knowledge`: Query capabilities, 115k+ FTS5, 4-Store errors, and 9.00.184 delta.
+2. `itasca_verify`: Preflight-check scripts via AdmissionPipeline (57 REA-151 rules + RSI 3-state).
+3. `itasca_submit`: Submit headless solve (ConsoleBatchDriver) or UDEC ConPTY jobs (`trace_id` & `case_id`).
+4. `itasca_job`: Poll status, filter list by `case_id`/`trace_id`, read logs/events, or cancel.
+5. `itasca_render`: Render CAS `.sav` or `sav_origin="replay_script"` via GuiRenderSidecarDriver (2400x1600 PNG).
+6. `itasca_artifact`: Verify/locate CAS blobs (`.sav/.png/.json/.csv/.tab`) or run Block 6 `closeout`.
 
-Progressive Disclosure Resources (read only on demand):
-- `itasca://capabilities` (product/version matrix, sav handoff safety & thread inflection)
-- `itasca://rules/rea151` (kernel cross-wire & crash hazard rules)
-- `itasca://recipes/{product}` (minimal solve/render skeleton)
-- `itasca://jobs/{job_id}/log` (full out-of-process console log)
+Progressive Disclosure Resources (read on demand):
+- `itasca://capabilities` | `itasca://rules/rea151` | `itasca://recipes/{product}` | `itasca://jobs/{job_id}/log`
+- `itasca://catalog/{domain}` (`theory` | `monitor` | `postprocess` | `plot` presets & `replay_script` examples)
 
-Hard invariants: Headless solve first -> immutable .sav CAS handoff (where console_sav_handoff_safe=true) -> GUI Sidecar render only. <=12 canonical error codes. Never use matplotlib/PIL for simulation plots. Always inspect 2400x1600 PNGs visually.
+Hard invariants: Headless solve first -> CAS handoff or `replay_script` -> GUI Sidecar render only. Single-case 2D/3D contour/crack plots MUST use native GUI Sidecar (never matplotlib/PIL); multi-case curves/panels use `itasca_geolab.plot`. Inspect 2400x1600 PNGs visually.
 """
 
 
@@ -68,13 +66,15 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
     def itasca_job(
         action: Literal["status", "list", "events", "log", "cancel"],
         job_id: str | None = None,
+        case_id: str | None = None,
+        trace_id: str | None = None,
         offset: int = 0,
         limit: int = 20,
         last_seq: int = 0,
     ) -> dict[str, Any]:
-        """Query durable SQLite job state, paginated history, resumable events, out-of-process logs, or cancel via Win32 Job Object."""
+        """Query durable SQLite job state, filter history by case_id/trace_id, read events/logs, or cancel via Win32 Job Object."""
         if action == "list":
-            return sup.list_jobs(offset=offset, limit=limit)
+            return sup.list_jobs(offset=offset, limit=limit, case_id=case_id, trace_id=trace_id)
         if not job_id:
             return {"error": {"code": CanonicalErrorCode.ADMISSION_REJECTED, "message": "job_id required"}}
         if action == "status":
@@ -123,7 +123,15 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
             from .case_bridge import validate_case_id
             extra_opts["case_id"] = validate_case_id(case_id)
         if preset:
-            extra_opts["preset"] = preset
+            from .case_bridge import validate_v2_preset
+            try:
+                extra_opts["preset"] = validate_v2_preset(product, preset)
+            except ValueError as exc:
+                return {
+                    "job_id": None,
+                    "admitted": False,
+                    "error": {"code": CanonicalErrorCode.ADMISSION_REJECTED, "message": str(exc)},
+                }
         if custom_python_code:
             extra_opts["custom_python_code"] = custom_python_code
         return sup.submit_job(
@@ -138,7 +146,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
     def itasca_artifact(
         action: Literal["verify", "locate", "closeout"],
         sha256: str = "",
-        ext: Literal[".sav", ".png", ".p2prj", ".p3prj", ".f3prj", ".3dprj"] = ".sav",
+        ext: Literal[".sav", ".png", ".p2prj", ".p3prj", ".f3prj", ".3dprj", ".json", ".csv", ".tab"] = ".sav",
         case_id: str | None = None,
         mode: Literal["full", "headless_numeric"] = "full",
         write_back: bool = False,
@@ -165,7 +173,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         version_family: str | None = None,
         limit: int = 8,
     ) -> dict[str, Any]:
-        """Query unified KnowledgePort: CapabilityRegistry + 104k+ SQLite FTS5 (read-only) + 4-Store known errors + 9.00 delta."""
+        """Query unified KnowledgePort: CapabilityRegistry + 115k+ SQLite FTS5 (read-only) + 4-Store known errors + 9.00 delta."""
         return kport.query(query, product=product, version_family=version_family, limit=limit)
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
@@ -208,5 +216,10 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
             return ""
         p = Path(job["log_path"])
         return p.read_text(encoding="utf-8", errors="replace") if p.exists() else ""
+
+    @mcp.resource("itasca://catalog/{domain}")
+    def res_catalog_domain(domain: str) -> str:
+        from .catalog_port import get_catalog_domain
+        return json.dumps(get_catalog_domain(domain), indent=2, ensure_ascii=False)
 
     return mcp

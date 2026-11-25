@@ -104,7 +104,12 @@ def register(mcp):
             'cases': [_case_summary(case_id, spec) for case_id, spec in sorted(entries.items())],
         })
 
-    def _infer_closeout_product(case_id: str | None, case_dir: str | None, assertions: dict[str, Any] | None = None) -> str:
+    def _infer_closeout_product(
+        case_id: str | None,
+        case_dir: str | None,
+        assertions: dict[str, Any] | None = None,
+        warnings_out: list[str] | None = None,
+    ) -> str:
         for key in ("product", "software"):
             val = str((assertions or {}).get(key) or "").strip().lower()
             if val in {"flac3d", "pfc3d", "pfc2d", "3dec", "udec"}:
@@ -115,8 +120,9 @@ def register(mcp):
                 prod = str(spec.get("product") or "").strip().lower()
                 if prod in {"flac3d", "pfc3d", "pfc2d", "3dec", "udec"}:
                     return prod
-            except Exception:
-                pass
+            except Exception as exc:
+                if warnings_out is not None:
+                    warnings_out.append(f"catalog_lookup:{type(exc).__name__}: {exc}")
         if case_dir:
             cpath = Path(case_dir)
             sum_p = cpath / "outputs" / "results_summary.json"
@@ -127,8 +133,9 @@ def register(mcp):
                         val = str(sdata.get(key) or "").strip().lower()
                         if val in {"flac3d", "pfc3d", "pfc2d", "3dec", "udec"}:
                             return val
-                except Exception:
-                    pass
+                except Exception as exc:
+                    if warnings_out is not None:
+                        warnings_out.append(f"summary_product_parse:{type(exc).__name__}: {exc}")
             plots_p = cpath / "outputs" / "plots"
             if plots_p.is_dir():
                 for ext, prod in ((".p3prj", "pfc3d"), (".f3prj", "flac3d"), (".p2prj", "pfc2d"), (".3dprj", "3dec")):
@@ -138,20 +145,24 @@ def register(mcp):
         return own if own in {"flac3d", "pfc3d", "pfc2d", "3dec", "udec"} else "unknown"
 
     def _emit_wb(case_id: str | None, case_dir: str | None, verdict: str, summary_text: str, assertions: dict[str, Any] | None, write_back: bool) -> list[dict[str, Any]]:
+        co_warnings: list[str] = []
+        inferred_prod = _infer_closeout_product(case_id, case_dir, assertions, warnings_out=co_warnings)
         if assertions is not None and "env_fingerprint" not in assertions:
-            ef = collect_env_fingerprint(solver_product=_infer_closeout_product(case_id, case_dir, assertions))
+            ef = collect_env_fingerprint(solver_product=inferred_prod)
             assertions["env_fingerprint"] = ef
             if case_dir:
                 co_p = Path(case_dir) / "evidence" / "autoloop-closeout.json"
                 if co_p.is_file():
                     try:
                         stamp_manifest_with_env(co_p, ef)
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        co_warnings.append(f"stamp_manifest_env:{type(exc).__name__}: {exc}")
+        if assertions is not None and co_warnings:
+            assertions.setdefault("closeout_warnings", []).extend(co_warnings)
         req = CloseoutInput(
             case_id=case_id,
             case_dir=case_dir,
-            product=_infer_closeout_product(case_id, case_dir, assertions),
+            product=inferred_prod,
             version="9.0",
             write_back=write_back,
         )

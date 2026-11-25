@@ -98,6 +98,47 @@ def mirror_job_outputs_to_case(
     return {"case_dir": str(cdir), "mirrored": mirrored, "manifest_path": str(manifest_p)}
 
 
+
+VALID_V2_PRESETS: dict[str, tuple[str, ...]] = {
+    "pfc3d": ("rock_mode_b", "displacement", "pfc_displacement", "velocity", "pfc_velocity"),
+    "pfc2d": ("rock_mode_b", "displacement", "pfc_displacement", "velocity", "pfc_velocity"),
+    "flac3d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure"),
+    "flac2d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure"),
+    "3dec": ("rock_mode_b", "displacement", "3dec_displacement"),
+}
+
+REPLAY_SCRIPT_TEMPLATE: dict[str, str] = {
+    "pfc3d": (
+        "import itasca\n"
+        "itasca.command(\"python-reset-state false\")\n"
+        "itasca.command(\"model restore '<CASE_FINAL_SAV>'\")\n"
+        "itasca.command(\"plot 'v2_pub' create\")\n"
+        "itasca.command(\"plot 'v2_pub' item create ball active on color-by vector-attribute 'displacement'\")\n"
+        "itasca.command(\"plot 'v2_pub' export bitmap filename '<PNG_OUT>' size 2400 1600\")\n"
+    ),
+    "flac3d": (
+        "import itasca\n"
+        "itasca.command(\"python-reset-state false\")\n"
+        "itasca.command(\"model restore '<CASE_FINAL_SAV>'\")\n"
+        "itasca.command(\"plot 'v2_pub' create\")\n"
+        "itasca.command(\"plot 'v2_pub' item create zone active on contour displacement quantity mag\")\n"
+        "itasca.command(\"plot 'v2_pub' export bitmap filename '<PNG_OUT>' size 2400 1600\")\n"
+    ),
+}
+
+
+def validate_v2_preset(product: str, preset: str | None) -> str:
+    """Validate preset strictly against VALID_V2_PRESETS for the target product (no silent velocity fallback)."""
+    p_low = (product or "").strip().lower()
+    allowed = VALID_V2_PRESETS.get(p_low, ("rock_mode_b", "displacement"))
+    if preset is None or not str(preset).strip():
+        return "rock_mode_b"
+    cand = str(preset).strip().lower()
+    if cand not in allowed:
+        raise ValueError(f"Unknown preset {preset!r} for {p_low or 'unknown'}. Valid presets: {list(allowed)}")
+    return cand
+
+
 def build_v2_preset_render_code(
     product: str,
     preset: str,
@@ -107,15 +148,15 @@ def build_v2_preset_render_code(
     *,
     prj_str: str | None = None,
 ) -> str:
-    """Shaft 2: Pure-codegen Block 3 Lego preset renderer (zero upstream bridge coupling, TNR+STIX + project save)."""
+    """Shaft 2: Pure-codegen Block 3 Lego preset renderer (strict preset enum, TNR+STIX + project save)."""
     from itasca_geolab.plot.figure_spec import _style
 
-    _style_prod = "pfc3d" if product.lower() in ("pfc2d", "pfc3d") else "flac3d"
+    p_low = product.lower()
+    preset_low = validate_v2_preset(p_low, preset)
+    _style_prod = "pfc3d" if p_low in ("pfc2d", "pfc3d") else "flac3d"
     style = _style("paper", _style_prod)
     safe_title = (title or "Itasca-GeoLab Publication Figure").replace("'", "").replace('"', "")
     font = "Times New Roman"
-    p_low = product.lower()
-    preset_low = (preset or "rock_mode_b").strip().lower()
     is_3d = p_low in ("pfc3d", "flac3d", "3dec")
 
     cmds: list[str] = [
@@ -134,7 +175,6 @@ def build_v2_preset_render_code(
                 f"legend active on title active true text 'Displacement |u| (m) [ISRM +Comp]' size 22 family '{font}' style bold color 'black' "
                 f"scaled labels active true size 16 family '{font}' style normal color 'black' format 0 precision 4"
             )
-            # Overlay fractures/cracks when present (non-fatal if model has no DFN/fractures)
             fracture_cmd = (
                 "try:\n"
                 "    itasca.command(\"plot 'v2_pub' item create fracture active on color-by uniform color 'crimson' legend active off\")\n"
@@ -152,7 +192,14 @@ def build_v2_preset_render_code(
         cmds.append("plot 'v2_pub' item create block active on contour displacement quantity mag")
         fracture_cmd = ""
     else:
-        cmds.append("plot 'v2_pub' item create zone active on contour displacement quantity mag")
+        if preset_low == "flac_stress":
+            cmds.append("plot 'v2_pub' item create zone active on contour stress quantity zz")
+        elif preset_low == "flac_plastic":
+            cmds.append("plot 'v2_pub' item create zone active on color-by state")
+        elif preset_low == "flac_pore_pressure":
+            cmds.append("plot 'v2_pub' item create zone active on contour pore-pressure")
+        else:
+            cmds.append("plot 'v2_pub' item create zone active on contour displacement quantity mag")
         fracture_cmd = ""
 
     cmds.append("plot 'v2_pub' item create axes active on")

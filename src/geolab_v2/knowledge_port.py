@@ -19,7 +19,7 @@ _SOFTWARE_FAMILY_EXPAND: dict[str, tuple[str, ...]] = {
 
 
 class KnowledgePort:
-    """Unified read-only knowledge facade for geolab_v2: Capabilities + 104k+ FTS5 + 4-Store errors + 9.00 delta."""
+    """Unified read-only knowledge facade for geolab_v2: Capabilities + 115k+ FTS5 + 4-Store errors + 9.00 delta."""
 
     def __init__(self, registry: CapabilityRegistry, *, delta_path: Path | None = None) -> None:
         self.registry = registry
@@ -47,7 +47,7 @@ class KnowledgePort:
                 rule_hits.append(r)
         prod_info = self.registry.raw.get("products", {}).get(prod_key) if prod_key else None
 
-        # 2. Unified 104k+ SQLite FTS5 store (pure read-only mode=ro + software family expansion)
+        # 2. Unified 115k+ SQLite FTS5 store (pure read-only mode=ro + software family expansion)
         fts_hits: list[dict[str, Any]] = []
         fts_total_rows = 0
         fts_warning: str | None = None
@@ -71,6 +71,7 @@ class KnowledgePort:
 
         # 3. 4-Store known error warnings
         error_warnings: list[dict[str, Any]] = []
+        error_warning: str | None = None
         if q:
             try:
                 from itasca_geolab import errors as personal_errors
@@ -87,8 +88,8 @@ class KnowledgePort:
                             seen.add(rid)
                         error_warnings.append(item)
                 error_warnings = error_warnings[:3]
-            except Exception:
-                pass
+            except Exception as exc:
+                error_warning = f"personal_errors:{type(exc).__name__}: {exc}"
 
         # 4. Verified 9.00.184 delta provenance (if present)
         delta_meta: dict[str, Any] | None = None
@@ -116,6 +117,7 @@ class KnowledgePort:
             "known_error_warnings": error_warnings,
             "verified_900_delta": delta_meta,
             "fts_warning": fts_warning,
+            "error_warning": error_warning,
             "lineage_receipt": {
                 "hydrated_from": {
                     "fts_ids": hydrated_fts,

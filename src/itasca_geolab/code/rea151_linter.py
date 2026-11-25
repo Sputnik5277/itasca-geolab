@@ -798,7 +798,8 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
                     "fix_action": "Use PFC 9.0 syntax 'program python-reset-state false'.",
                 })
     for ln, c in code_lines:
-        if re.search(r"\bprojection\s+orthographic\b|\bcopyright\s+active\s+false\b", c, re.IGNORECASE):
+        _c_unq = re.sub(r"'[^']*'|\"[^\"]*\"", "''", c)
+        if re.search(r"\bprojection\s+orthographic\b|\bcopyright\s+active\s+false\b", _c_unq, re.IGNORECASE):
             violations.append({
                 "rule": "PFC9_INVALID_PLOT_KEYWORD",
                 "severity": "CRITICAL",

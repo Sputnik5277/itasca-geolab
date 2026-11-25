@@ -330,8 +330,15 @@ class OutOfProcessSupervisor:
             return {"job_id": job_id, "state": "CANCELLED", "terminated_pid": None}
         return {"job_id": job_id, "state": j["status"] if j else "NOT_FOUND"}
 
-    def list_jobs(self, offset: int = 0, limit: int = 20) -> dict[str, Any]:
-        return self.ledger.list_jobs(offset=offset, limit=limit)
+    def list_jobs(
+        self,
+        offset: int = 0,
+        limit: int = 20,
+        *,
+        case_id: str | None = None,
+        trace_id: str | None = None,
+    ) -> dict[str, Any]:
+        return self.ledger.list_jobs(offset=offset, limit=limit, case_id=case_id, trace_id=trace_id)
 
     def shutdown(self) -> None:
         with self._shutdown_lock:
