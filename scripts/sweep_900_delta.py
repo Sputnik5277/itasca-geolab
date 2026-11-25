@@ -120,6 +120,11 @@ def probe_product(product: str, family: str, dim: str, exe_path: Path) -> dict[s
 import itasca
 
 itasca.command("model new")
+for _cfg in ("thermal", "fluid", "dynamic", "creep", "cfd"):
+    try:
+        itasca.command(f"model configure {{_cfg}}")
+    except Exception:
+        pass
 out = {{"python_modules": {{}}, "command_probes": []}}
 
 for mod_name in sorted(dir(itasca)):

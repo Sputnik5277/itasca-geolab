@@ -1,7 +1,7 @@
 {
   "schema": "geolab.verified_900_delta@1.0.0",
   "verified_on": "9.00.184",
-  "generated_at": "2026-11-25T02:41:32+00:00",
+  "generated_at": "2026-11-25T02:50:12+00:00",
   "provenance_contract": {
     "REAL_ENGINE": "Directly measured from local headless Itasca 9.00.184 console execution.",
     "DERIVED": "Deterministic diff against upstream-clean 9.8-swept JSON seed.",
@@ -11,7 +11,7 @@
     "pfc3d": {
       "status": "VERIFIED",
       "provenance": "REAL_ENGINE",
-      "elapsed_s": 1.41,
+      "elapsed_s": 1.4,
       "exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\pfc3d900_console.exe",
       "commands_probed": 146,
       "commands_enum_parsed": 58,
@@ -745,7 +745,7 @@
     "pfc2d": {
       "status": "VERIFIED",
       "provenance": "REAL_ENGINE",
-      "elapsed_s": 1.49,
+      "elapsed_s": 1.34,
       "exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\pfc2d900_console.exe",
       "commands_probed": 128,
       "commands_enum_parsed": 49,
@@ -1354,13 +1354,13 @@
     "flac3d": {
       "status": "VERIFIED",
       "provenance": "REAL_ENGINE",
-      "elapsed_s": 1.44,
+      "elapsed_s": 1.4,
       "exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\flac3d900_console.exe",
       "commands_probed": 132,
-      "commands_enum_parsed": 80,
-      "keywords_checked": 818,
-      "keywords_missing_in_900_enum": 473,
-      "drift_rate_pct": 57.82,
+      "commands_enum_parsed": 84,
+      "keywords_checked": 931,
+      "keywords_missing_in_900_enum": 553,
+      "drift_rate_pct": 59.4,
       "command_drifts": [
         {
           "cmd": "model configure",
@@ -2387,6 +2387,31 @@
           "provenance": "DERIVED"
         },
         {
+          "cmd": "zone dynamic",
+          "missing_in_900_enum": [
+            "damping-artificial-viscosity",
+            "damping-combined",
+            "damping-hysteretic",
+            "damping-hysteretic-default",
+            "damping-hysteretic-hardin",
+            "damping-hysteretic-off",
+            "damping-hysteretic-sigmoidal-3",
+            "damping-hysteretic-sigmoidal-4",
+            "damping-local",
+            "damping-maxwell",
+            "damping-rayleigh",
+            "eigen"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
           "cmd": "zone face apply",
           "missing_in_900_enum": [
             "acceleration-tangential",
@@ -2418,6 +2443,31 @@
             "remove",
             "slot",
             "surface"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone fluid",
+          "missing_in_900_enum": [
+            "cmodel-assign",
+            "cmodel-assign-anisotropic",
+            "cmodel-assign-isotropic",
+            "cmodel-assign-null",
+            "cmodel-list",
+            "conserve-generated",
+            "density",
+            "modulus-automatic",
+            "modulus-scale",
+            "permeability-saturation",
+            "property-distributed-add",
+            "property-distributed-gradient"
           ],
           "extra_in_900_enum": [
             "interpreter",
@@ -2875,6 +2925,31 @@
           "provenance": "DERIVED"
         },
         {
+          "cmd": "zone thermal",
+          "missing_in_900_enum": [
+            "analytical-isothermal-planes",
+            "analytical-list",
+            "analytical-property",
+            "analytical-solve",
+            "analytical-source",
+            "analytical-source-components",
+            "analytical-source-delete",
+            "analytical-source-grid",
+            "analytical-source-group",
+            "analytical-source-line",
+            "analytical-source-list",
+            "analytical-source-point"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
           "cmd": "zone water",
           "missing_in_900_enum": [
             "density-effective",
@@ -2963,13 +3038,13 @@
     "flac2d": {
       "status": "VERIFIED",
       "provenance": "REAL_ENGINE",
-      "elapsed_s": 1.34,
+      "elapsed_s": 1.36,
       "exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\pfc2d900_console.exe",
       "commands_probed": 102,
-      "commands_enum_parsed": 78,
-      "keywords_checked": 771,
-      "keywords_missing_in_900_enum": 476,
-      "drift_rate_pct": 61.74,
+      "commands_enum_parsed": 82,
+      "keywords_checked": 882,
+      "keywords_missing_in_900_enum": 554,
+      "drift_rate_pct": 62.81,
       "command_drifts": [
         {
           "cmd": "model configure",
@@ -4015,6 +4090,31 @@
           "provenance": "DERIVED"
         },
         {
+          "cmd": "zone dynamic",
+          "missing_in_900_enum": [
+            "damping-artificial-viscosity",
+            "damping-combined",
+            "damping-hysteretic",
+            "damping-hysteretic-default",
+            "damping-hysteretic-hardin",
+            "damping-hysteretic-off",
+            "damping-hysteretic-sigmoidal-3",
+            "damping-hysteretic-sigmoidal-4",
+            "damping-local",
+            "damping-maxwell",
+            "damping-rayleigh",
+            "eigen"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
           "cmd": "zone face apply",
           "missing_in_900_enum": [
             "acceleration-dip",
@@ -4046,6 +4146,31 @@
             "remove",
             "slot",
             "surface"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone fluid",
+          "missing_in_900_enum": [
+            "cmodel-assign",
+            "cmodel-assign-anisotropic",
+            "cmodel-assign-isotropic",
+            "cmodel-assign-null",
+            "cmodel-list",
+            "conserve-generated",
+            "density",
+            "modulus-automatic",
+            "modulus-scale",
+            "permeability-saturation",
+            "property-distributed-add",
+            "property-distributed-gradient"
           ],
           "extra_in_900_enum": [
             "interpreter",
@@ -4453,6 +4578,31 @@
           "cmd": "zone results",
           "missing_in_900_enum": [
             "extra"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone thermal",
+          "missing_in_900_enum": [
+            "analytical-isothermal-planes",
+            "analytical-list",
+            "analytical-property",
+            "analytical-solve",
+            "analytical-source",
+            "analytical-source-components",
+            "analytical-source-delete",
+            "analytical-source-grid",
+            "analytical-source-group",
+            "analytical-source-line",
+            "analytical-source-list",
+            "analytical-source-point"
           ],
           "extra_in_900_enum": [
             "interpreter",
