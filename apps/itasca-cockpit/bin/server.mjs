@@ -1219,6 +1219,7 @@ def _open_v2_db_ro(v2_db):
     return None, "存在未合并 WAL 且无活跃 -shm（只读模式跳过打开）"
 
 if wanted_trace:
+    import sqlite3 as _sq
     v2_db = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\v2-workflow.sqlite3")
     job_info = None
     _con, _err = _open_v2_db_ro(v2_db)
