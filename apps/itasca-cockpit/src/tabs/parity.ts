@@ -19,6 +19,7 @@ import {
 } from "../shared/types";
 
 let onOpenCaseCb: ((caseId: string) => void) | null = null;
+let showAllParityRows = false;
 
 export function bindParityNavigation(onOpenCase: (caseId: string) => void) {
   onOpenCaseCb = onOpenCase;
@@ -80,9 +81,10 @@ export function renderParityView() {
     return (Number(va) - Number(vb)) * dir;
   });
 
-  const th = (key: ParitySortKey, label: string, right = true) => {
+  const th = (key: ParitySortKey, label: string, right = true, extraCls = "") => {
     const mark = store.paritySortKey === key ? (store.paritySortAsc ? " ▲" : " ▼") : "";
-    return `<th class="${right ? "r " : ""}sort-th" data-sort="${key}">${label}${mark}</th>`;
+    const cls = [right ? "r" : "", "sort-th", extraCls].filter(Boolean).join(" ");
+    return `<th class="${cls}" data-sort="${key}">${label}${mark}</th>`;
   };
 
   const trigs: any[] = d.trigger_dist || [];
@@ -94,17 +96,26 @@ export function renderParityView() {
       ? buildStaleBarHtml(err, getResourceTsLabel(store.parity), "btn-retry-parity-stale")
       : "";
 
+  const matrixTotal = Math.max(rows.length, Number(d.matrix_total || 0));
   const withErr = rows.filter((r) => r.max_err_pct != null);
-  const pass2 = withErr.filter((r) => Number(r.max_err_pct) <= 2.0).length;
+  const pass2 = withErr.filter((r) => (typeof r.err_pass === "boolean" ? r.err_pass : Number(r.max_err_pct) <= 2.0)).length;
   const passRate = withErr.length ? `${pass2}/${withErr.length}` : "--";
+
+  const coreRows = rows.filter(
+    (r) => r.stage === "running" || r.max_err_pct != null || r.peak_mpa != null || /^v0/i.test(String(r.case_id || "")),
+  );
+  const effectiveCore = coreRows.length > 0 ? coreRows : rows.slice(0, Math.min(5, rows.length));
+  const canToggleFold = effectiveCore.length < rows.length;
+  const visibleRows = showAllParityRows || !canToggleFold ? rows : effectiveCore;
+  const hiddenCnt = rows.length - visibleRows.length;
 
   pane.innerHTML = `
     ${staleHtml}
     <div class="parity-kpis">
       <div class="hero-card">
         <span class="hero-lbl">${IC.matrix}已纳管算例</span>
-        <span class="hero-val mono">${rows.length}</span>
-        <span class="hero-sub">全仓汇总</span>
+        <span class="hero-val mono">${matrixTotal}</span>
+        <span class="hero-sub">${matrixTotal > rows.length ? `展示前 ${rows.length} / 共 ${matrixTotal} 案` : "全仓已纳入"}</span>
       </div>
       <div class="hero-card">
         <span class="hero-lbl">${IC.calib}≤2% 标定达标</span>
@@ -120,7 +131,7 @@ export function renderParityView() {
     <div class="bento">
       <div class="card span-12">
         <div class="sec-row" style="margin-bottom:7px">
-          <span class="sec-title">${IC.matrix}跨算例对标矩阵 (${rows.length})</span>
+          <span class="sec-title">${IC.matrix}跨算例对标矩阵 (${visibleRows.length}/${rows.length})</span>
           <span class="inline-pills">
             ${store.canContext && rows.length ? `<button type="button" class="btn-action" id="btn-attach-parity">↗ 交给对话分析</button>` : ""}
           </span>
@@ -132,33 +143,39 @@ export function renderParityView() {
                 ${th("case_id", "算例", false)}
                 <th>状态</th>
                 ${th("peak_mpa", "峰值 MPa")}
-                ${th("e_gpa", "模量 GPa")}
-                ${th("tension_pct", "张拉%")}
+                ${th("e_gpa", "模量 GPa", true, "col-hide-md")}
+                ${th("tension_pct", "张拉%", true, "col-hide-md")}
                 ${th("max_err_pct", "最大误差")}
-                ${th("plots", "图件")}
-                <th class="r">CFC</th>
+                ${th("plots", "图件", true, "col-hide-md")}
+                <th class="r col-hide-md">CFC</th>
               </tr>
             </thead>
             <tbody>
-              ${rows
+              ${visibleRows
                 .map((r) => {
-                  const errCls = r.max_err_pct == null ? "muted" : r.max_err_pct <= 2.0 ? "c-ok" : r.max_err_pct <= 5.0 ? "c-warn" : "c-err";
-                  const shortId = r.case_id.length > 24 ? r.case_id.slice(0, 23) + "…" : r.case_id;
+                  const isPass = typeof r.err_pass === "boolean" ? r.err_pass : Number(r.max_err_pct) <= 2.0;
+                  const errCls = r.max_err_pct == null ? "muted" : isPass ? "c-ok" : r.max_err_pct <= 5.0 ? "c-warn" : "c-err";
+                  const shortId = r.case_id.length > 22 ? r.case_id.slice(0, 21) + "…" : r.case_id;
                   return `<tr class="click-row" data-jump="${esc(r.case_id)}" title="点击切至 ${esc(r.case_id)} 详情">
                   <td style="font-family:var(--font);font-weight:500">${esc(shortId)}</td>
                   <td>${stageBadge(r.stage)}</td>
                   <td class="r">${r.peak_mpa ?? "-"}</td>
-                  <td class="r muted">${r.e_gpa ?? "-"}</td>
-                  <td class="r">${r.tension_pct != null ? `${r.tension_pct}%` : "-"}</td>
+                  <td class="r muted col-hide-md">${r.e_gpa ?? "-"}</td>
+                  <td class="r col-hide-md">${r.tension_pct != null ? `${r.tension_pct}%` : "-"}</td>
                   <td class="r ${errCls}">${r.max_err_pct != null ? `${r.max_err_pct}%` : "-"}</td>
-                  <td class="r muted">${r.plots}</td>
-                  <td class="r">${r.has_cfc ? `<span class="c-ok">✓</span>` : `<span class="muted">-</span>`}</td>
+                  <td class="r muted col-hide-md">${r.plots}</td>
+                  <td class="r col-hide-md">${r.has_cfc ? `<span class="c-ok">✓</span>` : `<span class="muted">-</span>`}</td>
                 </tr>`;
                 })
                 .join("")}
             </tbody>
           </table>
         </div>
+        ${
+          canToggleFold
+            ? `<button type="button" class="parity-more-btn" id="btn-parity-fold">${showAllParityRows ? `收起无标定模板（仅看核心 ${effectiveCore.length} 案）▴` : `展开其余 ${hiddenCnt} 案（无标定数值）▾`}</button>`
+            : ""
+        }
       </div>
 
       <div class="card span-7">
@@ -274,6 +291,10 @@ export function renderParityView() {
   `;
 
   document.getElementById("btn-retry-parity-stale")?.addEventListener("click", () => void fetchParityEvolution(true));
+  document.getElementById("btn-parity-fold")?.addEventListener("click", () => {
+    showAllParityRows = !showAllParityRows;
+    renderParityView();
+  });
   pane.querySelectorAll<HTMLElement>(".sort-th").forEach((el) => {
     el.addEventListener("click", () => {
       const sk = el.dataset.sort as ParitySortKey;

@@ -356,8 +356,13 @@ async function probeV2SupervisorHealth() {
     } catch {
       return { ok: false, status: "offline", url, ms, http_status: resp.status, error: "Non-JSON /health response" };
     }
-    if (!body || typeof body !== "object" || Array.isArray(body) || (body.service == null && body.status == null && body.tools_count == null && body.pid == null)) {
+    const bodyStatus = String(body?.status || "").toLowerCase();
+    const hasIdentity = body && typeof body === "object" && !Array.isArray(body) && (body.service != null || body.tools_count != null || body.pid != null);
+    if (!hasIdentity) {
       return { ok: false, status: "offline", url, ms, http_status: resp.status, error: "Unexpected /health payload" };
+    }
+    if (bodyStatus === "degraded" || bodyStatus === "error" || bodyStatus === "unhealthy" || bodyStatus === "down") {
+      return { ok: false, status: "offline", url, ms, http_status: resp.status, error: `Supervisor status=${bodyStatus}` };
     }
     return {
       ok: true,
@@ -1981,20 +1986,24 @@ if cases_root.is_dir():
                         if bw > 0:
                             ek_eb_pct = round(kn / bw * 100.0, 4)
                     errs = []
-                    ERR_KEYS = ("bts_rel_err_pct", "ucs_rel_err_pct", "bts_err_vs_exp_pct", "ucs_err_vs_exp_pct", "dry_err_vs_exp_pct", "err_vs_exp_pct", "rel_err_pct", "error_pct", "err_pct")
-                    for ek in ERR_KEYS:
-                        if _p_num(sd.get(ek)):
-                            errs.append(abs(float(sd[ek])))
+                    ERR_KEYS = {"bts_rel_err_pct", "ucs_rel_err_pct", "bts_err_vs_exp_pct", "ucs_err_vs_exp_pct", "dry_err_vs_exp_pct", "err_vs_exp_pct", "rel_err_pct", "error_pct", "err_pct"}
+                    def _collect_errs(obj):
+                        if not isinstance(obj, dict):
+                            return
+                        for k, val in obj.items():
+                            kl = str(k).lower()
+                            if (kl in ERR_KEYS or kl.endswith(("_err_pct", "_err_vs_exp_pct", "_rel_err_pct"))) and _p_num(val):
+                                errs.append(abs(float(val)))
+                    _collect_errs(sd)
                     for v in sd.values():
                         if isinstance(v, list) and v and isinstance(v[0], dict):
                             for it in v:
-                                if not isinstance(it, dict):
-                                    continue
-                                for ek in ERR_KEYS:
-                                    if _p_num(it.get(ek)):
-                                        errs.append(abs(float(it[ek])))
+                                _collect_errs(it)
+                    err_pass = None
                     if errs:
-                        max_err = round(max(errs), 2)
+                        raw_max_err = max(errs)
+                        max_err = round(raw_max_err, 2)
+                        err_pass = raw_max_err <= 2.0
             except Exception:
                 pass
         cid_low = d.name.lower()
@@ -2009,11 +2018,13 @@ if cases_root.is_dir():
             "tension_pct": ten_pct,
             "ek_eb_pct": ek_eb_pct,
             "max_err_pct": max_err,
+            "err_pass": err_pass,
             "plots": plots_n,
             "has_cfc": has_cfc,
             "mtime": mt,
         })
-matrix.sort(key=lambda r: (r["stage"] != "running", r["peak_mpa"] is None, -r["mtime"]))
+matrix_total = len(matrix)
+matrix.sort(key=lambda r: (r["stage"] != "running", r["max_err_pct"] is None, r["peak_mpa"] is None, -r["mtime"]))
 matrix = matrix[:16]
 
 incidents, trig_counts, status_counts = [], Counter(), Counter()
@@ -2201,6 +2212,7 @@ print(json.dumps(_p_sanitize({
     "ok": True,
     "ts": time.strftime("%H:%M:%S"),
     "matrix": matrix,
+    "matrix_total": matrix_total,
     "cfc_total": len(cfc_files),
     "recent_cfcs": recent_cfcs,
     "incident_total": len(incidents),
