@@ -285,6 +285,67 @@ function makeDeterministicFixtures() {
         },
       },
     },
+    agents: {
+      ok: true,
+      observed_at: 1795605000000,
+      probe_ms: 8,
+      active_count: 1,
+      default_root_id: "8ecf2563-4ad6-4d4d-bd8c-17add0effc28",
+      roots: [
+        {
+          id: "8ecf2563-4ad6-4d4d-bd8c-17add0effc28",
+          short_id: "8ecf2563",
+          title: "煤柱水浸损伤复现超越任务单",
+          state: "idle",
+          state_label: "待命",
+          age_s: 12,
+          age_label: "12s前",
+          last_ts_sec: 1795605000,
+          step_count: 178,
+          matches_lock: true,
+          focus: "Preparing FLAC3D 9.00.184 scripts",
+          steps: [
+            { title: "Baseline check and lock", status: "done" },
+            { title: "Extract paper parameters", status: "done" },
+            { title: "Prepare FLAC3D scripts", status: "in_progress" },
+            { title: "Run Phase A/B headless", status: "pending" },
+          ],
+          latest_tool: { name: "invoke_subagent", summary: "self · Worker-A FLAC3D Solver Engineer" },
+          subagents: [
+            {
+              id: "452dbb12-fd4c-4a90-8175-02c5e47912be",
+              short_id: "452dbb12",
+              role: "Worker-A FLAC3D Solver Engineer",
+              type_name: "self",
+              model_opt: "inherit",
+              state: "running",
+              state_label: "思考生成中",
+              age_s: 2,
+              age_label: "刚刚",
+              last_ts_sec: 1795605010,
+              step_count: 96,
+              focus: "Checking FLAC3D 9.00.184 zone Python API",
+              latest_tool: { name: "run_command", summary: "Probe FLAC3D fluid syntax" },
+            },
+            {
+              id: "ff7ddb8d-f7a9-4ea1-9b81-ed709166af46",
+              short_id: "ff7ddb8d",
+              role: "Simulation Verifier & Auditor",
+              type_name: "sim_verifier",
+              model_opt: "inherit",
+              state: "scheduled",
+              state_label: "定时巡检待命",
+              age_s: 45,
+              age_label: "45s前",
+              last_ts_sec: 1795604967,
+              step_count: 77,
+              focus: "",
+              latest_tool: { name: "call_mcp_tool", summary: "itasca-geolab-v2 · itasca_job · list" },
+            },
+          ],
+        },
+      ],
+    },
   };
   const cases = {
     ok: true, selected: "V03a_Zhu2025_Water_BTS",
@@ -295,6 +356,24 @@ function makeDeterministicFixtures() {
     detail: {
       case_id: "V03a_Zhu2025_Water_BTS",
       pipeline: { scripts: true, logs: true, summary: true, verifier: true, closeout: true },
+      asset_lineage: {
+        case_id: "V03a_Zhu2025_Water_BTS",
+        active_module: "code",
+        active_module_label: "脚本",
+        active_agent: { role: "主代理", state: "running", model: "Gemini 4 Neon", effort: "High", model_label: "Gemini 4 Neon (High)", inferred_module: "code" },
+        rework_count: 1,
+        has_stale: true,
+        rework_edges: [{ from: "monitor", to: "code", reason: "返工重调脚本", at_ms: 1795605100000 }],
+        modules: [
+          { id: "prompt", label: "指令", status: "done", is_rework: false, latest_mtime_ms: 1795604000000, updated_hms: "18:53:20", artifact_count: 1, artifacts: [], stale_by: "", stale_reason: "", note: "", agent_role: "", agent_model: "", agent_effort: "" },
+          { id: "theory", label: "理论", status: "done", is_rework: false, latest_mtime_ms: 1795604100000, updated_hms: "18:55:00", artifact_count: 2, artifacts: [{ path: "outputs/paper_extraction.json", mtime_ms: 1795604100000, kb: 27.4 }], stale_by: "", stale_reason: "", note: "", agent_role: "", agent_model: "", agent_effort: "" },
+          { id: "code", label: "脚本", status: "rework", is_rework: true, latest_mtime_ms: 1795605100000, updated_hms: "19:11:40", artifact_count: 2, artifacts: [{ path: "scripts/solve_cal5.py", mtime_ms: 1795605100000, kb: 35.4 }], stale_by: "", stale_reason: "", note: "monitor已有旧产物，回退更新「脚本」", agent_role: "主代理", agent_model: "Gemini 4 Neon", agent_effort: "High" },
+          { id: "monitor", label: "监控", status: "stale", is_rework: false, latest_mtime_ms: 1795604800000, updated_hms: "19:06:40", artifact_count: 1, artifacts: [{ path: "evidence/timing-ledger.jsonl", mtime_ms: 1795604800000, kb: 5.0 }], stale_by: "code", stale_reason: "上游「脚本」更新晚于本模块产物", note: "上游「脚本」更新晚于本模块产物", agent_role: "", agent_model: "", agent_effort: "" },
+          { id: "history", label: "时程", status: "stale", is_rework: false, latest_mtime_ms: 1795604810000, updated_hms: "19:06:50", artifact_count: 1, artifacts: [], stale_by: "code", stale_reason: "上游「脚本」更新晚于本模块产物", note: "上游「脚本」更新晚于本模块产物", agent_role: "", agent_model: "", agent_effort: "" },
+          { id: "post_processing", label: "后处理", status: "stale", is_rework: false, latest_mtime_ms: 1795604900000, updated_hms: "19:08:20", artifact_count: 2, artifacts: [], stale_by: "code", stale_reason: "上游「脚本」更新晚于本模块产物", note: "上游「脚本」更新晚于本模块产物", agent_role: "", agent_model: "", agent_effort: "" },
+          { id: "plot", label: "成图", status: "stale", is_rework: false, latest_mtime_ms: 1795604950000, updated_hms: "19:09:10", artifact_count: 3, artifacts: [], stale_by: "code", stale_reason: "上游「脚本」更新晚于本模块产物", note: "上游「脚本」更新晚于本模块产物", agent_role: "", agent_model: "", agent_effort: "" },
+        ],
+      },
       physics: {
         title: "含水煤岩巴西劈裂标定算例",
         kpis: [
@@ -321,6 +400,19 @@ function makeDeterministicFixtures() {
         { name: "v03a_mon04_aperture.png", kb: 132.1, updated: "11-24 19:42" },
         { name: "v03a_mon01_3d_ae.png", kb: 158.0, updated: "11-24 19:42" },
       ],
+      roadmap: {
+        available: true,
+        ir_hash: "1a2b3c4d5e6f7890abcdef1234567890",
+        png: "roadmap_1a2b3c4d.png",
+        svg: "roadmap_1a2b3c4d.svg",
+        nodes: 7,
+        edges: 8,
+        back_edges: 2,
+        crossings: 0,
+        overlaps: 0,
+        generated_at: "2026-11-25 22:10:00",
+        template: "three_stage_calibration_loop",
+      },
     },
     v2_jobs: [
       { job_id: "3d66cf14f8a94380", idempotency_key: "v03a_zhu2025_dry_r1", is_formal: true, ts: "11:47", product: "pfc3d", driver: "ConsoleBatchDriver", operation: "solve", status: "SUCCEEDED", exit_code: 0, output_cas_sha: "340f609a8b12", err_hint: "", updated_at: 1795578460 },
@@ -348,6 +440,42 @@ function makeDeterministicFixtures() {
       { case_id: "V02_Ding2026_JRMGE_Imbi", trigger: "closeout_rejection", status: "CANDIDATE", ts: "11-24", problem: "missing closeout json" },
     ],
     recent_cfcs: [{ id: "CFC-01", updated: "11-24", title: "Water weakening bond factor closure" }],
+    promotion_gate: {
+      counts: { PROMOTED: 1, HELD: 1, WATCH: 1, DEMOTED: 1 },
+      total: 4,
+      items: [
+        { id: "AUTO_DENY_1", source: "rsi", title: "AUTO_DENY_1 (SIG_A)", state: "PROMOTED", reason: "正式拦截规则生效", gap: "", case_id: "" },
+        { id: "AUTO_COOL_2", source: "rsi", title: "AUTO_COOL_2 (SIG_B)", state: "DEMOTED", reason: "2 次绕过降级冷却", gap: "待冷却结束", case_id: "" },
+        { id: "PPC-2022-Han", source: "bricks", title: "Han2022 BTS", state: "WATCH", reason: "single_case_provisional", gap: "缺 holdout 验证", case_id: "V03b" },
+        { id: "inc-4", source: "ledger", title: "Unresolved probe", state: "HELD", reason: "缺少闭环证据", gap: "待补充定位", case_id: "V01" },
+      ],
+    },
+    provenance_summary: {
+      total_runs: 3,
+      total_cases: 2,
+      paired_count: 1,
+      unpaired_count: 1,
+      latest_diff: {
+        case_id: "V03a_Zhu2025_Water_BTS",
+        run_n: "run_2",
+        run_prev: "run_1",
+        baseline_only: false,
+        efficiency: {
+          first_pass_rate: 1.0, rework_count: 0, effective_solve_pct: 78.5, lint_intercept_rate: 0.05,
+          avg_ttft_s: 2.0, avg_tokens_per_turn: 3100, wall_union_s: 300,
+          first_pass_delta: 0.5, rework_delta: -2, effective_solve_delta: 16.5, lint_delta: -0.15, ttft_delta: -1.1, tokens_delta: -1100,
+        },
+        scale: {
+          complexity: "M", particles_or_zones: 50000, solve_sec: 280, threads: 16, groups_count: 4,
+          particles_delta: 40000, solve_sec_delta: 160, comparable_scale_note: "规模跨度变化（S → M），请勿将求解秒数直接当作模型效率对比",
+        },
+      },
+      case_diffs: [],
+      stratified_matrix: [
+        { module: "code", complexity: "M", model: "Gemini 4 Neon", effort: "High", samples: 2, case_count: 1, avg_ttft_s: 2.8, avg_llm_total_s: 5.1, avg_tokens: 3900, wall_union_s: 120, first_pass_rate: 1.0, rework_rate: 0, pairing: "Paired", confound_warning: "" },
+        { module: "plot", complexity: "S", model: "Gemini 4 Flash", effort: "Medium", samples: 1, case_count: 1, avg_ttft_s: 1.2, avg_llm_total_s: 2.1, avg_tokens: 1800, wall_union_s: 5, first_pass_rate: 1.0, rework_rate: 0, pairing: "Unpaired", confound_warning: "跨算例观察，存在算例难度混淆" },
+      ],
+    },
   };
   const fts = {
     ok: true, count: 1, elapsed_ms: 4, sw_dist: { pfc3d: 1 },
@@ -507,9 +635,9 @@ window.addEventListener("message", (ev) => {
           if (d.link?.remote?.bridges?.["9011"]) {
             d.link.overall = "fault";
             d.link.error_hop = "bridge_9011";
-            d.link.error_msg = "9011 (FLAC3D) 进程存活但 /health 不可达";
-            d.link.remote.bridges["9011"] = { ...d.link.remote.bridges["9011"], up: false, proc_present: true, pid: 8842, mem_mb: 312, status: "fault", error: "HTTP /health timeout" };
-            d.link.remote.bridges["9012"] = { ...d.link.remote.bridges["9012"], up: false, proc_present: false, status: "standby" };
+            d.link.error_msg = "9011 (FLAC3D) 端口已监听但 /health 不可达";
+            d.link.remote.bridges["9011"] = { ...d.link.remote.bridges["9011"], up: false, proc_present: true, pid: 8842, mem_mb: 312, tcp_ms: 1.4, status: "fault", error: "HTTP /health timeout" };
+            d.link.remote.bridges["9012"] = { ...d.link.remote.bridges["9012"], up: false, proc_present: false, tcp_ms: null, status: "standby" };
           }
           finish(d);
         } else if (window.__hostMode === "derp_degraded") {
@@ -529,6 +657,22 @@ window.addEventListener("message", (ev) => {
         } else finish(window.__hostMode === "heavy" ? HEAVY_HOST : REAL_HOST);
       } else if (name === "cockpit_list_cases") {
         if (window.__casesMode === "fail") finish({ ok: false, error: "SSH probe failed: cases timeout" }, true);
+        else if (window.__casesMode === "prerun") {
+          const d = structuredClone(REAL_CASES);
+          const pv = window.__casesPreVer || "v1";
+          d.detail.log_name = "";
+          d.detail.locked_log = null;
+          d.detail.log_lines = [];
+          d.detail.pipeline.logs = false;
+          d.detail.pre_run = {
+            verifier_lines: ["## Checkpoint 0 Audit PASS", "Audit revision: " + pv],
+            verifier_updated: "19:15:00",
+            verifier_kb: 4.5,
+            recent_files: [{ name: "outputs/paper_extraction.json", kb: 36.5, updated: "19:04:00", age_s: 60 }],
+            ver: pv,
+          };
+          finish(d);
+        }
         else if (args && args.trace_id) finish({
           ok: true,
           trace_detail: {
@@ -549,6 +693,140 @@ window.addEventListener("message", (ev) => {
         finish({
           ok: true, data_uri: "${TINY_PNG}", case_id: args.case_id, filename: args.filename,
           width: 1100, height: 760, orig_kb: 184, win_path: "D:\\\\mock\\\\" + args.filename
+        });
+      } else if (name === "cockpit_trace_timeline") {
+        const nowMs = Date.now();
+        finish({
+          ok: true,
+          observed_at: nowMs,
+          probe_ms: 8,
+          root_id: String(args.root_id || "11111111-1111-4111-8111-111111111111"),
+          skipped_wal_no_shm: 0,
+          t_min_ms: nowMs - 90000,
+          t_max_ms: nowMs,
+          total_wall_s: 90,
+          total_turns: 3,
+          total_model_switches: 1,
+          clock_calibration: { server_epoch_ms: nowMs + 2000, clock_offset_ms: 2000, rtt_ms: 6, calibrated_at: nowMs },
+          lanes: [
+            {
+              id: "11111111-1111-4111-8111-111111111111",
+              short_id: "11111111",
+              parent_id: "",
+              root_id: "11111111-1111-4111-8111-111111111111",
+              depth: 0,
+              is_sub: false,
+              title: "V04 仿真主控会话",
+              role: "",
+              type_name: "main",
+              model_opt: "",
+              current_model: "Gemini 4 Hydrogen",
+              current_effort: "High",
+              current_model_label: "Gemini 4 Hydrogen (High)",
+              state: "running",
+              focus: "统筹 V04 仿真验证",
+              step_count: 14,
+              model_switches: 1,
+              model_breakdown: [],
+              turns: [
+                {
+                  turn_idx: 0, last_step_index: 1, model_label: "Gemini 4 Neon (High)", model: "Gemini 4 Neon", effort: "High",
+                  ttft_s: 2.1, stream_s: 0.9, llm_total_s: 3.0,
+                  tokens: { input_uncached: 1200, input_cached: 40000, output: 120, thinking: 240, total_out: 360 },
+                  start_ts_ms: nowMs - 88000, end_ts_ms: nowMs - 85000,
+                },
+                {
+                  turn_idx: 1, last_step_index: 5, model_label: "Gemini 4 Hydrogen (High)", model: "Gemini 4 Hydrogen", effort: "High",
+                  ttft_s: 1.4, stream_s: 1.1, llm_total_s: 2.5,
+                  tokens: { input_uncached: 800, input_cached: 60000, output: 90, thinking: 180, total_out: 270 },
+                  start_ts_ms: nowMs - 45000, end_ts_ms: nowMs - 42500,
+                },
+              ],
+              spans: [
+                {
+                  span_id: "call_m_1", call_id: "call_m_1", step_idx: 1, kind: "tool", tool_name: "itasca_submit",
+                  summary: "pfc3d · V04", status: 3, start_ts_ms: nowMs - 80000, end_ts_ms: nowMs - 60000, duration_ms: 20000,
+                  model: "Gemini 4 Neon", effort: "High", model_label: "Gemini 4 Neon (High)",
+                },
+              ],
+            },
+            {
+              id: "22222222-2222-4222-8222-222222222222",
+              short_id: "22222222",
+              parent_id: "11111111-1111-4111-8111-111111111111",
+              root_id: "11111111-1111-4111-8111-111111111111",
+              depth: 1,
+              is_sub: true,
+              title: "物理验收子代理",
+              role: "物理验收子代理",
+              type_name: "self",
+              model_opt: "inherit",
+              current_model: "Gemini 4 Neon",
+              current_effort: "High",
+              current_model_label: "Gemini 4 Neon (High)",
+              state: "running",
+              focus: "校验 F6/F8/F9",
+              step_count: 6,
+              model_switches: 0,
+              model_breakdown: [],
+              turns: [
+                {
+                  turn_idx: 0, last_step_index: 2, model_label: "Gemini 4 Neon (High)", model: "Gemini 4 Neon", effort: "High",
+                  ttft_s: 1.8, stream_s: 0.7, llm_total_s: 2.5,
+                  tokens: { input_uncached: 600, input_cached: 12000, output: 70, thinking: 130, total_out: 200 },
+                  start_ts_ms: nowMs - 55000, end_ts_ms: nowMs - 52500,
+                },
+              ],
+              spans: [],
+            },
+            {
+              id: "33333333-3333-4333-8333-333333333333",
+              short_id: "33333333",
+              parent_id: "22222222-2222-4222-8222-222222222222",
+              root_id: "11111111-1111-4111-8111-111111111111",
+              depth: 2,
+              is_sub: true,
+              title: "只读索引扫描",
+              role: "只读索引扫描",
+              type_name: "research",
+              model_opt: "flash",
+              current_model: "Gemini 4 Flash",
+              current_effort: "Medium",
+              current_model_label: "Gemini 4 Flash (Medium)",
+              state: "idle",
+              focus: "定位脚本行号",
+              step_count: 3,
+              model_switches: 0,
+              model_breakdown: [],
+              turns: [],
+              spans: [
+                {
+                  span_id: "call_l2_1", call_id: "call_l2_1", step_idx: 0, kind: "tool", tool_name: "run_command",
+                  summary: "rg scan", status: 3, start_ts_ms: nowMs - 51000, end_ts_ms: nowMs - 49000, duration_ms: 2000,
+                },
+              ],
+            },
+          ],
+          span_links: [
+            { kind: "schedule", from_lane_id: "11111111-1111-4111-8111-111111111111", call_id: "call_sched_1", step_idx: 2, ts_ms: nowMs - 58000, summary: "cron */5 * * * *" },
+          ],
+          remote_spans: [
+            {
+              span_id: "sp_win_m4_1",
+              case_id: "V04_Shi2024_SciRep_WaterPillar",
+              phase: "loading_solve",
+              status: "SUCCEEDED",
+              duration_ms: 8000,
+              start_epoch_ms: nowMs - 40000 + 2000,
+              end_epoch_ms: nowMs - 32000 + 2000,
+              calibrated_start_ms: nowMs - 40000,
+              calibrated_end_ms: nowMs - 32000,
+              clock_calibrated: true,
+              geolab_module: "M4",
+              parent_span_id: "call_l1_1",
+              agent_id: "agent-win-m4",
+            },
+          ],
         });
       } else {
         finish({ ok: true });
@@ -724,15 +1002,51 @@ window.addEventListener("message", (ev) => {
     await sleep(400);
     const s1 = await shot("dark_1120_pulse.png", 1120, 760);
     if (s1) screenshots.push(s1);
-    const darkPulse = await evalJS(`(() => {
+    const darkPulse = await evalJS(`(async () => {
       const d = document.getElementById("f").contentDocument;
+      const agentsCard = d.getElementById("p-agents-card");
+      const agentsTxt = d.getElementById("p-agents-body")?.textContent || "";
+      const pollActive = Boolean(d.getElementById("btn-poll")?.classList.contains("active"));
+      d.getElementById("btn-toggle-trace")?.click();
+      await new Promise(r => setTimeout(r, 120));
+      const tlHost = d.getElementById("p-trace-timeline");
+      const tlVisible = Boolean(tlHost && !tlHost.hidden);
+      const tlLanes = d.querySelectorAll("#p-trace-timeline .trace-lane").length;
+      const tlTxt = tlHost?.textContent || "";
+      const tlZoomBtn = d.querySelector('#p-trace-timeline [data-trace-zoom="2"]');
+      tlZoomBtn?.click();
+      await new Promise(r => setTimeout(r, 40));
+      const tlOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      d.getElementById("btn-toggle-trace")?.click();
       return {
-        overflowX: d.documentElement.scrollWidth > d.documentElement.clientWidth,
+        overflowX: (d.documentElement.scrollWidth > d.documentElement.clientWidth) || tlOverflow,
         heroCount: d.querySelectorAll("#pane-pulse .hero-card").length,
         bluf: d.getElementById("bluf-text")?.textContent,
+        agentsVisible: Boolean(agentsCard && !agentsCard.hidden),
+        hasMainBadge: agentsTxt.includes("主代理"),
+        hasStepsFrac: new RegExp("[0-9]+(?:/[0-9]+)? *步").test(agentsTxt),
+        pollActive,
+        tlVisible,
+        tlLanes,
+        tlHasOffset: tlTxt.includes("Δt +2000ms"),
+        tlHasL2: tlTxt.includes("L2"),
+        tlHasWinM4: tlTxt.includes("模拟机求解") && tlTxt.includes("M4"),
       };
     })()`);
-    assert(!darkPulse.overflowX && darkPulse.heroCount === 4, `Dark 1120x760 Pulse check failed: ${JSON.stringify(darkPulse)}`);
+    assert(
+      !darkPulse.overflowX &&
+        darkPulse.heroCount === 4 &&
+        darkPulse.agentsVisible &&
+        darkPulse.hasMainBadge &&
+        darkPulse.hasStepsFrac &&
+        darkPulse.pollActive &&
+        darkPulse.tlVisible &&
+        darkPulse.tlLanes === 4 &&
+        darkPulse.tlHasOffset &&
+        darkPulse.tlHasL2 &&
+        darkPulse.tlHasWinM4,
+      `Dark 1120x760 Pulse/Agents/Timeline check failed: ${JSON.stringify(darkPulse)}`,
+    );
 
     const darkInteract = await evalJS(`(async () => {
       const w = document.getElementById("f").contentWindow;
@@ -740,6 +1054,16 @@ window.addEventListener("message", (ev) => {
       w.dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true }));
       await new Promise(r => setTimeout(r, 150));
       const casesOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      const lineageSteps = d.querySelectorAll("#case-pipeline .pipe-step").length;
+      const hasLineageRework = Boolean(d.querySelector("#case-pipeline .lineage-rework-banner") || !d.querySelector("#case-pipeline .lineage-grid"));
+      const codeStepBtn = d.querySelector('#case-pipeline .pipe-step[data-lineage-mod="code"]');
+      let lineageDetailOpened = true;
+      if (codeStepBtn) {
+        codeStepBtn.click();
+        await new Promise(r => setTimeout(r, 40));
+        lineageDetailOpened = Boolean(d.querySelector("#case-pipeline .lineage-detail-box"));
+        codeStepBtn.click();
+      }
       const bulletCount = d.querySelectorAll("#pane-cases .bullet-svg").length;
       const sparkCount = d.querySelectorAll("#pane-cases .spark-svg").length;
       // Test Brushing & Linking: click first group row -> active, click again -> cleared
@@ -761,9 +1085,15 @@ window.addEventListener("message", (ev) => {
       w.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       await new Promise(r => setTimeout(r, 260));
       const lbClosed = !d.getElementById("lightbox")?.open;
-      return { casesOverflow, bulletCount, sparkCount, brushActive, brushCleared, lbOpen, lbSingleWidth, lbClosed };
+      const hasRoadmapCard = Boolean(d.getElementById("case-roadmap-card"));
+      const roadmapThumbLoaded = !hasRoadmapCard || Boolean(d.querySelector(".roadmap-thumb-btn .plot-thumb"));
+      return { casesOverflow, lineageSteps, hasLineageRework, lineageDetailOpened, hasRoadmapCard, roadmapThumbLoaded, bulletCount, sparkCount, brushActive, brushCleared, lbOpen, lbSingleWidth, lbClosed };
     })()`);
     assert(!darkInteract.casesOverflow, "Dark 1120x760 Cases overflowX=true");
+    assert((darkInteract.lineageSteps === 7 || darkInteract.lineageSteps === 5) && darkInteract.hasLineageRework && darkInteract.lineageDetailOpened, `Cases 7-module lineage check failed: ${JSON.stringify(darkInteract)}`);
+    if (fixtures.cases?.detail?.roadmap?.available) {
+      assert(darkInteract.hasRoadmapCard && darkInteract.roadmapThumbLoaded, `Cases roadmap card check failed: ${JSON.stringify(darkInteract)}`);
+    }
     assert(darkInteract.bulletCount > 0, `Expected Bullet Graph SVGs > 0, got ${darkInteract.bulletCount}`);
     assert(darkInteract.brushActive && darkInteract.brushCleared, `Brushing & Linking toggle failed: ${JSON.stringify(darkInteract)}`);
     assert(darkInteract.lbOpen && darkInteract.lbClosed && darkInteract.lbSingleWidth >= 400, `Lightbox open/width/Esc failed: ${JSON.stringify(darkInteract)}`);
@@ -874,11 +1204,20 @@ window.addEventListener("message", (ev) => {
       const d = document.getElementById("f").contentDocument;
       w.dispatchEvent(new KeyboardEvent("keydown", { key: "3", bubbles: true }));
       await new Promise(r => setTimeout(r, 150));
+      const hasPromoCard = Boolean(d.getElementById("parity-promo-card"));
+      const hasProvCard = Boolean(d.getElementById("parity-prov-card"));
+      const promoFilterBtns = d.querySelectorAll("#parity-promo-card [data-promo-filter]").length;
+      const allPromoRows = d.querySelectorAll("#parity-promo-card .promo-row").length;
+      d.querySelector('#parity-promo-card [data-promo-filter="DEMOTED"]')?.click();
+      await new Promise(r => setTimeout(r, 40));
+      d.querySelector('#parity-promo-card [data-promo-filter="ALL"]')?.click();
+      await new Promise(r => setTimeout(r, 40));
+      const restoredPromoRows = d.querySelectorAll("#parity-promo-card .promo-row").length;
       const parityOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
-      return { parityOverflow, parityRows: d.querySelectorAll("#pane-parity tbody tr").length };
+      return { parityOverflow, parityRows: d.querySelectorAll("#pane-parity tbody tr").length, hasPromoCard, hasProvCard, promoFilterBtns, allPromoRows, restoredPromoRows };
     })()`);
     assert(!darkParity.parityOverflow, "Dark 1120x760 Parity overflowX=true");
-    assert(darkParity.parityRows > 0, "Dark 1120x760 Parity rendered 0 rows");
+    assert(darkParity.parityRows > 0 && darkParity.hasPromoCard && darkParity.hasProvCard && darkParity.promoFilterBtns === 5 && darkParity.allPromoRows >= 1 && darkParity.restoredPromoRows === darkParity.allPromoRows, `Dark 1120x760 Parity M3 check failed: ${JSON.stringify(darkParity)}`);
     const s3 = await shot("dark_1120_parity.png", 1120, 760);
     if (s3) screenshots.push(s3);
 
@@ -1217,18 +1556,62 @@ window.addEventListener("message", (ev) => {
     })()`);
     assert(split480Check.visibleVpipes >= 4 && split480Check.animName === "none" && !split480Check.overflowX, `480px split-pane / reduced-motion check failed: ${JSON.stringify(split480Check)}`);
     await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
-    // Ultra-narrow 300x780 check: page must stay overflowX=false while 5-tab bar remains cleanly scrollable
+    // Ultra-narrow 300x780 check: page must stay overflowX=false across 5-tab bar, 1·脉搏 Agents card, and 2·算例 pre_run fallback
     await cdp("Emulation.setDeviceMetricsOverride", { width: 300, height: 780, deviceScaleFactor: 2, mobile: false });
     await evalJS(`(() => { const f = document.getElementById("f"); f.style.width = "300px"; f.style.height = "780px"; })()`);
     await sleep(100);
-    const ultraNarrowCheck = await evalJS(`(() => {
+    const ultraNarrowCheck = await evalJS(`(async () => {
       const d = document.getElementById("f").contentDocument;
+      const tabCount = d.querySelectorAll("#top-tabs .tab-btn").length;
+      const linksOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      d.querySelector('.tab-btn[data-tab="pulse"]')?.click();
+      await new Promise(r => setTimeout(r, 70));
+      d.getElementById("btn-toggle-trace")?.click();
+      await new Promise(r => setTimeout(r, 120));
+      const pulseOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      const pulseAgentsVisible = Boolean(d.getElementById("p-agents-card") && !d.getElementById("p-agents-card").hidden);
+      const pulseTimelineVisible = Boolean(d.getElementById("p-trace-timeline") && !d.getElementById("p-trace-timeline").hidden);
+      d.getElementById("btn-toggle-trace")?.click();
+      window.__casesMode = "prerun";
+      window.__casesPreVer = "v1";
+      d.querySelector('.tab-btn[data-tab="cases"]')?.click();
+      await new Promise(r => setTimeout(r, 80));
+      d.getElementById("btn-refresh")?.click();
+      await new Promise(r => setTimeout(r, 140));
+      d.querySelector('.seg-btn[data-sub="log"]')?.click();
+      await new Promise(r => setTimeout(r, 80));
+      const preRun1 = d.querySelector(".prerun-wrap")?.textContent || "";
+      const hasAttachBtn1 = Boolean(d.getElementById("btn-attach-log"));
+      window.__casesPreVer = "v2";
+      d.getElementById("btn-refresh")?.click();
+      await new Promise(r => setTimeout(r, 140));
+      const preRun2 = d.querySelector(".prerun-wrap")?.textContent || "";
+      const hasAttachBtn2 = Boolean(d.getElementById("btn-attach-log"));
+      const preRunOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      d.querySelector('.tab-btn[data-tab="parity"]')?.click();
+      await new Promise(r => setTimeout(r, 90));
+      const parityNarrowOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      window.__casesMode = "normal";
       return {
-        tabCount: d.querySelectorAll("#top-tabs .tab-btn").length,
-        overflowX: d.documentElement.scrollWidth > d.documentElement.clientWidth,
+        tabCount,
+        overflowX: linksOverflow || pulseOverflow || preRunOverflow || parityNarrowOverflow,
+        pulseAgentsVisible,
+        pulseTimelineVisible,
+        preRun1Ok: preRun1.includes("Audit revision: v1"),
+        preRun2Ok: preRun2.includes("Audit revision: v2") && !preRun2.includes("暂无日志输出"),
+        hasAttachBtn: hasAttachBtn1 || hasAttachBtn2,
       };
     })()`);
-    assert(ultraNarrowCheck.tabCount === 5 && !ultraNarrowCheck.overflowX, `300px ultra-narrow 5-tab check failed: ${JSON.stringify(ultraNarrowCheck)}`);
+    assert(
+      ultraNarrowCheck.tabCount === 5 &&
+        !ultraNarrowCheck.overflowX &&
+        ultraNarrowCheck.pulseAgentsVisible &&
+        ultraNarrowCheck.pulseTimelineVisible &&
+        ultraNarrowCheck.preRun1Ok &&
+        ultraNarrowCheck.preRun2Ok &&
+        !ultraNarrowCheck.hasAttachBtn,
+      `300px ultra-narrow / Agents / pre_run check failed: ${JSON.stringify(ultraNarrowCheck)}`,
+    );
     await cdp("Emulation.setDeviceMetricsOverride", { width: 360, height: 780, deviceScaleFactor: 2, mobile: false });
     await evalJS(`(() => { const f = document.getElementById("f"); f.style.width = "360px"; f.style.height = "780px"; })()`);
     // Verify light-360 phase CSP AFTER all light-360 fault injections!
@@ -1480,7 +1863,7 @@ async function runVerification(opts) {
         const list = await rpc("tools/list");
         assert(!list.msg.error && list.msg.result, `tools/list JSON-RPC error: ${JSON.stringify(list.msg.error)}`);
         const tools = list.msg.result.tools || [];
-        assert(tools.length === 6, `Expected 6 MCP tools, got ${tools.length}`);
+        assert(tools.length === 7, `Expected 7 MCP tools, got ${tools.length}`);
 
         const openTool = tools.find((t) => t.name === "open_itasca_cockpit");
         assert(openTool, "Missing open_itasca_cockpit");
@@ -1513,6 +1896,10 @@ async function runVerification(opts) {
         assert(!trav.msg.error && trav.msg.result?.isError === true, "Path traversal ../etc was not blocked");
         const dotdot = await rpc("tools/call", { name: "cockpit_get_plot_image", arguments: { case_id: "..", filename: "a.png" } });
         assert(!dotdot.msg.error && dotdot.msg.result?.isError === true, "Parent-directory traversal .. was not blocked");
+        const badRoot = await rpc("tools/call", { name: "cockpit_trace_timeline", arguments: { root_id: "../bad" } });
+        assert(!badRoot.msg.error && badRoot.msg.result?.isError === true, "Invalid root_id in cockpit_trace_timeline was not blocked");
+        const badRmSvg = await rpc("tools/call", { name: "cockpit_get_plot_image", arguments: { case_id: "V04_x", filename: "roadmap.svg", source: "roadmap" } });
+        assert(!badRmSvg.msg.error && badRmSvg.msg.result?.isError === true, "roadmap.svg preview was not blocked");
         return { toolCount: tools.length, openMs: openCall.ms, resourceHtml: item.text };
       });
 
@@ -1532,7 +1919,117 @@ async function runVerification(opts) {
           return { negHostMs: failHost.ms };
         },
       );
-      return { summary: { toolCount: proto.toolCount, openMs: proto.openMs, negHostMs: neg.negHostMs }, resourceHtml: proto.resourceHtml };
+
+      // Synthetic SQLite boundary gate for probeLocalAgents (isolation, canary non-leakage, WAL-no-SHM safety, unknown schema)
+      let agyBoundaryMs = 0;
+      const tmpAgyDir = fs.mkdtempSync(path.join(os.tmpdir(), "cockpit-agy-boundary-"));
+      try {
+        const { DatabaseSync } = await import("node:sqlite");
+        const convDir = path.join(tmpAgyDir, "conversations");
+        const annDir = path.join(tmpAgyDir, "annotations");
+        fs.mkdirSync(convDir, { recursive: true });
+        fs.mkdirSync(annDir, { recursive: true });
+
+        const pbVarint = (n) => {
+          let v = BigInt(n);
+          const out = [];
+          while (v >= 0x80n) { out.push(Number((v & 0x7fn) | 0x80n)); v >>= 7n; }
+          out.push(Number(v));
+          return Buffer.from(out);
+        };
+        const pbStr = (fnum, s) => {
+          const b = Buffer.from(String(s), "utf8");
+          return Buffer.concat([pbVarint((fnum << 3) | 2), pbVarint(b.length), b]);
+        };
+        const pbBytes = (fnum, buf) => Buffer.concat([pbVarint((fnum << 3) | 2), pbVarint(buf.length), buf]);
+        const makeTmb = ({ initId, parentId, rootId, typeName, role, modelOpt }) => {
+          const parts = [];
+          if (initId) parts.push(pbStr(3, initId));
+          if (parentId) parts.push(pbStr(5, parentId));
+          if (rootId) parts.push(pbStr(6, rootId));
+          if (typeName && role) {
+            const sub = [pbStr(1, typeName), pbStr(2, role)];
+            if (modelOpt) sub.push(pbStr(12, modelOpt));
+            parts.push(pbBytes(8, Buffer.concat(sub)));
+          }
+          parts.push(pbStr(18, "outside-of-project"));
+          return Buffer.concat(parts);
+        };
+        const makeToolPayload = (callId, toolName, argsObj) =>
+          Buffer.concat([pbStr(1, callId), pbStr(2, toolName), pbStr(3, JSON.stringify(argsObj))]);
+        const nowSec = Math.floor(Date.now() / 1000);
+        const makeMetaTs = (sec) => pbBytes(1, pbVarint(sec));
+
+        const createConvDb = (cid, tmbBuf, rows, opts = {}) => {
+          const dbP = path.join(convDir, `${cid}.db`);
+          const db = new DatabaseSync(dbP);
+          db.exec("CREATE TABLE trajectory_metadata_blob (id TEXT PRIMARY KEY, data BLOB); CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, metadata BLOB, step_payload BLOB);");
+          db.prepare("INSERT INTO trajectory_metadata_blob VALUES ('main', ?)").run(tmbBuf);
+          const ins = db.prepare("INSERT INTO steps VALUES (?, ?, ?, ?, ?)");
+          for (const r of rows) ins.run(r.idx, r.type, r.status, r.meta, r.pay);
+          db.close();
+          if (opts.walNoShm) {
+            fs.writeFileSync(`${dbP}-wal`, Buffer.from("stale-wal-bytes"));
+            try { fs.unlinkSync(`${dbP}-shm`); } catch {}
+          }
+        };
+
+        const r1 = "11111111-1111-4111-8111-111111111111";
+        const s1 = "22222222-2222-4222-8222-222222222222";
+        const r2 = "33333333-3333-4333-8333-333333333333";
+        const s2 = "44444444-4444-4444-8444-444444444444";
+        const walBad = "55555555-5555-4555-8555-555555555555";
+        const unkBad = "66666666-6666-4666-8666-666666666666";
+
+        fs.writeFileSync(path.join(annDir, `${r1}.pbtxt`), 'title:"V04 仿真主控会话"\n', "utf8");
+        fs.writeFileSync(path.join(annDir, `${r2}.pbtxt`), 'title:"另一独立仿真会话"\n', "utf8");
+
+        createConvDb(r1, makeTmb({ initId: r1, rootId: r1 }), [
+          { idx: 0, type: 132, status: 3, meta: makeMetaTs(nowSec - 20), pay: makeToolPayload("call_1001", "update_focus", { focus: "Root1 running focus" }) },
+          { idx: 1, type: 132, status: 3, meta: makeMetaTs(nowSec - 10), pay: makeToolPayload("call_1002", "invoke_subagent", { TypeName: "self", Role: "Shared Worker", Prompt: "CANARY_SECRET_XYZ_999" }) },
+        ]);
+        createConvDb(s1, makeTmb({ initId: s1, parentId: r1, rootId: r1, typeName: "self", role: "Shared Worker", modelOpt: "inherit" }), [
+          { idx: 0, type: 132, status: 8, meta: makeMetaTs(nowSec - 2), pay: makeToolPayload("call_2001", "run_command", { CommandLine: "echo CANARY_SECRET_XYZ_999", toolSummary: "Tree1 safe summary" }) },
+        ]);
+        createConvDb(r2, makeTmb({ initId: r2, rootId: r2 }), [
+          { idx: 0, type: 132, status: 3, meta: makeMetaTs(nowSec - 30), pay: makeToolPayload("call_3001", "update_focus", { focus: "Root2 separate focus" }) },
+        ]);
+        createConvDb(s2, makeTmb({ initId: s2, parentId: r2, rootId: r2, typeName: "self", role: "Shared Worker", modelOpt: "inherit" }), [
+          { idx: 0, type: 132, status: 3, meta: makeMetaTs(nowSec - 15), pay: makeToolPayload("call_4001", "update_focus", { focus: "Tree2 subagent focus" }) },
+        ]);
+        createConvDb(walBad, makeTmb({ initId: walBad, rootId: walBad }), [
+          { idx: 0, type: 132, status: 2, meta: makeMetaTs(nowSec - 1), pay: makeToolPayload("call_5001", "update_focus", { focus: "Should skip wal without shm" }) },
+        ], { walNoShm: true });
+        createConvDb(unkBad, Buffer.concat([pbStr(99, "unknown-v99-schema"), pbStr(100, "CANARY_SECRET_XYZ_999")]), [
+          { idx: 0, type: 132, status: 2, meta: makeMetaTs(nowSec - 1), pay: makeToolPayload("call_6001", "update_focus", { focus: "Unknown schema focus" }) },
+        ]);
+
+        const agyCheck = await withMcpServer(
+          { ITASCA_AGY_DIR: tmpAgyDir, ITASCA_SIM_SSH: "nobody@127.0.0.1", ITASCA_SIM_SSH_KEY: "/tmp/nonexistent_cockpit_verify_key", ITASCA_SSH_MUX: "0", ITASCA_V2_HEALTH_DISABLE: "1" },
+          async (rpc) => {
+            const res = await rpc("tools/call", { name: "cockpit_host_status", arguments: {} });
+            const sc = res.msg.result?.structuredContent;
+            const ag = sc?.agents;
+            assert(ag?.ok === true && Array.isArray(ag.roots) && ag.roots.length === 2, `Expected exactly 2 clean roots, got ${JSON.stringify(ag)}`);
+            const serialized = JSON.stringify(ag);
+            assert(!serialized.includes("CANARY_SECRET_XYZ_999"), "Canary secret leaked into agents payload!");
+            const outR1 = ag.roots.find((x) => x.id === r1);
+            const outR2 = ag.roots.find((x) => x.id === r2);
+            assert(outR1?.subagents?.length === 1 && outR1.subagents[0].id === s1, "Root 1 subagent isolation failed");
+            assert(outR2?.subagents?.length === 1 && outR2.subagents[0].id === s2, "Root 2 subagent isolation failed");
+            assert(!ag.roots.some((x) => x.id === walBad || x.id === unkBad), "WAL-no-SHM or unknown-schema DB leaked into roots");
+            const tlRes = await rpc("tools/call", { name: "cockpit_trace_timeline", arguments: { root_id: r1 } });
+            const tl = tlRes.msg.result?.structuredContent;
+            assert(tl?.ok === true && Array.isArray(tl.lanes) && tl.lanes.length === 2, `Trace timeline isolation failed: ${JSON.stringify(tl)}`);
+            assert(!JSON.stringify(tl).includes("CANARY_SECRET_XYZ_999"), "Canary secret leaked into trace timeline!");
+            return { ms: res.ms };
+          },
+        );
+        agyBoundaryMs = agyCheck.ms;
+      } finally {
+        fs.rmSync(tmpAgyDir, { recursive: true, force: true });
+      }
+      return { summary: { toolCount: proto.toolCount, openMs: proto.openMs, negHostMs: neg.negHostMs, agyBoundaryMs }, resourceHtml: proto.resourceHtml };
     });
 
     // G2B: Live 6-Tool E2E (skipped in --offline mode)
@@ -1545,6 +2042,16 @@ async function runVerification(opts) {
           const host = rHost.msg.result?.structuredContent;
           const cases = rCases.msg.result?.structuredContent;
           assert(host?.ok === true && host?.sys_probe_ok === true, `Live host_status failed: ${JSON.stringify(host)}`);
+          assert(host?.agents?.ok === true && Array.isArray(host?.agents?.roots), `Live agents probe failed: ${JSON.stringify(host?.agents)}`);
+          for (const bp of ["9011", "9012"]) {
+            const b = host.link?.remote?.bridges?.[bp];
+            if (b && b.up === false && b.tcp_ms == null) {
+              assert(b.status === "standby", `Bridge ${bp} not listening (tcp_ms=null) must be standby, got ${b.status}`);
+            }
+          }
+          if (host.link?.local?.v2_supervisor?.ok === true && host.link?.local?.ssh?.ok === true) {
+            assert(host.link?.overall !== "fault", `Live link must not be fault when 19080+SSH are healthy: ${JSON.stringify(host.link?.error_msg)}`);
+          }
           assert(cases?.ok === true && Array.isArray(cases?.cases), `Live list_cases failed: ${JSON.stringify(cases)}`);
           assert(rHost.rawBytes < MAX_RESULT_BYTES && rCases.rawBytes < MAX_RESULT_BYTES, "Live result exceeded 1 MiB");
 

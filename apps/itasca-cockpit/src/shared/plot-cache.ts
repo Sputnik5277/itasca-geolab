@@ -75,15 +75,22 @@ let activeThumbLoads = 0;
 let thumbEpoch = 0;
 let casesFetchActive = false;
 const comparePriorityTokens = new Set<number>();
-const thumbQueue: Array<{ caseId: string; filename: string; slotKey: string; ver: string; epoch: number }> = [];
+const thumbQueue: Array<{ caseId: string; filename: string; slotKey: string; ver: string; source: string; epoch: number }> = [];
 
-export function plotCacheKey(caseId: string, filename: string, maxWidth: number, ver = ""): string {
-  return `${caseId}/${filename}@${maxWidth}#${ver}`;
+export function plotCacheKey(caseId: string, filename: string, maxWidth: number, ver = "", source = "case"): string {
+  return `${source || "case"}:${caseId}/${filename}@${maxWidth}#${ver}`;
 }
 
 /** Singleflight deduplicated plot fetcher backed by versioned bounded LRU cache. */
-export async function loadPlotImage(caseId: string, filename: string, maxWidth = 640, ver = ""): Promise<any> {
-  const prefix = `${caseId}/${filename}@${maxWidth}#`;
+export async function loadPlotImage(
+  caseId: string,
+  filename: string,
+  maxWidth = 640,
+  ver = "",
+  source: "case" | "roadmap" = "case",
+): Promise<any> {
+  const srcKind = source === "roadmap" ? "roadmap" : "case";
+  const prefix = `${srcKind}:${caseId}/${filename}@${maxWidth}#`;
   const key = `${prefix}${ver}`;
   const cached = plotCache.get(key);
   if (cached) return cached;
@@ -97,6 +104,7 @@ export async function loadPlotImage(caseId: string, filename: string, maxWidth =
     filename,
     max_width: maxWidth,
     ...(ver ? { ver } : {}),
+    ...(srcKind !== "case" ? { source: srcKind } : {}),
   })
     .then((data) => {
       if (data?.ok) {
@@ -150,9 +158,10 @@ export function clearComparePriority() {
   drainThumbQueue();
 }
 
-export function enqueueThumb(caseId: string, filename: string, ver = "") {
+export function enqueueThumb(caseId: string, filename: string, ver = "", source: "case" | "roadmap" = "case") {
+  const srcKind = source === "roadmap" ? "roadmap" : "case";
   const slotKey = `${caseId}/${filename}`;
-  const cacheKey = plotCacheKey(caseId, filename, 480, ver);
+  const cacheKey = plotCacheKey(caseId, filename, 480, ver, srcKind);
   const cached = plotCache.get(cacheKey);
   if (cached?.ok && cached.data_uri) {
     renderThumbIntoSlots(slotKey, ver, filename, cached.data_uri);
@@ -160,7 +169,7 @@ export function enqueueThumb(caseId: string, filename: string, ver = "") {
   }
   if (pendingThumbs.has(cacheKey)) return;
   pendingThumbs.add(cacheKey);
-  thumbQueue.push({ caseId, filename, slotKey, ver, epoch: thumbEpoch });
+  thumbQueue.push({ caseId, filename, slotKey, ver, source: srcKind, epoch: thumbEpoch });
   drainThumbQueue();
 }
 
@@ -170,13 +179,14 @@ function drainThumbQueue() {
   // Respect Antigravity 4-in-flight cap: keep thumbnails at <= 2 concurrent
   while (activeThumbLoads < 2 && thumbQueue.length > 0) {
     const job = thumbQueue.shift()!;
-    const cacheKey = plotCacheKey(job.caseId, job.filename, 480, job.ver);
+    const srcKind = job.source === "roadmap" ? "roadmap" : "case";
+    const cacheKey = plotCacheKey(job.caseId, job.filename, 480, job.ver, srcKind);
     if (job.epoch !== thumbEpoch) {
       pendingThumbs.delete(cacheKey);
       continue;
     }
     activeThumbLoads++;
-    void loadPlotImage(job.caseId, job.filename, 480, job.ver)
+    void loadPlotImage(job.caseId, job.filename, 480, job.ver, srcKind)
       .then((data) => {
         if (job.epoch !== thumbEpoch) return;
         if (data?.ok && data.data_uri) {
@@ -239,12 +249,13 @@ export function observeVisibleThumbs(root: HTMLElement) {
         const el = e.target as HTMLElement;
         const slotKey = el.dataset.slot || "";
         const ver = el.dataset.ver || "";
+        const source = el.dataset.source === "roadmap" ? "roadmap" : "case";
         const slash = slotKey.indexOf("/");
         if (slash > 0) {
           const cid = slotKey.slice(0, slash);
           const fn = slotKey.slice(slash + 1);
-          const ck = plotCacheKey(cid, fn, 480, ver);
-          if (!plotFailed.has(ck)) enqueueThumb(cid, fn, ver);
+          const ck = plotCacheKey(cid, fn, 480, ver, source);
+          if (!plotFailed.has(ck)) enqueueThumb(cid, fn, ver, source);
         }
         plotObserver?.unobserve(el);
       }

@@ -260,4 +260,12 @@ FLOW_ARCHETYPE_CATALOG: dict[str, dict[str, Any]] = {
         "renderer": "render_flow02_calibration_loop",
         "tags": ["FLOW-02", "flowchart", "calibration_loop", "parameter_reduction", "PSO", "decoupled_BTS_UCS", "Fig14"],
     },
+    "FLOW-IR": {
+        "id": "FLOW-IR",
+        "title": "声明式 Graph IR 自适应技术路线图（纯 Python Sugiyama 带环分层）",
+        "layout": "Cycle-aware Sugiyama layering -> barycenter -> staggered outer back-edge routing",
+        "gui_atom": "Declarative roadmap_ir.json (rendered from paper_extraction.json or spec)",
+        "renderer": "render_roadmap",
+        "tags": ["FLOW-IR", "roadmap_ir", "sugiyama", "adaptive", "cycle_aware"],
+    },
 }

@@ -202,6 +202,7 @@ function buildTopoModel(link: any): {
       ["服务 / 传输", `${v2.service || "itasca-geolab-v2-supervisor"} · ${v2.transport || "streamable_http_v2"}`],
       ["Session / PID", v2.pid ? `Session ${v2.session_id ?? 1} · PID ${v2.pid}` : "未在线"],
       ["挂载原语 / 密钥代次", v2.tools_count ? `${v2.tools_count} 原语${v2.active_kid ? ` · ${v2.active_kid}` : ""}` : "--"],
+      ["Mac↔Win 时钟偏移", typeof v2.clock_offset_ms === "number" ? `Δt ${v2.clock_offset_ms >= 0 ? "+" : ""}${v2.clock_offset_ms} ms` : "待 19080 重启启用 server_epoch_ms"],
       ["正交定界", v2.ok && !ssh.ok ? "19080 主控正常 — 业务执行不受 SSH 断链影响" : "Mac 直连 Tailscale 穿透（0 SSH 往返）"],
     ],
     action: { label: "立即复检", kind: "refresh" },
@@ -319,18 +320,24 @@ function buildTopoModel(link: any): {
         step: "⑤",
         stage: "remote",
         title: `${port} ${b.product || b.default_label || ""}`.trim(),
-        subtitle: st === "online" ? `HTTP /health 200${verTag ? ` · ${verTag}` : ""}` : st === "fault" ? `PID ${b.pid} 无响应` : "未启动（空闲正常）",
+        subtitle: st === "online"
+          ? `HTTP /health 200${verTag ? ` · ${verTag}` : ""}`
+          : st === "fault"
+            ? (b.pid ? `PID ${b.pid} 桥接无响应` : "端口监听但 /health 无响应")
+            : b.proc_present
+              ? "GUI 未启动（v1 包装待命）"
+              : "未启动（空闲正常）",
         metric: b.ms != null ? `${b.ms}ms` : bridgeBadge(st),
         ioIn: `GET :${port}/health`,
         ioOut: st === "online" ? `${verTag || "200"} 能力协商` : st === "fault" ? "超时无响应" : "按需待机",
         tone: bridgeTone(st),
         badge: bridgeBadge(st),
-        error: st === "fault" ? String(b.error || `进程 PID ${b.pid} 存活但 127.0.0.1:${port}/health 不可达`) : "",
+        error: st === "fault" ? String(b.error || `127.0.0.1:${port} TCP 已通但 /health 不可达`) : "",
         details: [
           ["监听端口", `127.0.0.1:${port}`],
           ["识别引擎", b.product || b.default_label || "未知"],
           ["桥接版本 / 实例纪元", verTag || b.instance_id ? `${verTag || "unknown"}${b.instance_id ? ` · ${b.instance_id}` : ""}` : "待在线协商"],
-          ["进程状态", b.proc_present || b.pid ? `PID ${b.pid ?? "?"}${b.mem_mb != null ? ` · ${b.mem_mb} MB` : ""}` : "无常驻桥接进程（按需拉起）"],
+          ["进程状态", b.proc_present ? `v1 MCP 包装 PID ${b.pid ?? "?"}${b.mem_mb != null ? ` · ${b.mem_mb} MB` : ""}（${st === "online" ? "已连桥接" : st === "fault" ? "桥接无响应" : "待命未连 GUI"}）` : b.pid ? `PID ${b.pid}` : "无常驻桥接进程（按需拉起）"],
           ["探针耗时", b.ms != null ? `${b.ms} ms${b.tcp_ms != null ? ` (TCP ${b.tcp_ms}ms)` : ""}` : "--"],
           ["能力协商", Array.isArray(b.capabilities) && b.capabilities.length ? b.capabilities.join(", ") : "待在线协商"],
         ],

@@ -67,6 +67,7 @@ export function setScaleBar(el: HTMLElement | null, pct: number) {
 
 export function stageBadge(stage: string): string {
   if (stage === "running") return `<span class="st-pill st-live">运行中</span>`;
+  if (stage === "blocked") return `<span class="st-pill st-err">督察否决</span>`;
   if (stage === "closed") return `<span class="st-pill st-ok">已结案</span>`;
   if (stage === "verified") return `<span class="st-pill st-ok">已督察</span>`;
   if (stage === "summary") return `<span class="st-pill st-info">已汇总</span>`;

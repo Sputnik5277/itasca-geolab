@@ -27,7 +27,9 @@ import {
 import { attachContext, callCockpitTool } from "../shared/rpc";
 import { store } from "../shared/store";
 import {
+  type AssetLineagePayload,
   type DetailSubTab,
+  type ModuleLineageNode,
   getResourceData,
   getResourceError,
   getResourceTsLabel,
@@ -233,6 +235,7 @@ export function patchCasesView(animateSubPane: boolean) {
                 const jCaseLow = jCase.toLowerCase();
                 const isFormal = isFormalJob(j);
                 const ikLow = ik.toLowerCase();
+                const selFullEsc = selLow.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
                 const selTokEsc = selShort.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
                 const isMatch = jCaseLow
                   ? Boolean(selLow && jCaseLow === selLow)
@@ -240,8 +243,8 @@ export function patchCasesView(animateSubPane: boolean) {
                       isFormal &&
                         selLow &&
                         ikLow.includes("compare") === selLow.includes("compare") &&
-                        (ikLow.includes(selLow) ||
-                          (selShort.length >= 3 && new RegExp(`(?:^|[^a-z0-9])${selTokEsc}(?:[^a-z0-9]|$)`).test(ikLow))),
+                        (new RegExp(`(?:^|[^a-z0-9_])${selFullEsc}(?:[^a-z0-9_]|$)`).test(ikLow) ||
+                          (selShort.length >= 3 && !selLow.includes("_") && new RegExp(`(?:^|[^a-z0-9_])${selTokEsc}(?:[^a-z0-9_]|$)`).test(ikLow))),
                     );
                 const rawLabel = ik || jCase;
                 const lbl = isFormal && rawLabel
@@ -297,6 +300,121 @@ export function patchCasesView(animateSubPane: boolean) {
 
 let traceReqSeq = 0;
 let activeOpenTrace: { hostId: string; caseId: string; traceId: string; html: string } | null = null;
+let selectedLineageMod = "";
+
+function renderAssetLineagePipeline(pipeEl: HTMLElement, det: any) {
+  const al = det.asset_lineage as AssetLineagePayload | undefined;
+  if (!al || !Array.isArray(al.modules) || al.modules.length !== 7) {
+    pipeEl.className = "pipeline";
+    const pp = det.pipeline || {};
+    const steps: [string, boolean][] = [
+      ["建样", pp.scripts],
+      ["求解", pp.logs],
+      ["汇总", pp.summary],
+      ["督察", pp.verifier],
+      ["结案", pp.closeout],
+    ];
+    pipeEl.innerHTML = steps
+      .map(
+        ([lbl, ok], i) =>
+          `<div class="pipe-step ${ok ? "done" : ""}"><span class="pipe-num">${ok ? "✓" : i + 1}</span><span>${lbl}</span></div>`,
+      )
+      .join("");
+    return;
+  }
+
+  pipeEl.className = "lineage-wrap";
+  const mods = al.modules as ModuleLineageNode[];
+  if (selectedLineageMod && !mods.some((m) => m.id === selectedLineageMod)) selectedLineageMod = "";
+
+  const statusGlyph = (st: string) => {
+    if (st === "done") return "✓";
+    if (st === "active") return "●";
+    if (st === "stale") return "⚠";
+    if (st === "rework") return "↺";
+    return "○";
+  };
+  const statusZh = (st: string) => {
+    if (st === "done") return "就绪";
+    if (st === "active") return "活跃";
+    if (st === "stale") return "过期";
+    if (st === "rework") return "返工";
+    return "待命";
+  };
+
+  const agentModel = al.active_agent?.model
+    ? `${al.active_agent.model}${al.active_agent.effort ? ` (${al.active_agent.effort})` : ""}`
+    : "";
+  const agentChip = al.active_agent
+    ? `<span class="pill ${al.active_agent.state === "running" ? "p-ok" : "p-muted"}">${esc(al.active_agent.role || "主代理")}${agentModel ? ` · ${esc(agentModel)}` : ""}</span>`
+    : "";
+
+  const reworkCount = Number(al.rework_count || 0);
+  const edges = Array.isArray(al.rework_edges) ? al.rework_edges : [];
+  const staleCnt = mods.filter((m) => m.status === "stale").length;
+  const edgeTxt = edges
+    .slice(0, 2)
+    .map((e) => `${e.from}→${e.to}`)
+    .join(" · ");
+  const reworkBanner =
+    reworkCount > 0 || al.has_stale
+      ? `<div class="lineage-rework-banner small">
+          <span class="pill p-warn">返工 ×${reworkCount}</span>
+          <span>${edgeTxt ? `回边 ${esc(edgeTxt)}` : "检测到返工"} · ${staleCnt > 0 ? `${staleCnt} 个下游模块已标 stale（禁假绿）` : "上游待重算"}</span>
+        </div>`
+      : "";
+
+  const gridHtml = mods
+    .map((m, i) => {
+      const selCls = selectedLineageMod === m.id ? " selected" : "";
+      const subMeta = m.status === "stale"
+        ? "stale"
+        : m.is_rework
+          ? "返工"
+          : m.artifact_count > 0
+            ? `${m.artifact_count}件`
+            : statusZh(m.status);
+      const tip = `${m.label} (${m.id}) · 状态=${statusZh(m.status)}${m.updated_hms ? ` · ${m.updated_hms}` : ""}${m.note ? `\n${m.note}` : ""}`;
+      return `<button type="button" class="pipe-step ${esc(m.status)}${selCls}" data-lineage-mod="${esc(m.id)}" title="${esc(tip)}">
+        <span class="pipe-num">${statusGlyph(m.status)}</span>
+        <span class="pipe-lbl-col">
+          <span class="pipe-lbl">${i + 1}.${esc(m.label)}</span>
+          <span class="pipe-sub mono">${esc(subMeta)}</span>
+        </span>
+      </button>`;
+    })
+    .join("");
+
+  const picked = selectedLineageMod ? mods.find((m) => m.id === selectedLineageMod) : null;
+  const detailHtml = picked
+    ? `<div class="lineage-detail-box small">
+        <div class="sec-row">
+          <strong>${esc(picked.label)} (${esc(picked.id)}) · ${esc(statusZh(picked.status))}</strong>
+          <span class="mono muted">${picked.updated_hms ? `最新 ${esc(picked.updated_hms)}` : "暂无落盘产物"}${picked.agent_model ? ` · ${esc(picked.agent_role)} (${esc(picked.agent_model)}${picked.agent_effort ? `/${esc(picked.agent_effort)}` : ""})` : ""}</span>
+        </div>
+        ${picked.note ? `<div class="${picked.status === "stale" || picked.status === "rework" ? "c-warn" : "muted"}">${esc(picked.note)}</div>` : ""}
+        ${picked.artifacts?.length ? `<div class="mono muted truncate">产物：${picked.artifacts.map((a) => `${esc(a.path)} (${a.kb}K)`).join(" · ")}</div>` : ""}
+      </div>`
+    : "";
+
+  pipeEl.innerHTML = `
+    <div class="lineage-head">
+      <span class="mono small muted">7模块血缘链 · 当前：<strong>${esc(al.active_module_label || "指令")}</strong></span>
+      <span class="inline-pills">${agentChip}</span>
+    </div>
+    <div class="lineage-grid">${gridHtml}</div>
+    ${reworkBanner}
+    ${detailHtml}
+  `;
+
+  pipeEl.querySelectorAll<HTMLButtonElement>("[data-lineage-mod]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.lineageMod || "";
+      selectedLineageMod = selectedLineageMod === id ? "" : id;
+      renderAssetLineagePipeline(pipeEl, det);
+    });
+  });
+}
 
 function restoreOpenTraceIfAny(hostId: string) {
   const el = document.getElementById(hostId);
@@ -786,10 +904,46 @@ function renderPhysicsOverview(det: any): string {
           }
         </div>`
       : "";
+  const rm = det.roadmap;
+  const roadmapHtml = rm && rm.available && rm.png
+    ? (() => {
+        const rmVer = String(rm.ir_hash || "");
+        const slotKey = `${det.case_id}/${rm.png}`;
+        const ck = plotCacheKey(det.case_id, rm.png, 480, rmVer, "roadmap");
+        const cached = plotCache.get(ck);
+        const failed = plotFailed.has(ck);
+        const thumbInner = cached?.ok && cached.data_uri
+          ? `<img class="thumb-img loaded" src="${safeImgDataUri(cached.data_uri)}" alt="${esc(rm.png)}"/>`
+          : failed
+            ? `<span class="thumb-err">加载失败 · 点此重试</span>`
+            : `<div class="skel skel-fill"></div>`;
+        const ovCls = Number(rm.overlaps || 0) === 0 ? "p-ok" : "p-err";
+        return `<div class="sub-card" id="case-roadmap-card">
+          <div class="sec-row" style="margin-bottom:6px">
+            <span class="sec-title">自适应技术路线图（Declarative Graph IR）</span>
+            <span class="inline-pills">
+              <span class="pill p-muted">节点 ${esc(rm.nodes ?? 0)} · 边 ${esc(rm.edges ?? 0)} · 回边 ${esc(rm.back_edges ?? 0)}</span>
+              <span class="pill ${ovCls}">交叉 ${esc(rm.crossings ?? 0)} · 重叠 ${esc(rm.overlaps ?? 0)}</span>
+            </span>
+          </div>
+          <div class="roadmap-card">
+            <button type="button" class="roadmap-thumb-btn" data-roadmap-plot="${esc(rm.png)}" data-ver="${esc(rmVer)}">
+              <div class="plot-thumb sm" data-slot="${esc(slotKey)}" data-ver="${esc(rmVer)}" data-source="roadmap">${thumbInner}</div>
+            </button>
+            <div class="roadmap-meta">
+              <div class="mono small">哈希 <strong>${esc(rmVer.slice(0, 8))}</strong>${rm.template ? ` · 模板 ${esc(rm.template)}` : ""}</div>
+              <div class="small muted">${rm.generated_at ? `生成于 ${esc(rm.generated_at)}` : "纯 Python Sugiyama 带环分层渲染"} · 点击左侧缩略图放大核查</div>
+              ${rm.svg ? `<div class="mono small muted truncate" title="${esc(rm.svg)}">SVG 矢量产物：${esc(rm.svg)}</div>` : ""}
+            </div>
+          </div>
+        </div>`;
+      })()
+    : "";
+
   const fallbackKv =
     !kpis.length && !groups.length && det.summary_kv.length
       ? `<div class="tbl-scroll"><table class="tbl kv"><tbody>${det.summary_kv.map((r: any) => `<tr><td class="muted">${esc(r.k)}</td><td class="mono">${esc(r.v)}</td></tr>`).join("")}</tbody></table></div>`
-      : !kpis.length && !plots.length && !liveGroupsBoard && !liveProgressCard
+      : !kpis.length && !plots.length && !liveGroupsBoard && !liveProgressCard && !roadmapHtml
         ? `<div class="empty-soft">计算尚未生成物性汇总，可切「实时日志」跟踪进度</div>`
         : "";
 
@@ -800,6 +954,7 @@ function renderPhysicsOverview(det: any): string {
     ${kpiHtml}
     ${crackHtml || energyHtml ? `<div class="two-col">${crackHtml}${energyHtml}</div>` : ""}
     ${groupHtml}
+    ${roadmapHtml}
     ${renderPairsStrip(det)}
     ${stripHtml}
     ${liveProgressCard}
@@ -855,20 +1010,7 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
   }
   if (!pipeEl || !subBody) return;
 
-  const pp = det.pipeline || {};
-  const steps: [string, boolean][] = [
-    ["建样", pp.scripts],
-    ["求解", pp.logs],
-    ["汇总", pp.summary],
-    ["督察", pp.verifier],
-    ["结案", pp.closeout],
-  ];
-  pipeEl.innerHTML = steps
-    .map(
-      ([lbl, ok], i) =>
-        `<div class="pipe-step ${ok ? "done" : ""}"><span class="pipe-num">${ok ? "✓" : i + 1}</span><span>${lbl}</span></div>`,
-    )
-    .join("");
+  renderAssetLineagePipeline(pipeEl, det);
 
   const logBtn = document.getElementById("seg-btn-log");
   const plotBtn = document.getElementById("seg-btn-plots");
@@ -884,9 +1026,14 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
   });
   requestAnimationFrame(() => moveSlider(subSeg, activeSubEl));
 
-  const logViewKey = `log:${det.case_id}:${det.log_name || ""}:${det.locked_log?.name || ""}:${det.locked_log?.kb || 0}:${det.log_lines.length > 0 ? 1 : 0}`;
+  const preVer = det.pre_run?.ver || "";
+  const hasLogs = det.log_lines.length > 0 || Boolean(det.locked_log);
+  const logViewKey = `log:${det.case_id}:${det.log_name || ""}:${det.locked_log?.name || ""}:${det.locked_log?.kb || 0}:${hasLogs ? 1 : 0}:${hasLogs ? "" : preVer}`;
   if (!animateEntrance && !forceRebuild && store.subTab === "log" && subBody.dataset.viewKey === logViewKey) {
-    const logBox = subBody.querySelector<HTMLElement>(".log-box");
+    if (!hasLogs && det.pre_run) {
+      return;
+    }
+    const logBox = det.log_lines.length > 0 ? subBody.querySelector<HTMLElement>(".log-box") : null;
     if (logBox) {
       const wasBottom = logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 24;
       let anchorLineNo = -1;
@@ -924,7 +1071,7 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
     store.subTab === "plots"
       ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}`
       : store.subTab === "overview"
-        ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}:${det.log_name || ""}:${det.log_lines?.length || 0}:${det.log_lines?.length ? `${det.log_lines[det.log_lines.length - 1].n}:${det.log_lines[det.log_lines.length - 1].t}` : ""}:${det.locked_log?.name || ""}:${det.locked_log?.kb || 0}:${det.locked_log?.updated || ""}:${JSON.stringify({ pp: det.pipeline, phy: det.physics, lg: det.live_groups, kv: det.summary_kv, tr: det.timing_rollup })}`
+        ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}:${det.log_name || ""}:${det.log_lines?.length || 0}:${det.log_lines?.length ? `${det.log_lines[det.log_lines.length - 1].n}:${det.log_lines[det.log_lines.length - 1].t}` : ""}:${det.locked_log?.name || ""}:${det.locked_log?.kb || 0}:${det.locked_log?.updated || ""}:${JSON.stringify({ pp: det.pipeline, al: det.asset_lineage ? { am: det.asset_lineage.active_module, rc: det.asset_lineage.rework_count, hs: det.asset_lineage.has_stale, ms: det.asset_lineage.modules?.map((m: any) => `${m.id}:${m.status}:${m.latest_mtime_ms}`) } : null, rm: det.roadmap?.available ? `${det.roadmap.ir_hash}:${det.roadmap.png}:${det.roadmap.overlaps}` : "", phy: det.physics, lg: det.live_groups, kv: det.summary_kv, tr: det.timing_rollup })}`
         : "";
   if (!animateEntrance && !forceRebuild && contentHash && subBody.dataset.contentHash === contentHash) {
     return;
@@ -956,38 +1103,72 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
     });
     restoreOpenTraceIfAny("case-trace-drawer");
   } else if (store.subTab === "log") {
-    const ctxBtn =
-      store.canContext && det.log_lines.length
-        ? `<button type="button" class="btn-action" id="btn-attach-log" title="把这段日志附加到下一条对话让 AI 诊断">↗ 交给对话分析</button>`
+    const preRun = det.pre_run;
+    const hasPreRun =
+      !det.log_lines.length &&
+      !det.locked_log &&
+      Boolean(preRun && (preRun.verifier_lines?.length || preRun.recent_files?.length));
+    if (hasPreRun) {
+      const filesHtml = Array.isArray(preRun.recent_files) && preRun.recent_files.length
+        ? `<div class="prerun-files">${preRun.recent_files
+            .map(
+              (f: any) =>
+                `<div class="prerun-file"><span class="mono small truncate" title="${esc(f.name)}">${esc(f.name)}</span><span class="mono muted small">${esc(f.kb)}K · ${esc(f.updated)}</span></div>`,
+            )
+            .join("")}</div>`
         : "";
-    const lockedBanner = det.locked_log
-      ? `<div class="locked-log-banner mono small">
-          <span class="dot live pulse sm"></span>
-          <span>主日志 <strong>${esc(det.locked_log.name)}</strong> (${esc(det.locked_log.kb)} KB · ${esc(det.locked_log.updated)}) 正被求解器独占写入${det.log_name ? `，已自动回退显示 ${esc(det.log_name)}` : ""}</span>
-        </div>`
-      : "";
-    subBody.innerHTML = `
-      ${lockedBanner}
-      <div class="sec-row">
-        <span class="mono muted small truncate" title="${esc(det.log_name)}">${esc(det.log_name || (det.locked_log ? `${det.locked_log.name}（独占写入中）` : "暂无日志文件"))}</span>
-        ${ctxBtn}
-      </div>
-      <div class="log-box mono">${
-        det.log_lines.length
-          ? det.log_lines
-              .map((l: any) => `<div class="log-ln ${l.err ? "log-err" : ""}" data-line="${l.n}"><span class="ln-no">${l.n}</span><span>${esc(l.t)}</span></div>`)
-              .join("")
-          : `<span class="muted">${det.locked_log ? "主日志正被 Windows 求解器独占写入，释放后自动展示完整输出" : "暂无日志输出"}</span>`
-      }</div>`;
-    document.getElementById("btn-attach-log")?.addEventListener("click", () => {
-      const d = getResourceData(store.cases)?.detail;
-      if (!d) return;
-      const excerpt = (d.log_lines || []).map((l: any) => `${l.n}: ${l.t}`).join("\n");
-      void attachContext(
-        `[Itasca 驾驶舱日志诊断]\n算例: ${d.case_id}\n日志: ${d.log_name} (异常行: ${d.err_count})\n\`\`\`text\n${excerpt}\n\`\`\``,
-        `${d.case_id.split("_")[0]} 日志`,
-      );
-    });
+      const verLinesHtml = Array.isArray(preRun.verifier_lines) && preRun.verifier_lines.length
+        ? `<div class="sec-row" style="margin-top:8px">
+             <span class="small" style="font-weight:600">sim_verifier 督察日志 (evidence/verifier-audit.md)</span>
+             <span class="mono muted small">${esc(preRun.verifier_kb)} KB · ${esc(preRun.verifier_updated)}</span>
+           </div>
+           <div class="prerun-box mono">${preRun.verifier_lines
+             .map((ln: string) => `<div class="prerun-ln">${esc(ln)}</div>`)
+             .join("")}</div>`
+        : `<div class="small muted" style="margin-top:8px">尚无 verifier-audit.md，待督察或求解开始后自动显示。</div>`;
+      subBody.innerHTML = `
+        <div class="prerun-wrap">
+          <div class="prerun-banner small">
+            <span class="dot warn sm"></span>
+            <span>求解器尚未产出 <code>.log</code>，以下展示算例目录最新落盘产物与 <code>sim_verifier</code> 督察实况（开跑后自动切换实时求解日志）</span>
+          </div>
+          ${filesHtml}
+          ${verLinesHtml}
+        </div>`;
+    } else {
+      const ctxBtn =
+        store.canContext && det.log_lines.length
+          ? `<button type="button" class="btn-action" id="btn-attach-log" title="把这段日志附加到下一条对话让 AI 诊断">↗ 交给对话分析</button>`
+          : "";
+      const lockedBanner = det.locked_log
+        ? `<div class="locked-log-banner mono small">
+            <span class="dot live pulse sm"></span>
+            <span>主日志 <strong>${esc(det.locked_log.name)}</strong> (${esc(det.locked_log.kb)} KB · ${esc(det.locked_log.updated)}) 正被求解器独占写入${det.log_name ? `，已自动回退显示 ${esc(det.log_name)}` : ""}</span>
+          </div>`
+        : "";
+      subBody.innerHTML = `
+        ${lockedBanner}
+        <div class="sec-row">
+          <span class="mono muted small truncate" title="${esc(det.log_name)}">${esc(det.log_name || (det.locked_log ? `${det.locked_log.name}（独占写入中）` : "暂无日志文件"))}</span>
+          ${ctxBtn}
+        </div>
+        <div class="log-box mono">${
+          det.log_lines.length
+            ? det.log_lines
+                .map((l: any) => `<div class="log-ln ${l.err ? "log-err" : ""}" data-line="${l.n}"><span class="ln-no">${l.n}</span><span>${esc(l.t)}</span></div>`)
+                .join("")
+            : `<span class="muted">${det.locked_log ? "主日志正被 Windows 求解器独占写入，释放后自动展示完整输出" : "暂无日志输出"}</span>`
+        }</div>`;
+      document.getElementById("btn-attach-log")?.addEventListener("click", () => {
+        const d = getResourceData(store.cases)?.detail;
+        if (!d) return;
+        const excerpt = (d.log_lines || []).map((l: any) => `${l.n}: ${l.t}`).join("\n");
+        void attachContext(
+          `[Itasca 驾驶舱日志诊断]\n算例: ${d.case_id}\n日志: ${d.log_name} (异常行: ${d.err_count})\n\`\`\`text\n${excerpt}\n\`\`\``,
+          `${d.case_id.split("_")[0]} 日志`,
+        );
+      });
+    }
   } else {
     const pinBar =
       store.pinnedPlot && store.pinnedPlot.caseId === det.case_id
@@ -1123,6 +1304,25 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
     });
   });
 
+  // Bind Roadmap preview click / retry
+  subBody.querySelectorAll<HTMLButtonElement>(".roadmap-thumb-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const fname = btn.dataset.roadmapPlot || "";
+      const ver = btn.dataset.ver || "";
+      const cid = getResourceData(store.cases)?.detail?.case_id || "";
+      if (!fname || !cid) return;
+      const thumbSlot = btn.querySelector<HTMLElement>(".plot-thumb");
+      const thumbKey = plotCacheKey(cid, fname, 480, ver, "roadmap");
+      if (plotFailed.has(thumbKey) && thumbSlot) {
+        plotFailed.delete(thumbKey);
+        thumbSlot.innerHTML = `<div class="skel skel-fill"></div>`;
+        enqueueThumb(cid, fname, ver, "roadmap");
+        return;
+      }
+      void openSingleViewer(cid, [{ name: fname, ver, source: "roadmap" }], 0, btn, undefined, []);
+    });
+  });
+
   if (store.subTab === "overview" || store.subTab === "plots") {
     observeVisibleThumbs(subBody);
   }
@@ -1182,6 +1382,7 @@ export async function fetchCases(caseId?: string, silent = false) {
       if (store.selectedCase !== prevSelected || (prevDetailCase && prevDetailCase !== store.selectedCase)) {
         store.brushedGroup = "";
         activeOpenTrace = null;
+        selectedLineageMod = "";
         if (store.pinnedPlot && store.pinnedPlot.caseId !== store.selectedCase) store.pinnedPlot = null;
       }
       if (!store.userPickedSubTab) {

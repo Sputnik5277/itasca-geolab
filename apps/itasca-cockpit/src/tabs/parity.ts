@@ -7,9 +7,11 @@ import {
 } from "../shared/dom";
 import { IC } from "../shared/icons";
 import { attachContext, callCockpitTool } from "../shared/rpc";
+import { isParityErrorPass } from "../shared/parity-utils";
 import { store } from "../shared/store";
 import {
   type ParitySortKey,
+  type PromotionGateState,
   getResourceData,
   getResourceError,
   getResourceTsLabel,
@@ -23,6 +25,7 @@ let showAllParityRows = false;
 let showAllTrigs = false;
 let showAllIncs = false;
 let showAllCfcs = false;
+let promoFilterState: "ALL" | PromotionGateState = "ALL";
 
 export function bindParityNavigation(onOpenCase: (caseId: string) => void) {
   onOpenCaseCb = onOpenCase;
@@ -101,8 +104,8 @@ export function renderParityView() {
       : "";
 
   const matrixTotal = Math.max(rows.length, Number(d.matrix_total || 0));
-  const withErr = rows.filter((r) => r.max_err_pct != null);
-  const pass2 = withErr.filter((r) => (typeof r.err_pass === "boolean" ? r.err_pass : Number(r.max_err_pct) <= 2.0)).length;
+  const withErr = rows.filter((r) => r.max_err_pct != null && Number.isFinite(Number(r.max_err_pct)));
+  const pass2 = withErr.filter((r) => isParityErrorPass(r)).length;
   const measuredTotal = typeof d.matrix_measured_total === "number" ? d.matrix_measured_total : withErr.length;
   const pass2Total = typeof d.matrix_pass2_total === "number" ? d.matrix_pass2_total : pass2;
   const passRate = measuredTotal > 0 ? `${pass2Total}/${measuredTotal}` : "--";
@@ -159,7 +162,7 @@ export function renderParityView() {
             <tbody>
               ${visibleRows
                 .map((r) => {
-                  const isPass = typeof r.err_pass === "boolean" ? r.err_pass : Number(r.max_err_pct) <= 2.0;
+                  const isPass = isParityErrorPass(r);
                   const errCls = r.max_err_pct == null ? "muted" : isPass ? "c-ok" : r.max_err_pct <= 5.0 ? "c-warn" : "c-err";
                   const cidStr = String(r.case_id || "");
                   return `<tr class="click-row" data-jump="${esc(cidStr)}" tabindex="0" role="button" aria-label="查看算例 ${esc(cidStr)} 详情" title="点击切至 ${esc(cidStr)} 详情">
@@ -371,6 +374,100 @@ export function renderParityView() {
           })()}
         </div>
       </div>
+
+      ${(() => {
+        const pg = d.promotion_gate;
+        if (!pg || !Array.isArray(pg.items)) return "";
+        const cnts = pg.counts || { PROMOTED: 0, HELD: 0, WATCH: 0, DEMOTED: 0 };
+        const shownPg = promoFilterState === "ALL" ? pg.items : pg.items.filter((it: any) => it.state === promoFilterState);
+        const stateCls = (s: string) => (s === "PROMOTED" ? "p-ok" : s === "DEMOTED" ? "p-err" : s === "WATCH" ? "p-warn" : "p-muted");
+        const stateZh = (s: string) => (s === "PROMOTED" ? "PROMOTED 已升格" : s === "DEMOTED" ? "DEMOTED 降级" : s === "WATCH" ? "WATCH 待观察" : "HELD 未升格");
+        const filterBtns = (["ALL", "DEMOTED", "HELD", "WATCH", "PROMOTED"] as const)
+          .map((st) => {
+            const lbl = st === "ALL" ? `全部 ${pg.total || pg.items.length}` : `${st} ${cnts[st] ?? 0}`;
+            return `<button type="button" class="v2-filter-btn${promoFilterState === st ? " active" : ""}" data-promo-filter="${st}">${esc(lbl)}</button>`;
+          })
+          .join("");
+        return `<div class="card span-12" id="parity-promo-card">
+          <div class="sec-row" style="margin-bottom:7px">
+            <span class="sec-title">统一晋升门禁四态（RSI · PPC积木 · 进化账本）</span>
+            <span class="inline-pills">${filterBtns}</span>
+          </div>
+          <div class="promo-grid">
+            ${shownPg.slice(0, 12).map((it: any) => `<div class="promo-row">
+              <div class="sec-row">
+                <span class="mono small truncate"><strong>${esc(it.id)}</strong> <span class="pill p-muted">${esc(it.source)}</span></span>
+                <span class="pill ${stateCls(it.state)}">${esc(stateZh(it.state))}</span>
+              </div>
+              <div class="small muted truncate" title="${esc(it.title)}">${esc(it.title)}</div>
+              <div class="small ${it.state === "DEMOTED" ? "c-err" : it.state === "WATCH" ? "c-warn" : "muted"}">${esc(it.reason)}${it.gap ? ` · 缺口：${esc(it.gap)}` : ""}</div>
+            </div>`).join("") || `<div class="empty-soft">当前筛选态暂无条目</div>`}
+          </div>
+        </div>`;
+      })()}
+
+      ${(() => {
+        const ps = d.provenance_summary;
+        if (!ps) return "";
+        const diff = ps.latest_diff;
+        const fmtDelta = (v: number | null, unit = "", invertGood = false) => {
+          if (v == null || !Number.isFinite(v)) return "";
+          const sign = v > 0 ? "+" : "";
+          const cls = v === 0 ? "muted" : (invertGood ? v < 0 : v > 0) ? "c-ok" : "c-warn";
+          return ` <span class="${cls}">(${sign}${v}${unit})</span>`;
+        };
+        const diffHtml = diff
+          ? `<div class="diff-split">
+              <div class="diff-col">
+                <div class="small" style="font-weight:600;margin-bottom:4px">可比流程效率指标 (${esc(diff.case_id)} · ${diff.baseline_only ? "第1轮基线" : `${esc(diff.run_prev)} → ${esc(diff.run_n)}`})</div>
+                <div class="mono small">首过率：<strong>${diff.efficiency.first_pass_rate != null ? `${Math.round(diff.efficiency.first_pass_rate * 100)}%` : "--"}</strong>${fmtDelta(diff.efficiency.first_pass_delta != null ? Math.round(diff.efficiency.first_pass_delta * 100) : null, "%")}</div>
+                <div class="mono small">返工次数：<strong>${diff.efficiency.rework_count}</strong>${fmtDelta(diff.efficiency.rework_delta, "", true)}</div>
+                <div class="mono small">有效求解占比：<strong>${diff.efficiency.effective_solve_pct != null ? `${diff.efficiency.effective_solve_pct}%` : "--"}</strong>${fmtDelta(diff.efficiency.effective_solve_delta, "%")}</div>
+                <div class="mono small">Interval Union 墙钟：<strong>${diff.efficiency.wall_union_s ?? "--"}s</strong></div>
+                <div class="mono small">单轮 TTFT / Token：<strong>${diff.efficiency.avg_ttft_s ?? "--"}s / ${diff.efficiency.avg_tokens_per_turn ?? "--"}</strong></div>
+              </div>
+              <div class="diff-col">
+                <div class="small" style="font-weight:600;margin-bottom:4px">算例规模指标（独立拆列防混淆）</div>
+                <div class="mono small">复杂度档位：<strong>${esc(diff.scale.complexity)}</strong></div>
+                <div class="mono small">颗粒/单元量：<strong>${Number(diff.scale.particles_or_zones || 0).toLocaleString()}</strong>${fmtDelta(diff.scale.particles_delta)}</div>
+                <div class="mono small">求解秒数：<strong>${diff.scale.solve_sec ?? "--"}s</strong>${fmtDelta(diff.scale.solve_sec_delta, "s")}</div>
+                <div class="mono small">线程 / 工况组：<strong>${diff.scale.threads ?? "--"}t / ${diff.scale.groups_count}组</strong></div>
+                <div class="small c-warn" style="margin-top:3px">${esc(diff.scale.comparable_scale_note || "")}</div>
+              </div>
+            </div>`
+          : `<div class="empty-soft">Mac 账本已就绪，首次打开任一算例详情后自动落盘 Run 基线。</div>`;
+
+        const stratRows: any[] = Array.isArray(ps.stratified_matrix) ? ps.stratified_matrix : [];
+        const stratHtml = stratRows.length
+          ? `<div class="tbl-scroll" style="margin-top:8px"><table class="tbl mono">
+              <thead><tr><th>模块</th><th>档位</th><th>模型 · Effort</th><th class="r">配对定性</th><th class="r">样本</th><th class="r">TTFT/总</th><th class="r">首过%</th></tr></thead>
+              <tbody>${stratRows.slice(0, 10).map((r) => {
+                const isPaired = r.pairing === "Paired";
+                return `<tr>
+                  <td>${esc(r.module)}</td>
+                  <td>${esc(r.complexity)}</td>
+                  <td>${esc(r.model)} (${esc(r.effort || "-")})</td>
+                  <td class="r"><span class="pill ${isPaired ? "p-ok" : "p-warn"}" title="${esc(r.confound_warning || "同算例同复杂度配对")}">${isPaired ? "Paired" : "Unpaired (难度混淆)"}</span></td>
+                  <td class="r">${esc(r.samples)}</td>
+                  <td class="r">${r.avg_ttft_s ?? "-"} / ${r.avg_llm_total_s ?? "-"}s</td>
+                  <td class="r">${r.first_pass_rate != null ? `${Math.round(r.first_pass_rate * 100)}%` : "-"}</td>
+                </tr>`;
+              }).join("")}</tbody>
+            </table></div>`
+          : `<div class="small muted" style="margin-top:6px">暂未累积 (模块 × 复杂度 × 模型 × Effort) 分层样本（打开算例后自动按 run_id 累积）</div>`;
+
+        return `<div class="card span-12" id="parity-prov-card">
+          <div class="sec-row" style="margin-bottom:7px">
+            <span class="sec-title">Run Provenance 跨轮次量化与分层评测</span>
+            <span class="inline-pills">
+              <span class="pill p-muted">已持久化 ${ps.total_runs || 0} Runs · ${ps.total_cases || 0} 案</span>
+              <span class="pill ${ps.paired_count > 0 ? "p-ok" : "p-warn"}">Paired ${ps.paired_count || 0} · Unpaired ${ps.unpaired_count || 0}</span>
+            </span>
+          </div>
+          ${diffHtml}
+          ${stratHtml}
+        </div>`;
+      })()}
     </div>
   `;
 
@@ -399,6 +496,13 @@ export function renderParityView() {
   document.getElementById("btn-cfcs-fold")?.addEventListener("click", () => {
     showAllCfcs = !showAllCfcs;
     rerenderPreservingFocus("#btn-cfcs-fold");
+  });
+  pane.querySelectorAll<HTMLButtonElement>("[data-promo-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const st = String(btn.dataset.promoFilter || "ALL");
+      promoFilterState = st === "PROMOTED" || st === "HELD" || st === "WATCH" || st === "DEMOTED" ? st : "ALL";
+      rerenderPreservingFocus();
+    });
   });
   pane.querySelectorAll<HTMLElement>(".sort-th").forEach((el) => {
     const triggerSort = () => {

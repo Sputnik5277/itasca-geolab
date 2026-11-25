@@ -19,6 +19,12 @@ from pathlib import Path
 from typing import Any, Callable
 
 from ..config import RECORDS_DIR
+from .timing_span_helpers import (
+    VALID_GEOLAB_MODULES,
+    VALID_PHASES,
+    normalize_geolab_module,
+    parse_log_stage_spans,
+)
 
 SCHEMA_VERSION = "1.0"
 DEFAULT_GLOBAL_INDEX_PATH = RECORDS_DIR / "timing-runs-index.jsonl"
@@ -30,21 +36,6 @@ VALID_SOURCE_TOOLS = frozenset({
     "calibrate",
     "closeout",
     "geolab_v2",
-    "other",
-})
-
-VALID_PHASES = frozenset({
-    "open_gui",
-    "specimen_gen",
-    "bonding_gate",
-    "precond",
-    "loading_solve",
-    "post_extract",
-    "plotting_render",
-    "calibrate",
-    "closeout_audit",
-    "close_gui",
-    "short_code",
     "other",
 })
 
@@ -124,14 +115,25 @@ def record_timing_span(
     wave: int | None = None,
     artifacts: list[str] | None = None,
     breakdown: dict[str, Any] | None = None,
+    parent_span_id: str | None = None,
+    agent_id: str | None = None,
+    geolab_module: str | None = None,
+    module_stage: str | None = None,
+    start_epoch_ms: int | None = None,
+    end_epoch_ms: int | None = None,
     update_global_index: bool = False,
     global_index_path: Path | None = None,
 ) -> dict[str, Any]:
     """Append one immutable timing span to timing-ledger.jsonl and optionally update global runs index."""
     tool = source_tool if source_tool in VALID_SOURCE_TOOLS else "other"
     ph = phase if phase in VALID_PHASES else "other"
-    now_iso = ended_at or utc_now_iso()
     dur = round(max(0.0, float(duration_ms)), 2)
+    eff_end_ms = int(end_epoch_ms) if end_epoch_ms is not None else int(time.time() * 1000)
+    eff_start_ms = int(start_epoch_ms) if start_epoch_ms is not None else max(0, eff_end_ms - int(round(dur)))
+    if eff_end_ms < eff_start_ms:
+        eff_end_ms = eff_start_ms
+    now_iso = ended_at or datetime.fromtimestamp(eff_end_ms / 1000.0, tz=timezone.utc).isoformat()
+    start_iso = started_at or datetime.fromtimestamp(eff_start_ms / 1000.0, tz=timezone.utc).isoformat()
     span: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "span_id": f"sp_{uuid.uuid4().hex[:12]}",
@@ -141,8 +143,10 @@ def record_timing_span(
         "source_tool": tool,
         "phase": ph,
         "branch_tag": str(branch_tag or "global"),
-        "started_at": started_at or now_iso,
+        "started_at": start_iso,
         "ended_at": now_iso,
+        "start_epoch_ms": eff_start_ms,
+        "end_epoch_ms": eff_end_ms,
         "duration_ms": dur,
         "threads": int(threads) if threads is not None else None,
         "wave": int(wave) if wave is not None else None,
@@ -150,6 +154,15 @@ def record_timing_span(
         "artifacts": list(artifacts or []),
         "breakdown": dict(breakdown or {}),
     }
+    if parent_span_id is not None:
+        span["parent_span_id"] = str(parent_span_id)
+    if agent_id is not None:
+        span["agent_id"] = str(agent_id)
+    eff_module = normalize_geolab_module(geolab_module, module_stage)
+    if eff_module is not None:
+        span["geolab_module"] = eff_module
+    if module_stage is not None:
+        span["module_stage"] = str(module_stage)
     target = Path(ledger_path)
     _atomic_append_jsonl(target, span)
 
@@ -369,6 +382,12 @@ def summarize_timing_ledger(
             "branch_tag": sp.get("branch_tag"),
             "started_at": sp.get("started_at"),
             "ended_at": sp.get("ended_at"),
+            "start_epoch_ms": sp.get("start_epoch_ms"),
+            "end_epoch_ms": sp.get("end_epoch_ms"),
+            "parent_span_id": sp.get("parent_span_id"),
+            "agent_id": sp.get("agent_id"),
+            "geolab_module": sp.get("geolab_module") or normalize_geolab_module(None, sp.get("module_stage")),
+            "module_stage": sp.get("module_stage"),
             "duration_ms": sp.get("duration_ms"),
             "wave": sp.get("wave"),
             "threads": sp.get("threads"),
@@ -393,80 +412,6 @@ def summarize_timing_ledger(
         "bottleneck_top3": bottlenecks,
         "gantt_spans": gantt,
     }
-
-
-_TIMING_MARKER_RE = re.compile(
-    r"ITASCA_TIMING_STAGE\|phase=([a-z0-9_]+)\|event=(start|end)(?:\|branch=([^|\r\n]+))?(?:\|wall_s=([0-9.eE+-]+))?",
-    re.IGNORECASE,
-)
-
-
-def parse_log_stage_spans(
-    log_text: str,
-    *,
-    case_id: str,
-    source_tool: str,
-    branch_tag: str,
-    total_elapsed_ms: float,
-    execution_id: str | None = None,
-    threads: int | None = None,
-    wave: int | None = None,
-    status: str = "SUCCEEDED",
-    default_phase: str = "loading_solve",
-    artifacts: list[str] | None = None,
-) -> list[dict[str, Any]]:
-    """Parse zero-intrusion ITASCA_TIMING_STAGE log markers into sub-phase spans (fallback to single inferred span)."""
-    starts: dict[str, float] = {}
-    parsed: list[dict[str, Any]] = []
-    for m in _TIMING_MARKER_RE.finditer(log_text or ""):
-        ph = m.group(1).lower()
-        ev = m.group(2).lower()
-        br = (m.group(3) or branch_tag).strip() or branch_tag
-        ws = float(m.group(4)) if m.group(4) else None
-        if ev == "start" and ws is not None:
-            starts[ph] = ws
-        elif ev == "end" and ph in starts and ws is not None:
-            dur_ms = round(max(0.0, (ws - starts.pop(ph)) * 1000.0), 2)
-            parsed.append({
-                "phase": ph if ph in VALID_PHASES else "other",
-                "branch_tag": br,
-                "duration_ms": dur_ms,
-                "breakdown": {"marker_source": "ITASCA_TIMING_STAGE"},
-            })
-
-    if not parsed:
-        # Backward-compatible Batch 4B log anchor heuristic (e.g. SLEEVE_GATE_OK + loading solve)
-        low = (log_text or "").lower()
-        if "sleeve_gate_ok" in low and total_elapsed_ms > 0:
-            parsed = [
-                {"phase": "specimen_gen", "branch_tag": branch_tag, "duration_ms": round(total_elapsed_ms * 0.4, 2), "breakdown": {"marker_source": "anchor_estimate"}},
-                {"phase": "bonding_gate", "branch_tag": branch_tag, "duration_ms": round(total_elapsed_ms * 0.1, 2), "breakdown": {"marker_source": "anchor_estimate"}},
-                {"phase": "precond", "branch_tag": branch_tag, "duration_ms": round(total_elapsed_ms * 0.5, 2), "breakdown": {"marker_source": "anchor_estimate"}},
-            ]
-        else:
-            parsed = [{
-                "phase": default_phase if default_phase in VALID_PHASES else "loading_solve",
-                "branch_tag": branch_tag,
-                "duration_ms": round(max(0.0, float(total_elapsed_ms)), 2),
-                "breakdown": {"marker_source": "script_level"},
-            }]
-
-    out: list[dict[str, Any]] = []
-    for item in parsed:
-        out.append({
-            "case_id": case_id,
-            "execution_id": execution_id,
-            "source_tool": source_tool,
-            "phase": item["phase"],
-            "branch_tag": item["branch_tag"],
-            "duration_ms": item["duration_ms"],
-            "threads": threads,
-            "wave": wave,
-            "status": status,
-            "artifacts": list(artifacts or []),
-            "breakdown": item["breakdown"],
-        })
-    return out
 
 
 def build_envelope_timing(

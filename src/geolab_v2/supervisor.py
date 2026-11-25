@@ -224,9 +224,11 @@ class OutOfProcessSupervisor:
             )
 
         t0_mono = time.perf_counter()
+        start_epoch_ms = int(time.time() * 1000)
         try:
             outcome = driver.run(spec, work_dir, self.dump_dir, _on_event, _on_pid)
             dur_ms = round(max(0.0, (time.perf_counter() - t0_mono) * 1000.0), 2)
+            end_epoch_ms = max(int(time.time() * 1000), start_epoch_ms + int(round(dur_ms)))
             out_sha = None
             cas_hashes: dict[str, str] = {}
             for kind, fpath in outcome.produced_files.items():
@@ -265,6 +267,8 @@ class OutOfProcessSupervisor:
                 spec=spec,
                 final_status=final_status,
                 dur_ms=dur_ms,
+                start_epoch_ms=start_epoch_ms,
+                end_epoch_ms=end_epoch_ms,
                 cas_hashes=cas_hashes,
                 mir=mir,
                 result_target=outcome.result,
@@ -279,11 +283,14 @@ class OutOfProcessSupervisor:
             )
         except Exception as exc:
             crash_dur_ms = round(max(0.0, (time.perf_counter() - t0_mono) * 1000.0), 2)
+            crash_end_ms = max(int(time.time() * 1000), start_epoch_ms + int(round(crash_dur_ms)))
             self._emit_v2_timing_span(
                 job_id=job_id,
                 spec=spec,
                 final_status="CRASHED",
                 dur_ms=crash_dur_ms,
+                start_epoch_ms=start_epoch_ms,
+                end_epoch_ms=crash_end_ms,
                 cas_hashes={},
                 mir=None,
                 result_target={},
@@ -306,6 +313,8 @@ class OutOfProcessSupervisor:
         spec: DriverJobSpec,
         final_status: str,
         dur_ms: float,
+        start_epoch_ms: int | None = None,
+        end_epoch_ms: int | None = None,
         cas_hashes: dict[str, str],
         mir: dict[str, Any] | None,
         result_target: dict[str, Any],
@@ -330,6 +339,17 @@ class OutOfProcessSupervisor:
                 except Exception:
                     pass
             g_idx = spec.extra.get("global_index_path")
+            parent_span_id = spec.extra.get("parent_span_id")
+            agent_id = spec.extra.get("agent_id")
+            geolab_module = spec.extra.get("geolab_module")
+            module_stage = spec.extra.get("module_stage")
+            if not geolab_module and not module_stage:
+                geolab_module = {
+                    "solve": "M4",
+                    "render": "M5",
+                    "verify": "M3",
+                    "closeout": "M7",
+                }.get(str(spec.operation or "").lower())
             span = record_timing_span(
                 tl_path,
                 case_id=str(case_id or job_id),
@@ -340,6 +360,12 @@ class OutOfProcessSupervisor:
                 execution_id=job_id,
                 trace_id=trace_id_val,
                 threads=threads_val,
+                parent_span_id=str(parent_span_id) if parent_span_id else None,
+                agent_id=str(agent_id) if agent_id else None,
+                geolab_module=str(geolab_module) if geolab_module else None,
+                module_stage=str(module_stage) if module_stage else None,
+                start_epoch_ms=start_epoch_ms,
+                end_epoch_ms=end_epoch_ms,
                 artifacts=list(cas_hashes.values()),
                 breakdown={
                     "job_id": job_id,

@@ -24,6 +24,21 @@ def test_phase_inference_covers_geomechanics_lifecycle() -> None:
     assert infer_phase_from_script("render_3cloud_panel.py") == "plotting_render"
 
 
+def _valid_test_png_bytes(width: int = 800, height: int = 600) -> bytes:
+    """Build a minimal valid 800x600 non-monochrome RGB PNG for closeout sanity gates."""
+    import struct
+    import zlib
+
+    def chunk(ctype: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + ctype + data + struct.pack(">I", zlib.crc32(ctype + data) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    even_row = b"\x00" + (b"\xf8\xf9\xfa" * width)
+    odd_row = b"\x00" + (b"\x1e\x3a\x5f" * width)
+    raw_img = b"".join(even_row if r % 2 == 0 else odd_row for r in range(height))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw_img, 6)) + chunk(b"IEND", b"")
+
+
 def test_end_to_end_four_tool_timing_ledger_and_phase_p4_summary(tmp_path: Path) -> None:
     case_dir = tmp_path / "dk06_demo"
     ev = case_dir / "evidence"
@@ -33,7 +48,7 @@ def test_end_to_end_four_tool_timing_ledger_and_phase_p4_summary(tmp_path: Path)
     (case_dir / "outputs" / "results_summary.json").write_text('{"ok": true}', encoding="utf-8")
     (ev / "autoloop-closeout.json").write_text('{"status": "ready"}', encoding="utf-8")
     png = plots / "dk06_5path.png"
-    png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 64)
+    png.write_bytes(_valid_test_png_bytes())
     png.with_suffix(".p3prj").write_text("dummy", encoding="utf-8")
     global_idx = tmp_path / "global_timing_index.jsonl"
 

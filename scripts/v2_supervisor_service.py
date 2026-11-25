@@ -228,6 +228,7 @@ class V2SecurityAndSSEMiddleware:
                     "active_kid": self.token_store.active_kid,
                     "tools_count": 6,
                     "runtime_dir": str(self.supervisor.runtime_dir),
+                    "server_epoch_ms": int(time.time() * 1000),
                 },
             )
             return

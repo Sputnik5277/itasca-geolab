@@ -51,12 +51,24 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         trace_id: str | None = None,
         bypass_auto_rules: list[str] | None = None,
         timeout_seconds: float = 180.0,
+        parent_span_id: str | None = None,
+        agent_id: str | None = None,
+        geolab_module: str | None = None,
+        module_stage: str | None = None,
     ) -> dict[str, Any]:
         """Submit a headless solve or UDEC ConPTY job; optional case_id mirrors outputs and batch_size hints concurrent thread budget."""
         extra_opts: dict[str, Any] = {"batch_size": max(1, int(batch_size))}
         if case_id:
             from .case_bridge import validate_case_id
             extra_opts["case_id"] = validate_case_id(case_id)
+        if parent_span_id:
+            extra_opts["parent_span_id"] = str(parent_span_id)[:80]
+        if agent_id:
+            extra_opts["agent_id"] = str(agent_id)[:80]
+        if geolab_module:
+            extra_opts["geolab_module"] = str(geolab_module)[:16]
+        if module_stage:
+            extra_opts["module_stage"] = str(module_stage)[:32]
         return sup.submit_job(
             product=product, script_text=script_text, operation="solve", language=language,
             expected_sav_name=expected_sav_name, idempotency_key=idempotency_key,
@@ -105,6 +117,10 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         trace_id: str | None = None,
         bypass_auto_rules: list[str] | None = None,
         timeout_seconds: float = 90.0,
+        parent_span_id: str | None = None,
+        agent_id: str | None = None,
+        geolab_module: str | None = None,
+        module_stage: str | None = None,
     ) -> dict[str, Any]:
         """Render an immutable CAS .sav to 2400x1600 PNG + paired project via GuiRenderSidecarDriver (supports Block 3 preset & case_id mirror)."""
         if sav_origin == "replay_script" and not (custom_python_code or "").strip():
@@ -136,6 +152,14 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                 }
         if custom_python_code:
             extra_opts["custom_python_code"] = custom_python_code
+        if parent_span_id:
+            extra_opts["parent_span_id"] = str(parent_span_id)[:80]
+        if agent_id:
+            extra_opts["agent_id"] = str(agent_id)[:80]
+        if geolab_module:
+            extra_opts["geolab_module"] = str(geolab_module)[:16]
+        if module_stage:
+            extra_opts["module_stage"] = str(module_stage)[:32]
         return sup.submit_job(
             product=product, script_text=custom_python_code or "", operation="render", language="python",
             input_cas_sha=sav_cas_sha256, sav_origin=sav_origin,

@@ -17,6 +17,13 @@ export const store = {
   cpuHistory: [] as number[],
   ramHistory: [] as number[],
   hostInFlight: false,
+  selectedAgentRootId: "",
+  traceTimeline: { status: "idle" } as ResourceState<any>,
+  traceExpanded: false,
+  traceZoom: 1 as 1 | 2 | 4,
+  traceSelectedKey: "",
+  traceRootId: "",
+  traceInFlight: false,
 
   // Tab 2: Cases
   cases: { status: "idle" } as ResourceState<any>,

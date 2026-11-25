@@ -73,6 +73,347 @@ export function toError<T>(prev: ResourceState<T>, error: string): ResourceState
   return { status: "fatal_error", error };
 }
 
+export interface AgentStepItem {
+  title: string;
+  status: "pending" | "in_progress" | "done" | "skipped" | "failed";
+}
+
+export interface AgentToolSummary {
+  name: string;
+  summary: string;
+}
+
+export interface SubagentProgress {
+  id: string;
+  short_id: string;
+  parent_id?: string;
+  depth?: number;
+  role: string;
+  type_name: string;
+  model_opt: string;
+  current_model?: string;
+  current_effort?: string;
+  state: "running" | "scheduled" | "idle";
+  state_label: string;
+  age_s: number;
+  age_label: string;
+  last_ts_sec: number;
+  step_count: number;
+  focus: string;
+  latest_tool: AgentToolSummary | null;
+}
+
+export interface MainAgentProgress {
+  id: string;
+  short_id: string;
+  title: string;
+  current_model?: string;
+  current_effort?: string;
+  state: "running" | "scheduled" | "idle";
+  state_label: string;
+  age_s: number;
+  age_label: string;
+  last_ts_sec: number;
+  step_count: number;
+  matches_lock: boolean;
+  focus: string;
+  steps: AgentStepItem[];
+  latest_tool: AgentToolSummary | null;
+  subagents: SubagentProgress[];
+}
+
+export interface TraceTokenBreakdown {
+  input_uncached: number;
+  input_cached: number;
+  output: number;
+  thinking: number;
+  total_out: number;
+}
+
+export interface TraceTurnMetric {
+  turn_idx: number;
+  last_step_index: number | null;
+  model_label: string;
+  model: string;
+  effort: string;
+  model_slug?: string;
+  ttft_s: number;
+  stream_s: number;
+  llm_total_s: number;
+  tokens: TraceTokenBreakdown;
+  start_ts_ms: number;
+  end_ts_ms: number;
+}
+
+export interface TraceStepSpan {
+  span_id: string;
+  call_id: string;
+  step_idx: number;
+  kind: string;
+  tool_name: string;
+  summary: string;
+  status: number;
+  start_ts_ms: number;
+  end_ts_ms: number;
+  duration_ms: number;
+  model?: string;
+  effort?: string;
+  model_label?: string;
+}
+
+export interface TraceSpanLink {
+  kind: string;
+  from_lane_id: string;
+  to_lane_id?: string;
+  call_id?: string;
+  step_idx?: number;
+  ts_ms: number;
+  summary: string;
+  meta?: Record<string, unknown>;
+}
+
+export interface TraceModelBreakdown {
+  model_label: string;
+  model: string;
+  effort: string;
+  turns: number;
+  ttft_s: number;
+  stream_s: number;
+  llm_total_s: number;
+  input_uncached: number;
+  input_cached: number;
+  output: number;
+  thinking: number;
+  total_out: number;
+}
+
+export interface TraceAgentLane {
+  id: string;
+  short_id: string;
+  parent_id: string;
+  root_id: string;
+  depth: number;
+  is_sub: boolean;
+  title: string;
+  role: string;
+  type_name: string;
+  model_opt: string;
+  current_model: string;
+  current_effort: string;
+  current_model_label: string;
+  state: "running" | "scheduled" | "idle";
+  focus: string;
+  step_count: number;
+  model_switches: number;
+  model_breakdown: TraceModelBreakdown[];
+  turns: TraceTurnMetric[];
+  spans: TraceStepSpan[];
+}
+
+export interface TraceRemoteSpan {
+  span_id: string;
+  case_id?: string;
+  phase: string;
+  status: string;
+  duration_ms: number;
+  start_epoch_ms?: number | null;
+  end_epoch_ms?: number | null;
+  calibrated_start_ms?: number | null;
+  calibrated_end_ms?: number | null;
+  clock_calibrated?: boolean;
+  parent_span_id?: string | null;
+  agent_id?: string | null;
+  geolab_module?: string | null;
+  module_stage?: string | null;
+  threads?: number | null;
+  trace_id?: string | null;
+}
+
+export interface TraceTimelinePayload {
+  ok: boolean;
+  observed_at: number;
+  probe_ms: number;
+  root_id: string;
+  skipped_wal_no_shm: number;
+  t_min_ms: number;
+  t_max_ms: number;
+  total_wall_s: number;
+  total_turns: number;
+  total_model_switches: number;
+  clock_calibration?: {
+    server_epoch_ms?: number | null;
+    clock_offset_ms?: number | null;
+    rtt_ms?: number;
+    calibrated_at?: number;
+  };
+  tree?: any;
+  lanes: TraceAgentLane[];
+  span_links: TraceSpanLink[];
+  remote_spans?: TraceRemoteSpan[];
+  remote_spans_err?: string;
+  error?: string;
+}
+
+export type ModuleStageId =
+  | "prompt"
+  | "theory"
+  | "code"
+  | "monitor"
+  | "history"
+  | "post_processing"
+  | "plot";
+
+export type ModuleLineageStatus = "idle" | "active" | "done" | "stale" | "rework";
+
+export interface ModuleArtifactRef {
+  path: string;
+  mtime_ms: number;
+  kb: number;
+}
+
+export interface ModuleLineageNode {
+  id: ModuleStageId;
+  label: string;
+  status: ModuleLineageStatus;
+  is_rework: boolean;
+  latest_mtime_ms: number;
+  updated_hms: string;
+  artifact_count: number;
+  artifacts: ModuleArtifactRef[];
+  stale_by: string;
+  stale_reason: string;
+  note: string;
+  agent_role: string;
+  agent_model: string;
+  agent_effort: string;
+}
+
+export interface ReworkEdge {
+  from: ModuleStageId;
+  to: ModuleStageId;
+  reason: string;
+  at_ms: number;
+}
+
+export interface AssetLineagePayload {
+  case_id: string;
+  active_module: ModuleStageId;
+  active_module_label: string;
+  active_agent: {
+    role: string;
+    state: string;
+    model: string;
+    effort: string;
+    model_label: string;
+    inferred_module: string;
+  } | null;
+  rework_count: number;
+  has_stale: boolean;
+  rework_edges: ReworkEdge[];
+  modules: ModuleLineageNode[];
+}
+
+export type PromotionGateState = "PROMOTED" | "HELD" | "WATCH" | "DEMOTED";
+
+export interface PromotionGateItem {
+  id: string;
+  source: "rsi" | "bricks" | "ledger";
+  title: string;
+  state: PromotionGateState;
+  reason: string;
+  gap: string;
+  case_id: string;
+}
+
+export interface PromotionGatePayload {
+  counts: Record<PromotionGateState, number>;
+  total: number;
+  items: PromotionGateItem[];
+}
+
+export interface RunComparisonDiff {
+  case_id: string;
+  run_n: string;
+  run_prev: string | null;
+  baseline_only: boolean;
+  efficiency: {
+    first_pass_rate: number | null;
+    rework_count: number;
+    effective_solve_pct: number | null;
+    lint_intercept_rate: number | null;
+    avg_ttft_s: number | null;
+    avg_tokens_per_turn: number | null;
+    wall_union_s: number | null;
+    first_pass_delta: number | null;
+    rework_delta: number | null;
+    effective_solve_delta: number | null;
+    lint_delta: number | null;
+    ttft_delta: number | null;
+    tokens_delta: number | null;
+  };
+  scale: {
+    complexity: string;
+    particles_or_zones: number;
+    solve_sec: number | null;
+    threads: number | null;
+    groups_count: number;
+    particles_delta: number | null;
+    solve_sec_delta: number | null;
+    comparable_scale_note: string;
+  };
+}
+
+export interface StratifiedModelRow {
+  module: string;
+  complexity: string;
+  model: string;
+  effort: string;
+  samples: number;
+  case_count: number;
+  avg_ttft_s: number | null;
+  avg_llm_total_s: number | null;
+  avg_tokens: number | null;
+  wall_union_s: number | null;
+  first_pass_rate: number | null;
+  rework_rate: number | null;
+  pairing: "Paired" | "Unpaired";
+  confound_warning: string;
+}
+
+export interface ProvenanceSummaryPayload {
+  total_runs: number;
+  total_cases: number;
+  latest_diff: RunComparisonDiff | null;
+  case_diffs: RunComparisonDiff[];
+  stratified_matrix: StratifiedModelRow[];
+  paired_count: number;
+  unpaired_count: number;
+}
+
+export interface RoadmapManifest {
+  available: boolean;
+  ir_hash?: string;
+  png?: string;
+  svg?: string;
+  nodes?: number;
+  edges?: number;
+  back_edges?: number;
+  crossings?: number;
+  overlaps?: number;
+  generated_at?: string;
+  template?: string;
+}
+
+export interface LocalAgentsPayload {
+  ok: boolean;
+  observed_at: number;
+  probe_ms: number;
+  active_count: number;
+  default_root_id: string;
+  roots: MainAgentProgress[];
+  error?: string;
+}
+
 export function formatClock(ms: number): string {
   const d = new Date(ms);
   const pad = (n: number) => String(n).padStart(2, "0");

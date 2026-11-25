@@ -38,6 +38,6 @@ __all__ = [
 
 
 def __getattr__(name: str):
-    if name in ("ae_3d_bubble_plot", "composition_facade", "flow_archetypes", "native_gui_curve", "paper_archetypes"):
+    if name in ("ae_3d_bubble_plot", "composition_facade", "flow_archetypes", "native_gui_curve", "paper_archetypes", "roadmap_ir", "roadmap_layout", "roadmap_render"):
         return importlib.import_module(f".{name}", __package__)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

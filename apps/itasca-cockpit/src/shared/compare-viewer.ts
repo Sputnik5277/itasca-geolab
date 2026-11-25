@@ -19,6 +19,7 @@ export interface PlotMeta {
   ver?: string;
   updated?: string;
   role?: string;
+  source?: "case" | "roadmap";
   w?: number;
   h?: number;
 }
@@ -286,7 +287,8 @@ export async function openSingleViewer(
   showToast(`加载高清预览：${meta.name}`);
   acquireComparePriority(reqId);
   try {
-    const img = await loadPlotImage(caseId, meta.name, 1100, plotVersion(meta));
+    const srcKind = meta.source === "roadmap" ? "roadmap" : "case";
+    const img = await loadPlotImage(caseId, meta.name, 1100, plotVersion(meta), srcKind);
     if (reqId !== store.lightboxReqSeq || store.tab !== "cases" || store.selectedCase !== caseId) return;
     if (!img?.ok) {
       if (!(document.getElementById("lightbox") as HTMLDialogElement | null)?.open) store.lightboxTriggerEl = null;
@@ -567,10 +569,11 @@ function renderViewer(focusClose = false) {
 
   if (v.kind === "single") {
     const pl = v.imgA;
-    const isPinned = store.pinnedPlot?.caseId === v.caseId && store.pinnedPlot?.name === pl.filename;
-    const canCompareWithPinned = Boolean(store.pinnedPlot && store.pinnedPlot.caseId === v.caseId && store.pinnedPlot.name !== pl.filename);
+    const isRoadmap = v.plotList[v.index]?.source === "roadmap";
+    const isPinned = !isRoadmap && store.pinnedPlot?.caseId === v.caseId && store.pinnedPlot?.name === pl.filename;
+    const canCompareWithPinned = !isRoadmap && Boolean(store.pinnedPlot && store.pinnedPlot.caseId === v.caseId && store.pinnedPlot.name !== pl.filename);
     // Q3: Show auto-pair shortcut ONLY when current plot belongs to a verified paper pair ("此刻没用的不出现")
-    const matchedPair = v.plotPairs.find((pr) => pr.sim === pl.filename || pr.ref === pl.filename) || null;
+    const matchedPair = isRoadmap ? null : (v.plotPairs.find((pr) => pr.sim === pl.filename || pr.ref === pl.filename) || null);
     const navHtml =
       v.plotList.length > 1
         ? `<button type="button" class="btn-ghost-xs" id="btn-lb-prev" title="上一张 (←)">←</button>
@@ -587,7 +590,7 @@ function renderViewer(focusClose = false) {
             <span class="mono muted small">${esc(pl.width)}×${esc(pl.height)} · ${esc(pl.orig_kb)}K</span>
             ${matchedPair ? `<button type="button" class="btn-action" id="btn-lb-autopair" title="一键对标 ${esc(matchedPair.fig)}">对标 ${esc(matchedPair.fig)}</button>` : ""}
             <button type="button" class="btn-ghost-xs" id="btn-cmp-bg" title="切换画布底色以看清白底/透明底科研图">${backdropLabel(v.backdrop)}</button>
-            <button type="button" class="btn-ghost-xs" id="btn-lb-pin">${isPinned ? "已钉选 A" : "钉选为 A"}</button>
+            ${isRoadmap ? "" : `<button type="button" class="btn-ghost-xs" id="btn-lb-pin">${isPinned ? "已钉选 A" : "钉选为 A"}</button>`}
             ${canCompareWithPinned ? `<button type="button" class="btn-action" id="btn-lb-cmp-pin">与 A 同屏对比</button>` : ""}
             ${store.canContext ? `<button type="button" class="btn-action" id="btn-lb-attach">↗ 交给对话分析</button>` : ""}
             <button type="button" class="btn-ghost-xs" id="btn-lb-close">关闭 (Esc)</button>
