@@ -1,0 +1,654 @@
+import { buildFatalErrorCardHtml, esc, setScaleBar, showToast } from "../shared/dom";
+import { IC } from "../shared/icons";
+import type { PollController } from "../shared/poll";
+import { callCockpitTool } from "../shared/rpc";
+import { store } from "../shared/store";
+import {
+  getResourceData,
+  getResourceError,
+  getResourceTsLabel,
+  toError,
+  toLoading,
+  toReady,
+} from "../shared/types";
+
+let pollCtrl: PollController | null = null;
+let onOpenCaseCb: ((caseId: string) => void) | null = null;
+let onOpenLinksCb: (() => void) | null = null;
+let onLinkUpdatedCb: (() => void) | null = null;
+
+export function bindPulsePollController(ctrl: PollController) {
+  pollCtrl = ctrl;
+}
+
+export function bindPulseCaseJump(onOpenCase: (caseId: string) => void) {
+  onOpenCaseCb = onOpenCase;
+}
+
+export function bindPulseLinkCallbacks(cbs: { onOpenLinks: () => void; onLinkUpdated: () => void }) {
+  onOpenLinksCb = cbs.onOpenLinks;
+  onLinkUpdatedCb = cbs.onLinkUpdated;
+}
+
+/* ==================== SVG DATA VISUALIZATIONS (100% HONEST) ==================== */
+
+function smoothPath(pts: Array<[number, number]>): string {
+  if (!pts.length) return "";
+  if (pts.length === 1) return `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1];
+    const [x1, y1] = pts[i];
+    const cx = ((x0 + x1) / 2).toFixed(1);
+    d += ` C${cx},${y0.toFixed(1)} ${cx},${y1.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
+  }
+  return d;
+}
+
+function buildDualChartSvg(cpuPts: number[], ramPts: number[]): string {
+  const cArr = cpuPts.length >= 2 ? cpuPts : [cpuPts[0] ?? 0, cpuPts[0] ?? 0];
+  const rArr = ramPts.length >= 2 ? ramPts : [ramPts[0] ?? 0, ramPts[0] ?? 0];
+  const n = cArr.length;
+  const W = 380, H = 104, padL = 26, padR = 10, padT = 10, padB = 15;
+  const cw = W - padL - padR, ch = H - padT - padB;
+  const xAt = (i: number) => padL + (i / Math.max(1, n - 1)) * cw;
+  const yAt = (v: number) => padT + ch - (Math.max(0, Math.min(100, v)) / 100) * ch;
+
+  const cCoords: Array<[number, number]> = cArr.map((v, i) => [xAt(i), yAt(v)]);
+  const rCoords: Array<[number, number]> = rArr.map((v, i) => [xAt(i), yAt(v)]);
+  const cPath = smoothPath(cCoords);
+  const rPath = smoothPath(rCoords);
+  const baseY = (padT + ch).toFixed(1);
+  const cArea = `${cPath} L${xAt(n - 1).toFixed(1)},${baseY} L${padL},${baseY} Z`;
+  const rArea = `${rPath} L${xAt(n - 1).toFixed(1)},${baseY} L${padL},${baseY} Z`;
+  const lastC = cArr[n - 1], lastR = rArr[rArr.length - 1];
+  const peakC = Math.max(...cArr);
+
+  const hoverDots = cArr
+    .map((cv, i) => {
+      const rv = rArr[i] ?? lastR;
+      return `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(cv).toFixed(1)}" r="4.5" fill="transparent" stroke="none"><title>采样 #${i + 1} · CPU ${cv.toFixed(1)}% · 内存 ${rv.toFixed(0)}%</title></circle>`;
+    })
+    .join("");
+
+  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="cpuGradV4" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--ok)" stop-opacity="0.30"/>
+        <stop offset="100%" stop-color="var(--ok)" stop-opacity="0.01"/>
+      </linearGradient>
+      <linearGradient id="ramGradV4" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.10"/>
+        <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.0"/>
+      </linearGradient>
+    </defs>
+    ${[0, 50, 100].map((g) => {
+      const y = yAt(g).toFixed(1);
+      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="2 3"/>
+              <text x="${padL - 4}" y="${Number(y) + 3}" text-anchor="end" fill="currentColor" opacity="0.52" font-size="8.5" font-family="ui-monospace,monospace">${g}%</text>`;
+    }).join("")}
+    <path d="${rArea}" fill="url(#ramGradV4)"/>
+    <path d="${cArea}" fill="url(#cpuGradV4)"/>
+    <path d="${rPath}" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="3 2.5" opacity="0.88"/>
+    <path d="${cPath}" fill="none" stroke="var(--ok)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${xAt(n - 1).toFixed(1)}" cy="${yAt(lastC).toFixed(1)}" r="6.5" fill="var(--ok)" opacity="0.20"/>
+    <circle cx="${xAt(n - 1).toFixed(1)}" cy="${yAt(lastC).toFixed(1)}" r="3.3" fill="var(--ok)"/>
+    <circle cx="${xAt(n - 1).toFixed(1)}" cy="${yAt(lastR).toFixed(1)}" r="2.5" fill="var(--accent)"/>
+    ${hoverDots}
+    <text x="${W - padR}" y="${H - 2}" text-anchor="end" fill="currentColor" opacity="0.52" font-size="8.5" font-family="ui-monospace,monospace">峰值 CPU ${peakC.toFixed(0)}% · ${n} 次采样</text>
+  </svg>`;
+}
+
+/** Honest dynamic-budget thread slot diagram (never fabricates per-core telemetry!). */
+function buildBudgetSlotMatrix(budgetTotal: number, heavyConc: number, tpw: number, activeSolvers: number): string {
+  const yielded = Math.min(32, Math.max(0, activeSolvers * 8));
+  const usable = Math.min(32 - yielded, Math.max(0, budgetTotal));
+  const renderBlock = (start: number, count: number, label: string) => {
+    const cells = [];
+    for (let i = 0; i < count; i++) {
+      const idx = start + i;
+      let cls = "cell";
+      let tip = `槽位 ${idx + 1} · 系统预留`;
+      if (idx < yielded) {
+        cls = "cell yield";
+        tip = `槽位 ${idx + 1} · 已被在跑求解器占用/礼让`;
+      } else if (idx < yielded + usable) {
+        cls = "cell avail";
+        tip = `槽位 ${idx + 1} · 动态调度可派发 (${heavyConc}×${tpw})`;
+      }
+      cells.push(`<span class="${cls}" title="${tip}"></span>`);
+    }
+    return `<div class="core-group">
+      <div class="core-lbl"><span>${label}</span><span class="mono muted">${count} 线程</span></div>
+      <div class="core-cells">${cells.join("")}</div>
+    </div>`;
+  };
+  return `<div class="core-matrix">
+    ${renderBlock(0, 16, "P-Core ×8 拓扑槽位")}
+    ${renderBlock(16, 16, "E-Core ×16 拓扑槽位")}
+    <div class="core-legend mono small muted">
+      <span><i class="lg-dot yield"></i>礼让占用 ${yielded}t</span>
+      <span><i class="lg-dot avail"></i>可派预算 ${usable}t</span>
+      <span><i class="lg-dot"></i>系统预留</span>
+    </div>
+  </div>`;
+}
+
+function buildDonutSvg(usedPct: number, centerTop: string, centerSub: string): string {
+  const r = 24, c = 2 * Math.PI * r;
+  const clamped = Math.max(0, Math.min(100, usedPct));
+  const offset = c * (1 - clamped / 100);
+  const stroke = clamped > 88 ? "#f59e0b" : "#60a5fa";
+  return `<svg class="donut-svg" viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="${r}" fill="none" stroke="currentColor" stroke-opacity="0.10" stroke-width="5.5"/>
+    <circle class="donut-arc" cx="32" cy="32" r="${r}" fill="none" stroke="${stroke}" stroke-width="5.5"
+      stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" stroke-linecap="round" transform="rotate(-90 32 32)"/>
+    <text x="32" y="31" text-anchor="middle" fill="currentColor" font-size="11" font-weight="700" font-family="ui-monospace,monospace">${esc(centerTop)}</text>
+    <text x="32" y="41" text-anchor="middle" fill="currentColor" opacity="0.52" font-size="7.5">${esc(centerSub)}</text>
+  </svg>`;
+}
+
+/* ==================== PERSISTENT BANNER + BLUF ==================== */
+
+export function renderStatusBanner() {
+  const el = document.getElementById("error-bar");
+  if (!el) return;
+  const h = getResourceData(store.host);
+  const err = getResourceError(store.host);
+  const msg = err || (h && h.sys_probe_ok === false ? `系统探针降级：${h.sys_probe_err || "无法读取实时 CPU/进程"}` : "");
+  if (!msg) {
+    el.hidden = true;
+    el.innerHTML = "";
+    return;
+  }
+  el.hidden = false;
+  const lastTs = getResourceTsLabel(store.host);
+  const stale = lastTs ? `（上次成功 ${lastTs}）` : "";
+  el.innerHTML = `
+    <span class="err-left"><span class="dot err sm"></span><span class="truncate" title="${esc(msg)}">${esc(msg)}${esc(stale)}</span></span>
+    <button type="button" class="btn-ghost-xs" id="btn-retry-host">重试</button>
+  `;
+  document.getElementById("btn-retry-host")?.addEventListener("click", () => {
+    pollCtrl?.resetCircuitForManualRetry();
+    void fetchHostStatus(true);
+  });
+}
+
+export function renderBluf() {
+  const bar = document.getElementById("bluf-text");
+  const dot = document.getElementById("bluf-dot");
+  const ts = document.getElementById("bluf-ts");
+  if (!bar || !dot || !ts) return;
+  const h = getResourceData(store.host);
+  const err = getResourceError(store.host);
+  if (err && !h) {
+    dot.className = "dot err";
+    bar.textContent = "模拟机连接异常 · 请点击重试";
+    return;
+  }
+  if (!h) {
+    dot.className = "dot";
+    bar.textContent = "正在连接模拟机 i9-13900K…";
+    return;
+  }
+  if (err || h.sys_probe_ok === false) {
+    const lastTs = getResourceTsLabel(store.host);
+    dot.className = "dot warn";
+    bar.textContent = `数据可能过期 (${lastTs || "未同步"}) · ${h.lock?.locked ? "L1 持锁" : "请重试"}`;
+    ts.textContent = h.ts || "--:--:--";
+    return;
+  }
+  const solversN = (h.solvers || []).length;
+  const locked = Boolean(h.lock?.locked);
+  const scopeShort = h.lock?.scope ? String(h.lock.scope).split("/").pop()?.split("_")[0] : "";
+  const cpuStr = h.cpu_pct !== null ? `${h.cpu_pct}%` : "N/A";
+  if (solversN > 0) {
+    dot.className = "dot live pulse";
+    bar.textContent = `${solversN} 个求解器满算 · ${locked ? `${scopeShort} 持锁 ${Math.round(h.lock.rem_min)}m` : "锁空闲"} · CPU ${cpuStr} · 可用 ${h.free_mem_gb}G`;
+  } else if (locked) {
+    dot.className = "dot warn";
+    bar.textContent = `${scopeShort} 持锁待机 (剩 ${Math.round(h.lock.rem_min)}m) · CPU ${cpuStr} · 可用 ${h.free_mem_gb}G`;
+  } else {
+    dot.className = "dot ok";
+    bar.textContent = `空闲就绪 (${h.budget?.max_heavy_conc}×${h.budget?.max_threads_per_worker}) · CPU ${cpuStr} · 可用 ${h.free_mem_gb}G`;
+  }
+  ts.textContent = h.ts || "--:--:--";
+}
+
+/* ==================== PERSISTENT PULSE VIEW (IN-PLACE PATCHING) ==================== */
+
+function ensurePulseShell(): boolean {
+  const pane = document.getElementById("pane-pulse");
+  if (!pane) return false;
+  const h = getResourceData(store.host);
+  if (!h) {
+    pane.dataset.mounted = "0";
+    if (store.host.status === "fatal_error") {
+      pane.innerHTML = `${buildFatalErrorCardHtml(store.host.error, "btn-retry-pulse")}
+        <div class="card glass sec-row" style="margin-top:8px">
+          <span class="small muted">${IC.link}可在「5·链路」查看 Mac 本地与 SSH 断链定界图</span>
+          <button type="button" class="btn-action" id="btn-fatal-open-links">打开 5·链路 定位断点 →</button>
+        </div>`;
+      document.getElementById("btn-retry-pulse")?.addEventListener("click", () => {
+        pollCtrl?.resetCircuitForManualRetry();
+        void fetchHostStatus(true);
+      });
+      document.getElementById("btn-fatal-open-links")?.addEventListener("click", () => onOpenLinksCb?.());
+    } else {
+      pane.innerHTML = `<div class="bento">
+        <div class="card span-7"><div class="skel skel-h"></div><div class="skel skel-chart"></div></div>
+        <div class="card span-5"><div class="skel skel-h"></div><div class="skel skel-chart"></div></div>
+        <div class="card span-5"><div class="skel skel-h"></div><div class="skel skel-line"></div></div>
+        <div class="card span-3"><div class="skel skel-h"></div><div class="skel skel-line"></div></div>
+        <div class="card span-4"><div class="skel skel-h"></div><div class="skel skel-line"></div></div>
+      </div>`;
+    }
+    return false;
+  }
+  if (pane.dataset.mounted === "1") return true;
+  pane.dataset.mounted = "1";
+  pane.innerHTML = `
+    <div class="hero-strip">
+      <div class="hero-card tone-ok" id="hero-cpu-card">
+        <span class="hero-lbl">${IC.pulse}CPU 实时负载</span>
+        <span class="hero-val mono" id="h-cpu-val">--</span>
+        <span class="hero-sub mono" id="h-cpu-sub">32 逻辑核心</span>
+      </div>
+      <div class="hero-card tone-accent" id="hero-mem-card">
+        <span class="hero-lbl">${IC.mem}可用物理内存</span>
+        <span class="hero-val mono" id="h-mem-val">--</span>
+        <span class="hero-sub mono" id="h-mem-sub">--</span>
+      </div>
+      <div class="hero-card" id="hero-budget-card">
+        <span class="hero-lbl">${IC.threads}动态调度预算</span>
+        <span class="hero-val mono" id="h-budget-val">--</span>
+        <span class="hero-sub mono" id="h-budget-sub">--</span>
+      </div>
+      <button type="button" class="hero-card" id="hero-lock-card" disabled>
+        <span class="hero-lbl">${IC.lock}L1 锁与求解器</span>
+        <span class="hero-val" id="h-lock-val">--</span>
+        <span class="hero-sub mono" id="h-lock-sub">--</span>
+      </button>
+    </div>
+    <button type="button" class="pulse-link-strip" id="pulse-link-strip" title="点击打开 5·链路 查看实时端到端架构拓扑">
+      <span class="pls-left">
+        <span class="dot sm ok" id="pls-dot"></span>
+        ${IC.link}
+        <span class="mono small truncate" id="pls-text">正在检测端到端 MCP 链路…</span>
+      </span>
+      <span class="pls-cta mono small">5·链路 →</span>
+    </button>
+    <div class="bento">
+      <div class="card glass span-7">
+        <div class="sec-row" style="margin-bottom:6px">
+          <span class="sec-title">${IC.pulse}实时算力走势</span>
+          <div class="inline-pills mono small">
+            <span style="color:var(--ok)">● CPU <span id="p-cpu">--</span></span>
+            <span style="color:var(--accent)">┈ 内存 <span id="p-ram">--</span></span>
+          </div>
+        </div>
+        <div id="p-chart"></div>
+      </div>
+
+      <div class="card glass span-5">
+        <div class="sec-row" style="margin-bottom:6px">
+          <span class="sec-title">${IC.threads}动态调度线程预算</span>
+          <span class="pill p-ok" id="p-budget-pill" title="基于实时可用内存与在跑求解器动态计算的重算例并发上限">--</span>
+        </div>
+        <div id="p-matrix"></div>
+      </div>
+
+      <div class="card span-5">
+        <div class="sec-row" style="margin-bottom:6px">
+          <span class="sec-title">${IC.mem}内存分配构成</span>
+          <span class="mono small" id="p-mem-head">--</span>
+        </div>
+        <div class="stack-bar-gpu">
+          <div id="mb-solver" class="bar-gpu" style="background:#34d399"></div>
+          <div id="mb-mcp" class="bar-gpu" style="background:#60a5fa"></div>
+          <div id="mb-sys" class="bar-gpu" style="background:#94a3b8"></div>
+        </div>
+        <div class="legend-grid mono small" id="p-mem-legend"></div>
+      </div>
+
+      <div class="card span-3 disk-card">
+        <div id="p-donut">${buildDonutSvg(0, "--", "D:余量")}</div>
+        <div class="disk-meta">
+          <div class="sec-title">${IC.disk}模拟机存储</div>
+          <div class="mono small muted" id="p-disk-sub">--</div>
+          <div class="inline-pills" style="margin-top:4px" id="p-disk-pills"></div>
+        </div>
+      </div>
+
+      <div class="card span-4">
+        <div class="sec-row">
+          <span class="sec-title">${IC.lock}锁状态与基座</span>
+          <span class="pill" id="p-git-pill">--</span>
+        </div>
+        <div class="sec-row" style="margin-top:6px">
+          <span class="small" id="p-lock-owner" style="font-weight:600">--</span>
+          <span class="mono small muted" id="p-lock-rem">--</span>
+        </div>
+        <div class="bar-track" style="margin-top:5px"><div id="p-lock-fill" class="bar-fill-gpu"></div></div>
+        <div class="mono small muted truncate" style="margin-top:5px" id="p-git-subj"></div>
+      </div>
+
+      <div class="card span-12">
+        <div class="sec-row">
+          <span class="sec-title">${IC.server}<span id="p-proc-title">引擎端口状态</span></span>
+          <div class="inline-pills">
+            <span class="pill" id="p-9011">9011 FLAC3D</span>
+            <span class="pill" id="p-9012">9012 PFC3D</span>
+          </div>
+        </div>
+        <div id="p-proc-table" class="tbl-scroll"></div>
+      </div>
+    </div>
+  `;
+  return true;
+}
+
+export function patchPulseView() {
+  if (!ensurePulseShell()) return;
+  const h = getResourceData(store.host);
+  if (!h) return;
+
+  const mp = h.mem_parts || { solver_gb: 0, mcp_gb: 0, sys_gb: 0, free_gb: h.free_mem_gb };
+  const totMem = Math.max(1, Number(h.total_mem_gb || 64));
+  const memUsedPct = Math.round(((totMem - h.free_mem_gb) / totMem) * 100);
+  const solvers: any[] = Array.isArray(h.solvers) ? h.solvers : [];
+  const b9011 = h.bridges?.["9011"]?.up;
+  const b9012 = h.bridges?.["9012"]?.up;
+  const lock = h.lock || { locked: false };
+  const git = h.git || {};
+  const b = h.budget || {};
+  const dd = h.disk_d || { total_gb: 0, used_gb: 0, free_gb: 0, used_pct: 0 };
+  const lockPct = lock.locked && lock.ttl_min > 0 ? Math.min(100, Math.round((lock.rem_min / lock.ttl_min) * 100)) : 100;
+
+  const setText = (id: string, txt: string) => {
+    const e = document.getElementById(id);
+    if (e && e.textContent !== txt) e.textContent = txt;
+  };
+  // Patch 4-up Hero Telemetry Strip
+  setText("h-cpu-val", h.cpu_pct !== null ? `${h.cpu_pct}%` : "N/A");
+  setText("h-cpu-sub", solvers.length ? `${solvers.length} 个求解器满算中` : `${h.logical_cores || 32}t · 系统空闲`);
+  const hcCard = document.getElementById("hero-cpu-card");
+  if (hcCard) hcCard.className = `hero-card ${(h.cpu_pct ?? 0) >= 85 ? "tone-warn" : "tone-ok"}`;
+
+  setText("h-mem-val", `${h.free_mem_gb} GB`);
+  setText("h-mem-sub", `已用 ${memUsedPct}% · 总计 ${totMem}G`);
+  const hmCard = document.getElementById("hero-mem-card");
+  if (hmCard) hmCard.className = `hero-card ${memUsedPct >= 88 ? "tone-warn" : "tone-accent"}`;
+
+  setText("h-budget-val", `${b.max_heavy_conc ?? 4}×${b.max_threads_per_worker ?? 8}`);
+  setText("h-budget-sub", `可派 ${b.max_total_threads ?? 32}t · 模式 ${b.mode || "auto"}`);
+
+  const lockScopeCase = lock.locked && lock.scope ? String(lock.scope).split("/").pop() || "" : "";
+  setText("h-lock-val", lock.locked ? (lockScopeCase.split("_")[0] || "已持锁") : "空闲可写");
+  setText("h-lock-sub", lock.locked ? `剩 ${Math.round(lock.rem_min)}m · 点此看算例 →` : `${(h.fts_rows / 1000).toFixed(1)}K 条知识就绪`);
+  const hlCard = document.getElementById("hero-lock-card") as HTMLButtonElement | null;
+  if (hlCard) {
+    hlCard.className = `hero-card ${lock.locked ? "tone-warn clickable" : ""}`;
+    hlCard.disabled = !lockScopeCase;
+    hlCard.dataset.jumpCase = lockScopeCase;
+    hlCard.onclick = lockScopeCase ? () => onOpenCaseCb?.(lockScopeCase) : null;
+  }
+
+  // Patch 1-line clickable MCP link strip (jumps directly to 5·链路)
+  const pls = document.getElementById("pulse-link-strip") as HTMLButtonElement | null;
+  if (pls) {
+    const lnk = store.link;
+    const ov = String(lnk?.overall || "ok");
+    const plsDot = document.getElementById("pls-dot");
+    if (plsDot) plsDot.className = `dot sm ${ov === "fault" ? "err" : ov === "degraded" ? "warn" : "ok"}`;
+    const tsLbl = lnk?.local?.tailscale?.label || "Tailscale";
+    const v2 = lnk?.local?.v2_supervisor;
+    const v2Tag = v2?.status === "online" ? ` · 19080 ${v2.ms}ms` : v2?.status === "offline" ? " · 19080 离线" : "";
+    const sshRtt = lnk?.local?.ssh?.rtt_ms ?? h._meta?.probe_ms ?? "--";
+    const sshMux = lnk?.local?.ssh?.mux_effective === "fallback_direct" ? "降级直连" : lnk?.local?.ssh?.mux_effective === "direct" ? "直连" : "Mux";
+    const geoSha = lnk?.remote?.repos?.geolab?.head || h.repos?.geolab?.head || "";
+    const statusHead = ov === "fault" ? "链路中断" : ov === "degraded" ? "链路降级" : "全链通路";
+    setText(
+      "pls-text",
+      `${statusHead} · ${tsLbl}${v2Tag} · SSH ${sshMux} ${sshRtt}ms${geoSha ? ` · 主仓 ${geoSha}` : ""}`,
+    );
+    pls.className = `pulse-link-strip tone-${ov === "fault" ? "fault" : ov === "degraded" ? "warn" : "ok"}`;
+    pls.onclick = () => onOpenLinksCb?.();
+  }
+
+  setText("p-cpu", h.cpu_pct !== null ? `${h.cpu_pct}%` : "不可用");
+  setText("p-ram", `${memUsedPct}%`);
+  const ch = document.getElementById("p-chart");
+  if (ch) ch.innerHTML = buildDualChartSvg(store.cpuHistory, store.ramHistory);
+
+  setText("p-budget-pill", `建议 ${b.max_heavy_conc ?? 4}×${b.max_threads_per_worker ?? 8}`);
+  const mx = document.getElementById("p-matrix");
+  if (mx) {
+    mx.innerHTML = buildBudgetSlotMatrix(
+      Number(b.max_total_threads || 32),
+      Number(b.max_heavy_conc || 4),
+      Number(b.max_threads_per_worker || 8),
+      Number(b.active_solvers || 0),
+    );
+  }
+
+  setText("p-mem-head", `${h.free_mem_gb}G 可用 / ${totMem}G`);
+  const pSol = (mp.solver_gb / totMem) * 100;
+  const pMcp = (mp.mcp_gb / totMem) * 100;
+  const pSys = (mp.sys_gb / totMem) * 100;
+  const elSol = document.getElementById("mb-solver");
+  const elMcp = document.getElementById("mb-mcp");
+  const elSys = document.getElementById("mb-sys");
+  if (elSol) elSol.style.transform = `translate3d(0,0,0) scaleX(${(pSol / 100).toFixed(4)})`;
+  if (elMcp) elMcp.style.transform = `translate3d(${pSol.toFixed(2)}%,0,0) scaleX(${(pMcp / 100).toFixed(4)})`;
+  if (elSys) elSys.style.transform = `translate3d(${(pSol + pMcp).toFixed(2)}%,0,0) scaleX(${(pSys / 100).toFixed(4)})`;
+  const ml = document.getElementById("p-mem-legend");
+  if (ml) {
+    ml.innerHTML = `
+      <span><i class="lg-dot" style="background:#34d399"></i>求解 ${mp.solver_gb}G</span>
+      <span><i class="lg-dot" style="background:#60a5fa"></i>MCP ${mp.mcp_gb}G</span>
+      <span><i class="lg-dot" style="background:#94a3b8"></i>系统 ${mp.sys_gb}G</span>
+      <span class="muted"><i class="lg-dot" style="background:var(--bg3)"></i>空闲 ${mp.free_gb}G</span>`;
+  }
+
+  const dn = document.getElementById("p-donut");
+  if (dn) {
+    const arc = dn.querySelector<SVGCircleElement>(".donut-arc");
+    const texts = dn.querySelectorAll<SVGTextElement>("text");
+    if (arc && texts.length >= 2) {
+      const r = 24, c = 2 * Math.PI * r;
+      const clamped = Math.max(0, Math.min(100, Number(dd.used_pct || 0)));
+      arc.setAttribute("stroke", clamped > 88 ? "#f59e0b" : "#60a5fa");
+      arc.style.strokeDashoffset = (c * (1 - clamped / 100)).toFixed(1);
+      texts[0].textContent = `${Math.round(dd.free_gb)}G`;
+      texts[1].textContent = "D:GiB余";
+    }
+  }
+  setText("p-disk-sub", `${dd.used_gb} / ${dd.total_gb} GiB`);
+  const dp = document.getElementById("p-disk-pills");
+  if (dp) dp.innerHTML = `<span class="pill p-muted">知识库 ${h.fts_gb} GiB</span><span class="pill p-muted">${h.templates_count} 母版</span>`;
+
+  const gp = document.getElementById("p-git-pill");
+  if (gp) {
+    gp.className = `pill ${git.ahead === 0 ? "p-ok" : "p-warn"}`;
+    gp.textContent = `${git.head || "-"} ${git.ahead === 0 ? "已同步" : `待推 +${git.ahead}`}`;
+  }
+  const lo = document.getElementById("p-lock-owner");
+  if (lo) {
+    lo.className = `small ${lock.locked ? "c-warn" : "c-ok"}`;
+    lo.textContent = lock.locked ? `持锁：${String(lock.scope || "").split("/").pop()}` : "空闲可写";
+  }
+  setText("p-lock-rem", lock.locked ? `剩 ${lock.rem_min}m` : `${(h.fts_rows / 1000).toFixed(1)}K 条知识`);
+  const lf = document.getElementById("p-lock-fill");
+  if (lf) {
+    lf.className = `bar-fill-gpu ${lock.locked ? "bg-warn" : "bg-ok"}`;
+    setScaleBar(lf, lockPct);
+  }
+  const gs = document.getElementById("p-git-subj");
+  if (gs) {
+    gs.textContent = git.subject || "lu/main 就绪";
+    gs.title = git.subject || "";
+  }
+
+  const p11 = document.getElementById("p-9011");
+  const p12 = document.getElementById("p-9012");
+  if (p11) {
+    p11.className = `pill ${b9011 ? "p-ok" : "p-muted"}`;
+    p11.textContent = `● 9011 FLAC3D ${b9011 ? "在线" : "待机"}`;
+  }
+  if (p12) {
+    p12.className = `pill ${b9012 ? "p-ok" : "p-muted"}`;
+    p12.textContent = `● 9012 PFC3D ${b9012 ? "在线" : "待机"}`;
+  }
+
+  setText("p-proc-title", h.sys_probe_ok === false ? "进程探针不可用" : (solvers.length ? `正在运行的求解进程 (${solvers.length})` : "引擎端口状态"));
+  const pt = document.getElementById("p-proc-table");
+  if (pt) {
+    pt.innerHTML = solvers.length
+      ? `<table class="tbl mono" style="margin-top:6px"><thead><tr><th>求解进程</th><th class="r col-hide-sm">PID</th><th class="r">内存</th><th class="r">状态</th></tr></thead><tbody>` +
+        solvers
+          .map(
+            (s) =>
+              `<tr><td class="proc-name" title="${esc(s.name)} (PID ${s.pid})"><span class="dot live pulse sm"></span>${esc(s.name)}</td><td class="r col-hide-sm">${s.pid}</td><td class="r">${s.mem_mb} MB</td><td class="r c-ok">运行中</td></tr>`,
+          )
+          .join("") +
+        `</tbody></table>`
+      : "";
+  }
+}
+
+export async function fetchHostStatus(manual = true) {
+  if (store.hostInFlight) return;
+  store.hostInFlight = true;
+  if (manual) pollCtrl?.resetCircuitForManualRetry();
+  store.host = toLoading(store.host);
+  const rbtn = document.getElementById("btn-refresh");
+  rbtn?.classList.add("spinning");
+  try {
+    const data = await callCockpitTool("cockpit_host_status", {});
+    if (data && data.ok !== false) {
+      if (data.link) {
+        store.link = data.link;
+        store.linkUpdatedAt = Number(data.link.observed_at || Date.now());
+      } else {
+        store.link = {
+          observed_at: Date.now(),
+          overall: data.sys_probe_ok === false ? "degraded" : "ok",
+          error_hop: data.sys_probe_ok === false ? "win_sys" : null,
+          error_msg: data.sys_probe_err || "",
+          local: {
+            host_name: "Antigravity 宿主",
+            mcp_name: "itasca-cockpit",
+            mcp_version: "5.2.0",
+            transport: "stdio",
+            tailscale: { state: "unavailable", label: "未采集" },
+            ssh: { ok: true, target: "win@100.68.108.108", mux_requested: "mux", mux_effective: data._meta?.mux || "mux", attempts: 1, rtt_ms: data._meta?.probe_ms || 0 },
+          },
+          remote: {
+            reachable: true,
+            py_total_ms: data.spans_ms?.py_total_ms ?? null,
+            spans_ms: data.spans_ms || {},
+            sys_backend: data._meta?.sys_backend || "win32",
+            sys_probe_ok: data.sys_probe_ok !== false,
+            sys_probe_err: data.sys_probe_err || "",
+            bridges: {
+              "9011": { port: "9011", default_label: "FLAC3D", product: "FLAC3D", up: Boolean(data.bridges?.["9011"]?.up), status: data.bridges?.["9011"]?.up ? "online" : "standby" },
+              "9012": { port: "9012", default_label: "PFC3D", product: "PFC3D", up: Boolean(data.bridges?.["9012"]?.up), status: data.bridges?.["9012"]?.up ? "online" : "standby" },
+            },
+            solvers_count: Array.isArray(data.solvers) ? data.solvers.length : 0,
+            solvers_gb: Number(data.mem_parts?.solver_gb || 0),
+            mcps_count: Array.isArray(data.mcps) ? data.mcps.length : 0,
+            lock: data.lock || { locked: false },
+            fts: { ok: true, rows: Number(data.fts_rows || 0), gb: Number(data.fts_gb || 0) },
+            repos: data.repos || {},
+          },
+        };
+        store.linkUpdatedAt = Date.now();
+      }
+      const okTs = data.sys_probe_ok !== false ? (data.ts || undefined) : getResourceTsLabel(store.host) || undefined;
+      store.host = toReady(data, okTs);
+      if (data.sys_probe_ok !== false) {
+        if (typeof data.cpu_pct === "number") {
+          store.cpuHistory.push(Math.max(0, Math.min(100, data.cpu_pct)));
+          if (store.cpuHistory.length > 24) store.cpuHistory.shift();
+        }
+        const ramPct =
+          data.total_mem_gb > 0
+            ? Math.round(((data.total_mem_gb - data.free_mem_gb) / data.total_mem_gb) * 100)
+            : 0;
+        store.ramHistory.push(ramPct);
+        if (store.ramHistory.length > 24) store.ramHistory.shift();
+
+        // Only auto-toggle polling on verified sys telemetry (never disable on failed probe!)
+        if (pollCtrl && !pollCtrl.isUserOverridden() && Array.isArray(data.solvers)) {
+          const activeRunning = data.solvers.length > 0;
+          if (activeRunning && !pollCtrl.isEnabled()) pollCtrl.setEnabled(true, false);
+          else if (!activeRunning && pollCtrl.isEnabled()) pollCtrl.setEnabled(false, false);
+        }
+      }
+      pollCtrl?.recordOutcome(data.sys_probe_ok !== false);
+      renderBluf();
+      renderStatusBanner();
+      patchPulseView();
+      onLinkUpdatedCb?.();
+    } else {
+      const msg = data?.error || "模拟机连接失败";
+      if (data?.link) {
+        store.link = data.link;
+        store.linkUpdatedAt = Number(data.link.observed_at || Date.now());
+      } else {
+        store.link = {
+          observed_at: Date.now(),
+          overall: "fault",
+          error_hop: "ssh_tunnel",
+          error_msg: msg,
+          local: {
+            host_name: "Antigravity 宿主",
+            mcp_name: "itasca-cockpit",
+            mcp_version: "5.2.0",
+            transport: "stdio",
+            tailscale: { state: "unavailable", label: "未知" },
+            ssh: { ok: false, target: "win@100.68.108.108", mux_requested: "mux", mux_effective: "direct", attempts: 1, rtt_ms: 0, error: msg },
+          },
+          remote: { reachable: false, reason: "upstream_ssh_failed" },
+        };
+        store.linkUpdatedAt = Date.now();
+      }
+      store.host = toError(store.host, msg);
+      pollCtrl?.recordOutcome(false);
+      renderBluf();
+      renderStatusBanner();
+      patchPulseView();
+      onLinkUpdatedCb?.();
+      if (manual) showToast(msg);
+    }
+  } catch (e: any) {
+    const msg = e?.message || "SSH 连接中断";
+    store.link = {
+      observed_at: Date.now(),
+      overall: "fault",
+      error_hop: "mcp_stdio",
+      error_msg: msg,
+      local: {
+        host_name: "Antigravity 宿主",
+        mcp_name: "itasca-cockpit",
+        mcp_version: "5.2.0",
+        transport: "stdio",
+        tailscale: { state: "unavailable", label: "上游中断" },
+        ssh: { ok: false, target: "win@100.68.108.108", error: "MCP stdio 通信中断" },
+      },
+      remote: { reachable: false, reason: "upstream_mcp_failed" },
+    };
+    store.linkUpdatedAt = Date.now();
+    store.host = toError(store.host, msg);
+    pollCtrl?.recordOutcome(false);
+    renderBluf();
+    renderStatusBanner();
+    patchPulseView();
+    onLinkUpdatedCb?.();
+    if (manual) showToast(`连接失败：${msg}`);
+  } finally {
+    store.hostInFlight = false;
+    window.setTimeout(() => rbtn?.classList.remove("spinning"), 200);
+  }
+}

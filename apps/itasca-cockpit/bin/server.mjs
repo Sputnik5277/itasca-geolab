@@ -1,0 +1,2118 @@
+#!/usr/bin/env node
+import { execFile, execFileSync } from "node:child_process";
+import fsSync from "node:fs";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { performance } from "node:perf_hooks";
+import { fileURLToPath } from "node:url";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import {
+  RESOURCE_MIME_TYPE,
+  registerAppResource,
+  registerAppTool,
+} from "@modelcontextprotocol/ext-apps/server";
+import { z } from "zod";
+
+const __filename = fileURLToPath(import.meta.url);
+const PLUGIN_ROOT = path.resolve(path.dirname(__filename), "..");
+const HTML_PATH = process.env.ITASCA_COCKPIT_HTML || path.join(PLUGIN_ROOT, "dist", "app.html");
+const APP_URI = "ui://itasca-cockpit/app.html";
+
+const SSH_TARGET = process.env.ITASCA_SIM_SSH || "win@100.68.108.108";
+const SSH_KEY = process.env.ITASCA_SIM_SSH_KEY || "/Users/l/.ssh/id_ed25519_win";
+const SIM_PY = process.env.ITASCA_SIM_PY || "D:/CodexSidecars/itasca-mcp/upstream/.venv/Scripts/python.exe";
+const V2_HEALTH_DISABLE = process.env.ITASCA_V2_HEALTH_DISABLE === "1";
+const V2_HEALTH_URL = process.env.ITASCA_V2_HEALTH_URL || "";
+const SAFE_ID_RE = /^[A-Za-z0-9._-]+$/;
+const SAFE_IMG_RE = /^[A-Za-z0-9._-]+\.(?:png|jpg|jpeg)$/i;
+function isSafeCaseId(s) {
+  return typeof s === "string" && SAFE_ID_RE.test(s) && s !== "." && s !== ".." && !s.includes("..");
+}
+function isSafeImageName(s) {
+  return typeof s === "string" && SAFE_IMG_RE.test(s) && !s.includes("..");
+}
+const SSH_MUX_ENABLED = process.env.ITASCA_SSH_MUX !== "0";
+const MUX_COOLDOWN_MS = 60_000;
+let muxCooldownUntil = 0;
+// Per-process private 0700 /tmp dir (short path < 104-byte Darwin sun_path limit, generation-isolated)
+let activeMux = null; // { dir, path, users, retired }
+const retiredMuxes = new Set();
+let exitCleaned = false;
+
+function ensureActiveMux() {
+  if (!SSH_MUX_ENABLED) return null;
+  if (activeMux && !activeMux.retired) {
+    try {
+      const st = fsSync.lstatSync(activeMux.dir);
+      if (st.isDirectory() && !st.isSymbolicLink()) return activeMux;
+    } catch {}
+    retireMuxGeneration(activeMux);
+  }
+  try {
+    const dir = fsSync.mkdtempSync("/tmp/ic-ssh-");
+    activeMux = { dir, path: path.join(dir, "cm-%C"), users: 0, retired: false };
+    return activeMux;
+  } catch {
+    activeMux = null;
+    return null;
+  }
+}
+
+function disposeMuxGenerationAsync(gen) {
+  if (!gen || gen.disposed) return;
+  gen.disposed = true;
+  const exitArgs = ["-O", "exit", "-o", `ControlPath=${gen.path}`, SSH_TARGET];
+  const rmDir = () => {
+    try { fsSync.rmSync(gen.dir, { recursive: true, force: true }); } catch {}
+    retiredMuxes.delete(gen);
+  };
+  try {
+    execFile("ssh", exitArgs, { timeout: 1500 }, rmDir);
+  } catch {
+    rmDir();
+  }
+}
+
+function retireMuxGeneration(gen) {
+  if (!gen) return;
+  gen.retired = true;
+  if (activeMux === gen) activeMux = null;
+  retiredMuxes.add(gen);
+  // Only close the ControlMaster once all sibling in-flight probes on this generation have drained!
+  if (gen.users <= 0) disposeMuxGenerationAsync(gen);
+}
+
+function cleanupAllMuxSync() {
+  if (exitCleaned || !SSH_MUX_ENABLED) return;
+  exitCleaned = true;
+  const all = new Set(retiredMuxes);
+  if (activeMux) all.add(activeMux);
+  activeMux = null;
+  retiredMuxes.clear();
+  for (const gen of all) {
+    const exitArgs = ["-O", "exit", "-o", `ControlPath=${gen.path}`, SSH_TARGET];
+    try { execFileSync("ssh", exitArgs, { timeout: 1500, stdio: "ignore" }); } catch {}
+    try { fsSync.rmSync(gen.dir, { recursive: true, force: true }); } catch {}
+  }
+}
+
+for (const sig of ["SIGINT", "SIGTERM"]) {
+  process.once(sig, () => {
+    cleanupAllMuxSync();
+    process.exit(0);
+  });
+}
+process.once("exit", () => {
+  cleanupAllMuxSync();
+});
+
+const inFlightProbes = new Map();
+function singleflight(key, fn) {
+  const existing = inFlightProbes.get(key);
+  if (existing) return existing;
+  const p = Promise.resolve()
+    .then(fn)
+    .finally(() => {
+      if (inFlightProbes.get(key) === p) inFlightProbes.delete(key);
+    });
+  inFlightProbes.set(key, p);
+  return p;
+}
+
+function execSimPythonOnce(wrapped, timeoutMs, muxGen) {
+  return new Promise((resolve, reject) => {
+    const muxOpts = muxGen?.path
+      ? ["-o", "ControlMaster=auto", "-o", `ControlPath=${muxGen.path}`, "-o", "ControlPersist=90s"]
+      : ["-o", "ControlMaster=no", "-o", "ControlPath=none"];
+    const args = [
+      "-T",
+      "-i", SSH_KEY,
+      "-o", "IdentitiesOnly=yes",
+      "-o", "BatchMode=yes",
+      "-o", "StrictHostKeyChecking=accept-new",
+      "-o", "ConnectTimeout=5",
+      "-o", "ServerAliveInterval=5",
+      "-o", "ServerAliveCountMax=2",
+      ...muxOpts,
+      SSH_TARGET,
+      `${SIM_PY} -B -X utf8 -`,
+    ];
+    const child = execFile(
+      "ssh",
+      args,
+      { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, encoding: "utf-8" },
+      (err, stdout, stderr) => {
+        if (err) {
+          const wrappedErr = new Error(`SSH probe failed: ${stderr?.trim() || err.message}`);
+          wrappedErr.sshCode = err.code;
+          wrappedErr.killed = Boolean(err.killed);
+          wrappedErr.stderrText = stderr || "";
+          reject(wrappedErr);
+          return;
+        }
+        const trimmed = (stdout || "").trim();
+        const lastLine = trimmed.split(/\r?\n/).reverse().find((l) => l.trim().startsWith("{"));
+        if (!lastLine) {
+          reject(new Error(`Invalid JSON from simulation: ${trimmed.slice(0, 200)}`));
+          return;
+        }
+        try {
+          resolve(JSON.parse(lastLine));
+        } catch (e) {
+          reject(new Error(`JSON parse error: ${e.message}`));
+        }
+      },
+    );
+    child.stdin?.end(wrapped, "utf-8");
+  });
+}
+
+function isMuxRecoverableError(err) {
+  const txt = `${err?.stderrText || ""} ${err?.message || ""}`;
+  return Boolean(
+    err?.killed ||
+    err?.sshCode === 255 ||
+    /ControlSocket|mux_client|Connection reset|Broken pipe|timed out|ETIMEDOUT/i.test(txt),
+  );
+}
+
+const TAILSCALE_CACHE_TTL_MS = 60_000;
+const TAILSCALE_DISABLE = process.env.ITASCA_TAILSCALE_DISABLE === "1";
+let tailscaleBinResolved; // undefined = not resolved yet, null = unavailable, string = path
+let tailscaleCache = null; // { at: number, data: object }
+let tailscaleRefreshPromise = null;
+
+function resolveTailscaleBin() {
+  if (TAILSCALE_DISABLE) return null;
+  if (tailscaleBinResolved !== undefined) return tailscaleBinResolved;
+  const candidates = [
+    process.env.ITASCA_TAILSCALE_BIN,
+    "/usr/local/bin/tailscale",
+    "/opt/homebrew/bin/tailscale",
+    "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+  ].filter(Boolean);
+  for (const p of candidates) {
+    try {
+      fsSync.accessSync(p, fsSync.constants.X_OK);
+      tailscaleBinResolved = p;
+      return p;
+    } catch {}
+  }
+  tailscaleBinResolved = null;
+  return null;
+}
+
+function extractSshHost(target) {
+  const s = String(target || "").trim();
+  const at = s.lastIndexOf("@");
+  return at >= 0 ? s.slice(at + 1) : s;
+}
+
+function buildUnavailableTailscale(errMsg, probeMs = 0) {
+  return {
+    state: "unavailable",
+    label: "CLI 不可用",
+    cur_addr: "",
+    relay: "",
+    peer_name: "",
+    self_ip: "",
+    online: false,
+    active: false,
+    probe_ms: probeMs,
+    observed_at: Date.now(),
+    error: errMsg || "",
+  };
+}
+
+function refreshTailscaleAsync() {
+  if (tailscaleRefreshPromise) return tailscaleRefreshPromise;
+  const bin = resolveTailscaleBin();
+  if (!bin) {
+    const snap = buildUnavailableTailscale(TAILSCALE_DISABLE ? "disabled" : "tailscale binary not found");
+    tailscaleCache = { at: Date.now(), data: snap };
+    return Promise.resolve(snap);
+  }
+  const targetHost = extractSshHost(SSH_TARGET);
+  const t0 = performance.now();
+  tailscaleRefreshPromise = new Promise((resolve) => {
+    execFile(bin, ["status", "--json"], { timeout: 2500, maxBuffer: 2 * 1024 * 1024, encoding: "utf-8" }, (err, stdout, stderr) => {
+      const probeMs = Math.round(performance.now() - t0);
+      let snap;
+      if (err) {
+        snap = buildUnavailableTailscale((stderr || err.message || "tailscale status failed").trim().slice(0, 140), probeMs);
+      } else {
+        try {
+          const d = JSON.parse(stdout || "{}");
+          const backend = String(d?.BackendState || "");
+          const selfIps = Array.isArray(d?.Self?.TailscaleIPs) ? d.Self.TailscaleIPs : [];
+          const selfIp = selfIps[0] || "";
+          if (backend !== "Running") {
+            snap = {
+              ...buildUnavailableTailscale(`BackendState=${backend || "unknown"}`, probeMs),
+              label: backend ? `未运行 (${backend})` : "未运行",
+              self_ip: selfIp,
+            };
+          } else {
+            const peers = Object.values(d?.Peer || {});
+            const peer = peers.find((p) => {
+              const ips = Array.isArray(p?.TailscaleIPs) ? p.TailscaleIPs : [];
+              const hn = String(p?.HostName || "").toLowerCase();
+              const dns = String(p?.DNSName || "").replace(/\.$/, "").toLowerCase();
+              const tgt = targetHost.toLowerCase();
+              return ips.includes(targetHost) || hn === tgt || dns === tgt;
+            });
+            if (!peer) {
+              snap = {
+                ...buildUnavailableTailscale(`target ${targetHost} not in Tailscale peers`, probeMs),
+                label: "非 Tailscale 目标",
+                self_ip: selfIp,
+              };
+            } else {
+              const online = Boolean(peer.Online);
+              const active = Boolean(peer.Active);
+              const curAddr = String(peer.CurAddr || "");
+              const relay = String(peer.Relay || "");
+              // Strictly follow Tailscale ipnstate.go semantics: Relay is ALWAYS populated as home DERP region even on direct LAN P2P!
+              let state = "standby";
+              let label = "隧道待机";
+              if (!online) {
+                state = "offline";
+                label = "对端离线";
+              } else if (active && curAddr) {
+                state = "direct";
+                label = "直连 P2P";
+              } else if (active && !curAddr && relay) {
+                state = "derp";
+                label = `DERP 中继 (${relay})`;
+              }
+              snap = {
+                state,
+                label,
+                cur_addr: curAddr,
+                relay,
+                peer_name: String(peer.HostName || targetHost),
+                self_ip: selfIp,
+                online,
+                active,
+                probe_ms: probeMs,
+                observed_at: Date.now(),
+                error: "",
+              };
+            }
+          }
+        } catch (parseErr) {
+          snap = buildUnavailableTailscale(`parse error: ${parseErr.message}`.slice(0, 140), probeMs);
+        }
+      }
+      tailscaleCache = { at: Date.now(), data: snap };
+      resolve(snap);
+    });
+  }).finally(() => {
+    tailscaleRefreshPromise = null;
+  });
+  return tailscaleRefreshPromise;
+}
+
+async function getTailscaleSnapshot(maxColdWaitMs = 260) {
+  const now = Date.now();
+  if (tailscaleCache && now - tailscaleCache.at < TAILSCALE_CACHE_TTL_MS) {
+    return { ...tailscaleCache.data, cache_age_s: Math.max(0, Math.round((now - tailscaleCache.at) / 1000)) };
+  }
+  const p = refreshTailscaleAsync();
+  if (tailscaleCache) {
+    // Non-blocking SWR: return stale cache immediately while background refresh runs
+    return { ...tailscaleCache.data, cache_age_s: Math.max(0, Math.round((now - tailscaleCache.at) / 1000)) };
+  }
+  const snap = await Promise.race([
+    p,
+    new Promise((r) => setTimeout(() => r(null), maxColdWaitMs)),
+  ]);
+  const res = snap || tailscaleCache?.data || buildUnavailableTailscale("probing", 0);
+  return { ...res, cache_age_s: 0 };
+}
+
+async function probeV2SupervisorHealth() {
+  const host = extractSshHost(SSH_TARGET);
+  const url = V2_HEALTH_URL || `http://${host}:19080/health`;
+  if (V2_HEALTH_DISABLE) {
+    return { ok: false, status: "disabled", url, ms: 0, error: "disabled" };
+  }
+  const t0 = performance.now();
+  try {
+    const resp = await fetch(url, { signal: AbortSignal.timeout(1500) });
+    const ms = Math.round(performance.now() - t0);
+    if (resp.status === 401 || resp.status === 403) {
+      return { ok: true, status: "auth_required", url, ms, http_status: resp.status, service: "itasca-geolab-v2-supervisor", transport: "streamable_http_v2", error: "" };
+    }
+    if (!resp.ok) {
+      return { ok: false, status: "offline", url, ms, http_status: resp.status, error: `HTTP ${resp.status}` };
+    }
+    const body = await resp.json().catch(() => ({}));
+    return {
+      ok: true,
+      status: "online",
+      url,
+      ms,
+      http_status: resp.status,
+      service: String(body?.service || "itasca-geolab-v2-supervisor"),
+      transport: String(body?.transport || "streamable_http_v2"),
+      pid: typeof body?.pid === "number" ? body.pid : null,
+      session_id: typeof body?.session_id === "number" ? body.session_id : null,
+      tools_count: typeof body?.tools_count === "number" ? body.tools_count : null,
+      active_kid: String(body?.active_kid || ""),
+      runtime_dir: String(body?.runtime_dir || ""),
+      error: "",
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      status: "offline",
+      url,
+      ms: Math.round(performance.now() - t0),
+      error: String(e?.message || e || "unreachable").slice(0, 140),
+    };
+  }
+}
+
+function buildLinkTopologyPayload({ ok, sshMeta, tailscale, v2Supervisor, remoteData, errorMsg }) {
+  const observedAt = Date.now();
+  const keyName = path.basename(SSH_KEY || "id_ed25519");
+  const ssh = {
+    ok: Boolean(ok),
+    target: SSH_TARGET,
+    key_name: keyName,
+    mux_requested: sshMeta?.mux_requested || (SSH_MUX_ENABLED ? "mux" : "direct"),
+    mux_effective: sshMeta?.mux_effective || (SSH_MUX_ENABLED ? "mux" : "direct"),
+    attempts: Number(sshMeta?.attempts || 1),
+    rtt_ms: Number(sshMeta?.rtt_ms || 0),
+    error: ok ? "" : String(errorMsg || sshMeta?.error || "SSH 连接失败"),
+  };
+  const v2 = v2Supervisor || { ok: false, status: "disabled", url: "", ms: 0, error: "" };
+  const local = {
+    host_name: "Antigravity 宿主",
+    mcp_name: "itasca-cockpit",
+    mcp_version: "5.2.0",
+    pid: process.pid,
+    transport: "stdio",
+    tailscale,
+    v2_supervisor: v2,
+    ssh,
+  };
+
+  if (!ok || !remoteData) {
+    const v2Alive = Boolean(v2?.ok);
+    return {
+      observed_at: observedAt,
+      overall: "fault",
+      error_hop: "ssh_tunnel",
+      error_msg: v2Alive
+        ? `SSH 遥测断链（但 19080 Streamable HTTP 主控正常 ${v2.ms}ms · 网络与模拟机在线）：${ssh.error}`
+        : ssh.error,
+      local,
+      remote: {
+        reachable: false,
+        reason: "upstream_ssh_failed",
+      },
+    };
+  }
+
+  const mcps = Array.isArray(remoteData.mcps) ? remoteData.mcps : [];
+  const solvers = Array.isArray(remoteData.solvers) ? remoteData.solvers : [];
+  const rawBridges = remoteData.bridges || {};
+  const parseSemver = (raw) => {
+    const m = String(raw || "").match(/(\d+)\.(\d+)\.(\d+)/);
+    return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [0, 0, 0];
+  };
+  const verGte = (a, b) => a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] >= b[2];
+  const makeBridgeNode = (port, defaultLabel) => {
+    const b = rawBridges[port] || {};
+    const up = Boolean(b.up);
+    const proc = mcps.find((m) => String(m?.port || "") === port) || null;
+    const procPresent = Boolean(proc);
+    const info = b.info && typeof b.info === "object" ? b.info : null;
+    const detectedProduct = String(info?.product || info?.software || info?.engine || "").trim();
+    // Mirror itasca-geolab/bridge_capabilities.py /health negotiation schema
+    const bridgeVersion = info
+      ? String(info.version || info.bridge_version || info.data?.version || "").trim()
+      : "";
+    const inst = (info?.instance && typeof info.instance === "object" ? info.instance : null)
+      || (info?.bridge_instance && typeof info.bridge_instance === "object" ? info.bridge_instance : null);
+    const instanceId = inst?.instance_id ? String(inst.instance_id) : "";
+    const instPid = typeof inst?.pid === "number" ? inst.pid : null;
+    const capSet = new Set(Array.isArray(info?.capabilities) ? info.capabilities.map(String) : []);
+    if (up && info) {
+      const sv = parseSemver(bridgeVersion);
+      const hasEpoch = Boolean(instanceId) || capSet.has("instance_epoch");
+      if (hasEpoch) capSet.add("instance_epoch");
+      if (verGte(sv, [0, 6, 13])) {
+        if (hasEpoch) capSet.add("structural_envelope");
+        capSet.add("plot_ast_guard");
+        capSet.add("stale_task_convergence");
+      }
+    }
+    // Distinguish normal on-demand standby vs actual hung bridge process!
+    const status = up ? "online" : procPresent ? "fault" : "standby";
+    return {
+      port,
+      default_label: defaultLabel,
+      product: detectedProduct || defaultLabel,
+      bridge_version: bridgeVersion,
+      instance_id: instanceId,
+      up,
+      proc_present: procPresent,
+      pid: instPid ?? proc?.pid ?? null,
+      mem_mb: proc?.mem_mb ?? null,
+      status,
+      ms: typeof b.ms === "number" ? b.ms : null,
+      tcp_ms: typeof b.tcp_ms === "number" ? b.tcp_ms : null,
+      capabilities: Array.from(capSet).slice(0, 6),
+      error: up ? "" : String(b.error || ""),
+    };
+  };
+
+  const b9011 = makeBridgeNode("9011", "FLAC3D");
+  const b9012 = makeBridgeNode("9012", "PFC3D");
+  const spans = remoteData.spans_ms || {};
+  const ftsOk = remoteData.fts_ok !== false;
+  const ftsErr = String(remoteData.fts_err || "");
+  const sysOk = remoteData.sys_probe_ok !== false;
+  const sysErr = String(remoteData.sys_probe_err || "");
+  const repos = remoteData.repos || {
+    geolab: { exists: false, path: "D:\\CodexSidecars\\itasca-geolab" },
+    itasca_mcp: {
+      exists: Boolean(remoteData.git?.head),
+      path: "D:\\CodexSidecars\\itasca-mcp\\upstream",
+      branch: "lu/main",
+      head: remoteData.git?.head || "",
+      subject: remoteData.git?.subject || "",
+      dirty: remoteData.git?.dirty || 0,
+    },
+  };
+
+  let overall = "ok";
+  let errorHop = null;
+  let topErr = "";
+  if (v2 && v2.status === "offline") {
+    overall = "fault";
+    errorHop = "v2_supervisor";
+    topErr = `19080 geolab_v2 Streamable HTTP 主控离线（SSH 正常）：${v2.error || "unreachable"}`;
+  } else if (b9011.status === "fault") {
+    overall = "fault";
+    errorHop = "bridge_9011";
+    topErr = `9011 (${b9011.product}) 进程存活但 /health 不可达`;
+  } else if (b9012.status === "fault") {
+    overall = "fault";
+    errorHop = "bridge_9012";
+    topErr = `9012 (${b9012.product}) 进程存活但 /health 不可达`;
+  } else if (!sysOk) {
+    overall = "degraded";
+    errorHop = "win_sys";
+    topErr = sysErr || "模拟机系统遥测降级";
+  } else if (!ftsOk) {
+    overall = "degraded";
+    errorHop = "fts_db";
+    topErr = ftsErr || "FTS 知识库不可读";
+  } else if (ssh.mux_effective === "fallback_direct") {
+    overall = "degraded";
+    errorHop = "ssh_tunnel";
+    topErr = "SSH Mux 已降级直连（60s 冷却中）";
+  } else if (tailscale?.state === "derp") {
+    overall = "degraded";
+    errorHop = "tailscale";
+    topErr = `Tailscale 正经由 ${tailscale.relay} DERP 中继`;
+  }
+
+  return {
+    observed_at: observedAt,
+    overall,
+    error_hop: errorHop,
+    error_msg: topErr,
+    local,
+    remote: {
+      reachable: true,
+      host_label: tailscale?.peer_name || extractSshHost(SSH_TARGET),
+      py_total_ms: typeof spans.py_total_ms === "number" ? spans.py_total_ms : null,
+      spans_ms: spans,
+      sys_backend: remoteData._meta?.sys_backend || "win32",
+      sys_probe_ok: sysOk,
+      sys_probe_err: sysErr,
+      bridges: { "9011": b9011, "9012": b9012 },
+      solvers_count: solvers.length,
+      solvers_gb: Number(remoteData.mem_parts?.solver_gb || 0),
+      mcps_count: mcps.length,
+      lock: remoteData.lock || { locked: false },
+      fts: {
+        ok: ftsOk,
+        rows: Number(remoteData.fts_rows || 0),
+        gb: Number(remoteData.fts_gb || 0),
+        ms: typeof spans.fts_ms === "number" ? spans.fts_ms : null,
+        path: "D:\\CodexSidecars\\itasca-mcp\\local-overlay\\knowledge\\knowledge_fts_v2.sqlite3",
+        error: ftsErr,
+      },
+      repos,
+    },
+  };
+}
+
+async function runSimPython(script, payload = {}, timeoutMs = 15000) {
+  const wrapped =
+    `import json, sys\n` +
+    `sys.stdout.reconfigure(encoding='utf-8')\n` +
+    `PAYLOAD = json.loads(${JSON.stringify(JSON.stringify(payload))})\n` +
+    script;
+  const t0 = performance.now();
+  const muxGen = SSH_MUX_ENABLED && Date.now() >= muxCooldownUntil ? ensureActiveMux() : null;
+  const muxRequested = muxGen ? "mux" : "direct";
+  let muxMode = muxRequested;
+  let attempts = 1;
+  let result;
+  if (muxGen) muxGen.users++;
+  try {
+    result = await execSimPythonOnce(wrapped, timeoutMs, muxGen);
+  } catch (err) {
+    if (muxGen) {
+      muxGen.users = Math.max(0, muxGen.users - 1);
+      if (isMuxRecoverableError(err)) {
+        muxCooldownUntil = Date.now() + MUX_COOLDOWN_MS;
+        retireMuxGeneration(muxGen);
+        muxMode = "fallback_direct";
+        attempts = 2;
+        const elapsed = performance.now() - t0;
+        const remBudget = Math.max(3000, Math.round(timeoutMs - elapsed));
+        try {
+          result = await execSimPythonOnce(wrapped, remBudget, null);
+        } catch (err2) {
+          err2.sshMeta = {
+            mux_requested: muxRequested,
+            mux_effective: muxMode,
+            attempts,
+            rtt_ms: Math.round(performance.now() - t0),
+            error: err2.message,
+          };
+          throw err2;
+        }
+      } else {
+        if (muxGen.retired && muxGen.users <= 0) disposeMuxGenerationAsync(muxGen);
+        err.sshMeta = {
+          mux_requested: muxRequested,
+          mux_effective: muxMode,
+          attempts,
+          rtt_ms: Math.round(performance.now() - t0),
+          error: err.message,
+        };
+        throw err;
+      }
+    } else {
+      err.sshMeta = {
+        mux_requested: muxRequested,
+        mux_effective: muxMode,
+        attempts,
+        rtt_ms: Math.round(performance.now() - t0),
+        error: err.message,
+      };
+      throw err;
+    }
+  } finally {
+    if (muxGen && attempts === 1 && result !== undefined) {
+      muxGen.users = Math.max(0, muxGen.users - 1);
+      if (muxGen.retired && muxGen.users <= 0) disposeMuxGenerationAsync(muxGen);
+    }
+  }
+  const rttMs = Math.round(performance.now() - t0);
+  if (result && typeof result === "object" && !Array.isArray(result)) {
+    const sysBackend = typeof result._sys_backend === "string" ? result._sys_backend : undefined;
+    const cpuWindow = typeof result._cpu_window === "string" ? result._cpu_window : undefined;
+    const accessDeniedPy = typeof result._access_denied_py === "number" ? result._access_denied_py : undefined;
+    if ("_sys_backend" in result) delete result._sys_backend;
+    if ("_cpu_window" in result) delete result._cpu_window;
+    if ("_access_denied_py" in result) delete result._access_denied_py;
+    if (Array.isArray(result._cpu_raw) && result._cpu_raw.length === 3 && result._cpu_raw.every((n) => typeof n === "number" && Number.isFinite(n))) {
+      lastCpuSample = { raw: result._cpu_raw, at: Date.now() };
+    }
+    if ("_cpu_raw" in result) delete result._cpu_raw;
+    if (sysBackend === "powershell_fallback" && !FORCE_PS_PROBE && Date.now() >= win32CooldownUntil) {
+      win32CooldownUntil = Date.now() + WIN32_COOLDOWN_MS;
+    } else if (sysBackend === "win32") {
+      win32CooldownUntil = 0;
+    }
+    result._meta = {
+      probe_ms: rttMs,
+      mux: muxMode,
+      mux_requested: muxRequested,
+      attempts,
+      ...(sysBackend ? { sys_backend: sysBackend } : {}),
+      ...(cpuWindow ? { cpu_window: cpuWindow } : {}),
+      ...(accessDeniedPy ? { access_denied_py: accessDeniedPy } : {}),
+    };
+  }
+  return result;
+}
+
+const FORCE_PS_PROBE = process.env.ITASCA_FORCE_PS === "1";
+const WIN32_COOLDOWN_MS = 60_000;
+let win32CooldownUntil = 0;
+let lastCpuSample = null; // { raw: [idle, kernel, user], at: number }
+
+const PY_HOST_STATUS = `
+import concurrent.futures, ctypes, ctypes.wintypes as wt, datetime, json, os, re, shutil, socket, sqlite3, struct, subprocess, time, urllib.request
+from pathlib import Path
+try:
+    sys.path.insert(0, r"D:\\CodexSidecars\\itasca-geolab\\src")
+    from itasca_geolab.code.batch_scheduler import probe_host_resources, compute_dynamic_thread_budget
+except Exception:
+    def probe_host_resources():
+        return {"logical_cores": os.cpu_count() or 32, "avail_mem_gb": 0.0, "active_solvers": 0}
+    def compute_dynamic_thread_budget(logical_cores=32, avail_mem_gb=0.0, active_solvers=0):
+        avail_t = max(4, int(logical_cores) - int(active_solvers) * 8)
+        conc = max(1, min(4, avail_t // 8))
+        return {"mode": "fallback", "max_total_threads": int(logical_cores), "max_heavy_conc": conc, "max_threads_per_worker": max(4, min(8, avail_t // conc)), "active_solvers": int(active_solvers)}
+
+res = {"ts": time.strftime("%H:%M:%S"), "ok": True}
+t_py_start = time.perf_counter()
+force_ps = bool(PAYLOAD.get("force_ps"))
+prev_cpu_raw = PAYLOAD.get("prev_cpu_raw")
+if not (isinstance(prev_cpu_raw, list) and len(prev_cpu_raw) == 3 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in prev_cpu_raw)):
+    prev_cpu_raw = None
+else:
+    prev_cpu_raw = tuple(int(x) for x in prev_cpu_raw)
+
+class _FILETIME(ctypes.Structure):
+    _fields_ = [("dwLowDateTime", wt.DWORD), ("dwHighDateTime", wt.DWORD)]
+
+class _MEMORYSTATUSEX(ctypes.Structure):
+    _fields_ = [
+        ("dwLength", wt.DWORD), ("dwMemoryLoad", wt.DWORD),
+        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+        ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+    ]
+
+class _UNICODE_STRING(ctypes.Structure):
+    _fields_ = [("Length", wt.USHORT), ("MaximumLength", wt.USHORT), ("Buffer", ctypes.c_void_p)]
+
+def _ft_int(ft):
+    return (ft.dwHighDateTime << 32) | ft.dwLowDateTime
+
+_SOLVER_RE = re.compile(r"^(pfc|flac|3dec|udec)", re.IGNORECASE)
+_PY_RE = re.compile(r"^python", re.IGNORECASE)
+_PORT_RE = re.compile(r"127\\.0\\.0\\.1:(\\d+)")
+
+def _init_win32():
+    if ctypes.sizeof(ctypes.c_void_p) != 8:
+        raise RuntimeError("x64 Windows required for SystemProcessInformation offsets")
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    ntdll = ctypes.WinDLL("ntdll", use_last_error=True)
+    k32.GetSystemTimes.argtypes = [ctypes.POINTER(_FILETIME), ctypes.POINTER(_FILETIME), ctypes.POINTER(_FILETIME)]
+    k32.GetSystemTimes.restype = wt.BOOL
+    k32.GlobalMemoryStatusEx.argtypes = [ctypes.POINTER(_MEMORYSTATUSEX)]
+    k32.GlobalMemoryStatusEx.restype = wt.BOOL
+    k32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
+    k32.OpenProcess.restype = wt.HANDLE
+    k32.CloseHandle.argtypes = [wt.HANDLE]
+    k32.CloseHandle.restype = wt.BOOL
+    ntdll.NtQuerySystemInformation.argtypes = [ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong)]
+    ntdll.NtQuerySystemInformation.restype = ctypes.c_long
+    ntdll.NtQueryInformationProcess.argtypes = [wt.HANDLE, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong)]
+    ntdll.NtQueryInformationProcess.restype = ctypes.c_long
+    return k32, ntdll
+
+def _sample_cpu_times(k32):
+    i_ft, k_ft, u_ft = _FILETIME(), _FILETIME(), _FILETIME()
+    if not k32.GetSystemTimes(ctypes.byref(i_ft), ctypes.byref(k_ft), ctypes.byref(u_ft)):
+        raise RuntimeError("GetSystemTimes failed")
+    return (_ft_int(i_ft), _ft_int(k_ft), _ft_int(u_ft))
+
+def _probe_win32_mem_and_procs(k32, ntdll):
+    mem = _MEMORYSTATUSEX()
+    mem.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
+    if not k32.GlobalMemoryStatusEx(ctypes.byref(mem)) or mem.ullTotalPhys <= 0:
+        raise RuntimeError("GlobalMemoryStatusEx failed")
+    tot_gb = round(mem.ullTotalPhys / (1024.0 ** 3), 2)
+    free_gb = round(mem.ullAvailPhys / (1024.0 ** 3), 2)
+
+    SystemProcessInformation = 5
+    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+    ProcessCommandLineInformation = 60
+    ERROR_ACCESS_DENIED = 5
+    ERROR_INVALID_PARAMETER = 87
+    STATUS_ACCESS_DENIED = -1073741790  # 0xC0000022 signed c_long
+
+    sz = 512 * 1024
+    buf = None
+    st = -1
+    for _ in range(5):
+        buf = ctypes.create_string_buffer(sz)
+        ret = ctypes.c_ulong(0)
+        st = ntdll.NtQuerySystemInformation(SystemProcessInformation, buf, sz, ctypes.byref(ret))
+        if st == 0:
+            break
+        if ret.value > sz and ret.value <= 64 * 1024 * 1024:
+            sz = ret.value + 65536
+        elif sz < 32 * 1024 * 1024:
+            sz *= 2
+        else:
+            break
+    if st != 0 or buf is None:
+        raise RuntimeError(f"NtQuerySystemInformation failed: st={st}")
+
+    def _get_cmdline(h):
+        ret_len = ctypes.c_ulong(0)
+        buf_sz = 4096
+        cbuf = ctypes.create_string_buffer(buf_sz)
+        cst = ntdll.NtQueryInformationProcess(h, ProcessCommandLineInformation, cbuf, buf_sz, ctypes.byref(ret_len))
+        if cst != 0 and buf_sz < ret_len.value <= 65536:
+            cbuf = ctypes.create_string_buffer(ret_len.value)
+            cst = ntdll.NtQueryInformationProcess(h, ProcessCommandLineInformation, cbuf, ret_len.value, ctypes.byref(ret_len))
+        if cst == STATUS_ACCESS_DENIED:
+            return ("denied", "")
+        if cst != 0:
+            return ("err", "")
+        us = _UNICODE_STRING.from_buffer_copy(cbuf)
+        if not us.Buffer or us.Length == 0:
+            return ("ok", "")
+        if (us.Length % 2) != 0:
+            return ("err", "")
+        off_c = us.Buffer - ctypes.addressof(cbuf)
+        if off_c < 0 or (off_c + us.Length) > len(cbuf):
+            return ("err", "")
+        return ("ok", cbuf.raw[off_c:off_c + us.Length].decode("utf-16-le", errors="replace"))
+
+    raw = buf.raw
+    raw_len = len(raw)
+    base_addr = ctypes.addressof(buf)
+    solvers = []
+    mcps = []
+    incomplete = []
+    access_denied_py = 0
+    off = 0
+    # x64 SYSTEM_PROCESS_INFORMATION verified offsets:
+    # 0x00 NextEntryOffset(u32), 0x20 CreateTime(i64), 0x38 ImageName.Length(u16),
+    # 0x40 ImageName.Buffer(u64), 0x50 UniqueProcessId(u64), 0x90 WorkingSetSize(u64)
+    for _ in range(16384):
+        if off < 0 or off + 0x98 > raw_len:
+            raise RuntimeError("SystemProcessInformation offset out of bounds")
+        next_off = struct.unpack_from("<I", raw, off)[0]
+        create_time = struct.unpack_from("<q", raw, off + 0x20)[0]
+        name_len = struct.unpack_from("<H", raw, off + 0x38)[0]
+        name_ptr = struct.unpack_from("<Q", raw, off + 0x40)[0]
+        pid = int(struct.unpack_from("<Q", raw, off + 0x50)[0])
+        ws_bytes = struct.unpack_from("<Q", raw, off + 0x90)[0]
+        name = ""
+        if name_ptr and name_len and (name_len % 2) == 0:
+            rel = name_ptr - base_addr
+            if 0 <= rel and (rel + name_len) <= raw_len:
+                name = raw[rel:rel + name_len].decode("utf-16-le", errors="replace")
+        mb = round(ws_bytes / 1048576.0, 1)
+        if name and _SOLVER_RE.match(name):
+            # Zero OpenProcess required: exact WorkingSetSize even for elevated solvers!
+            solvers.append({"pid": pid, "name": name, "mem_mb": mb})
+        elif name and _PY_RE.match(name) and mb > 25.0:
+            ctypes.set_last_error(0)
+            h = k32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+            if not h:
+                err_c = ctypes.get_last_error()
+                if err_c == ERROR_ACCESS_DENIED:
+                    # PowerShell Win32_Process.CommandLine is also null for elevated procs; record transparently without 2s fallback
+                    access_denied_py += 1
+                elif err_c != ERROR_INVALID_PARAMETER:
+                    incomplete.append(f"py OpenProcess({pid}) err={err_c}")
+            else:
+                try:
+                    c_kind, cmd = _get_cmdline(h)
+                    if c_kind == "denied":
+                        access_denied_py += 1
+                    elif c_kind != "ok":
+                        incomplete.append(f"py cmdline({pid}) failed")
+                    elif "itasca_personal.server" in cmd:
+                        m = _PORT_RE.search(cmd)
+                        started = ""
+                        if create_time > 116444736000000000:
+                            started = datetime.datetime.fromtimestamp((create_time - 116444736000000000) / 1e7).strftime("%m-%d %H:%M")
+                        mcps.append({
+                            "pid": pid,
+                            "port": m.group(1) if m else "?",
+                            "mem_mb": mb,
+                            "started": started,
+                        })
+                finally:
+                    k32.CloseHandle(h)
+        if next_off == 0:
+            break
+        off += next_off
+    else:
+        raise RuntimeError("SystemProcessInformation exceeded entry limit")
+
+    if incomplete:
+        raise RuntimeError("Win32 incomplete proc telemetry: " + "; ".join(incomplete[:3]))
+    return {"total_mem_gb": tot_gb, "free_mem_gb": free_gb, "solvers": solvers, "mcps": mcps, "_access_denied_py": access_denied_py}
+
+def _probe_bridge(port):
+    t = time.perf_counter()
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.15):
+            pass
+        tcp_ms = round((time.perf_counter() - t) * 1000.0, 1)
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=0.4) as r:
+            body = json.loads(r.read().decode("utf-8", errors="replace"))
+            return {"up": r.status == 200, "tcp_ms": tcp_ms, "ms": round((time.perf_counter() - t) * 1000.0, 1), "info": body}
+    except Exception as e:
+        return {"up": False, "ms": round((time.perf_counter() - t) * 1000.0, 1), "error": str(e)[:120]}
+
+def _probe_git_repo(repo_path, check_ahead=False):
+    t = time.perf_counter()
+    deadline = t + 2.4
+    p = Path(repo_path)
+    if not p.is_dir():
+        return {"exists": False, "ok": False, "path": repo_path, "ms": round((time.perf_counter() - t) * 1000.0, 1)}
+    def _run_git(args):
+        rem = deadline - time.perf_counter()
+        if rem <= 0.1:
+            raise TimeoutError("git repo probe budget exceeded")
+        r = subprocess.run(["git", "--no-optional-locks", "-C", repo_path, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=min(1.2, rem))
+        if r.returncode != 0:
+            raise RuntimeError((r.stderr or f"git {args[0]} rc={r.returncode}").strip()[:100])
+        return r.stdout
+    try:
+        head_raw = _run_git(["log", "-1", "--format=%h|%s"]).strip()
+        branch = _run_git(["rev-parse", "--abbrev-ref", "HEAD"]).strip()
+        ahead = 0
+        if check_ahead:
+            try:
+                ah = _run_git(["rev-list", "--count", "origin/lu/main..lu/main"]).strip()
+                ahead = int(ah) if ah.isdigit() else 0
+            except Exception:
+                ahead = 0
+        dirty_out = _run_git(["status", "--short"])
+        dirty = len([l for l in dirty_out.splitlines() if l.strip()])
+        return {
+            "exists": True,
+            "ok": True,
+            "path": repo_path,
+            "branch": branch,
+            "head": head_raw.split("|")[0] if head_raw else "",
+            "subject": head_raw.split("|", 1)[1][:80] if "|" in head_raw else "",
+            "ahead": ahead,
+            "dirty": dirty,
+            "ms": round((time.perf_counter() - t) * 1000.0, 1),
+        }
+    except Exception as e:
+        return {"exists": True, "ok": False, "path": repo_path, "error": str(e)[:120], "ms": round((time.perf_counter() - t) * 1000.0, 1)}
+
+def _validate_sys_info(d):
+    if not isinstance(d, dict):
+        raise RuntimeError("Telemetry payload is not an object")
+    cpu = d.get("cpu_pct")
+    if not isinstance(cpu, (int, float)) or isinstance(cpu, bool) or cpu != cpu or cpu < 0 or cpu > 100:
+        raise RuntimeError(f"Invalid cpu_pct: {cpu!r}")
+    tot = d.get("total_mem_gb")
+    free = d.get("free_mem_gb")
+    if not isinstance(tot, (int, float)) or isinstance(tot, bool) or tot != tot or tot <= 0:
+        raise RuntimeError(f"Invalid total_mem_gb: {tot!r}")
+    if not isinstance(free, (int, float)) or isinstance(free, bool) or free != free or free < 0:
+        raise RuntimeError(f"Invalid free_mem_gb: {free!r}")
+    if not isinstance(d.get("solvers"), list) or not isinstance(d.get("mcps"), list):
+        raise RuntimeError("Missing solvers/mcps arrays")
+    return d
+
+def _probe_powershell_fallback():
+    ps = r"""
+$ProgressPreference='SilentlyContinue'
+$ErrorActionPreference='Stop'
+try {
+  $cpu = (Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average
+  if ($null -eq $cpu) { throw 'Win32_Processor returned null LoadPercentage' }
+  $os = Get-CimInstance Win32_OperatingSystem
+  if ($null -eq $os) { throw 'Win32_OperatingSystem returned null' }
+  $totMem = [math]::Round($os.TotalVisibleMemorySize / 1MB, 2)
+  $freeMem = [math]::Round($os.FreePhysicalMemory / 1MB, 2)
+  $procs = @(Get-CimInstance Win32_Process)
+  $solvers = @($procs | Where-Object { $_.Name -match '^(pfc|flac|3dec|udec)' } | ForEach-Object {
+    @{ pid=$_.ProcessId; name=$_.Name; mem_mb=[math]::Round($_.WorkingSetSize/1MB, 1) }
+  })
+  $mcps = @($procs | Where-Object { $_.CommandLine -match 'itasca_personal\\.server' -and $_.WorkingSetSize -gt 25MB } | ForEach-Object {
+    $u = if ($_.CommandLine -match '127\\.0\\.0\\.1:(\\d+)') { $Matches[1] } else { '?' }
+    @{ pid=$_.ProcessId; port=$u; mem_mb=[math]::Round($_.WorkingSetSize/1MB, 1); started=$_.CreationDate.ToString('MM-dd HH:mm') }
+  })
+  @{ cpu_pct=[double]$cpu; total_mem_gb=$totMem; free_mem_gb=$freeMem; solvers=@($solvers); mcps=@($mcps) } | ConvertTo-Json -Compress -Depth 4
+} catch {
+  [Console]::Error.WriteLine($_.Exception.Message)
+  exit 1
+}
+"""
+    out_ps = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
+    if out_ps.returncode == 0 and out_ps.stdout.strip():
+        parsed = json.loads(out_ps.stdout.strip())
+        # PowerShell ConvertTo-Json collapses 1-element arrays unless wrapped; normalize defensively before validation
+        if isinstance(parsed, dict):
+            if parsed.get("solvers") is not None and not isinstance(parsed["solvers"], list):
+                parsed["solvers"] = [parsed["solvers"]]
+            if parsed.get("mcps") is not None and not isinstance(parsed["mcps"], list):
+                parsed["mcps"] = [parsed["mcps"]]
+        return _validate_sys_info(parsed)
+    raise RuntimeError((out_ps.stderr or out_ps.stdout or "PowerShell telemetry failed").strip()[:160])
+
+sys_probe_ok = False
+sys_probe_err = ""
+sys_backend = "win32"
+sys_info = {}
+w32_api = None
+cpu_t1 = None
+t_cpu_start = 0.0
+
+if not force_ps and (os.cpu_count() or 0) <= 64:
+    try:
+        w32_api = _init_win32()
+        cpu_t1 = _sample_cpu_times(w32_api[0])
+        t_cpu_start = time.perf_counter()
+    except Exception as e:
+        w32_api = None
+        sys_probe_err = f"Win32 init failed: {e}"[:160]
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
+    fut_9011 = ex.submit(_probe_bridge, 9011)
+    fut_9012 = ex.submit(_probe_bridge, 9012)
+    fut_git_mcp = ex.submit(_probe_git_repo, r"D:\\CodexSidecars\\itasca-mcp\\upstream", True)
+    fut_git_geo = ex.submit(_probe_git_repo, r"D:\\CodexSidecars\\itasca-geolab", False)
+    t_w32_s = time.perf_counter()
+    fut_w32 = ex.submit(_probe_win32_mem_and_procs, *w32_api) if w32_api else None
+
+    lock_p = Path(r"D:\\CodexSidecars\\itasca-mcp\\_state\\active_owner.lock")
+    lock_info = {"locked": False, "owner": None, "scope": None, "rem_min": 0, "ttl_min": 120}
+    if lock_p.is_file():
+        try:
+            ld = json.loads(lock_p.read_text(encoding="utf-8"))
+            rem = max(0.0, float(ld.get("expires_at", 0)) - time.time())
+            ttl = max(1.0, float(ld.get("ttl_sec", 7200)) / 60.0)
+            lock_info = {"locked": rem > 0, "owner": ld.get("host"), "scope": ld.get("scope"), "pid": ld.get("pid"), "rem_min": round(rem / 60.0, 1), "ttl_min": round(ttl, 1)}
+        except Exception:
+            pass
+
+    fts_rows, fts_gb, fts_ok, fts_err, fts_ms = 0, 0.0, False, "", 0.0
+    t_fts = time.perf_counter()
+    v2 = Path(r"D:\\CodexSidecars\\itasca-mcp\\local-overlay\\knowledge\\knowledge_fts_v2.sqlite3")
+    if v2.is_file():
+        try:
+            fts_gb = round(v2.stat().st_size / (1024.0 ** 3), 2)
+            con = sqlite3.connect(f"file:{v2}?mode=ro", uri=True, timeout=3.0)
+            try:
+                fts_rows = int(con.execute("SELECT COUNT(*) FROM entries_meta").fetchone()[0])
+                fts_ok = True
+            finally:
+                con.close()
+        except Exception as e:
+            fts_ok = False
+            fts_err = str(e)[:120]
+    else:
+        fts_err = "knowledge_fts_v2.sqlite3 not found"
+    fts_ms = round((time.perf_counter() - t_fts) * 1000.0, 1)
+
+    try:
+        du = shutil.disk_usage("D:\\\\")
+        GIB = 1024.0 ** 3
+        disk_d = {
+            "total_gb": round(du.total / GIB, 1),
+            "used_gb": round(du.used / GIB, 1),
+            "free_gb": round(du.free / GIB, 1),
+            "used_pct": round(du.used / du.total * 100.0, 1),
+        }
+    except Exception:
+        disk_d = {"total_gb": 0.0, "used_gb": 0.0, "free_gb": 0.0, "used_pct": 0.0}
+    tpl_dir = Path(r"D:\\CodexSidecars\\itasca-mcp\\own-library\\templates")
+    tpl_count = len(list(tpl_dir.glob("*.p3*"))) if tpl_dir.is_dir() else 0
+
+    bridges = {}
+    for p_str, fut in (("9011", fut_9011), ("9012", fut_9012)):
+        try:
+            bridges[p_str] = fut.result()
+        except Exception as e:
+            bridges[p_str] = {"up": False, "error": str(e)[:120]}
+
+    try:
+        git_mcp = fut_git_mcp.result(timeout=2.6)
+    except Exception as e:
+        git_mcp = {"exists": False, "ok": False, "path": r"D:\\CodexSidecars\\itasca-mcp\\upstream", "error": str(e)[:120]}
+    try:
+        git_geo = fut_git_geo.result(timeout=2.6)
+    except Exception as e:
+        git_geo = {"exists": False, "ok": False, "path": r"D:\\CodexSidecars\\itasca-geolab", "error": str(e)[:120]}
+
+    w32_ms = None
+    if fut_w32 is not None and cpu_t1 is not None:
+        try:
+            w32_info = fut_w32.result()
+            w32_ms = round((time.perf_counter() - t_w32_s) * 1000.0, 1)
+            access_denied_py = int(w32_info.pop("_access_denied_py", 0) or 0)
+            cpu_window = "instant_180ms"
+            curr_cpu_raw = None
+            if prev_cpu_raw is not None:
+                c_now = _sample_cpu_times(w32_api[0])
+                di, dk, du_t = c_now[0] - prev_cpu_raw[0], c_now[1] - prev_cpu_raw[1], c_now[2] - prev_cpu_raw[2]
+                tot_t = dk + du_t
+                if di >= 0 and dk >= 0 and du_t >= 0 and tot_t > 0 and di <= tot_t:
+                    w32_info["cpu_pct"] = round((tot_t - di) / tot_t * 100.0, 1)
+                    curr_cpu_raw = list(c_now)
+                    cpu_window = "interval"
+            if curr_cpu_raw is None:
+                rem_sleep = 0.18 - (time.perf_counter() - t_cpu_start)
+                if rem_sleep > 0:
+                    time.sleep(rem_sleep)
+                i2, k2, u2 = _sample_cpu_times(w32_api[0])
+                di, dk, du_t = i2 - cpu_t1[0], k2 - cpu_t1[1], u2 - cpu_t1[2]
+                tot_t = dk + du_t
+                if di < 0 or dk < 0 or du_t < 0 or tot_t <= 0 or di > tot_t:
+                    c1 = _sample_cpu_times(w32_api[0])
+                    time.sleep(0.14)
+                    c2 = _sample_cpu_times(w32_api[0])
+                    di, dk, du_t = c2[0] - c1[0], c2[1] - c1[1], c2[2] - c1[2]
+                    tot_t = dk + du_t
+                    i2, k2, u2 = c2
+                if di < 0 or dk < 0 or du_t < 0 or tot_t <= 0 or di > tot_t:
+                    raise RuntimeError("Invalid GetSystemTimes delta")
+                w32_info["cpu_pct"] = round((tot_t - di) / tot_t * 100.0, 1)
+                curr_cpu_raw = [i2, k2, u2]
+            sys_info = _validate_sys_info(w32_info)
+            sys_probe_ok = True
+            sys_backend = "win32"
+        except Exception as e:
+            sys_probe_err = f"Win32 probe failed: {e}"[:160]
+            curr_cpu_raw = None
+            cpu_window = ""
+            access_denied_py = 0
+    else:
+        curr_cpu_raw = None
+        cpu_window = ""
+        access_denied_py = 0
+
+if not sys_probe_ok:
+    sys_backend = "powershell_fallback"
+    try:
+        sys_info = _probe_powershell_fallback()
+        sys_probe_ok = True
+        sys_probe_err = ""
+    except Exception as e:
+        sys_probe_err = f"PowerShell fallback failed: {e}"[:160]
+
+if sys_probe_ok and sys_backend == "win32":
+    host = {
+        "logical_cores": os.cpu_count() or 32,
+        "avail_mem_gb": float(sys_info.get("free_mem_gb") or 0.0),
+        "active_solvers": len(sys_info.get("solvers") or []),
+    }
+else:
+    try:
+        host = probe_host_resources()
+    except Exception:
+        host = {"logical_cores": os.cpu_count() or 32, "avail_mem_gb": 0.0, "active_solvers": 0}
+
+budget = compute_dynamic_thread_budget(
+    logical_cores=host["logical_cores"],
+    avail_mem_gb=host["avail_mem_gb"],
+    active_solvers=host["active_solvers"],
+)
+
+solvers = (
+    sys_info.get("solvers") if isinstance(sys_info.get("solvers"), list) else ([sys_info["solvers"]] if sys_info.get("solvers") else [])
+) if sys_probe_ok else None
+mcps = (
+    sys_info.get("mcps") if isinstance(sys_info.get("mcps"), list) else ([sys_info["mcps"]] if sys_info.get("mcps") else [])
+) if sys_probe_ok else []
+tot_mem = round(float(sys_info.get("total_mem_gb") or 64.0), 1)
+free_mem = round(float(sys_info.get("free_mem_gb") if sys_probe_ok and sys_info.get("free_mem_gb") is not None else host["avail_mem_gb"]), 1)
+solver_gb = round(sum(float(s.get("mem_mb") or 0) for s in (solvers or [])) / 1024.0, 2)
+mcp_gb = round(sum(float(m.get("mem_mb") or 0) for m in mcps) / 1024.0, 2)
+sys_gb = round(max(0.0, tot_mem - free_mem - solver_gb - mcp_gb), 2)
+
+res.update({
+    "_sys_backend": sys_backend,
+    "_cpu_raw": curr_cpu_raw,
+    "_cpu_window": cpu_window,
+    "_access_denied_py": access_denied_py,
+    "sys_probe_ok": sys_probe_ok,
+    "sys_probe_err": sys_probe_err,
+    "cpu_pct": round(float(sys_info.get("cpu_pct")), 1) if (sys_probe_ok and sys_info.get("cpu_pct") is not None) else None,
+    "logical_cores": host["logical_cores"],
+    "free_mem_gb": free_mem,
+    "total_mem_gb": tot_mem,
+    "mem_parts": {"solver_gb": solver_gb, "mcp_gb": mcp_gb, "sys_gb": sys_gb, "free_gb": free_mem},
+    "disk_d": disk_d,
+    "templates_count": tpl_count,
+    "solvers": solvers,
+    "mcps": mcps,
+    "bridges": bridges,
+    "lock": lock_info,
+    "budget": budget,
+    "git": {
+        "head": git_mcp.get("head", ""),
+        "subject": git_mcp.get("subject", ""),
+        "ahead": int(git_mcp.get("ahead", 0) or 0),
+        "dirty": int(git_mcp.get("dirty", 0) or 0),
+    },
+    "repos": {"geolab": git_geo, "itasca_mcp": git_mcp},
+    "fts_rows": fts_rows,
+    "fts_gb": fts_gb,
+    "fts_ok": fts_ok,
+    "fts_err": fts_err,
+    "spans_ms": {
+        "py_total_ms": round((time.perf_counter() - t_py_start) * 1000.0, 1),
+        "p9011_ms": bridges.get("9011", {}).get("ms"),
+        "p9012_ms": bridges.get("9012", {}).get("ms"),
+        "git_mcp_ms": git_mcp.get("ms"),
+        "git_geo_ms": git_geo.get("ms"),
+        "w32_ms": w32_ms,
+        "fts_ms": fts_ms,
+    },
+})
+print(json.dumps(res, ensure_ascii=False))
+`;
+
+const PY_LIST_CASES = `
+import json, time
+from datetime import datetime
+from pathlib import Path
+
+root = Path(r"D:\\CodexSidecars\\itasca-mcp\\own-library\\cases")
+wanted = str(PAYLOAD.get("case_id") or "").strip()
+
+lock_scope = ""
+lock_p = Path(r"D:\\CodexSidecars\\itasca-mcp\\_state\\active_owner.lock")
+if lock_p.is_file():
+    try:
+        ld = json.loads(lock_p.read_text(encoding="utf-8"))
+        if float(ld.get("expires_at", 0)) > time.time():
+            lock_scope = str(ld.get("scope") or "")
+    except Exception:
+        pass
+
+def latest_mtime(cdir: Path) -> float:
+    mt = cdir.stat().st_mtime
+    for sub in ("outputs/results_summary.json", "evidence/verifier-audit.md", "evidence/autoloop-closeout.json", "outputs/plots", "outputs/sim"):
+        p = cdir / sub
+        if p.exists():
+            mt = max(mt, p.stat().st_mtime)
+    sim_d = cdir / "outputs" / "sim"
+    if sim_d.is_dir():
+        for td in sim_d.glob("trials*"):
+            if td.exists():
+                mt = max(mt, td.stat().st_mtime)
+    return mt
+
+def _finite_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf")
+
+def _nonneg_int(v):
+    return int(v) if (_finite_num(v) and v >= 0) else 0
+
+def _nonneg_float(v):
+    return float(v) if (_finite_num(v) and v >= 0) else 0.0
+
+def _sanitize_json(obj):
+    if isinstance(obj, float):
+        return obj if (obj == obj and abs(obj) != float("inf")) else None
+    if isinstance(obj, dict):
+        return {k: _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_json(v) for v in obj]
+    return obj
+
+def extract_physics(sd: dict) -> dict:
+    phy = {
+        "title": sd.get("title") or sd.get("paper_title") or "",
+        "paper_id": sd.get("paper_id") or sd.get("paper_ref") or "",
+        "product": sd.get("product") or "",
+        "kpis": [], "cracks": None, "energy": None, "groups": [],
+    }
+    kpi_specs = [
+        ("peak_stress_mpa", "峰值强度", "MPa"),
+        ("dry_bts_mpa", "干燥抗拉 BTS", "MPa"),
+        ("peak_bts_mpa", "峰值抗拉", "MPa"),
+        ("dry_ucs_mpa", "干燥 UCS", "MPa"),
+        ("ucs_mpa", "UCS", "MPa"),
+        ("elastic_modulus_gpa", "弹性模量 E", "GPa"),
+        ("dry_modulus_gpa", "干燥模量 E", "GPa"),
+        ("ucs_bts_ratio", "压拉比 UCS/BTS", "×"),
+        ("dry_err_vs_exp_pct", "干燥试验误差", "%"),
+        ("aki_b", "声发射 b 值", ""),
+        ("n_events", "AE 事件数", ""),
+    ]
+    for key, label, unit in kpi_specs:
+        v = sd.get(key)
+        if _finite_num(v):
+            fmt = f"{v:.3g}" if abs(v) < 10 else (f"{v:,.0f}" if float(v).is_integer() else f"{v:.2f}")
+            phy["kpis"].append({"label": label, "value": fmt, "unit": unit})
+    if any(k in sd for k in ("crack_total", "crack_tension", "crack_shear")):
+        ct = _nonneg_int(sd.get("crack_tension"))
+        cs = _nonneg_int(sd.get("crack_shear"))
+        cu = _nonneg_int(sd.get("crack_unknown"))
+        tot = max(_nonneg_int(sd.get("crack_total")), ct + cs + cu)
+        if tot > 0:
+            phy["cracks"] = {
+                "total": tot, "tension": ct, "shear": cs, "unknown": cu,
+                "tension_pct": round(min(100.0, ct / tot * 100.0), 1),
+                "shear_pct": round(min(100.0, cs / tot * 100.0), 1),
+            }
+    ep = sd.get("energy_partition_final_J") or sd.get("energy_budget") or sd.get("energy_partition")
+    if isinstance(ep, dict):
+        bw = _nonneg_float(ep.get("boundary_work"))
+        st = _nonneg_float(ep.get("strain_energy"))
+        sl = _nonneg_float(ep.get("slip_energy"))
+        dm = _nonneg_float(ep.get("damp_energy"))
+        kn = _nonneg_float(ep.get("kinetic_energy"))
+        denom = bw if bw > 0 else (st + sl + dm + kn)
+        if _finite_num(denom) and denom > 0:
+            phy["energy"] = {
+                "boundary_work": bw, "strain": st, "slip": sl, "damp": dm, "kinetic": kn,
+                "strain_pct": round(min(100.0, st / denom * 100.0), 1),
+                "slip_pct": round(min(100.0, sl / denom * 100.0), 1),
+                "damp_pct": round(min(100.0, dm / denom * 100.0), 1),
+                "ek_eb_pct": round(kn / denom * 100.0, 4),
+            }
+    for k, v in sd.items():
+        if isinstance(v, list) and v and isinstance(v[0], dict):
+            rows = []
+            for item in v[:10]:
+                if not isinstance(item, dict):
+                    continue
+                lbl = item.get("group_id") or item.get("branch_id") or item.get("case_id") or item.get("name") or item.get("label")
+                err = None
+                for ek in ("bts_rel_err_pct", "bts_err_vs_exp_pct", "ucs_rel_err_pct", "ucs_err_vs_exp_pct", "err_vs_exp_pct", "rel_err_pct", "error_pct", "err_pct"):
+                    if _finite_num(item.get(ek)):
+                        err = float(item[ek])
+                        break
+                actual = None
+                for ak in ("peak_bts_mpa", "peak_stress_mpa", "ucs_mpa", "sim_mpa"):
+                    if _finite_num(item.get(ak)):
+                        actual = float(item[ak])
+                        break
+                target = None
+                for tk in ("target_bts_mpa", "target_exp_bts_mpa", "target_mpa", "exp_mpa", "paper_pfc_bts_mpa"):
+                    if _finite_num(item.get(tk)):
+                        target = float(item[tk])
+                        break
+                if lbl and (err is not None or actual is not None):
+                    raw_w = item.get("water_content_pct") if item.get("water_content_pct") is not None else item.get("sr_pct")
+                    safe_w = round(float(raw_w), 3) if _finite_num(raw_w) else None
+                    row = {
+                        "label": str(lbl),
+                        "water": safe_w,
+                        "target": round(target, 3) if target is not None else None,
+                        "actual": round(actual, 3) if actual is not None else None,
+                        "err_pct": round(err, 2) if err is not None else None,
+                    }
+                    g_ct = _nonneg_int(item.get("crack_tension"))
+                    g_cs = _nonneg_int(item.get("crack_shear"))
+                    g_tot = max(_nonneg_int(item.get("crack_total")), g_ct + g_cs)
+                    if g_tot > 0:
+                        row["cracks"] = {
+                            "total": g_tot, "tension": g_ct, "shear": g_cs,
+                            "tension_pct": round(min(100.0, g_ct / g_tot * 100.0), 1),
+                            "shear_pct": round(min(100.0, g_cs / g_tot * 100.0), 1),
+                        }
+                    ek_raw = item.get("max_ek_eeb_main_load_pct") if _finite_num(item.get("max_ek_eeb_main_load_pct")) else item.get("max_ek_eeb_full_pct")
+                    if _finite_num(ek_raw) and ek_raw >= 0:
+                        row["ek_eb_pct"] = round(float(ek_raw), 4)
+                    qs_ok = item.get("quasistatic_ok") if isinstance(item.get("quasistatic_ok"), bool) else (item.get("wave_m1_quasi_static_ok") if isinstance(item.get("wave_m1_quasi_static_ok"), bool) else None)
+                    if qs_ok is not None:
+                        row["quasistatic_ok"] = qs_ok
+                    if _finite_num(item.get("ae_aki_b")):
+                        row["ae_aki_b"] = round(float(item["ae_aki_b"]), 2)
+                    rows.append(row)
+            if rows:
+                phy["groups"] = rows
+                break
+    # Flat-key multi-condition fallback (e.g., V01_Yu2026_FVMDEM_UCS)
+    if not phy["groups"]:
+        def _safe_target(act, err):
+            if err is None:
+                return None
+            denom = 1.0 + err / 100.0
+            if not _finite_num(denom) or abs(denom) <= 1e-6:
+                return None
+            t_val = act / denom
+            return round(t_val, 3) if _finite_num(t_val) else None
+        flat_rows = []
+        if _finite_num(sd.get("dry_ucs_mpa")):
+            err = float(sd["dry_err_vs_exp_pct"]) if _finite_num(sd.get("dry_err_vs_exp_pct")) else None
+            act = float(sd["dry_ucs_mpa"])
+            flat_rows.append({"label": "Dry", "water": 0.0, "target": _safe_target(act, err), "actual": round(act, 3), "err_pct": round(err, 2) if err is not None else None})
+        for fk, fv in sd.items():
+            if fk.endswith("_ucs_mpa") and fk != "dry_ucs_mpa" and _finite_num(fv):
+                prefix = fk[:-8]
+                err_v = sd.get(f"{prefix}_err_pct")
+                err = float(err_v) if _finite_num(err_v) else None
+                act = float(fv)
+                flat_rows.append({"label": prefix, "water": None, "target": _safe_target(act, err), "actual": round(act, 3), "err_pct": round(err, 2) if err is not None else None})
+        if flat_rows:
+            phy["groups"] = flat_rows[:10]
+    return phy
+
+cases = []
+if root.is_dir():
+    for d in root.iterdir():
+        if not d.is_dir() or d.name.startswith(("_", ".")):
+            continue
+        mt = latest_mtime(d)
+        pdir = d / "outputs" / "plots"
+        plots_n = len([p for p in pdir.iterdir() if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg")]) if pdir.is_dir() else 0
+        has_sum = (d / "outputs" / "results_summary.json").is_file()
+        has_ver = (d / "evidence" / "verifier-audit.md").is_file()
+        has_cls = (d / "evidence" / "autoloop-closeout.json").is_file()
+        is_locked = lock_scope.endswith("/" + d.name) or lock_scope == d.name
+        stage = "running" if is_locked else ("closed" if has_cls else ("verified" if has_ver else ("summary" if has_sum else "draft")))
+        cases.append({
+            "case_id": d.name,
+            "mtime": mt,
+            "updated": datetime.fromtimestamp(mt).strftime("%m-%d %H:%M"),
+            "active_lock": is_locked,
+            "stage": stage,
+            "has_scripts": (d / "scripts").is_dir() and any((d / "scripts").iterdir()),
+            "has_summary": has_sum,
+            "has_verifier": has_ver,
+            "has_closeout": has_cls,
+            "plot_count": plots_n,
+        })
+cases.sort(key=lambda x: (not x["active_lock"], -x["mtime"]))
+all_cases = cases
+matched_wanted = next((c for c in all_cases if c["case_id"] == wanted), None) if wanted else None
+cases = all_cases[:8]
+if matched_wanted is not None and not any(c["case_id"] == wanted for c in cases):
+    cases = cases[:7] + [matched_wanted]
+
+sel_id = matched_wanted["case_id"] if matched_wanted is not None else (cases[0]["case_id"] if cases else "")
+detail = None
+if sel_id:
+    cdir = root / sel_id
+    sel_meta = next((c for c in cases if c["case_id"] == sel_id), {})
+    summary_kv, physics = [], None
+    sp = cdir / "outputs" / "results_summary.json"
+    if sp.is_file():
+        try:
+            sd = json.loads(sp.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(sd, dict):
+                physics = extract_physics(sd)
+                for k, v in list(sd.items())[:24]:
+                    if isinstance(v, (str, int, float, bool)):
+                        summary_kv.append({"k": str(k), "v": str(v)[:140]})
+        except Exception as e:
+            summary_kv.append({"k": "parse_error", "v": str(e)[:100]})
+
+    logs, seen_logs = [], set()
+    for pat in ("outputs/sim/trials*/**/*.log", "outputs/**/*.log", "logs/**/*.log", "*.log"):
+        for lp in cdir.glob(pat):
+            if lp.is_file():
+                rp = str(lp.resolve())
+                if rp not in seen_logs:
+                    seen_logs.add(rp)
+                    logs.append((lp.stat().st_mtime, lp))
+    log_name, log_lines, err_count = "", [], 0
+    if logs:
+        logs.sort(key=lambda x: -x[0])
+        lp = logs[0][1]
+        log_name = lp.relative_to(cdir).as_posix()
+        try:
+            fsize = lp.stat().st_size
+            read_n = min(fsize, 65536)
+            with lp.open("rb") as fh:
+                if fsize > read_n:
+                    fh.seek(fsize - read_n)
+                chunk = fh.read(read_n).decode("utf-8", errors="replace")
+            raw_lines = chunk.splitlines()
+            if fsize > read_n and raw_lines:
+                raw_lines = raw_lines[1:]
+        except Exception:
+            raw_lines = []
+        tail_lines = raw_lines[-35:]
+        start_no = max(1, len(raw_lines) - len(tail_lines) + 1)
+        for idx, ln in enumerate(tail_lines, start_no):
+            is_err = any(tok in ln for tok in ("*** ", "Traceback", "Error:", "Exception:", "FAILED"))
+            if is_err:
+                err_count += 1
+            log_lines.append({"n": idx, "t": ln[:180], "err": is_err})
+
+    plots = []
+    plot_pairs = []
+    pdir = cdir / "outputs" / "plots"
+    if pdir.is_dir():
+        try:
+            from PIL import Image as _PilImg
+        except Exception:
+            _PilImg = None
+        imgs = sorted(
+            [p for p in pdir.iterdir() if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg")],
+            key=lambda p: -p.stat().st_mtime,
+        )
+        for p in imgs[:64]:
+            st_p = p.stat()
+            w, h = 0, 0
+            if _PilImg is not None:
+                try:
+                    with _PilImg.open(p) as im:
+                        w, h = int(im.size[0]), int(im.size[1])
+                except Exception:
+                    pass
+            role = "ref" if p.name.lower().startswith("ref") else "sim"
+            plots.append({
+                "name": p.name,
+                "kb": round(st_p.st_size / 1024.0, 1),
+                "ver": f"{st_p.st_mtime_ns}:{st_p.st_size}",
+                "updated": datetime.fromtimestamp(st_p.st_mtime).strftime("%m-%d %H:%M"),
+                "win_path": str(p),
+                "role": role,
+                "w": w,
+                "h": h,
+            })
+        # Auto-pair paper reference plots (ref_*figN) with simulation plots (*figN*)
+        import re as _re_pair
+        _fig_re = _re_pair.compile(r"fig(\\d+[a-z]?)", _re_pair.IGNORECASE)
+        ref_by_fig = {}
+        for pl in plots:
+            if pl["role"] == "ref":
+                m = _fig_re.search(pl["name"])
+                if m:
+                    ref_by_fig.setdefault(m.group(1).lower(), []).append(pl)
+        seen_pairs = set()
+        for pl in plots:
+            if pl["role"] != "sim":
+                continue
+            m = _fig_re.search(pl["name"])
+            if not m:
+                continue
+            fk = m.group(1).lower()
+            refs_for_fig = ref_by_fig.get(fk)
+            if not refs_for_fig:
+                continue
+            rp = refs_for_fig[0]
+            pk = (rp["name"], pl["name"])
+            if pk in seen_pairs:
+                continue
+            seen_pairs.add(pk)
+            r_ar = (rp["w"] / rp["h"]) if (rp["w"] > 0 and rp["h"] > 0) else 0.0
+            s_ar = (pl["w"] / pl["h"]) if (pl["w"] > 0 and pl["h"] > 0) else 0.0
+            ar_diff = round(abs(r_ar - s_ar) / max(r_ar, 0.001) * 100.0, 1) if (r_ar > 0 and s_ar > 0) else None
+            plot_pairs.append({
+                "fig": f"Fig.{m.group(1)}",
+                "ref": rp["name"],
+                "sim": pl["name"],
+                "same_size": bool(rp["w"] > 0 and rp["w"] == pl["w"] and rp["h"] == pl["h"]),
+                "ar_diff_pct": ar_diff,
+            })
+            if len(plot_pairs) >= 16:
+                break
+
+    detail = {
+        "case_id": sel_id,
+        "win_dir": str(cdir),
+        "pipeline": {
+            "scripts": bool(sel_meta.get("has_scripts")),
+            "logs": bool(log_name),
+            "summary": bool(sel_meta.get("has_summary")),
+            "verifier": bool(sel_meta.get("has_verifier")),
+            "closeout": bool(sel_meta.get("has_closeout")),
+        },
+        "physics": physics,
+        "summary_kv": summary_kv,
+        "log_name": log_name,
+        "log_lines": log_lines,
+        "err_count": err_count,
+        "plots": plots,
+        "plot_pairs": plot_pairs,
+    }
+
+v2_jobs = []
+v2_jobs_err = ""
+v2_db = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\v2-workflow.sqlite3")
+if v2_db.is_file():
+    _shm = Path(str(v2_db) + "-shm")
+    _wal = Path(str(v2_db) + "-wal")
+    # Strict zero-write WAL guard: only open mode=ro when -shm already exists, or immutable=1 when -wal is absent/empty
+    _uri = None
+    if _shm.is_file():
+        _uri = f"file:{v2_db.as_posix()}?mode=ro"
+    elif (not _wal.is_file()) or _wal.stat().st_size == 0:
+        _uri = f"file:{v2_db.as_posix()}?mode=ro&immutable=1"
+    else:
+        v2_jobs_err = "supervisor stopped with uncheckpointed WAL (read skipped to avoid creating -shm)"
+    if _uri:
+        _con = None
+        try:
+            import sqlite3 as _sq
+            _con = _sq.connect(_uri, uri=True, timeout=2.0)
+            _con.row_factory = _sq.Row
+            for _r in _con.execute(
+                "SELECT job_id, product, driver, operation, status, exit_code, output_cas_sha, updated_at "
+                "FROM jobs ORDER BY created_at DESC LIMIT 12"
+            ):
+                v2_jobs.append(dict(_r))
+        except Exception as _ve:
+            v2_jobs_err = str(_ve)[:140]
+        finally:
+            if _con is not None:
+                try:
+                    _con.close()
+                except Exception:
+                    pass
+
+print(json.dumps(_sanitize_json({"ok": True, "ts": time.strftime("%H:%M:%S"), "cases": cases, "selected": sel_id, "detail": detail, "v2_jobs": v2_jobs, "v2_jobs_err": v2_jobs_err}), ensure_ascii=False, allow_nan=False))
+`;
+
+const PY_GET_PLOT = `
+import base64, io, json
+from pathlib import Path
+
+cid = str(PAYLOAD["case_id"])
+fname = str(PAYLOAD["filename"])
+max_w = max(200, min(1600, int(PAYLOAD.get("max_width") or 1100)))
+cases_root = Path(r"D:\\CodexSidecars\\itasca-mcp\\own-library\\cases").resolve()
+if cid in (".", "..") or ".." in cid or ".." in fname:
+    print(json.dumps({"ok": False, "error": "Blocked unsafe path segment"}))
+    sys.exit(0)
+plots_root = (cases_root / cid / "outputs" / "plots").resolve()
+if not plots_root.is_relative_to(cases_root):
+    print(json.dumps({"ok": False, "error": "Blocked unsafe case root"}))
+    sys.exit(0)
+cand = plots_root / fname
+if cand.is_symlink():
+    print(json.dumps({"ok": False, "error": f"Blocked symlink plot: {fname}"}))
+    sys.exit(0)
+p = cand.resolve()
+if not p.is_relative_to(plots_root) or not p.is_file():
+    print(json.dumps({"ok": False, "error": f"Plot not found: {fname}"}))
+    sys.exit(0)
+
+st_size = p.stat().st_size
+if st_size > 25_000_000:
+    print(json.dumps({"ok": False, "error": f"Image file exceeds 25MB limit ({st_size} B)", "win_path": str(p)}))
+    sys.exit(0)
+
+raw = p.read_bytes()
+mime = "image/png" if p.suffix.lower() == ".png" else "image/jpeg"
+w, h = 0, 0
+out_bytes = raw
+try:
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = 40_000_000
+    with Image.open(io.BytesIO(raw)) as im:
+        w, h = int(im.size[0]), int(im.size[1])
+        if max(w, h) > max_w or len(raw) > 300_000:
+            im_out = im.copy()
+            if max(w, h) > max_w:
+                im_out.thumbnail((max_w, max_w), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            im_out.convert("RGB").save(buf, format="JPEG", quality=84, optimize=True)
+            im_out.close()
+            out_bytes = buf.getvalue()
+            mime = "image/jpeg"
+except Exception:
+    pass
+
+if len(out_bytes) > 650_000:
+    print(json.dumps({"ok": False, "error": f"Image too large ({len(out_bytes)} B) after compression", "win_path": str(p)}))
+else:
+    b64 = base64.b64encode(out_bytes).decode("ascii")
+    print(json.dumps({
+        "ok": True,
+        "case_id": cid,
+        "filename": fname,
+        "win_path": str(p),
+        "orig_kb": round(len(raw) / 1024.0, 1),
+        "sent_kb": round(len(out_bytes) / 1024.0, 1),
+        "width": w,
+        "height": h,
+        "data_uri": f"data:{mime};base64,{b64}",
+    }, ensure_ascii=False))
+`;
+
+const PY_SEARCH_FTS = `
+import json, time
+from collections import Counter
+sys.path.insert(0, r"D:\\CodexSidecars\\itasca-geolab\\src")
+from itasca_geolab.knowledge import fts_store
+
+_SW_FAMILY = {
+    "pfc3d": ("pfc3d", "pfc"),
+    "pfc2d": ("pfc2d", "pfc"),
+    "flac3d": ("flac3d", "flac"),
+    "flac2d": ("flac2d", "flac"),
+}
+q = str(PAYLOAD.get("query") or "").strip()
+sw = str(PAYLOAD.get("software") or "").strip().lower() or None
+vf = str(PAYLOAD.get("version_family") or "").strip() or None
+lim = max(1, min(int(PAYLOAD.get("limit") or 12), 25))
+sws = _SW_FAMILY.get(sw, (sw,)) if sw else None
+t0 = time.perf_counter()
+hits = fts_store.search_fts(
+    q,
+    softwares=sws,
+    version_family=vf,
+    exclude_udec=(sw != "udec"),
+    exclude_probes=True,
+    limit=lim,
+) if q else []
+ms = round((time.perf_counter() - t0) * 1000.0, 1)
+sw_dist = dict(Counter(str(h.get("software") or "unknown") for h in hits))
+print(json.dumps({"ok": True, "query": q, "elapsed_ms": ms, "count": len(hits), "sw_dist": sw_dist, "hits": hits}, ensure_ascii=False))
+`;
+
+const PY_PARITY_EVOLUTION = `
+import json, time
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+
+base = Path(r"D:\\CodexSidecars\\itasca-mcp")
+cases_root = base / "own-library" / "cases"
+cfc_dir = base / "own-library" / "parity-bricks" / "cases_feedback"
+ledger_p = Path(r"D:\\CodexSidecars\\itasca-geolab\\src\\itasca_geolab\\evolution_ledger.jsonl")
+
+cfc_files = sorted(cfc_dir.glob("CFC-*.json"), key=lambda p: -p.stat().st_mtime) if cfc_dir.is_dir() else []
+cfc_names_low = [p.stem.lower() for p in cfc_files]
+recent_cfcs = []
+for p in cfc_files[:8]:
+    try:
+        d = json.loads(p.read_text(encoding="utf-8", errors="replace"))
+        recent_cfcs.append({
+            "id": str(d.get("id") or d.get("card_id") or p.stem),
+            "title": str(d.get("title") or d.get("case_id") or p.stem)[:72],
+            "status": str(d.get("status") or d.get("verdict") or "PASS"),
+            "updated": datetime.fromtimestamp(p.stat().st_mtime).strftime("%m-%d %H:%M"),
+        })
+    except Exception:
+        recent_cfcs.append({"id": p.stem, "title": p.stem, "status": "OK", "updated": ""})
+
+lock_scope = ""
+lock_p = base / "_state" / "active_owner.lock"
+if lock_p.is_file():
+    try:
+        ld = json.loads(lock_p.read_text(encoding="utf-8"))
+        if float(ld.get("expires_at", 0)) > time.time():
+            lock_scope = str(ld.get("scope") or "")
+    except Exception:
+        pass
+
+import math as _pmath
+def _p_num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and _pmath.isfinite(x)
+def _p_sanitize(obj):
+    if isinstance(obj, float):
+        return obj if _pmath.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _p_sanitize(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_p_sanitize(v) for v in obj]
+    return obj
+
+matrix = []
+if cases_root.is_dir():
+    for d in cases_root.iterdir():
+        if not d.is_dir() or d.name.startswith(("_", ".")):
+            continue
+        sp = d / "outputs" / "results_summary.json"
+        has_ver = (d / "evidence" / "verifier-audit.md").is_file()
+        has_cls = (d / "evidence" / "autoloop-closeout.json").is_file()
+        is_locked = lock_scope.endswith("/" + d.name) or lock_scope == d.name
+        pdir = d / "outputs" / "plots"
+        plots_n = len([p for p in pdir.iterdir() if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg")]) if pdir.is_dir() else 0
+        mt = sp.stat().st_mtime if sp.is_file() else d.stat().st_mtime
+
+        peak_mpa, e_gpa, ten_pct, ek_eb_pct, max_err = None, None, None, None, None
+        if sp.is_file():
+            try:
+                sd = json.loads(sp.read_text(encoding="utf-8", errors="replace"))
+                if isinstance(sd, dict):
+                    for k in ("peak_stress_mpa", "dry_bts_mpa", "peak_bts_mpa", "ucs_mpa"):
+                        if _p_num(sd.get(k)):
+                            peak_mpa = round(float(sd[k]), 2)
+                            break
+                    if _p_num(sd.get("elastic_modulus_gpa")):
+                        e_gpa = round(float(sd["elastic_modulus_gpa"]), 2)
+                    ct, cs = int(sd.get("crack_tension") or 0), int(sd.get("crack_shear") or 0)
+                    tot = int(sd.get("crack_total") or (ct + cs))
+                    if tot > 0:
+                        ten_pct = round(ct / tot * 100.0, 1)
+                    ep = sd.get("energy_partition_final_J") or sd.get("energy_budget") or sd.get("energy_partition")
+                    if isinstance(ep, dict):
+                        bw = float(ep.get("boundary_work") or 0) if _p_num(ep.get("boundary_work")) else 0.0
+                        kn = float(ep.get("kinetic_energy") or 0) if _p_num(ep.get("kinetic_energy")) else 0.0
+                        if bw > 0:
+                            ek_eb_pct = round(kn / bw * 100.0, 4)
+                    errs = []
+                    ERR_KEYS = ("bts_rel_err_pct", "ucs_rel_err_pct", "bts_err_vs_exp_pct", "ucs_err_vs_exp_pct", "rel_err_pct", "error_pct", "err_pct")
+                    for ek in ERR_KEYS:
+                        if _p_num(sd.get(ek)):
+                            errs.append(abs(float(sd[ek])))
+                    for v in sd.values():
+                        if isinstance(v, list) and v and isinstance(v[0], dict):
+                            for it in v:
+                                if not isinstance(it, dict):
+                                    continue
+                                for ek in ERR_KEYS:
+                                    if _p_num(it.get(ek)):
+                                        errs.append(abs(float(it[ek])))
+                    if errs:
+                        max_err = round(max(errs), 2)
+            except Exception:
+                pass
+        cid_low = d.name.lower()
+        short_tok = cid_low.split("_")[0]
+        has_cfc = any((cid_low in n or (len(short_tok) >= 3 and short_tok in n)) for n in cfc_names_low)
+        stage = "running" if is_locked else ("closed" if has_cls else ("verified" if has_ver else ("summary" if sp.is_file() else "draft")))
+        matrix.append({
+            "case_id": d.name,
+            "stage": stage,
+            "peak_mpa": peak_mpa,
+            "e_gpa": e_gpa,
+            "tension_pct": ten_pct,
+            "ek_eb_pct": ek_eb_pct,
+            "max_err_pct": max_err,
+            "plots": plots_n,
+            "has_cfc": has_cfc,
+            "mtime": mt,
+        })
+matrix.sort(key=lambda r: (r["stage"] != "running", r["peak_mpa"] is None, -r["mtime"]))
+matrix = matrix[:16]
+
+incidents, trig_counts, status_counts = [], Counter(), Counter()
+ledger_texts = []
+if ledger_p.is_file():
+    raw_lines = [l.strip() for l in ledger_p.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip()]
+    for ln in raw_lines:
+        try:
+            row = json.loads(ln)
+            tt = str(row.get("trigger_type") or "unknown")
+            st_raw = str(row.get("status") or "UNKNOWN").upper()
+            trig_counts[tt] += 1
+            status_counts[st_raw] += 1
+            prob = str(row.get("problem") or "")
+            act = str(row.get("machine_action") or "")
+            ledger_texts.append(f"{prob}\\n{act}")
+            incidents.append({
+                "id": str(row.get("incident_id") or ""),
+                "ts": str(row.get("timestamp") or "")[:16].replace("T", " "),
+                "case_id": str(row.get("case_id") or ""),
+                "trigger": tt,
+                "status": st_raw,
+                "problem": prob[:140],
+            })
+        except Exception:
+            pass
+incidents.reverse()
+
+# Full 13-signature recurrence audit (historical ledger + older cases vs latest 3 real cases)
+cluster_audit = {"recent3_ids": [], "items": [], "exp_total": 0, "exp_noise": 0, "exp_clean": 0}
+try:
+    sys.path.insert(0, r"D:\\CodexSidecars\\itasca-geolab\\src")
+    from itasca_geolab.code.failure_cluster_ledger import FAILURE_SIGNATURES as _FSIGS
+except Exception:
+    _FSIGS = ()
+
+def _read_tail_txt(fp, max_bytes=32768):
+    try:
+        sz = fp.stat().st_size
+        with fp.open("rb") as fh:
+            if sz > max_bytes:
+                fh.seek(sz - max_bytes)
+            return fh.read(min(sz, max_bytes)).decode("utf-8", errors="replace")
+    except Exception:
+        return ""
+
+if _FSIGS:
+    hist_c, rec_c = Counter(), Counter()
+    for lt in ledger_texts:
+        for sig_name, pat, _ in _FSIGS:
+            if pat.search(lt):
+                hist_c[sig_name] += 1
+    real_dirs = []
+    if cases_root.is_dir():
+        for d in cases_root.iterdir():
+            if not d.is_dir() or d.name.startswith(("_", ".")):
+                continue
+            dl = d.name.lower()
+            if any(k in dl for k in ("e2e", "smoke", "dryrun", "probe", "test_")):
+                continue
+            sp = d / "outputs" / "results_summary.json"
+            mt = sp.stat().st_mtime if sp.is_file() else d.stat().st_mtime
+            real_dirs.append((mt, d))
+    real_dirs.sort(key=lambda x: -x[0])
+    recent3 = [d for _, d in real_dirs[:3]]
+    older = [d for _, d in real_dirs[3:12]]
+    cluster_audit["recent3_ids"] = [d.name for d in recent3]
+    def _scan_case_dir(cdir, counter):
+        chunks = []
+        va = cdir / "evidence" / "verifier-audit.md"
+        if va.is_file():
+            chunks.append(_read_tail_txt(va, 16384))
+        logs = []
+        for pat in ("outputs/sim/trials*/**/*.log", "outputs/**/*.log", "*.log"):
+            for lp in cdir.glob(pat):
+                if lp.is_file():
+                    logs.append((lp.stat().st_mtime, lp))
+        if logs:
+            logs.sort(key=lambda x: -x[0])
+            chunks.append(_read_tail_txt(logs[0][1], 32768))
+        blob = "\\n".join(chunks)
+        if not blob:
+            return
+        for sig_name, pat, _ in _FSIGS:
+            if pat.search(blob):
+                counter[sig_name] += 1
+    for d in older:
+        _scan_case_dir(d, hist_c)
+    for d in recent3:
+        _scan_case_dir(d, rec_c)
+    items = []
+    for sig_name, _, fix_hint in _FSIGS:
+        hc, rc = int(hist_c.get(sig_name, 0)), int(rec_c.get(sig_name, 0))
+        if hc == 0 and rc == 0:
+            continue
+        items.append({
+            "sig": sig_name,
+            "hist": hc,
+            "recent3": rc,
+            "verdict": "recurring" if rc > 0 else "resolved",
+            "hint": fix_hint[:90],
+        })
+    items.sort(key=lambda x: (x["verdict"] != "recurring", -x["recent3"], -x["hist"]))
+    cluster_audit["items"] = items[:8]
+
+exp_p = Path(r"D:\\CodexSidecars\\itasca-mcp\\local-overlay\\knowledge\\records\\experience_log.jsonl")
+if exp_p.is_file():
+    try:
+        etot, enoise = 0, 0
+        for ln in exp_p.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not ln.strip():
+                continue
+            etot += 1
+            try:
+                er = json.loads(ln)
+                t_low = str(er.get("title") or "").strip().lower()
+                sw_low = str(er.get("software") or "").strip().lower()
+                if "contract probe" in t_low or t_low.startswith("smoke") or (sw_low == "unknown" and "probe" in t_low):
+                    enoise += 1
+            except Exception:
+                pass
+        cluster_audit["exp_total"] = etot
+        cluster_audit["exp_noise"] = enoise
+        cluster_audit["exp_clean"] = max(0, etot - enoise)
+    except Exception:
+        pass
+
+print(json.dumps(_p_sanitize({
+    "ok": True,
+    "ts": time.strftime("%H:%M:%S"),
+    "matrix": matrix,
+    "cfc_total": len(cfc_files),
+    "recent_cfcs": recent_cfcs,
+    "incident_total": len(incidents),
+    "status_counts": dict(status_counts),
+    "cluster_audit": cluster_audit,
+    "trigger_dist": [{"trigger": k, "count": v} for k, v in trig_counts.most_common(8)],
+    "recent_incidents": incidents[:8],
+}), ensure_ascii=False, allow_nan=False))
+`;
+
+const server = new McpServer({
+  name: "Itasca Cockpit",
+  version: "5.2.0",
+});
+
+registerAppResource(
+  server,
+  "Itasca Cockpit UI",
+  APP_URI,
+  {
+    description: "Bento Liquid-Glass high-density live 5-tab cockpit for Itasca simulation compute, L1 lock, physics telemetry, side-by-side plot comparison, 104k FTS5, and live MCP link topology.",
+    mimeType: RESOURCE_MIME_TYPE,
+    _meta: { ui: { prefersBorder: false } },
+  },
+  async () => {
+    const html = await fs.readFile(HTML_PATH, "utf-8");
+    return {
+      contents: [{ uri: APP_URI, mimeType: RESOURCE_MIME_TYPE, text: html }],
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  "open_itasca_cockpit",
+  {
+    title: "Itasca 驾驶舱",
+    description:
+      "Open the live Itasca-MCP Bento 5-tab simulation cockpit in the side pane (0-Token live refresh of CPU/core heatmap, RAM/Disk, L1 lock, rock-mechanics KPIs/cracks/energy, plot comparison, 104k FTS5 search, and live MCP link topology).",
+    inputSchema: z.object({
+      tab: z.enum(["pulse", "cases", "parity", "fts", "links"]).optional().describe("Optional initial tab."),
+      case_id: z.string().optional().describe("Optional case_id to pre-select."),
+    }),
+    _meta: {
+      ui: { resourceUri: APP_URI },
+      "com.google.antigravity/ui": {
+        entrypoints: [
+          { type: "aux_pane", title: "Itasca 驾驶舱" },
+          { type: "global", title: "Itasca 驾驶舱" },
+        ],
+      },
+    },
+  },
+  async ({ tab, case_id }) => {
+    const initPayload = {
+      initialTab: tab || "pulse",
+      initialCase: case_id || "",
+      sshTarget: SSH_TARGET,
+      openedAt: new Date().toISOString(),
+    };
+    return {
+      content: [
+        {
+          type: "text",
+          text: `Itasca 驾驶舱 v5.2.0 已打开（目标模拟机 ${SSH_TARGET}，默认 Tab=${initPayload.initialTab}，所有实时探针走 0-Token app-only 只读通道）。`,
+        },
+      ],
+      structuredContent: initPayload,
+    };
+  },
+);
+
+registerAppTool(
+  server,
+  "cockpit_host_status",
+  {
+    description: "Read-only host telemetry: CPU, RAM breakdown, Disk D, solvers, 9011/9012, L1 lock, dynamic budget, git head.",
+    inputSchema: z.object({}),
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  async () => {
+    const tsPromise = getTailscaleSnapshot(260);
+    const v2Promise = probeV2SupervisorHealth();
+    try {
+      const now = Date.now();
+      const prevCpuRaw =
+        lastCpuSample && now - lastCpuSample.at >= 1000 && now - lastCpuSample.at <= 60_000
+          ? lastCpuSample.raw
+          : null;
+      const forcePs = FORCE_PS_PROBE || now < win32CooldownUntil;
+      const [data, tailscale, v2Supervisor] = await Promise.all([
+        singleflight("host_status", () =>
+          runSimPython(PY_HOST_STATUS, { force_ps: forcePs, prev_cpu_raw: prevCpuRaw }, 12000),
+        ),
+        tsPromise,
+        v2Promise,
+      ]);
+      const sshMeta = {
+        mux_requested: data?._meta?.mux_requested || (SSH_MUX_ENABLED ? "mux" : "direct"),
+        mux_effective: data?._meta?.mux || (SSH_MUX_ENABLED ? "mux" : "direct"),
+        attempts: data?._meta?.attempts || 1,
+        rtt_ms: data?._meta?.probe_ms || 0,
+      };
+      data.link = buildLinkTopologyPayload({ ok: true, sshMeta, tailscale, v2Supervisor, remoteData: data, errorMsg: "" });
+      return { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data };
+    } catch (e) {
+      const [tailscale, v2Supervisor] = await Promise.all([tsPromise, v2Promise]);
+      const link = buildLinkTopologyPayload({
+        ok: false,
+        sshMeta: e?.sshMeta || { rtt_ms: 0, attempts: 1, error: e.message },
+        tailscale,
+        v2Supervisor,
+        remoteData: null,
+        errorMsg: e.message,
+      });
+      const err = { ok: false, error: e.message, link };
+      return { isError: true, content: [{ type: "text", text: JSON.stringify(err) }], structuredContent: err };
+    }
+  },
+);
+
+registerAppTool(
+  server,
+  "cockpit_list_cases",
+  {
+    description: "Read-only list of recent simulation cases, extracted rock-mechanics physics, pipeline stages, logs, and plots.",
+    inputSchema: z.object({ case_id: z.string().optional() }),
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  async ({ case_id }) => {
+    if (case_id && !isSafeCaseId(case_id)) {
+      return { isError: true, content: [{ type: "text", text: "Invalid case_id" }] };
+    }
+    const cid = case_id || "";
+    try {
+      const data = await singleflight(`list_cases:${cid}`, () => runSimPython(PY_LIST_CASES, { case_id: cid }, 14000));
+      return { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data };
+    } catch (e) {
+      return { isError: true, content: [{ type: "text", text: e.message }], structuredContent: { ok: false, error: e.message } };
+    }
+  },
+);
+
+registerAppTool(
+  server,
+  "cockpit_get_plot_image",
+  {
+    description: "Read-only compressed preview image (<=450 KB data URI) for a case plot.",
+    inputSchema: z.object({
+      case_id: z.string(),
+      filename: z.string(),
+      max_width: z.number().int().min(200).max(1600).optional(),
+    }),
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  async ({ case_id, filename, max_width }) => {
+    if (!isSafeCaseId(case_id) || !isSafeImageName(filename)) {
+      return { isError: true, content: [{ type: "text", text: "Blocked unsafe case_id or filename" }] };
+    }
+    const mw = max_width || 1100;
+    try {
+      const data = await singleflight(`plot:${case_id}/${filename}@${mw}`, () =>
+        runSimPython(PY_GET_PLOT, { case_id, filename, max_width: mw }, 15000),
+      );
+      return { content: [{ type: "text", text: data.ok ? `${filename} (${data.sent_kb} KB)` : data.error }], structuredContent: data };
+    } catch (e) {
+      return { isError: true, content: [{ type: "text", text: e.message }], structuredContent: { ok: false, error: e.message } };
+    }
+  },
+);
+
+registerAppTool(
+  server,
+  "cockpit_search_fts",
+  {
+    description: "0-Token read-only search against knowledge_fts_v2.sqlite3 (115k+ rows) with software/version_family filters.",
+    inputSchema: z.object({
+      query: z.string(),
+      software: z.string().optional(),
+      version_family: z.string().optional(),
+      limit: z.number().int().min(1).max(25).optional(),
+    }),
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  async ({ query, software, version_family, limit }) => {
+    const payload = { query, software: software || "", version_family: version_family || "", limit: limit || 12 };
+    try {
+      const data = await singleflight(`fts:${JSON.stringify(payload)}`, () => runSimPython(PY_SEARCH_FTS, payload, 10000));
+      return { content: [{ type: "text", text: `${data.count} hits in ${data.elapsed_ms}ms` }], structuredContent: data };
+    } catch (e) {
+      return { isError: true, content: [{ type: "text", text: e.message }], structuredContent: { ok: false, error: e.message } };
+    }
+  },
+);
+
+registerAppTool(
+  server,
+  "cockpit_parity_evolution",
+  {
+    description: "Read-only cross-case parity matrix (all cases results_summary.json) + evolution_ledger & CFC feedback radar.",
+    inputSchema: z.object({}),
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  async () => {
+    try {
+      const data = await singleflight("parity_evolution", () => runSimPython(PY_PARITY_EVOLUTION, {}, 12000));
+      return { content: [{ type: "text", text: `${data.matrix?.length || 0} cases, ${data.cfc_total || 0} CFCs` }], structuredContent: data };
+    } catch (e) {
+      return { isError: true, content: [{ type: "text", text: e.message }], structuredContent: { ok: false, error: e.message } };
+    }
+  },
+);
+
+const transport = new StdioServerTransport();
+await server.connect(transport);

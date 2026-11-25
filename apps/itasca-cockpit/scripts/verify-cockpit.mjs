@@ -1,0 +1,1658 @@
+#!/usr/bin/env node
+/**
+ * Itasca Cockpit Mechanical Verification Gate (Zero External Dependencies)
+ *
+ * Modes:
+ *   npm run verify:cockpit           -> Full live verification (G1-G5 + real simulation SSH)
+ *   npm run verify:cockpit:offline   -> Offline deterministic gate (0 SSH to simulation host)
+ *   node scripts/verify-cockpit.mjs --self-test -> Baseline + 4-mutation red-light proof on /tmp copies
+ */
+import { execFileSync, spawn } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { performance } from "node:perf_hooks";
+import { fileURLToPath } from "node:url";
+
+const __filename = fileURLToPath(import.meta.url);
+const PLUGIN_ROOT = path.resolve(path.dirname(__filename), "..");
+const SERVER_PATH = path.join(PLUGIN_ROOT, "bin", "server.mjs");
+const DEFAULT_HTML_PATH = path.join(PLUGIN_ROOT, "dist", "app.html");
+const DEFAULT_OUT_DIR = "/tmp/itasca-cockpit-verify";
+const APP_URI = "ui://itasca-cockpit/app.html";
+const EXPECTED_MIME = "text/html;profile=mcp-app";
+const MAX_HTML_BYTES = 10 * 1024 * 1024;
+const MAX_RESULT_BYTES = 1 * 1024 * 1024;
+const ZOD_EVAL_SNIPPET = 'try{let e=Function;return new e(""),!0}catch{return!1}';
+
+const STRICT_CSP = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  "img-src data: blob:",
+  "font-src data: blob:",
+  "media-src data: blob:",
+  "connect-src 'none'",
+  "frame-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "object-src 'none'",
+].join("; ");
+
+const TINY_PNG =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAP5FDvcfRYWgAAAAAElFTkSuQmCC";
+
+function parseArgs(argv) {
+  const opts = {
+    offline: false,
+    selfTest: false,
+    noBuild: false,
+    outDir: DEFAULT_OUT_DIR,
+    htmlPath: DEFAULT_HTML_PATH,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--offline") opts.offline = true;
+    else if (a === "--self-test") opts.selfTest = true;
+    else if (a === "--no-build") opts.noBuild = true;
+    else if (a === "--out" && argv[i + 1]) opts.outDir = path.resolve(argv[++i]);
+    else if (a === "--html" && argv[i + 1]) opts.htmlPath = path.resolve(argv[++i]);
+  }
+  return opts;
+}
+
+const activeChildren = new Set();
+const tempDirsToClean = new Set();
+let shuttingDown = false;
+
+async function terminateChild(child, graceMs = 1500) {
+  if (!child || child.exitCode !== null) return;
+  await new Promise((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (!settled) { settled = true; resolve(); }
+    };
+    child.once("exit", done);
+    try { child.kill("SIGTERM"); } catch { done(); return; }
+    setTimeout(() => {
+      if (child.exitCode === null) {
+        try { child.kill("SIGKILL"); } catch {}
+      }
+      setTimeout(done, 150);
+    }, graceMs);
+  });
+}
+
+async function gracefulCleanupAndExit(code) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  await Promise.all(Array.from(activeChildren).map((c) => terminateChild(c, 1500)));
+  activeChildren.clear();
+  for (const dir of Array.from(tempDirsToClean)) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+      if (!fs.existsSync(dir)) tempDirsToClean.delete(dir);
+    } catch {}
+  }
+  process.exit(code);
+}
+
+for (const sig of ["SIGINT", "SIGTERM"]) {
+  process.once(sig, () => {
+    void gracefulCleanupAndExit(130);
+  });
+}
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function listMuxTmpDirs() {
+  try {
+    return fs.readdirSync("/tmp").filter((x) => x.startsWith("ic-ssh-"));
+  } catch {
+    return [];
+  }
+}
+
+function findChromeBinary() {
+  const candidates = [
+    process.env.COCKPIT_CHROME_BIN,
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+  ].filter(Boolean);
+  const found = candidates.find((p) => fs.existsSync(p));
+  assert(found, `Headless Chrome binary not found in: ${candidates.join(", ")}`);
+  return found;
+}
+
+function walkSourceFiles(dir, exts) {
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) out.push(...walkSourceFiles(full, exts));
+    else if (exts.some((ext) => ent.name.endsWith(ext))) out.push(full);
+  }
+  return out;
+}
+
+/** Locate the exact line & column of Zod v4's built-in allowsEval() feature probe inside app.html. */
+function findExpectedZodEvalLocation(htmlText) {
+  const idx = htmlText.indexOf(ZOD_EVAL_SNIPPET);
+  if (idx < 0) return null;
+  const newFnIdx = htmlText.indexOf('new e("")', idx);
+  const targetIdx = newFnIdx >= 0 ? newFnIdx : idx;
+  const before = htmlText.slice(0, targetIdx);
+  const lines = before.split("\n");
+  return {
+    line: lines.length,
+    col: lines[lines.length - 1].length + 1,
+  };
+}
+
+/* ==================== MCP STDIO CLIENT ==================== */
+
+async function withMcpServer(envExtra, fn) {
+  const beforeMux = new Set(listMuxTmpDirs());
+  const proc = spawn(process.execPath, [SERVER_PATH], {
+    stdio: ["pipe", "pipe", "pipe"],
+    env: { ...process.env, ...envExtra },
+  });
+  activeChildren.add(proc);
+
+  let buf = "";
+  let stderrText = "";
+  const pending = new Map();
+  proc.stderr.on("data", (d) => { stderrText += d.toString("utf8"); });
+  proc.stdout.on("data", (d) => {
+    buf += d.toString("utf8");
+    let idx;
+    while ((idx = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, idx).trim();
+      buf = buf.slice(idx + 1);
+      if (!line) continue;
+      try {
+        const msg = JSON.parse(line);
+        if (msg.id && pending.has(msg.id)) {
+          const entry = pending.get(msg.id);
+          pending.delete(msg.id);
+          entry.resolve({ msg, rawBytes: Buffer.byteLength(line, "utf8"), ms: +(performance.now() - entry.t0).toFixed(1) });
+        }
+      } catch {}
+    }
+  });
+
+  let seq = 1;
+  const rpc = (method, params = {}, timeoutMs = 20_000) =>
+    new Promise((resolve, reject) => {
+      const id = seq++;
+      const t0 = performance.now();
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error(`RPC timeout (${timeoutMs}ms): ${method} ${JSON.stringify(params)}`));
+      }, timeoutMs);
+      pending.set(id, {
+        resolve: (v) => { clearTimeout(timer); resolve(v); },
+        reject: (err) => { clearTimeout(timer); reject(err); },
+        t0,
+      });
+      proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
+    });
+
+  proc.once("exit", (code) => {
+    for (const [, p] of pending) p.reject(new Error(`MCP server exited early (code=${code})`));
+    pending.clear();
+  });
+
+  let result;
+  let fnErr = null;
+  try {
+    await rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "verify-cockpit", version: "1.0" } });
+    proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
+    result = await fn(rpc);
+  } catch (e) {
+    fnErr = e;
+  } finally {
+    await terminateChild(proc, 2000);
+    activeChildren.delete(proc);
+  }
+  const leaked = listMuxTmpDirs().filter((x) => !beforeMux.has(x));
+  if (leaked.length > 0) {
+    const leakErr = new Error(`Leaked /tmp/ic-ssh-* dirs after server exit: ${leaked.join(", ")} (stderr=${stderrText.slice(0, 120)})`);
+    throw fnErr || leakErr;
+  }
+  if (fnErr) throw fnErr;
+  return result;
+}
+
+/* ==================== DETERMINISTIC FALLBACK FIXTURES ==================== */
+
+function makeDeterministicFixtures() {
+  const host = {
+    ok: true, sys_probe_ok: true, sys_probe_err: "", ts: "12:00:00", cpu_pct: 4.2,
+    total_mem_gb: 63.8, free_mem_gb: 45.6, logical_cores: 32,
+    mem_parts: { solver_gb: 0, mcp_gb: 0.4, sys_gb: 17.8, free_gb: 45.6 },
+    disk_d: { total_gb: 3114.8, used_gb: 2623.5, free_gb: 491.3, used_pct: 84.2 },
+    templates_count: 8, fts_rows: 104498, fts_gb: 0.92,
+    solvers: [], mcps: [], bridges: { "9011": { up: false }, "9012": { up: false } },
+    lock: { locked: false, owner: null, scope: null, rem_min: 0, ttl_min: 120 },
+    budget: { mode: "auto", max_total_threads: 32, max_heavy_conc: 4, max_threads_per_worker: 8, active_solvers: 0 },
+    git: { head: "8fd57f48", subject: "offline fixture commit", ahead: 0, dirty: 0 },
+    repos: {
+      geolab: { exists: true, path: "D:\\CodexSidecars\\itasca-geolab", branch: "main", head: "2a00706", subject: "bridge /health capability negotiation", dirty: 0, ms: 42 },
+      itasca_mcp: { exists: true, path: "D:\\CodexSidecars\\itasca-mcp\\upstream", branch: "lu/main", head: "8fd57f48", subject: "retire rebase guide", ahead: 0, dirty: 0, ms: 31 },
+    },
+    spans_ms: { py_total_ms: 180.5, p9011_ms: 158.0, p9012_ms: 159.0, git_mcp_ms: 31.0, git_geo_ms: 42.0, w32_ms: 158.0, fts_ms: 3.4 },
+    link: {
+      observed_at: Date.now(),
+      overall: "ok",
+      error_hop: null,
+      error_msg: "",
+      local: {
+        host_name: "Antigravity 宿主",
+        mcp_name: "itasca-cockpit",
+        mcp_version: "5.2.0",
+        pid: 4242,
+        transport: "stdio",
+        tailscale: { state: "direct", label: "直连 P2P", cur_addr: "192.168.50.239:41641", relay: "hkg", peer_name: "SIMULATION-PC", self_ip: "100.119.77.36", online: true, active: true, probe_ms: 28, cache_age_s: 0, error: "" },
+        v2_supervisor: { ok: true, status: "online", url: "http://100.68.108.108:19080/health", ms: 9, http_status: 200, service: "itasca-geolab-v2-supervisor", transport: "streamable_http_v2", pid: 31596, session_id: 1, tools_count: 6, active_kid: "v2-offline-mock", error: "" },
+        ssh: { ok: true, target: "win@100.68.108.108", key_name: "id_ed25519_win", mux_requested: "mux", mux_effective: "mux", attempts: 1, rtt_ms: 368, error: "" },
+      },
+      remote: {
+        reachable: true,
+        host_label: "SIMULATION-PC",
+        py_total_ms: 180.5,
+        spans_ms: { py_total_ms: 180.5, p9011_ms: 158.0, p9012_ms: 159.0, w32_ms: 158.0, fts_ms: 3.4 },
+        sys_backend: "win32",
+        sys_probe_ok: true,
+        sys_probe_err: "",
+        bridges: {
+          "9011": { port: "9011", default_label: "FLAC3D", product: "FLAC3D", up: false, proc_present: false, pid: null, mem_mb: null, status: "standby", ms: 158, tcp_ms: null, capabilities: [], error: "timed out" },
+          "9012": { port: "9012", default_label: "PFC3D", product: "PFC3D", up: false, proc_present: false, pid: null, mem_mb: null, status: "standby", ms: 159, tcp_ms: null, capabilities: [], error: "timed out" },
+        },
+        solvers_count: 0,
+        solvers_gb: 0,
+        mcps_count: 0,
+        lock: { locked: false, owner: null, scope: null, rem_min: 0, ttl_min: 120 },
+        fts: { ok: true, rows: 104498, gb: 0.92, ms: 3.4, path: "D:\\CodexSidecars\\itasca-mcp\\local-overlay\\knowledge\\knowledge_fts_v2.sqlite3", error: "" },
+        repos: {
+          geolab: { exists: true, path: "D:\\CodexSidecars\\itasca-geolab", branch: "main", head: "2a00706", subject: "bridge /health capability negotiation", dirty: 0, ms: 42 },
+          itasca_mcp: { exists: true, path: "D:\\CodexSidecars\\itasca-mcp\\upstream", branch: "lu/main", head: "8fd57f48", subject: "retire rebase guide", ahead: 0, dirty: 0, ms: 31 },
+        },
+      },
+    },
+  };
+  const cases = {
+    ok: true, selected: "V03a_Zhu2025_Water_BTS",
+    cases: [
+      { case_id: "V03a_Zhu2025_Water_BTS", stage: "closed", plot_count: 3, updated: "11-24 19:42", active_lock: false },
+      { case_id: "V02_Ding2026_JRMGE_Imbi", stage: "verified", plot_count: 2, updated: "11-24 18:10", active_lock: false },
+    ],
+    detail: {
+      case_id: "V03a_Zhu2025_Water_BTS",
+      pipeline: { scripts: true, logs: true, summary: true, verifier: true, closeout: true },
+      physics: {
+        title: "含水煤岩巴西劈裂标定算例",
+        kpis: [
+          { label: "峰值强度", value: 6.82, unit: "MPa" },
+          { label: "干燥抗拉 BTS", value: 6.82, unit: "MPa" },
+        ],
+        cracks: { total: 9695, tension: 9695, shear: 0, tension_pct: 100, shear_pct: 0 },
+        energy: { strain_pct: 50, slip_pct: 6.2, damp_pct: 14.5, ek_eb_pct: 0.0001 },
+        groups: [
+          { label: "Dry", water: 0, target: 6.81, actual: 6.816, err_pct: 0.09, cracks: { total: 9695, tension: 9695, shear: 0, tension_pct: 100, shear_pct: 0 }, ek_eb_pct: 0.18, quasistatic_ok: true, ae_aki_b: 0.79 },
+          { label: "Natural", water: 0.82, target: 5.04, actual: 5.098, err_pct: 1.15, cracks: { total: 9934, tension: 9934, shear: 0, tension_pct: 100, shear_pct: 0 }, ek_eb_pct: 0.04, quasistatic_ok: true, ae_aki_b: 0.75 },
+          { label: "Saturated", water: 2.04, target: 3.41, actual: 3.554, err_pct: 4.22, cracks: { total: 10538, tension: 10538, shear: 0, tension_pct: 100, shear_pct: 0 }, ek_eb_pct: 0.05, quasistatic_ok: true, ae_aki_b: 0.69 },
+        ],
+      },
+      summary_kv: [],
+      log_name: "run_bts.log", err_count: 0,
+      log_lines: [
+        { n: 1, t: "model new", err: false },
+        { n: 2, t: "solve ratio-average 1e-5", err: false },
+        { n: 3, t: "peak_bts_mpa = 6.816", err: false },
+      ],
+      plots: [
+        { name: "v03a_par01_parity_board.png", kb: 184.5, updated: "11-24 19:42" },
+        { name: "v03a_mon04_aperture.png", kb: 132.1, updated: "11-24 19:42" },
+        { name: "v03a_mon01_3d_ae.png", kb: 158.0, updated: "11-24 19:42" },
+      ],
+    },
+    v2_jobs: [
+      { job_id: "c9c54d6e57344142", product: "pfc2d", driver: "GuiRenderSidecarDriver", operation: "render", status: "SUCCEEDED", exit_code: 0, output_cas_sha: "828dea593970a0eb", updated_at: 1795576460 },
+      { job_id: "dd06e2685a714a28", product: "pfc2d", driver: "GuiRenderSidecarDriver", operation: "render", status: "FAILED", exit_code: -1, output_cas_sha: null, updated_at: 1795576422 },
+    ],
+  };
+  const parity = {
+    ok: true, incident_total: 25, cfc_total: 2,
+    status_counts: { VERIFIED: 12, CANDIDATE: 10, ACCEPTED: 1, UNKNOWN: 2 },
+    cluster_audit: {
+      recent3_ids: ["V03a_Zhu2025_Water_BTS", "V02_Ding2026_JRMGE_Imbi"],
+      items: [
+        { sig: "AE_CLUSTER_COLLAPSED", hist: 0, recent3: 1, verdict: "recurring", hint: "Use adaptive dt_thresh" },
+        { sig: "CORRUPT_SAV_BYTEPACK", hist: 1, recent3: 0, verdict: "resolved", hint: "Flush Wave M1 CSVs" },
+      ],
+      exp_total: 279, exp_noise: 170, exp_clean: 109,
+    },
+    matrix: [
+      { case_id: "V03a_Zhu2025_Water_BTS", stage: "closed", peak_mpa: 6.82, e_gpa: 12.1, tension_pct: 100, max_err_pct: 0.24, plots: 3, has_cfc: true, mtime: 200 },
+      { case_id: "V02_Ding2026_JRMGE_Imbi", stage: "verified", peak_mpa: 14.5, e_gpa: 8.4, tension_pct: 88.2, max_err_pct: 1.45, plots: 2, has_cfc: true, mtime: 150 },
+    ],
+    trigger_dist: [{ trigger: "calibration_drift", count: 2 }],
+    recent_incidents: [
+      { case_id: "V03a_Zhu2025_Water_BTS", trigger: "calibration_drift", status: "VERIFIED", ts: "11-24", problem: "initial tensile strength overshoot" },
+      { case_id: "V02_Ding2026_JRMGE_Imbi", trigger: "closeout_rejection", status: "CANDIDATE", ts: "11-24", problem: "missing closeout json" },
+    ],
+    recent_cfcs: [{ id: "CFC-01", updated: "11-24", title: "Water weakening bond factor closure" }],
+  };
+  const fts = {
+    ok: true, count: 1, elapsed_ms: 4, sw_dist: { pfc3d: 1 },
+    hits: [{ id: "doc-1", title: "contact model flatjoint", software: "pfc3d", version: "9.0", path: "pfc3d/flatjoint.md" }],
+  };
+  return { host, cases, parity, fts };
+}
+
+function makeHeavyHost(baseHost) {
+  const h = structuredClone(baseHost);
+  h.cpu_pct = 98.4;
+  h.free_mem_gb = 3.8;
+  h.total_mem_gb = 64;
+  h.mem_parts = { solver_gb: 42.6, mcp_gb: 2.1, sys_gb: 15.5, free_gb: 3.8 };
+  h.lock = { locked: true, owner: "simulation-win", scope: "cases/V03a_Zhu2025_Water_BTS_HeavyRun", pid: 4120, rem_min: 74.5, ttl_min: 120 };
+  h.budget = { mode: "auto", max_total_threads: 32, max_heavy_conc: 1, max_threads_per_worker: 4, active_solvers: 4 };
+  h.bridges = { "9011": { up: true }, "9012": { up: true } };
+  h.solvers = [
+    { pid: 10244, name: "pfc3d900_console_worker_long_run_01.exe", mem_mb: 11240.5 },
+    { pid: 10812, name: "flac3d900_coupled_seepage_worker_02.exe", mem_mb: 10890.2 },
+    { pid: 11408, name: "pfc3d900_bts_water_calib_worker_03.exe", mem_mb: 10420.0 },
+    { pid: 12996, name: "3dec900_joint_shear_benchmark_04.exe", mem_mb: 10050.8 },
+  ];
+  return h;
+}
+
+/* ==================== HEADLESS CHROME HARNESS ==================== */
+
+const safeInlineJson = (v) =>
+  JSON.stringify(v).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+
+async function runChromeGates({ appHtml, outDir, fixtures, skipShots = false }) {
+  const heavyHost = makeHeavyHost(fixtures.host);
+  const expectedZodEval = findExpectedZodEvalLocation(appHtml);
+
+  const harnessHtml = `<!doctype html><html><body style="margin:0;background:#111">
+<iframe id="f" src="/app.html" style="border:0;width:1120px;height:760px;display:block"></iframe>
+<script>
+window.__calls = [];
+window.__rpcMethods = [];
+window.__cspViolations = [];
+window.__navGen = 1;
+window.__inFlight = 0;
+window.__maxInFlight = 0;
+window.__theme = "dark";
+window.__caps = { serverTools: {}, updateModelContext: {} };
+window.__hostMode = "normal"; // normal | heavy | fail | sys_degraded | bridge_9011_fault | derp_degraded
+window.__casesMode = "normal"; // normal | fail
+window.__parityMode = "normal"; // normal | fail
+window.__plotDelayMs = 25;
+
+const REAL_HOST = ${safeInlineJson(fixtures.host)};
+const HEAVY_HOST = ${safeInlineJson(heavyHost)};
+const REAL_CASES = ${safeInlineJson(fixtures.cases)};
+const REAL_PARITY = ${safeInlineJson(fixtures.parity)};
+const REAL_FTS = ${safeInlineJson(fixtures.fts)};
+
+const frameEl = document.getElementById("f");
+window.__reloadFrame = (query) => {
+  window.__navGen++;
+  window.__inFlight = 0;
+  window.__cspViolations = [];
+  window.__rpcMethods = [];
+  frameEl.src = "/app.html?" + query + "&g=" + window.__navGen;
+};
+
+window.addEventListener("message", (ev) => {
+  const m = ev.data;
+  if (!m || typeof m !== "object" || m.jsonrpc !== "2.0") return;
+  const gen = window.__navGen;
+  const srcWin = ev.source;
+  if (typeof m.method === "string") window.__rpcMethods.push(m.method);
+
+  const reply = (result) => {
+    if (gen !== window.__navGen || !srcWin || srcWin.closed) return;
+    srcWin.postMessage({ jsonrpc: "2.0", id: m.id, result }, "*");
+  };
+
+  if (m.method === "ui/initialize") {
+    reply({
+      protocolVersion: m.params?.protocolVersion || "2026-01-26",
+      hostInfo: { name: "verify-cockpit", version: "1.0" },
+      hostCapabilities: window.__caps,
+      hostContext: { theme: window.__theme }
+    });
+    return;
+  }
+  if (m.method === "ui/update-model-context") {
+    reply({});
+    return;
+  }
+  if (m.method === "tools/call") {
+    window.__inFlight++;
+    if (window.__inFlight > window.__maxInFlight) window.__maxInFlight = window.__inFlight;
+    const name = m.params?.name;
+    const args = m.params?.arguments || {};
+    window.__calls.push({ t: performance.now(), gen, name, args });
+    const finish = (sc, isError = false) => {
+      if (gen !== window.__navGen) return;
+      window.__inFlight = Math.max(0, window.__inFlight - 1);
+      reply({ isError, content: [{ type: "text", text: JSON.stringify(sc) }], structuredContent: sc });
+    };
+    const delay = name === "cockpit_get_plot_image" ? window.__plotDelayMs : 25;
+    setTimeout(() => {
+      if (gen !== window.__navGen) return;
+      if (name === "cockpit_host_status") {
+        if (window.__hostMode === "fail") {
+          const baseLocal = structuredClone(REAL_HOST.link?.local || {
+            host_name: "Antigravity 宿主", mcp_name: "itasca-cockpit", mcp_version: "5.2.0", pid: 4242, transport: "stdio",
+            tailscale: { state: "direct", label: "直连 P2P", cur_addr: "192.168.50.239:41641", relay: "hkg", peer_name: "SIMULATION-PC", online: true, active: true, probe_ms: 28, cache_age_s: 2 },
+            v2_supervisor: { ok: true, status: "online", url: "http://100.68.108.108:19080/health", ms: 9, http_status: 200, service: "itasca-geolab-v2-supervisor", transport: "streamable_http_v2", pid: 31596, session_id: 1, tools_count: 6, error: "" },
+            ssh: { ok: false, target: "win@100.68.108.108", key_name: "id_ed25519_win", mux_requested: "mux", mux_effective: "fallback_direct", attempts: 2, rtt_ms: 5012, error: "SSH probe failed: simulated outage" },
+          });
+          baseLocal.ssh = { ...(baseLocal.ssh || {}), ok: false, error: "SSH probe failed: simulated outage", attempts: 2, rtt_ms: 5012 };
+          if (!baseLocal.v2_supervisor) {
+            baseLocal.v2_supervisor = { ok: true, status: "online", url: "http://100.68.108.108:19080/health", ms: 9, http_status: 200, service: "itasca-geolab-v2-supervisor", transport: "streamable_http_v2", pid: 31596, session_id: 1, tools_count: 6, error: "" };
+          }
+          finish({
+            ok: false,
+            error: "SSH probe failed: simulated outage",
+            link: {
+              observed_at: Date.now(),
+              overall: "fault",
+              error_hop: "ssh_tunnel",
+              error_msg: "SSH 遥测断链（但 19080 Streamable HTTP 主控正常 9ms · 网络与模拟机在线）：SSH probe failed: simulated outage",
+              local: baseLocal,
+              remote: { reachable: false, reason: "upstream_ssh_failed" },
+            },
+          }, true);
+        } else if (window.__hostMode === "v2_offline") {
+          const d = structuredClone(REAL_HOST);
+          if (d.link?.local) {
+            d.link.overall = "fault";
+            d.link.error_hop = "v2_supervisor";
+            d.link.error_msg = "19080 geolab_v2 Streamable HTTP 主控离线（SSH 正常）：ECONNREFUSED";
+            d.link.local.v2_supervisor = { ok: false, status: "offline", url: "http://100.68.108.108:19080/health", ms: 120, error: "ECONNREFUSED" };
+          }
+          finish(d);
+        } else if (window.__hostMode === "bridge_9011_online") {
+          const d = structuredClone(REAL_HOST);
+          if (d.link?.remote?.bridges?.["9011"]) {
+            d.link.overall = "ok";
+            d.link.error_hop = null;
+            d.link.error_msg = "";
+            d.link.remote.bridges["9011"] = {
+              ...d.link.remote.bridges["9011"],
+              up: true, proc_present: true, pid: 9011, mem_mb: 248, status: "online",
+              bridge_version: "0.6.16", instance_id: "inst-9011-a",
+              ms: 4.2, tcp_ms: 1.1,
+              capabilities: ["instance_epoch", "structural_envelope", "plot_ast_guard", "stale_task_convergence"],
+              error: "",
+            };
+          }
+          finish(d);
+        } else if (window.__hostMode === "bridge_9011_fault") {
+          const d = structuredClone(REAL_HOST);
+          if (d.link?.remote?.bridges?.["9011"]) {
+            d.link.overall = "fault";
+            d.link.error_hop = "bridge_9011";
+            d.link.error_msg = "9011 (FLAC3D) 进程存活但 /health 不可达";
+            d.link.remote.bridges["9011"] = { ...d.link.remote.bridges["9011"], up: false, proc_present: true, pid: 8842, mem_mb: 312, status: "fault", error: "HTTP /health timeout" };
+            d.link.remote.bridges["9012"] = { ...d.link.remote.bridges["9012"], up: false, proc_present: false, status: "standby" };
+          }
+          finish(d);
+        } else if (window.__hostMode === "derp_degraded") {
+          const d = structuredClone(REAL_HOST);
+          if (d.link?.local) {
+            d.link.overall = "degraded";
+            d.link.error_hop = "ssh_tunnel";
+            d.link.error_msg = "SSH Mux 已降级直连（60s 冷却中）";
+            d.link.local.tailscale = { ...(d.link.local.tailscale || {}), state: "derp", label: "DERP 中继 (hkg)", cur_addr: "", relay: "hkg", active: true, online: true };
+            d.link.local.ssh = { ...(d.link.local.ssh || {}), ok: true, mux_effective: "fallback_direct", attempts: 2, rtt_ms: 812 };
+          }
+          finish(d);
+        } else if (window.__hostMode === "sys_degraded") {
+          const d = structuredClone(REAL_HOST);
+          d.sys_probe_ok = false; d.sys_probe_err = "Simulated telemetry degraded"; d.cpu_pct = null; d.solvers = null;
+          finish(d);
+        } else finish(window.__hostMode === "heavy" ? HEAVY_HOST : REAL_HOST);
+      } else if (name === "cockpit_list_cases") {
+        if (window.__casesMode === "fail") finish({ ok: false, error: "SSH probe failed: cases timeout" }, true);
+        else finish(REAL_CASES);
+      } else if (name === "cockpit_parity_evolution") {
+        if (window.__parityMode === "fail") finish({ ok: false, error: "SSH probe failed: parity timeout" }, true);
+        else finish(REAL_PARITY);
+      } else if (name === "cockpit_search_fts") {
+        finish(REAL_FTS);
+      } else if (name === "cockpit_get_plot_image") {
+        finish({
+          ok: true, data_uri: "${TINY_PNG}", case_id: args.case_id, filename: args.filename,
+          width: 1100, height: 760, orig_kb: 184, win_path: "D:\\\\mock\\\\" + args.filename
+        });
+      } else {
+        finish({ ok: true });
+      }
+    }, delay);
+  }
+});
+</script></body></html>`;
+
+  let server = null;
+  let userDataDir = "";
+  let chrome = null;
+  let ws = null;
+  let runErr = null;
+  let runOut = null;
+
+  try {
+    server = http.createServer((req, res) => {
+      if ((req.url || "").startsWith("/app.html")) {
+        res.writeHead(200, {
+          "content-type": "text/html; charset=utf-8",
+          "content-security-policy": STRICT_CSP,
+        });
+        res.end(appHtml);
+      } else {
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        res.end(harnessHtml);
+      }
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    const port = server.address().port;
+
+    const chromeBin = findChromeBinary();
+    userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "ic-verify-chrome-"));
+    tempDirsToClean.add(userDataDir);
+
+    chrome = spawn(chromeBin, [
+      "--headless=new", "--disable-gpu", "--no-sandbox", "--remote-debugging-port=0",
+      `--user-data-dir=${userDataDir}`, "about:blank",
+    ], { stdio: ["ignore", "pipe", "pipe"] });
+    activeChildren.add(chrome);
+
+    const wsUrl = await new Promise((resolve, reject) => {
+      let errBuf = "";
+      const t = setTimeout(() => reject(new Error(`Chrome startup timeout: ${errBuf.slice(0, 200)}`)), 12_000);
+      chrome.once("exit", (code) => { clearTimeout(t); reject(new Error(`Chrome exited prematurely: code=${code}`)); });
+      chrome.stderr.on("data", (d) => {
+        errBuf += d.toString("utf8");
+        const m = errBuf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+        if (m) { clearTimeout(t); resolve(m[1]); }
+      });
+    });
+
+    const targetsRes = await fetch(wsUrl.replace(/^ws:/, "http:").replace(/\/devtools\/browser\/.*/, "/json"), {
+      signal: AbortSignal.timeout(5000),
+    });
+    const targets = await targetsRes.json();
+    const pageTarget = targets.find((t) => t.type === "page");
+    assert(pageTarget?.webSocketDebuggerUrl, "Chrome page target not found");
+
+    ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error("CDP WebSocket connect timeout (5000ms)")), 5000);
+      ws.addEventListener("open", () => { clearTimeout(t); resolve(); }, { once: true });
+      ws.addEventListener("error", (e) => { clearTimeout(t); reject(new Error(`CDP WebSocket error: ${e?.message || "connect failed"}`)); }, { once: true });
+    });
+
+    let cdpId = 1;
+    const cdpPending = new Map();
+    const runtimeErrors = [];
+    const consoleErrors = [];
+    const browserCspLogs = [];
+
+    const rejectAllPending = (reason) => {
+      for (const [, entry] of cdpPending) entry.reject(new Error(reason));
+      cdpPending.clear();
+    };
+    ws.addEventListener("close", () => rejectAllPending("CDP WebSocket closed"));
+    ws.addEventListener("error", () => rejectAllPending("CDP WebSocket error"));
+    ws.addEventListener("message", (ev) => {
+      const m = JSON.parse(ev.data);
+      if (m.method === "Runtime.exceptionThrown") {
+        runtimeErrors.push(m.params?.exceptionDetails?.exception?.description || m.params?.exceptionDetails?.text || "exception");
+      } else if (m.method === "Runtime.consoleAPICalled" && m.params?.type === "error") {
+        consoleErrors.push(JSON.stringify(m.params.args));
+      } else if (m.method === "Log.entryAdded") {
+        const txt = m.params?.entry?.text || "";
+        if (/Content Security Policy|Refused to/i.test(txt)) {
+          browserCspLogs.push({ text: txt, line: m.params?.entry?.lineNumber, url: m.params?.entry?.url });
+        }
+      } else if (m.id && cdpPending.has(m.id)) {
+        const entry = cdpPending.get(m.id);
+        cdpPending.delete(m.id);
+        m.error ? entry.reject(new Error(m.error.message)) : entry.resolve(m.result);
+      }
+    });
+
+    const cdp = (method, params = {}, timeoutMs = 10_000) =>
+      new Promise((resolve, reject) => {
+        const id = cdpId++;
+        const timer = setTimeout(() => {
+          cdpPending.delete(id);
+          reject(new Error(`CDP timeout (${timeoutMs}ms): ${method}`));
+        }, timeoutMs);
+        cdpPending.set(id, {
+          resolve: (v) => { clearTimeout(timer); resolve(v); },
+          reject: (e) => { clearTimeout(timer); reject(e); },
+        });
+        ws.send(JSON.stringify({ id, method, params }));
+      });
+
+    const evalJS = async (expr) => {
+      const r = await cdp("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
+      if (r.exceptionDetails) {
+        throw new Error(r.exceptionDetails.exception?.description || JSON.stringify(r.exceptionDetails));
+      }
+      return r.result?.value;
+    };
+
+    const shot = async (filename, w, h) => {
+      await cdp("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 2, mobile: false });
+      await evalJS(`(() => { const fr = document.getElementById("f"); fr.style.width = "${w}px"; fr.style.height = "${h}px"; })()`);
+      await sleep(220);
+      if (skipShots) return null;
+      const res = await cdp("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width: w, height: h, scale: 1 } });
+      const outPath = path.join(outDir, filename);
+      fs.writeFileSync(outPath, Buffer.from(res.data, "base64"));
+      return { file: outPath, bytes: fs.statSync(outPath).size };
+    };
+
+    const assertCspClean = (violations, phaseLabel) => {
+      const isExpectedZodEval = (v) =>
+        expectedZodEval !== null &&
+        v.violated === "script-src" &&
+        v.blocked === "eval" &&
+        v.line === expectedZodEval.line &&
+        Math.abs(Number(v.col || 0) - expectedZodEval.col) <= 24;
+
+      const illegal = violations.filter((v) => !isExpectedZodEval(v));
+      assert(illegal.length === 0, `[${phaseLabel}] Illegal CSP violation(s): ${JSON.stringify(illegal)}`);
+      const zodEvals = violations.filter(isExpectedZodEval);
+      assert(zodEvals.length <= 1, `[${phaseLabel}] Unexpected eval CSP count=${zodEvals.length} > 1`);
+    };
+
+    await cdp("Page.enable");
+    await cdp("Runtime.enable");
+    await cdp("Log.enable");
+
+    // Pre-document CSP listener so startup-phase violations BEFORE iframe load are never missed!
+    await cdp("Page.addScriptToEvaluateOnNewDocument", {
+      source: `(() => {
+        if (window.parent && window.parent !== window) {
+          document.addEventListener("securitypolicyviolation", (e) => {
+            try {
+              window.parent.__cspViolations.push({
+                violated: e.violatedDirective,
+                effective: e.effectiveDirective,
+                blocked: e.blockedURI,
+                line: e.lineNumber,
+                col: e.columnNumber,
+              });
+            } catch {}
+          }, true);
+        }
+      })();`,
+    });
+
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 1120, height: 760, deviceScaleFactor: 2, mobile: false });
+    const screenshots = [];
+
+    // --- G3A: 1120x760 Dark + 4-Tab Shortcuts + Lightbox + FTS Form + Strict CSP ---
+    await cdp("Page.navigate", { url: `http://127.0.0.1:${port}/` });
+    await sleep(400);
+    const s1 = await shot("dark_1120_pulse.png", 1120, 760);
+    if (s1) screenshots.push(s1);
+    const darkPulse = await evalJS(`(() => {
+      const d = document.getElementById("f").contentDocument;
+      return {
+        overflowX: d.documentElement.scrollWidth > d.documentElement.clientWidth,
+        heroCount: d.querySelectorAll("#pane-pulse .hero-card").length,
+        bluf: d.getElementById("bluf-text")?.textContent,
+      };
+    })()`);
+    assert(!darkPulse.overflowX && darkPulse.heroCount === 4, `Dark 1120x760 Pulse check failed: ${JSON.stringify(darkPulse)}`);
+
+    const darkInteract = await evalJS(`(async () => {
+      const w = document.getElementById("f").contentWindow;
+      const d = document.getElementById("f").contentDocument;
+      w.dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true }));
+      await new Promise(r => setTimeout(r, 150));
+      const casesOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      const bulletCount = d.querySelectorAll("#pane-cases .bullet-svg").length;
+      const sparkCount = d.querySelectorAll("#pane-cases .spark-svg").length;
+      // Test Brushing & Linking: click first group row -> active, click again -> cleared
+      const gRow = d.querySelector("#pane-cases .group-row");
+      let brushActive = false, brushCleared = false;
+      if (gRow) {
+        gRow.click();
+        await new Promise(r => setTimeout(r, 60));
+        brushActive = Boolean(d.querySelector("#pane-cases .group-row.brushed"));
+        d.querySelector("#pane-cases .group-row.brushed")?.click();
+        await new Promise(r => setTimeout(r, 60));
+        brushCleared = !d.querySelector("#pane-cases .group-row.brushed");
+      }
+      // Test Single Viewer open (verify explicit width prevents inline-size containment collapse!) -> Esc close
+      d.querySelector(".plot-card")?.click();
+      await new Promise(r => setTimeout(r, 140));
+      const lbOpen = Boolean(d.getElementById("lightbox")?.open);
+      const lbSingleWidth = Math.round(d.querySelector("#lightbox .lb-box")?.getBoundingClientRect().width || 0);
+      w.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await new Promise(r => setTimeout(r, 260));
+      const lbClosed = !d.getElementById("lightbox")?.open;
+      return { casesOverflow, bulletCount, sparkCount, brushActive, brushCleared, lbOpen, lbSingleWidth, lbClosed };
+    })()`);
+    assert(!darkInteract.casesOverflow, "Dark 1120x760 Cases overflowX=true");
+    assert(darkInteract.bulletCount > 0, `Expected Bullet Graph SVGs > 0, got ${darkInteract.bulletCount}`);
+    assert(darkInteract.brushActive && darkInteract.brushCleared, `Brushing & Linking toggle failed: ${JSON.stringify(darkInteract)}`);
+    assert(darkInteract.lbOpen && darkInteract.lbClosed && darkInteract.lbSingleWidth >= 400, `Lightbox open/width/Esc failed: ${JSON.stringify(darkInteract)}`);
+    const s2 = await shot("dark_1120_cases.png", 1120, 760);
+    if (s2) screenshots.push(s2);
+
+    // Test Dual-Image Compare Workbench (Pin A -> Compare B -> 2-up screenshot -> Blink Space -> Swipe -> Diff -> Esc)
+    const cmpOpenCheck = await evalJS(`(async () => {
+      const d = document.getElementById("f").contentDocument;
+      const pinBtn = d.querySelector('.plot-pin-btn[data-pin-act="pin"]');
+      pinBtn?.click();
+      await new Promise(r => setTimeout(r, 80));
+      const cmpBtn = d.querySelector('.plot-pin-btn[data-pin-act="compare"]');
+      cmpBtn?.click();
+      await new Promise(r => setTimeout(r, 180));
+      return {
+        open: Boolean(d.getElementById("lightbox")?.open),
+        hasSide2Up: d.querySelectorAll(".cmp-pane").length === 2,
+        overflowX: d.documentElement.scrollWidth > d.documentElement.clientWidth,
+      };
+    })()`);
+    assert(cmpOpenCheck.open && cmpOpenCheck.hasSide2Up && !cmpOpenCheck.overflowX, `Compare 2-up check failed: ${JSON.stringify(cmpOpenCheck)}`);
+    const sCmp = await shot("dark_1120_compare.png", 1120, 760);
+    if (sCmp) screenshots.push(sCmp);
+
+    const cmpModesCheck = await evalJS(`(async () => {
+      const w = document.getElementById("f").contentWindow;
+      const d = document.getElementById("f").contentDocument;
+      // Check filmstrip rendered + clicking third item switches B image identity
+      const films = [...d.querySelectorAll("#cmp-filmstrip .film-item")];
+      const filmCount = films.length;
+      const beforeTitle = d.querySelector(".lb-fn")?.textContent || "";
+      if (films.length >= 3) {
+        films[2].click();
+        await new Promise(r => setTimeout(r, 120));
+      }
+      const afterFilmTitle = d.querySelector(".lb-fn")?.textContent || "";
+      const filmSwitched = films.length < 3 || afterFilmTitle !== beforeTitle;
+
+      // Check real transform scale(2.000) & dblclick reset scale(1)
+      d.querySelector('[data-zoom-preset="2"]')?.click();
+      await new Promise(r => setTimeout(r, 40));
+      const zoomedTxt = d.getElementById("btn-zoom-reset")?.textContent || "";
+      const zoomedTransform = d.querySelector(".cmp-zoom-layer")?.style.transform || "";
+      d.querySelector(".cmp-viewport")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      await new Promise(r => setTimeout(r, 40));
+      const resetTxt = d.getElementById("btn-zoom-reset")?.textContent || "";
+      const resetTransform = d.querySelector(".cmp-zoom-layer")?.style.transform || "";
+
+      d.querySelector('[data-cmp-mode="blink"]')?.click();
+      await new Promise(r => setTimeout(r, 50));
+      const bBefore = d.querySelector(".cmp-badge")?.textContent || "";
+      w.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+      await new Promise(r => setTimeout(r, 50));
+      const bAfter = d.querySelector(".cmp-badge")?.textContent || "";
+
+      d.querySelector('[data-cmp-mode="swipe"]')?.click();
+      await new Promise(r => setTimeout(r, 60));
+      const hasSwipe = Boolean(d.getElementById("cmp-swipe-range"));
+      // Direct pointer drag on swipe divider knob to ~72%
+      const knob = d.getElementById("cmp-swipe-knob");
+      const ov = d.getElementById("cmp-swipe-overlay");
+      let swipeDraggedNum = -1;
+      if (knob && ov) {
+        const rect = ov.getBoundingClientRect();
+        const x72 = rect.left + rect.width * 0.72;
+        knob.dispatchEvent(new PointerEvent("pointerdown", { clientX: x72, pointerId: 1, bubbles: true }));
+        knob.dispatchEvent(new PointerEvent("pointermove", { clientX: x72, pointerId: 1, bubbles: true }));
+        knob.dispatchEvent(new PointerEvent("pointerup", { clientX: x72, pointerId: 1, bubbles: true }));
+        await new Promise(r => setTimeout(r, 60));
+        swipeDraggedNum = parseInt(d.getElementById("cmp-swipe-val")?.textContent || "-1", 10);
+      }
+
+      d.querySelector('[data-cmp-mode="diff"]')?.click();
+      await new Promise(r => setTimeout(r, 50));
+      const hasDiff = Boolean(d.querySelector(".cmp-diff-top"));
+      w.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await new Promise(r => setTimeout(r, 260));
+      const closed = !d.getElementById("lightbox")?.open;
+      return { filmCount, filmSwitched, zoomedTxt, zoomedTransform, resetTxt, resetTransform, blinkToggled: bBefore !== bAfter, hasSwipe, swipeDraggedNum, hasDiff, closed };
+    })()`);
+    assert(
+      cmpModesCheck.filmCount >= 2 &&
+        cmpModesCheck.filmSwitched &&
+        cmpModesCheck.zoomedTxt === "2×" &&
+        /scale\(2(?:\.0+)?\)/.test(cmpModesCheck.zoomedTransform) &&
+        cmpModesCheck.resetTxt === "1×" &&
+        /scale\(1(?:\.0+)?\)/.test(cmpModesCheck.resetTransform) &&
+        cmpModesCheck.blinkToggled &&
+        cmpModesCheck.hasSwipe &&
+        Math.abs(cmpModesCheck.swipeDraggedNum - 72) <= 3 &&
+        cmpModesCheck.hasDiff &&
+        cmpModesCheck.closed,
+      `Compare modes/zoom/swipe check failed: ${JSON.stringify(cmpModesCheck)}`,
+    );
+
+    // Verify prefers-reduced-motion: reduce disables transitions cleanly
+    await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    const reducedOk = await evalJS(`(() => {
+      const d = document.getElementById("f").contentDocument;
+      return getComputedStyle(d.getElementById("toast")).transitionDuration === "0s";
+    })()`);
+    await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+    assert(reducedOk, "prefers-reduced-motion: reduce did not disable transitions");
+
+    const darkParity = await evalJS(`(async () => {
+      const w = document.getElementById("f").contentWindow;
+      const d = document.getElementById("f").contentDocument;
+      w.dispatchEvent(new KeyboardEvent("keydown", { key: "3", bubbles: true }));
+      await new Promise(r => setTimeout(r, 150));
+      const parityOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      return { parityOverflow, parityRows: d.querySelectorAll("#pane-parity tbody tr").length };
+    })()`);
+    assert(!darkParity.parityOverflow, "Dark 1120x760 Parity overflowX=true");
+    assert(darkParity.parityRows > 0, "Dark 1120x760 Parity rendered 0 rows");
+    const s3 = await shot("dark_1120_parity.png", 1120, 760);
+    if (s3) screenshots.push(s3);
+
+    const darkFts = await evalJS(`(async () => {
+      const w = document.getElementById("f").contentWindow;
+      const d = document.getElementById("f").contentDocument;
+      w.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true }));
+      await new Promise(r => setTimeout(r, 80));
+      // Test Spotlight quick-query starter pill triggers search directly
+      const quickChip = d.querySelector("[data-quick-q]");
+      const hasQuickChips = d.querySelectorAll("[data-quick-q]").length >= 3;
+      if (quickChip) {
+        quickChip.click();
+      } else {
+        const inp = d.getElementById("fts-input");
+        inp.value = "flatjoint";
+        inp.dispatchEvent(new Event("input"));
+        d.getElementById("fts-submit")?.click();
+      }
+      await new Promise(r => setTimeout(r, 140));
+      const ftsOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      const ftsHits = d.querySelectorAll(".fts-item").length;
+      w.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true }));
+      await new Promise(r => setTimeout(r, 80));
+      // Test Pulse 1-line link strip jumps cleanly to 5·链路
+      d.getElementById("pulse-link-strip")?.click();
+      await new Promise(r => setTimeout(r, 100));
+      const linksActive = Boolean(d.getElementById("pane-links")?.classList.contains("active"));
+      const linksNodes = d.querySelectorAll("#pane-links .topo-node").length;
+      const scenarioChips = d.querySelectorAll('#pane-links [data-link-scenario]').length;
+      d.querySelector('#pane-links [data-link-scenario="v2"]')?.click();
+      await new Promise(r => setTimeout(r, 40));
+      const v2DimmedSsh = Boolean(d.querySelector('#pane-links .topo-node[data-node-id="ssh"].topo-dim'));
+      d.querySelector('#pane-links [data-link-scenario="all"]')?.click();
+      await new Promise(r => setTimeout(r, 40));
+      const paneEl = d.getElementById("pane-links");
+      const linksOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth || (paneEl ? paneEl.scrollWidth > paneEl.clientWidth + 1 : false);
+      d.querySelector('#pane-links .topo-node[data-node-id="repos"]')?.click();
+      await new Promise(r => setTimeout(r, 50));
+      const reposInspTxt = d.getElementById("topo-inspector")?.textContent || "";
+      return { hasQuickChips, ftsOverflow, ftsHits, linksActive, linksNodes, scenarioChips, v2DimmedSsh, linksOverflow, reposInspOk: reposInspTxt.includes("itasca-geolab") && reposInspTxt.includes("itasca-mcp") };
+    })()`);
+    assert(darkFts.hasQuickChips && !darkFts.ftsOverflow && darkFts.ftsHits > 0, `Dark 1120x760 FTS check failed: ${JSON.stringify(darkFts)}`);
+    assert(darkFts.linksActive && darkFts.linksNodes === 11 && darkFts.scenarioChips === 4 && darkFts.v2DimmedSsh && !darkFts.linksOverflow && darkFts.reposInspOk, `Dark 1120x760 5·链路 check failed: ${JSON.stringify(darkFts)}`);
+    const sLinksWide = await shot("dark_1120_links.png", 1120, 760);
+    if (sLinksWide) screenshots.push(sLinksWide);
+
+    // Fault-injection checks on 5·链路: (A) 9011 hung fault vs 9012 standby + manual override, (B) Tailscale DERP + SSH fallback degraded
+    const linkFaultChecks = await evalJS(`(async () => {
+      const d = document.getElementById("f").contentDocument;
+      window.__hostMode = "bridge_9011_fault";
+      d.getElementById("btn-links-recheck")?.click();
+      await new Promise(r => setTimeout(r, 100));
+      const b9011Fault = Boolean(d.querySelector('.topo-node[data-node-id="b9011"].tone-fault'));
+      const b9012Standby = Boolean(d.querySelector('.topo-node[data-node-id="b9012"].tone-standby'));
+      const b9011Selected = Boolean(d.querySelector('.topo-node[data-node-id="b9011"].active'));
+      // Verify manual inspection is NOT hijacked by ongoing error_hop
+      d.querySelector('.topo-node[data-node-id="host"]')?.click();
+      await new Promise(r => setTimeout(r, 40));
+      const manualHostOverrideOk = Boolean(d.querySelector('.topo-node[data-node-id="host"].active'));
+
+      window.__hostMode = "derp_degraded";
+      d.getElementById("btn-links-recheck")?.click();
+      await new Promise(r => setTimeout(r, 100));
+      const tsWarn = Boolean(d.querySelector('.topo-node[data-node-id="tailscale"].tone-warn'));
+      const sshWarn = Boolean(d.querySelector('.topo-node[data-node-id="ssh"].tone-warn'));
+      const winStillOk = Boolean(d.querySelector('.topo-node[data-node-id="win"].tone-ok'));
+
+      window.__hostMode = "bridge_9011_online";
+      d.getElementById("btn-links-recheck")?.click();
+      await new Promise(r => setTimeout(r, 100));
+      const b9011Online = Boolean(d.querySelector('.topo-node[data-node-id="b9011"].tone-ok'));
+      d.querySelector('.topo-node[data-node-id="b9011"]')?.click();
+      await new Promise(r => setTimeout(r, 40));
+      const b9011OnlineInsp = d.getElementById("topo-inspector")?.textContent || "";
+      const b9011CapsOk = b9011OnlineInsp.includes("v0.6.16") && b9011OnlineInsp.includes("inst-9011-a") && b9011OnlineInsp.includes("plot_ast_guard");
+
+      window.__hostMode = "v2_offline";
+      d.getElementById("btn-links-recheck")?.click();
+      await new Promise(r => setTimeout(r, 100));
+      const v2Fault = Boolean(d.querySelector('.topo-node[data-node-id="v2_supervisor"].tone-fault'));
+      const v2Selected = Boolean(d.querySelector('.topo-node[data-node-id="v2_supervisor"].active'));
+      const sshStillOkDuringV2Outage = Boolean(d.querySelector('.topo-node[data-node-id="ssh"].tone-ok'));
+
+      window.__hostMode = "normal";
+      d.getElementById("btn-links-recheck")?.click();
+      await new Promise(r => setTimeout(r, 90));
+      return {
+        b9011Fault, b9012Standby, b9011Selected, manualHostOverrideOk, tsWarn, sshWarn, winStillOk, b9011Online, b9011CapsOk,
+        v2Fault, v2Selected, sshStillOkDuringV2Outage,
+        cspViolations: window.__cspViolations,
+        maxInFlight: window.__maxInFlight,
+      };
+    })()`);
+    assert(
+      linkFaultChecks.b9011Fault &&
+        linkFaultChecks.b9012Standby &&
+        linkFaultChecks.b9011Selected &&
+        linkFaultChecks.manualHostOverrideOk &&
+        linkFaultChecks.tsWarn &&
+        linkFaultChecks.sshWarn &&
+        linkFaultChecks.winStillOk &&
+        linkFaultChecks.b9011Online &&
+        linkFaultChecks.b9011CapsOk &&
+        linkFaultChecks.v2Fault &&
+        linkFaultChecks.v2Selected &&
+        linkFaultChecks.sshStillOkDuringV2Outage,
+      `5·链路 fault-injection assertions failed: ${JSON.stringify(linkFaultChecks)}`,
+    );
+    assertCspClean(linkFaultChecks.cspViolations, "dark-1120");
+    assert(linkFaultChecks.maxInFlight <= 4, `Exceeded Antigravity 4-in-flight cap: ${linkFaultChecks.maxInFlight}`);
+
+    // --- G3B: 360x780 Light Theme + 4-Solver Heavy Load + @container Narrow Adaptation ---
+    await evalJS(`(() => {
+      window.__theme = "light";
+      window.__hostMode = "heavy";
+      window.__caps = { serverTools: {}, updateModelContext: {} };
+      window.__reloadFrame("run=light360");
+    })()`);
+    await sleep(400);
+    const s4 = await shot("light_360_heavy_pulse.png", 360, 780);
+    if (s4) screenshots.push(s4);
+    const lightHeavy = await evalJS(`(() => {
+      const d = document.getElementById("f").contentDocument;
+      const pane = d.getElementById("pane-pulse");
+      pane.scrollTop = pane.scrollHeight;
+      const pidTh = d.querySelector("#p-proc-table th.col-hide-sm");
+      return {
+        dataTheme: d.documentElement.getAttribute("data-theme"),
+        bodyBg: getComputedStyle(d.body).backgroundColor,
+        overflowX: d.documentElement.scrollWidth > d.documentElement.clientWidth,
+        solverRows: d.querySelectorAll("#p-proc-table tbody tr").length,
+        pidHidden: pidTh ? getComputedStyle(pidTh).display === "none" : false,
+      };
+    })()`);
+    assert(lightHeavy.dataTheme === "light", `Expected data-theme=light, got ${lightHeavy.dataTheme}`);
+    assert(lightHeavy.bodyBg === "rgb(245, 247, 251)", `Light fallback bodyBg mismatch: ${lightHeavy.bodyBg}`);
+    assert(!lightHeavy.overflowX, "Light 360x780 Heavy Pulse overflowX=true");
+    assert(lightHeavy.solverRows === 4 && lightHeavy.pidHidden, `Heavy solver @container check failed: ${JSON.stringify(lightHeavy)}`);
+    const s5 = await shot("light_360_heavy_solvers.png", 360, 780);
+    if (s5) screenshots.push(s5);
+
+    // --- G4A: SWR/SIE Stale Bar + Singleflight Double-Click Dedupe ---
+    await evalJS(`(() => {
+      document.getElementById("f").contentDocument.querySelector('.tab-btn[data-tab="cases"]')?.click();
+    })()`);
+    await sleep(220);
+    await evalJS(`(() => {
+      window.__casesMode = "fail";
+      document.getElementById("f").contentDocument.getElementById("btn-refresh")?.click();
+    })()`);
+    await sleep(220);
+    const staleCheck = await evalJS(`(() => {
+      const d = document.getElementById("f").contentDocument;
+      return {
+        overflowX: d.documentElement.scrollWidth > d.documentElement.clientWidth,
+        hasStaleBar: Boolean(d.querySelector("#pane-cases .stale-bar")),
+        keptRows: d.querySelectorAll("#case-rows .case-row").length,
+      };
+    })()`);
+    assert(!staleCheck.overflowX, "Light 360x780 Cases Stale overflowX=true");
+    assert(staleCheck.hasStaleBar && staleCheck.keptRows > 0, `Cases SWR/SIE stale check failed: ${JSON.stringify(staleCheck)}`);
+    const s6 = await shot("light_360_cases_stale.png", 360, 780);
+    if (s6) screenshots.push(s6);
+
+    await evalJS(`(() => {
+      window.__casesMode = "normal";
+      window.__plotDelayMs = 400;
+      window.__calls = [];
+      const d = document.getElementById("f").contentDocument;
+      const btn = d.querySelector(".plot-card");
+      if (btn) { btn.click(); btn.click(); }
+    })()`);
+    await sleep(160);
+    const lightCspAndSf = await evalJS(`({
+      sfCalls: window.__calls.filter(c => c.name === "cockpit_get_plot_image" && c.args.max_width === 1100).length,
+      cspViolations: window.__cspViolations,
+      maxInFlight: window.__maxInFlight,
+    })`);
+    assert(lightCspAndSf.sfCalls === 1, `Expected singleflight @1100 calls=1, got ${lightCspAndSf.sfCalls}`);
+    // Wait for singleflight dialog & close it, then verify 360x780 Narrow Compare Modal + Pinch-to-Zoom + Host CSS Variable Override
+    await sleep(320);
+    await evalJS(`document.getElementById("f").contentWindow.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+    await sleep(260);
+    const narrowCmpCheck = await evalJS(`(async () => {
+      window.__plotDelayMs = 25;
+      const d = document.getElementById("f").contentDocument;
+      d.querySelector('.plot-pin-btn[data-pin-act="pin"]')?.click();
+      await new Promise(r => setTimeout(r, 80));
+      d.querySelector('.plot-pin-btn[data-pin-act="compare"]')?.click();
+      await new Promise(r => setTimeout(r, 180));
+      const open = Boolean(d.getElementById("lightbox")?.open);
+      const isBlinkDefault = Boolean(d.querySelector('[data-cmp-mode="blink"].active'));
+      const vp = d.querySelector(".cmp-viewport");
+      const parseScale = () => {
+        const tf = d.querySelector(".cmp-zoom-layer")?.style.transform || "";
+        const m = tf.match(/scale\\(([-+0-9.eE]+)\\)/);
+        return m ? Number(m[1]) : NaN;
+      };
+      const pinchEv = new WheelEvent("wheel", { deltaY: -30, ctrlKey: true, cancelable: true, bubbles: true });
+      const pinchPrevented = !vp?.dispatchEvent(pinchEv);
+      await new Promise(r => setTimeout(r, 30));
+      const scaleAfterPinch = parseScale();
+      const pinchZoomTxt = d.getElementById("btn-zoom-reset")?.textContent || "";
+      // Horizontal trackpad scroll (deltaY === 0) must NOT change zoom
+      vp?.dispatchEvent(new WheelEvent("wheel", { deltaX: 40, deltaY: 0, ctrlKey: false, cancelable: true, bubbles: true }));
+      const scaleAfterZeroDelta = parseScale();
+      // Extreme pinch must clamp at <= 3 and stay finite; then restore to pinch scale for clean screenshot
+      vp?.dispatchEvent(new WheelEvent("wheel", { deltaY: -500, ctrlKey: true, cancelable: true, bubbles: true }));
+      vp?.dispatchEvent(new WheelEvent("wheel", { deltaY: -500, ctrlKey: true, cancelable: true, bubbles: true }));
+      const scaleClampedMax = parseScale();
+      d.getElementById("btn-zoom-reset")?.click();
+      vp?.dispatchEvent(new WheelEvent("wheel", { deltaY: -30, ctrlKey: true, cancelable: true, bubbles: true }));
+      await new Promise(r => setTimeout(r, 30));
+      const overflowX = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      return { open, isBlinkDefault, pinchPrevented, scaleAfterPinch, scaleAfterZeroDelta, scaleClampedMax, pinchZoomTxt, overflowX };
+    })()`);
+    assert(
+      narrowCmpCheck.open &&
+        narrowCmpCheck.isBlinkDefault &&
+        narrowCmpCheck.pinchPrevented &&
+        Number.isFinite(narrowCmpCheck.scaleAfterPinch) &&
+        narrowCmpCheck.scaleAfterPinch > 1.05 &&
+        narrowCmpCheck.scaleAfterPinch <= 3 &&
+        narrowCmpCheck.scaleAfterZeroDelta === narrowCmpCheck.scaleAfterPinch &&
+        Number.isFinite(narrowCmpCheck.scaleClampedMax) &&
+        narrowCmpCheck.scaleClampedMax <= 3.001 &&
+        /^\d+(?:\.\d)?×$/.test(narrowCmpCheck.pinchZoomTxt) &&
+        !narrowCmpCheck.overflowX,
+      `360px Compare modal / pinch-zoom check failed: ${JSON.stringify(narrowCmpCheck)}`,
+    );
+    const s7 = await shot("light_360_compare.png", 360, 780);
+    if (s7) screenshots.push(s7);
+
+    const hostVarCheck = await evalJS(`(async () => {
+      const w = document.getElementById("f").contentWindow;
+      const d = document.getElementById("f").contentDocument;
+      w.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await new Promise(r => setTimeout(r, 260));
+      w.postMessage({
+        jsonrpc: "2.0",
+        method: "ui/notifications/host-context-changed",
+        params: {
+          theme: "light",
+          styles: { variables: { "--color-background-primary": "#eef2f6", "--color-background-secondary": "#fcfdff", "--color-text-primary": "#111827" } },
+        },
+      }, "*");
+      await new Promise(r => setTimeout(r, 80));
+      return {
+        bodyBg: getComputedStyle(d.body).backgroundColor,
+        overflowX: d.documentElement.scrollWidth > d.documentElement.clientWidth,
+        cspViolations: window.__cspViolations,
+        maxInFlight: window.__maxInFlight,
+      };
+    })()`);
+    assert(hostVarCheck.bodyBg === "rgb(238, 242, 246)" && !hostVarCheck.overflowX, `Host CSS variable override failed: ${JSON.stringify(hostVarCheck)}`);
+    // 360px Light SSH-outage fault isolation test on 5·链路
+    const narrowLinkFault = await evalJS(`(async () => {
+      const d = document.getElementById("f").contentDocument;
+      d.querySelector('.tab-btn[data-tab="links"]')?.click();
+      await new Promise(r => setTimeout(r, 90));
+      window.__hostMode = "fail";
+      d.getElementById("btn-links-recheck")?.click();
+      await new Promise(r => setTimeout(r, 120));
+      const hostOk = Boolean(d.querySelector('.topo-node[data-node-id="host"].tone-ok'));
+      const mcpOk = Boolean(d.querySelector('.topo-node[data-node-id="mcp"].tone-ok'));
+      const v2StillOk = Boolean(d.querySelector('.topo-node[data-node-id="v2_supervisor"].tone-ok'));
+      const sshFault = Boolean(d.querySelector('.topo-node[data-node-id="ssh"].tone-fault'));
+      const visibleVpipes = Array.from(d.querySelectorAll('#pane-links .topo-vpipe-svg')).filter((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0).length;
+      const unreachableCnt = d.querySelectorAll('#pane-links .topo-node.tone-unreachable').length;
+      const paneEl = d.getElementById("pane-links");
+      const overflowX = d.documentElement.scrollWidth > d.documentElement.clientWidth || (paneEl ? paneEl.scrollWidth > paneEl.clientWidth + 1 : false);
+      return { hostOk, mcpOk, v2StillOk, sshFault, visibleVpipes, unreachableCnt, overflowX, cspViolations: window.__cspViolations, maxInFlight: window.__maxInFlight };
+    })()`);
+    assert(
+      narrowLinkFault.hostOk &&
+        narrowLinkFault.mcpOk &&
+        narrowLinkFault.v2StillOk &&
+        narrowLinkFault.sshFault &&
+        narrowLinkFault.visibleVpipes >= 4 &&
+        narrowLinkFault.unreachableCnt === 6 &&
+        !narrowLinkFault.overflowX,
+      `360px 5·链路 SSH fault isolation failed: ${JSON.stringify(narrowLinkFault)}`,
+    );
+    const sLinksFault360 = await shot("light_360_links_fault.png", 360, 780);
+    if (sLinksFault360) screenshots.push(sLinksFault360);
+    // 480px split-pane + reduced-motion SVG flow check
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 480, height: 780, deviceScaleFactor: 2, mobile: false });
+    await evalJS(`(() => { const f = document.getElementById("f"); f.style.width = "480px"; f.style.height = "780px"; })()`);
+    await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    await sleep(90);
+    const split480Check = await evalJS(`(() => {
+      const d = document.getElementById("f").contentDocument;
+      const visibleVpipes = Array.from(d.querySelectorAll('#pane-links .topo-vpipe-svg')).filter((el) => el.getBoundingClientRect().width > 0).length;
+      const flowEl = d.querySelector('#pane-links .topo-flow-down');
+      const animName = flowEl ? getComputedStyle(flowEl).animationName : "none";
+      const overflowX = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      return { visibleVpipes, animName, overflowX };
+    })()`);
+    assert(split480Check.visibleVpipes >= 4 && split480Check.animName === "none" && !split480Check.overflowX, `480px split-pane / reduced-motion check failed: ${JSON.stringify(split480Check)}`);
+    await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+    // Ultra-narrow 300x780 check: page must stay overflowX=false while 5-tab bar remains cleanly scrollable
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 300, height: 780, deviceScaleFactor: 2, mobile: false });
+    await evalJS(`(() => { const f = document.getElementById("f"); f.style.width = "300px"; f.style.height = "780px"; })()`);
+    await sleep(100);
+    const ultraNarrowCheck = await evalJS(`(() => {
+      const d = document.getElementById("f").contentDocument;
+      return {
+        tabCount: d.querySelectorAll("#top-tabs .tab-btn").length,
+        overflowX: d.documentElement.scrollWidth > d.documentElement.clientWidth,
+      };
+    })()`);
+    assert(ultraNarrowCheck.tabCount === 5 && !ultraNarrowCheck.overflowX, `300px ultra-narrow 5-tab check failed: ${JSON.stringify(ultraNarrowCheck)}`);
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 360, height: 780, deviceScaleFactor: 2, mobile: false });
+    await evalJS(`(() => { const f = document.getElementById("f"); f.style.width = "360px"; f.style.height = "780px"; })()`);
+    // Verify light-360 phase CSP AFTER all light-360 fault injections!
+    assertCspClean(narrowLinkFault.cspViolations, "light-360");
+    assert(narrowLinkFault.maxInFlight <= 4, `Exceeded Antigravity 4-in-flight cap: ${narrowLinkFault.maxInFlight}`);
+
+    // --- G4B: Global View (No updateModelContext) + Initial Cases Fatal Card + Circuit Breaker ---
+    await evalJS(`(() => {
+      window.__caps = { serverTools: {} };
+      window.__hostMode = "normal";
+      window.__casesMode = "fail";
+      window.__plotDelayMs = 25;
+      window.__reloadFrame("run=global_fatal");
+    })()`);
+    await sleep(360);
+    const fatalAndGlobal = await evalJS(`(async () => {
+      const d = document.getElementById("f").contentDocument;
+      d.querySelector('.tab-btn[data-tab="cases"]')?.click();
+      await new Promise(r => setTimeout(r, 150));
+      const hasFatalCard = Boolean(d.querySelector("#pane-cases .fatal-err-card"));
+      const hasRetryBtn = Boolean(d.getElementById("btn-retry-cases"));
+      window.__casesMode = "normal";
+      d.getElementById("btn-retry-cases")?.click();
+      await new Promise(r => setTimeout(r, 180));
+      const recoveredRows = d.querySelectorAll("#case-rows .case-row").length;
+      d.querySelector('.seg-btn[data-sub="log"]')?.click();
+      await new Promise(r => setTimeout(r, 80));
+      const c1 = d.querySelectorAll("#pane-cases .btn-action").length;
+      d.querySelector('.tab-btn[data-tab="parity"]')?.click();
+      await new Promise(r => setTimeout(r, 140));
+      const c2 = d.querySelectorAll("#pane-parity .btn-action, #pane-parity [data-inc]").length;
+      d.querySelector('.tab-btn[data-tab="fts"]')?.click();
+      await new Promise(r => setTimeout(r, 80));
+      const inp = d.getElementById("fts-input");
+      inp.value = "flatjoint"; inp.dispatchEvent(new Event("input"));
+      d.getElementById("fts-submit")?.click();
+      await new Promise(r => setTimeout(r, 140));
+      const c3 = d.querySelectorAll("#pane-fts .btn-action").length;
+
+      window.__hostMode = "fail";
+      for (let i = 0; i < 3; i++) {
+        d.getElementById("btn-refresh")?.click();
+        await new Promise(r => setTimeout(r, 90));
+      }
+      const after3Fails = d.getElementById("btn-poll")?.textContent;
+      const errBarVisible = !d.getElementById("error-bar")?.hidden;
+      const blufNotOk = !d.getElementById("bluf-dot")?.className.includes("ok");
+      d.getElementById("btn-refresh")?.click();
+      await new Promise(r => setTimeout(r, 90));
+      const afterHalfOpenFail = d.getElementById("btn-poll")?.textContent;
+
+      window.__hostMode = "sys_degraded";
+      d.getElementById("btn-refresh")?.click();
+      await new Promise(r => setTimeout(r, 100));
+      const degradedBannerVisible = !d.getElementById("error-bar")?.hidden;
+      const degradedBlufWarn = d.getElementById("bluf-dot")?.className.includes("warn");
+
+      return {
+        hasFatalCard, hasRetryBtn, recoveredRows,
+        globalContextBtns: c1 + c2 + c3,
+        globalContextRpcCalls: window.__rpcMethods.filter(m => m === "ui/update-model-context").length,
+        after3Fails, afterHalfOpenFail, errBarVisible, blufNotOk,
+        degradedBannerVisible, degradedBlufWarn,
+        cspViolations: window.__cspViolations,
+        maxInFlight: window.__maxInFlight,
+      };
+    })()`);
+    assert(fatalAndGlobal.hasFatalCard && fatalAndGlobal.hasRetryBtn && fatalAndGlobal.recoveredRows > 0, `Cases fatal/recover failed: ${JSON.stringify(fatalAndGlobal)}`);
+    assert(fatalAndGlobal.globalContextBtns === 0, `Global view leaked ${fatalAndGlobal.globalContextBtns} updateModelContext button(s)`);
+    assert(fatalAndGlobal.globalContextRpcCalls === 0, `Global view sent ${fatalAndGlobal.globalContextRpcCalls} ui/update-model-context RPC(s)`);
+    assert(fatalAndGlobal.after3Fails === "● 已熔断" && fatalAndGlobal.afterHalfOpenFail === "● 已熔断", `Circuit breaker failed: ${JSON.stringify(fatalAndGlobal)}`);
+    assert(fatalAndGlobal.errBarVisible && fatalAndGlobal.blufNotOk, "Host failure did not display honest error state");
+    assert(fatalAndGlobal.degradedBannerVisible && fatalAndGlobal.degradedBlufWarn, "sys_probe_ok=false did not degrade honestly");
+    assertCspClean(fatalAndGlobal.cspViolations, "global-fatal");
+    assert(fatalAndGlobal.maxInFlight <= 4, `Exceeded Antigravity 4-in-flight cap: ${fatalAndGlobal.maxInFlight}`);
+
+    // Cross-check independent browser Log.entryAdded CSP logs (excluding only Zod eval probe if logged)
+    const unexpectedBrowserCsp = browserCspLogs.filter((l) => !/unsafe-eval/i.test(l.text));
+    assert(unexpectedBrowserCsp.length === 0, `Browser CSP log violation(s): ${JSON.stringify(unexpectedBrowserCsp)}`);
+    assert(runtimeErrors.length === 0, `Chrome runtime exceptions: ${runtimeErrors.join(" | ")}`);
+    assert(consoleErrors.length === 0, `Chrome console errors: ${consoleErrors.join(" | ")}`);
+
+    runOut = {
+      maxInFlight: fatalAndGlobal.maxInFlight,
+      lightBodyBg: lightHeavy.bodyBg,
+      screenshots,
+    };
+  } catch (e) {
+    runErr = e;
+  } finally {
+    try { ws?.close(); } catch {}
+    if (chrome) {
+      await terminateChild(chrome, 1500);
+      activeChildren.delete(chrome);
+    }
+    if (server) {
+      await new Promise((resolve) => server.close(() => resolve()));
+    }
+    if (userDataDir) {
+      let cleanErr = null;
+      try {
+        fs.rmSync(userDataDir, { recursive: true, force: true });
+        if (fs.existsSync(userDataDir)) cleanErr = new Error(`Failed to remove Chrome profile dir: ${userDataDir}`);
+        else tempDirsToClean.delete(userDataDir);
+      } catch (e) {
+        cleanErr = new Error(`Chrome profile cleanup failed (${userDataDir}): ${e.message}`);
+      }
+      if (cleanErr && !runErr) runErr = cleanErr;
+    }
+  }
+  if (runErr) throw runErr;
+  return runOut;
+}
+
+/* ==================== MAIN VERIFICATION PIPELINE ==================== */
+
+async function runVerification(opts) {
+  fs.mkdirSync(opts.outDir, { recursive: true });
+  const gates = [];
+  const tAll = performance.now();
+
+  async function runGate(id, name, fn) {
+    const t0 = performance.now();
+    try {
+      const detail = await fn();
+      gates.push({ id, name, pass: true, ms: Math.round(performance.now() - t0), detail });
+      return detail;
+    } catch (e) {
+      gates.push({ id, name, pass: false, ms: Math.round(performance.now() - t0), error: e.message });
+      throw e;
+    }
+  }
+
+  let protoRes = null;
+  let liveFixtures = null;
+  let failed = false;
+
+  try {
+    // G1: Static & Build
+    await runGate("G1", "Static guards & UI build", async () => {
+      if (!opts.noBuild) {
+        execFileSync("npm", ["run", "build:ui"], { cwd: PLUGIN_ROOT, stdio: "pipe" });
+      }
+      const srcFiles = [
+        SERVER_PATH,
+        path.join(PLUGIN_ROOT, "plugin.json"),
+        path.join(PLUGIN_ROOT, "mcp_config.json"),
+        path.join(PLUGIN_ROOT, "package.json"),
+        ...walkSourceFiles(path.join(PLUGIN_ROOT, "src"), [".ts", ".mjs"]),
+      ];
+      const crlfFiles = srcFiles.filter((f) => fs.readFileSync(f).includes("\r\n")).map((f) => path.relative(PLUGIN_ROOT, f));
+      assert(crlfFiles.length === 0, `CRLF detected in: ${crlfFiles.join(", ")}`);
+
+      const tabsDir = path.join(PLUGIN_ROOT, "src", "tabs");
+      const fsdViolations = [];
+      for (const f of fs.readdirSync(tabsDir).filter((x) => x.endsWith(".ts"))) {
+        const raw = fs.readFileSync(path.join(tabsDir, f), "utf8");
+        const stripped = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+        const specRe = /(?:(?:import|export)\s+(?:[^"'`]*?\s+from\s+)?|import\s*\(\s*)["']([^"']+)["']/g;
+        for (const m of stripped.matchAll(specRe)) {
+          const spec = m[1];
+          if (!spec.startsWith(".")) continue;
+          const resolved = path.resolve(tabsDir, spec);
+          if (resolved === tabsDir || resolved.startsWith(tabsDir + path.sep)) {
+            fsdViolations.push(`${f} -> ${spec}`);
+          }
+        }
+      }
+      assert(fsdViolations.length === 0, `FSD cross-tab import violation: ${fsdViolations.join(", ")}`);
+
+      const srvTxt = fs.readFileSync(SERVER_PATH, "utf8");
+      const writeMatches = srvTxt.match(/\.(?:write_text|write_bytes|unlink|mkdir)\(|open\([^)]*["'][wa]/g) || [];
+      assert(writeMatches.length === 0, `Remote write call detected in server.mjs: ${writeMatches.join(", ")}`);
+      assert(srvTxt.includes("-B -X utf8 -"), "server.mjs missing python -B read-only flag");
+      assert(srvTxt.includes("--no-optional-locks"), "server.mjs missing git --no-optional-locks flag");
+
+      const htmlBuf = fs.readFileSync(opts.htmlPath);
+      const htmlTxt = htmlBuf.toString("utf8");
+      assert(htmlBuf.length > 0 && htmlBuf.length < MAX_HTML_BYTES, `app.html size invalid: ${htmlBuf.length} B`);
+      assert(!/<(?:script|link)\b[^>]+(?:src|href)\s*=\s*["']https?:\/\//i.test(htmlTxt), "External script/link detected in app.html");
+
+      // Apple GPU motion gate: strict allowlist for both transition shorthand and transition-property longhand
+      const ALLOWED_TRANSITION_PROPS = new Set([
+        "opacity", "transform", "clip-path", "stroke-dashoffset",
+        "background-color", "color", "border-color", "visibility", "none",
+      ]);
+      const TRANSITION_NON_PROP = new Set([
+        "linear", "ease", "ease-in", "ease-out", "ease-in-out", "step-start", "step-end", "normal", "allow-discrete",
+      ]);
+      const splitTopLevelCommas = (s) => {
+        const out = [];
+        let depth = 0, start = 0;
+        for (let i = 0; i < s.length; i++) {
+          const ch = s[i];
+          if (ch === "(") depth++;
+          else if (ch === ")" && depth > 0) depth--;
+          else if (ch === "," && depth === 0) {
+            out.push(s.slice(start, i));
+            start = i + 1;
+          }
+        }
+        out.push(s.slice(start));
+        return out;
+      };
+      const tokenizeTopLevel = (s) => {
+        const toks = [];
+        let depth = 0, cur = "";
+        for (const ch of s) {
+          if (ch === "(") { depth++; cur += ch; }
+          else if (ch === ")") { if (depth > 0) depth--; cur += ch; }
+          else if (/\s/.test(ch) && depth === 0) { if (cur) { toks.push(cur); cur = ""; } }
+          else cur += ch;
+        }
+        if (cur) toks.push(cur);
+        return toks;
+      };
+      const buildUiTxt = fs.readFileSync(path.join(PLUGIN_ROOT, "src", "build-ui.mjs"), "utf8");
+      const cssMatch = buildUiTxt.match(/const css = `([\s\S]*?)`;/);
+      assert(cssMatch, "Failed to extract CSS block from src/build-ui.mjs");
+      const badTransitions = [];
+      for (const m of cssMatch[1].matchAll(/transition(-property)?\s*:\s*([^;}{]+);/gi)) {
+        const isLonghand = Boolean(m[1]);
+        const decl = m[2].replace(/!important/gi, "").trim();
+        for (const seg of splitTopLevelCommas(decl)) {
+          const toks = tokenizeTopLevel(seg.trim());
+          if (toks.length === 0) continue;
+          const propTok = isLonghand
+            ? toks[0].toLowerCase()
+            : (toks.find((t) => {
+                const lt = t.toLowerCase();
+                if (/^[+-]?(?:\d+\.?\d*|\.\d+)m?s$/.test(lt)) return false;
+                if (lt.includes("(") || TRANSITION_NON_PROP.has(lt)) return false;
+                return true;
+              })?.toLowerCase() || "all");
+          if (!ALLOWED_TRANSITION_PROPS.has(propTok)) badTransitions.push(propTok);
+        }
+      }
+      assert(badTransitions.length === 0, `Non-allowlisted CSS transition property forbidden: ${badTransitions.join(", ")}`);
+      return { htmlBytes: htmlBuf.length, checkedFiles: srcFiles.length };
+    });
+
+    // G2A: MCP Protocol + Security + Resource Integrity + Local SSH Negative Case
+    protoRes = await runGate("G2A", "MCP protocol, path-traversal & SSH failure negative gate", async () => {
+      const diskHtml = fs.readFileSync(opts.htmlPath, "utf8");
+      const proto = await withMcpServer({ ITASCA_COCKPIT_HTML: opts.htmlPath }, async (rpc) => {
+        const list = await rpc("tools/list");
+        assert(!list.msg.error && list.msg.result, `tools/list JSON-RPC error: ${JSON.stringify(list.msg.error)}`);
+        const tools = list.msg.result.tools || [];
+        assert(tools.length === 6, `Expected 6 MCP tools, got ${tools.length}`);
+
+        const openTool = tools.find((t) => t.name === "open_itasca_cockpit");
+        assert(openTool, "Missing open_itasca_cockpit");
+        assert((openTool.inputSchema?.required || []).length === 0, "open_itasca_cockpit must accept empty {}");
+        assert(openTool._meta?.ui?.resourceUri === APP_URI, "open_itasca_cockpit resourceUri mismatch");
+        const eps = (openTool._meta?.["com.google.antigravity/ui"]?.entrypoints || []).map((e) => e.type);
+        assert(eps.includes("aux_pane") && eps.includes("global"), `Missing entrypoints: ${eps.join(",")}`);
+
+        for (const t of tools.filter((x) => x.name !== "open_itasca_cockpit")) {
+          assert(JSON.stringify(t._meta?.ui?.visibility) === '["app"]', `${t.name} visibility must be ["app"]`);
+        }
+
+        const res = await rpc("resources/read", { uri: APP_URI });
+        assert(!res.msg.error && res.msg.result, `resources/read JSON-RPC error: ${JSON.stringify(res.msg.error)}`);
+        const item = res.msg.result.contents?.[0];
+        assert(item?.uri === APP_URI, `Resource URI mismatch: ${item?.uri}`);
+        assert(item?.mimeType === EXPECTED_MIME, `Resource MIME mismatch: ${item?.mimeType}`);
+        assert(typeof item?.text === "string" && item.text.length > 0, "Resource HTML text is empty");
+        assert(item.text === diskHtml, "Resource HTML returned by server does not match built app.html");
+        assert(Buffer.byteLength(item.text, "utf8") < MAX_HTML_BYTES, "Resource HTML exceeds 10 MiB");
+
+        const openCall = await rpc("tools/call", { name: "open_itasca_cockpit", arguments: {} });
+        assert(!openCall.msg.error && openCall.msg.result, `open_itasca_cockpit({}) JSON-RPC error: ${JSON.stringify(openCall.msg.error)}`);
+        assert(openCall.msg.result.isError !== true, "open_itasca_cockpit({}) returned isError=true");
+        assert(Array.isArray(openCall.msg.result.content) && openCall.msg.result.content.length > 0, "open_itasca_cockpit({}) missing content");
+        assert(openCall.msg.result.structuredContent?.initialTab === "pulse", `Unexpected default initialTab: ${JSON.stringify(openCall.msg.result.structuredContent)}`);
+        assert(openCall.rawBytes < MAX_RESULT_BYTES, "open_itasca_cockpit result exceeds 1 MiB");
+
+        const trav = await rpc("tools/call", { name: "cockpit_get_plot_image", arguments: { case_id: "../etc", filename: "a.png" } });
+        assert(!trav.msg.error && trav.msg.result?.isError === true, "Path traversal ../etc was not blocked");
+        const dotdot = await rpc("tools/call", { name: "cockpit_get_plot_image", arguments: { case_id: "..", filename: "a.png" } });
+        assert(!dotdot.msg.error && dotdot.msg.result?.isError === true, "Parent-directory traversal .. was not blocked");
+        return { toolCount: tools.length, openMs: openCall.ms, resourceHtml: item.text };
+      });
+
+      const neg = await withMcpServer(
+        { ITASCA_SIM_SSH: "nobody@127.0.0.1", ITASCA_SIM_SSH_KEY: "/tmp/nonexistent_cockpit_verify_key", ITASCA_SSH_MUX: "0" },
+        async (rpc) => {
+          const failHost = await rpc("tools/call", { name: "cockpit_host_status", arguments: {} });
+          assert(!failHost.msg.error && failHost.msg.result, "SSH failure should return tool isError result, not transport crash");
+          const sc = failHost.msg.result.structuredContent;
+          assert(failHost.msg.result.isError === true, "SSH failure must return isError=true");
+          assert(sc && sc.ok === false, "SSH failure must return structuredContent.ok=false");
+          assert(sc.cpu_pct === undefined && sc.solvers === undefined, `SSH failure fabricated telemetry: ${JSON.stringify(sc)}`);
+          assert(
+            sc.link && sc.link.overall === "fault" && sc.link.error_hop === "ssh_tunnel" && sc.link.local?.pid > 0 && sc.link.remote?.reachable === false,
+            `SSH failure missing local_hops fault isolation link payload: ${JSON.stringify(sc.link)}`,
+          );
+          return { negHostMs: failHost.ms };
+        },
+      );
+      return { summary: { toolCount: proto.toolCount, openMs: proto.openMs, negHostMs: neg.negHostMs }, resourceHtml: proto.resourceHtml };
+    });
+
+    // G2B: Live 6-Tool E2E (skipped in --offline mode)
+    if (!opts.offline) {
+      liveFixtures = await runGate("G2B", "Live simulation 5-probe JSON-RPC E2E", async () => {
+        return await withMcpServer({ ITASCA_COCKPIT_HTML: opts.htmlPath }, async (rpc) => {
+          const rHost = await rpc("tools/call", { name: "cockpit_host_status", arguments: {} });
+          const rCases = await rpc("tools/call", { name: "cockpit_list_cases", arguments: {} });
+          assert(!rHost.msg.error && !rCases.msg.error, "Live JSON-RPC transport error");
+          const host = rHost.msg.result?.structuredContent;
+          const cases = rCases.msg.result?.structuredContent;
+          assert(host?.ok === true && host?.sys_probe_ok === true, `Live host_status failed: ${JSON.stringify(host)}`);
+          assert(cases?.ok === true && Array.isArray(cases?.cases), `Live list_cases failed: ${JSON.stringify(cases)}`);
+          assert(rHost.rawBytes < MAX_RESULT_BYTES && rCases.rawBytes < MAX_RESULT_BYTES, "Live result exceeded 1 MiB");
+
+          const cid = cases.selected;
+          const fn = cases.detail?.plots?.[0]?.name;
+          let plotMs = null;
+          if (cid && fn) {
+            const rPlot = await rpc("tools/call", { name: "cockpit_get_plot_image", arguments: { case_id: cid, filename: fn, max_width: 480 } });
+            assert(!rPlot.msg.error && rPlot.msg.result?.structuredContent?.ok === true, "Live get_plot_image failed");
+            assert(rPlot.rawBytes < MAX_RESULT_BYTES, "Plot result exceeded 1 MiB");
+            plotMs = rPlot.ms;
+          }
+
+          const rParity = await rpc("tools/call", { name: "cockpit_parity_evolution", arguments: {} });
+          const parity = rParity.msg.result?.structuredContent;
+          assert(!rParity.msg.error && parity?.ok === true, "Live parity_evolution failed");
+          assert(rParity.rawBytes < MAX_RESULT_BYTES, "Parity result exceeded 1 MiB");
+
+          const rFts = await rpc("tools/call", { name: "cockpit_search_fts", arguments: { query: "bond", limit: 5 } });
+          const fts = rFts.msg.result?.structuredContent;
+          assert(!rFts.msg.error && fts?.ok === true, "Live search_fts failed");
+          assert(rFts.rawBytes < MAX_RESULT_BYTES, "FTS result exceeded 1 MiB");
+
+          return {
+            summary: { hostMs: rHost.ms, casesMs: rCases.ms, plotMs, parityMs: rParity.ms, ftsMs: rFts.ms, meta: host._meta },
+            fixtures: { host, cases, parity, fts },
+          };
+        });
+      });
+    }
+
+    // G3 + G4 + G5: Headless Chrome using ACTUAL resource HTML returned by MCP server
+    const chromeFixtures = liveFixtures?.fixtures || makeDeterministicFixtures();
+    await runGate("G3_G5", "Chrome strict-CSP, dual-viewport/theme, regressions & 2x screenshots", async () => {
+      const res = await runChromeGates({
+        appHtml: protoRes.resourceHtml,
+        outDir: opts.outDir,
+        fixtures: chromeFixtures,
+        skipShots: false,
+      });
+      assert(res.screenshots.length === 10, `Expected 10 screenshots, got ${res.screenshots.length}`);
+      for (const s of res.screenshots) {
+        assert(s.bytes > 5000, `Screenshot too small/corrupt: ${s.file} (${s.bytes} B)`);
+      }
+      return res;
+    });
+  } catch {
+    failed = true;
+  }
+
+  const report = {
+    ok: !failed,
+    mode: opts.offline ? "offline" : "live",
+    timestamp: new Date().toISOString(),
+    totalMs: Math.round(performance.now() - tAll),
+    outDir: opts.outDir,
+    gates: gates.map((g) => (g.detail?.summary ? { ...g, detail: g.detail.summary } : g)),
+  };
+  fs.writeFileSync(path.join(opts.outDir, "report.json"), JSON.stringify(report, null, 2) + "\n", "utf8");
+  return report;
+}
+
+/* ==================== MUTATION SELF-TEST (BASELINE + 4 RED-LIGHT PROOFS) ==================== */
+
+async function runSelfTest() {
+  const mutDir = fs.mkdtempSync(path.join(os.tmpdir(), "ic-verify-selftest-"));
+  tempDirsToClean.add(mutDir);
+
+  let results = [];
+  let baselineOk = false;
+  try {
+    // 0. Unmutated baseline MUST pass first so red-light mutations cannot pass on broken env!
+    const baseRep = await runVerification({
+      offline: true,
+      selfTest: false,
+      noBuild: false,
+      outDir: path.join(mutDir, "baseline"),
+      htmlPath: DEFAULT_HTML_PATH,
+    });
+    baselineOk = baseRep.ok;
+    assert(baselineOk, `Self-test baseline failed: ${JSON.stringify(baseRep.gates.find((g) => !g.pass))}`);
+
+    const origHtml = fs.readFileSync(DEFAULT_HTML_PATH, "utf8");
+    const mutations = [
+      {
+        name: "overflowX_2000px_mutation",
+        mutate: (h) => h.replace("</body>", `<div style="width:2000px;height:4px"></div></body>`),
+        expectFailGate: "G3_G5",
+        expectErrorRe: /overflowX["=:\s]+true/,
+      },
+      {
+        name: "external_script_static_mutation",
+        mutate: (h) => h.replace("</head>", `<script src="https://evil.test/x.js"></script></head>`),
+        expectFailGate: "G1",
+        expectErrorRe: /External script\/link/,
+      },
+      {
+        name: "runtime_csp_connect_mutation",
+        // Passes G1 static check; MUST be caught at runtime in Chrome by strict connect-src 'none'!
+        mutate: (h) => h.replace("</body>", `<script>try{fetch("https://evil.test/ping").catch(()=>{});}catch{}</script></body>`),
+        expectFailGate: "G3_G5",
+        expectErrorRe: /Illegal CSP violation|connect-src|Browser CSP log/,
+      },
+      {
+        name: "runtime_unauthorized_eval_mutation",
+        // Passes G1 static check; MUST be caught at runtime because line/col != Zod v4 probe!
+        mutate: (h) => h.replace("</body>", `<script>try{new Function("return 1");}catch{}</script></body>`),
+        expectFailGate: "G3_G5",
+        expectErrorRe: /Illegal CSP violation|Unexpected eval CSP/,
+      },
+    ];
+
+    for (const c of mutations) {
+      const mutHtml = path.join(mutDir, `${c.name}.html`);
+      const mutOut = path.join(mutDir, c.name);
+      fs.writeFileSync(mutHtml, c.mutate(origHtml), "utf8");
+      const rep = await runVerification({
+        offline: true,
+        selfTest: false,
+        noBuild: true,
+        outDir: mutOut,
+        htmlPath: mutHtml,
+      });
+      const failedGate = rep.gates.find((g) => !g.pass);
+      const caught = Boolean(
+        !rep.ok &&
+        failedGate?.id === c.expectFailGate &&
+        c.expectErrorRe.test(failedGate?.error || ""),
+      );
+      results.push({
+        mutation: c.name,
+        caughtRed: caught,
+        expectedGate: c.expectFailGate,
+        actualFailedGate: failedGate?.id || null,
+        error: failedGate?.error || null,
+      });
+    }
+  } finally {
+    fs.rmSync(mutDir, { recursive: true, force: true });
+    if (!fs.existsSync(mutDir)) tempDirsToClean.delete(mutDir);
+  }
+
+  const allCaught = baselineOk && results.length === 4 && results.every((r) => r.caughtRed);
+  console.log(JSON.stringify({ selfTestOk: allCaught, baselineOk, mutations: results }, null, 2));
+  process.exit(allCaught ? 0 : 1);
+}
+
+/* ==================== ENTRYPOINT ==================== */
+
+const opts = parseArgs(process.argv.slice(2));
+if (opts.selfTest) {
+  await runSelfTest();
+} else {
+  const report = await runVerification(opts);
+  for (const g of report.gates) {
+    const icon = g.pass ? "PASS" : "FAIL";
+    console.log(`[${icon}] ${g.id} ${g.name} (${g.ms}ms)${g.error ? ` :: ${g.error}` : ""}`);
+  }
+  console.log(`Report: ${path.join(opts.outDir, "report.json")} | Total: ${report.totalMs}ms | Mode: ${report.mode}`);
+  process.exit(report.ok ? 0 : 1);
+}

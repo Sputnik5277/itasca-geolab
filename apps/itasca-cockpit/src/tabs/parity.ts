@@ -1,0 +1,313 @@
+import {
+  buildFatalErrorCardHtml,
+  buildStaleBarHtml,
+  esc,
+  showToast,
+  stageBadge,
+} from "../shared/dom";
+import { IC } from "../shared/icons";
+import { attachContext, callCockpitTool } from "../shared/rpc";
+import { store } from "../shared/store";
+import {
+  type ParitySortKey,
+  getResourceData,
+  getResourceError,
+  getResourceTsLabel,
+  toError,
+  toLoading,
+  toReady,
+} from "../shared/types";
+
+let onOpenCaseCb: ((caseId: string) => void) | null = null;
+
+export function bindParityNavigation(onOpenCase: (caseId: string) => void) {
+  onOpenCaseCb = onOpenCase;
+}
+
+export async function fetchParityEvolution(manual = false) {
+  if (store.parityInFlight) return;
+  store.parityInFlight = true;
+  store.parity = toLoading(store.parity);
+  if (!getResourceData(store.parity)) renderParityView();
+  try {
+    const data = await callCockpitTool("cockpit_parity_evolution", {});
+    if (data?.ok) {
+      store.parity = toReady(data);
+    } else {
+      const msg = data?.error || "对标矩阵读取失败";
+      store.parity = toError(store.parity, msg);
+      if (manual) showToast(msg);
+    }
+  } catch (e: any) {
+    const msg = e?.message || "对标探针失败";
+    store.parity = toError(store.parity, msg);
+    if (manual) showToast(msg);
+  } finally {
+    store.parityInFlight = false;
+    renderParityView();
+  }
+}
+
+export function renderParityView() {
+  const pane = document.getElementById("pane-parity");
+  if (!pane) return;
+  const d = getResourceData(store.parity);
+  const err = getResourceError(store.parity);
+
+  if (!d) {
+    if (store.parity.status === "fatal_error") {
+      pane.innerHTML = buildFatalErrorCardHtml(store.parity.error, "btn-retry-parity");
+      document.getElementById("btn-retry-parity")?.addEventListener("click", () => void fetchParityEvolution(true));
+    } else {
+      pane.innerHTML = `<div class="bento">
+        <div class="card span-12"><div class="skel skel-h"></div><div class="skel skel-chart"></div></div>
+        <div class="card span-7"><div class="skel skel-h"></div><div class="skel skel-line"></div></div>
+        <div class="card span-5"><div class="skel skel-h"></div><div class="skel skel-line"></div></div>
+      </div>`;
+    }
+    return;
+  }
+
+  const rows: any[] = [...(d.matrix || [])];
+  const k = store.paritySortKey;
+  const dir = store.paritySortAsc ? 1 : -1;
+  rows.sort((a, b) => {
+    const va = a[k], vb = b[k];
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    if (typeof va === "string") return va.localeCompare(vb) * dir;
+    return (Number(va) - Number(vb)) * dir;
+  });
+
+  const th = (key: ParitySortKey, label: string, right = true) => {
+    const mark = store.paritySortKey === key ? (store.paritySortAsc ? " ▲" : " ▼") : "";
+    return `<th class="${right ? "r " : ""}sort-th" data-sort="${key}">${label}${mark}</th>`;
+  };
+
+  const trigs: any[] = d.trigger_dist || [];
+  const maxTrig = Math.max(1, ...trigs.map((t) => Number(t.count || 0)));
+  const incs: any[] = d.recent_incidents || [];
+  const cfcs: any[] = d.recent_cfcs || [];
+  const staleHtml =
+    err && store.parity.status === "stale_error"
+      ? buildStaleBarHtml(err, getResourceTsLabel(store.parity), "btn-retry-parity-stale")
+      : "";
+
+  const withErr = rows.filter((r) => r.max_err_pct != null);
+  const pass2 = withErr.filter((r) => Number(r.max_err_pct) <= 2.0).length;
+  const passRate = withErr.length ? `${pass2}/${withErr.length}` : "--";
+
+  pane.innerHTML = `
+    ${staleHtml}
+    <div class="parity-kpis">
+      <div class="hero-card tone-accent">
+        <span class="hero-lbl">${IC.matrix}已纳管算例</span>
+        <span class="hero-val mono">${rows.length}</span>
+        <span class="hero-sub">点击下方行直跳详情</span>
+      </div>
+      <div class="hero-card tone-ok">
+        <span class="hero-lbl">${IC.calib}≤2% 标定达标</span>
+        <span class="hero-val mono">${passRate}</span>
+        <span class="hero-sub">物理误差硬门禁</span>
+      </div>
+      <div class="hero-card">
+        <span class="hero-lbl">${IC.cfc}CFC 闭环卡</span>
+        <span class="hero-val mono">${d.cfc_total ?? 0}</span>
+        <span class="hero-sub">错因记录 ${d.incident_total ?? 0} 条</span>
+      </div>
+    </div>
+    <div class="bento">
+      <div class="card glass span-12">
+        <div class="sec-row" style="margin-bottom:7px">
+          <span class="sec-title">${IC.matrix}跨算例横向对标矩阵 (${rows.length} 案 · 点击行直跳详情)</span>
+          <span class="inline-pills">
+            ${store.canContext && rows.length ? `<button type="button" class="btn-action" id="btn-attach-parity">↗ 交给对话分析</button>` : ""}
+          </span>
+        </div>
+        <div class="tbl-scroll">
+          <table class="tbl mono">
+            <thead>
+              <tr>
+                ${th("case_id", "算例", false)}
+                <th>状态</th>
+                ${th("peak_mpa", "峰值 MPa")}
+                ${th("e_gpa", "模量 GPa")}
+                ${th("tension_pct", "张拉%")}
+                ${th("max_err_pct", "最大误差")}
+                ${th("plots", "图件")}
+                <th class="r">CFC</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows
+                .map((r) => {
+                  const errCls = r.max_err_pct == null ? "muted" : r.max_err_pct <= 2.0 ? "c-ok" : r.max_err_pct <= 5.0 ? "c-warn" : "c-err";
+                  const shortId = r.case_id.length > 24 ? r.case_id.slice(0, 23) + "…" : r.case_id;
+                  return `<tr class="click-row" data-jump="${esc(r.case_id)}" title="点击切至 ${esc(r.case_id)} 详情">
+                  <td style="font-family:var(--font);font-weight:500">${esc(shortId)}</td>
+                  <td>${stageBadge(r.stage)}</td>
+                  <td class="r">${r.peak_mpa ?? "-"}</td>
+                  <td class="r muted">${r.e_gpa ?? "-"}</td>
+                  <td class="r">${r.tension_pct != null ? `${r.tension_pct}%` : "-"}</td>
+                  <td class="r ${errCls}">${r.max_err_pct != null ? `${r.max_err_pct}%` : "-"}</td>
+                  <td class="r muted">${r.plots}</td>
+                  <td class="r">${r.has_cfc ? `<span class="c-ok">✓</span>` : `<span class="muted">-</span>`}</td>
+                </tr>`;
+                })
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card span-7">
+        <div class="sec-row" style="margin-bottom:7px">
+          <span class="sec-title">${IC.radar}聚类 & RSI 自进化实效体检 (${d.incident_total} 记账)</span>
+          <span class="small muted">点选条目可交对话复盘</span>
+        </div>
+        ${(() => {
+          const sc = d.status_counts && typeof d.status_counts === "object" ? d.status_counts : null;
+          const verN = sc ? Number(sc.VERIFIED || 0) : incs.filter((x) => String(x.status || "").toUpperCase() === "VERIFIED").length;
+          const candN = sc ? Number(sc.CANDIDATE || 0) : incs.filter((x) => String(x.status || "").toUpperCase() === "CANDIDATE").length;
+          const scopeLbl = sc ? `全量 ${d.incident_total} 条` : `近 ${incs.length} 条样本`;
+          const ca = d.cluster_audit && typeof d.cluster_audit === "object" ? d.cluster_audit : null;
+          const caItems: any[] = Array.isArray(ca?.items) ? ca.items : [];
+          const expHtml = ca && ca.exp_total > 0
+            ? `<span class="pill ${ca.exp_noise > 0 ? "p-muted" : "p-ok"}" title="自动过滤 contract probe / smoke 测试探针，仅统计真实科研经验">经验净度 ${ca.exp_clean}/${ca.exp_total}（滤探针 ${ca.exp_noise}）</span>`
+            : "";
+          const caListHtml = caItems.length
+            ? `<div class="cluster-audit-list">${caItems
+                .map((it) => {
+                  const isRec = it.verdict === "recurring";
+                  return `<div class="cluster-audit-row" title="${esc(it.hint || "")}">
+                    <span class="mono small truncate"><strong>${esc(it.sig)}</strong></span>
+                    <span class="inline-pills">
+                      <span class="mono small muted">历史 ${it.hist} → 近3案 ${it.recent3}</span>
+                      <span class="pill ${isRec ? "p-err" : "p-ok"}">${isRec ? "仍在复发 ⚠" : "近3案归零 ✓"}</span>
+                    </span>
+                  </div>`;
+                })
+                .join("")}</div>`
+            : "";
+          return `<div class="rsi-audit-strip">
+            <span class="pill p-ok">已固化门禁 #55–#57</span>
+            <span class="pill p-ok">${scopeLbl} · 已核验 ${verN}</span>
+            <span class="pill ${candN > 0 ? "p-warn" : "p-ok"}">${scopeLbl} · 悬空 CANDIDATE ${candN}</span>
+            ${expHtml}
+          </div>
+          ${caListHtml}
+          <div class="small muted rsi-audit-note">RSI 硬规则（#55 禁 orthographic · #56 拦 restore 空 chart-history · #57 拦冻融 lin_mode 1）每次提交前自动拦截；上方 13 类签名对照真实最新 3 案日志核验是否归零。</div>`;
+        })()}
+        ${
+          trigs.length
+            ? `<div class="trig-bars">${trigs
+                .map((t) => {
+                  const pct = Math.round((t.count / maxTrig) * 100);
+                  return `<div class="trig-row">
+            <span class="mono small truncate" title="${esc(t.trigger)}">${esc(t.trigger)}</span>
+            <div class="bar-track" style="flex:1"><div class="bar-fill-gpu bg-warn" style="transform:scaleX(${(pct / 100).toFixed(3)})"></div></div>
+            <span class="mono small muted" style="min-width:22px;text-align:right">${t.count}</span>
+          </div>`;
+                })
+                .join("")}</div>`
+            : ""
+        }
+        <div class="inc-list" style="margin-top:8px">
+          ${
+            incs
+              .slice(0, 6)
+              .map(
+                (inc, idx) => {
+                  const st = String(inc.status || "").toUpperCase();
+                  const stCls = st === "VERIFIED" ? "p-ok" : st === "CANDIDATE" ? "p-warn" : "p-muted";
+                  return `<div class="inc-row">
+            <div class="sec-row">
+              <span class="mono small"><strong>${esc(inc.case_id || inc.trigger)}</strong> <span class="muted">· ${esc(inc.ts)}</span></span>
+              <span class="inline-pills">
+                ${st ? `<span class="pill ${stCls}">${esc(st)}</span>` : ""}
+                <span class="pill p-muted">${esc(inc.trigger)}</span>
+                ${store.canContext ? `<button type="button" class="btn-ghost-xs" data-inc="${idx}">↗ 复盘</button>` : ""}
+              </span>
+            </div>
+            <div class="small muted truncate" title="${esc(inc.problem)}">${esc(inc.problem)}</div>
+          </div>`;
+                },
+              )
+              .join("") || `<div class="empty-soft">暂无事故记账</div>`
+          }
+        </div>
+      </div>
+
+      <div class="card span-5">
+        <div class="sec-row" style="margin-bottom:7px">
+          <span class="sec-title">${IC.cfc}闭环反馈卡 (CFC)</span>
+          <span class="pill p-ok">共 ${d.cfc_total} 张已入库</span>
+        </div>
+        <div class="inc-list">
+          ${
+            cfcs
+              .map(
+                (c) => `<div class="inc-row cfc-row">
+            <div class="sec-row">
+              <span class="mono small" style="font-weight:600">${esc(c.id)}</span>
+              <span class="mono small muted">${esc(c.updated)}</span>
+            </div>
+            <div class="small muted truncate" title="${esc(c.title)}">${esc(c.title)}</div>
+          </div>`,
+              )
+              .join("") || `<div class="empty-soft">暂无 CFC 反馈卡</div>`
+          }
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById("btn-retry-parity-stale")?.addEventListener("click", () => void fetchParityEvolution(true));
+  pane.querySelectorAll<HTMLElement>(".sort-th").forEach((el) => {
+    el.addEventListener("click", () => {
+      const sk = el.dataset.sort as ParitySortKey;
+      if (store.paritySortKey === sk) store.paritySortAsc = !store.paritySortAsc;
+      else {
+        store.paritySortKey = sk;
+        store.paritySortAsc = sk === "case_id" || sk === "max_err_pct";
+      }
+      renderParityView();
+    });
+  });
+  pane.querySelectorAll<HTMLElement>(".click-row").forEach((tr) => {
+    tr.addEventListener("click", () => {
+      const cid = tr.dataset.jump || "";
+      if (cid) onOpenCaseCb?.(cid);
+    });
+  });
+  document.getElementById("btn-attach-parity")?.addEventListener("click", () => {
+    const mdRows = rows
+      .map(
+        (r) =>
+          `| ${r.case_id} | ${r.stage} | ${r.peak_mpa ?? "-"} | ${r.e_gpa ?? "-"} | ${r.tension_pct ?? "-"}% | ${r.max_err_pct ?? "-"}% | ${r.plots} |`,
+      )
+      .join("\n");
+    void attachContext(
+      `[Itasca 跨算例横向对标矩阵]\n| 算例 | 状态 | 峰值MPa | 模量GPa | 张拉% | 最大误差% | 图件 |\n|---|---|---:|---:|---:|---:|---:|\n${mdRows}`,
+      `跨算例对标表 (${rows.length} 案)`,
+    );
+  });
+  pane.querySelectorAll<HTMLButtonElement>("[data-inc]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const inc = incs[Number(b.dataset.inc)];
+      if (!inc) return;
+      void attachContext(
+        `[Itasca 自进化错因复盘]\n算例: ${inc.case_id}\n触发类型: ${inc.trigger} (${inc.ts})\n问题: ${inc.problem}`,
+        inc.case_id || inc.trigger,
+      );
+    });
+  });
+}
+
+export function onParityTabActivated() {
+  if (!getResourceData(store.parity)) {
+    renderParityView();
+    void fetchParityEvolution(false);
+  }
+}

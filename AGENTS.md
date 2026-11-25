@@ -7,6 +7,7 @@
 - **Backward-compat shim**: `src/itasca_personal/` transparently aliases `itasca_personal.*` -> `itasca_geolab.*` (including `python -m itasca_personal.server` and legacy tutorial/recovery scripts).
 - **Upstream consumer layer**: `D:\CodexSidecars\itasca-mcp\upstream-clean` tracks pristine `yusong652/itasca-mcp` `main` (`--ff-only`) + 4 DEP-3 patches in `patches/itasca-mcp/`.
 - **Bridge Patch Queue**: `patches/itasca-mcp-bridge/` (5 DEP-3 patches on `v0.6.16`; live candidate at `D:\CodexSidecars\itasca-mcp\runtime\candidates\bridge-0.6.16`, branch `lu/bridge-0.6.16`). Production route stays pinned via `runtime/MCP_PRIMARY_ROUTE.json`.
+- **Live Cockpit MCP App**: `apps/itasca-cockpit/` (v5.2.0, Antigravity 5-tab read-only UI; see `apps/itasca-cockpit/AGENTS.md` for build, 3-gate verify, and hot-refresh rules).
 
 ## Standard Commands
 - **Absorb upstream `yusong652/itasca-mcp` updates (1 command)**:

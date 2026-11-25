@@ -1,0 +1,866 @@
+import {
+  closeLightbox,
+  openCompareViewer,
+  openSingleViewer,
+  plotVersion,
+} from "../shared/compare-viewer";
+import {
+  buildFatalErrorCardHtml,
+  buildStaleBarHtml,
+  esc,
+  moveSlider,
+  showToast,
+  stageBadge,
+} from "../shared/dom";
+import { IC } from "../shared/icons";
+import {
+  enqueueThumb,
+  observeVisibleThumbs,
+  plotCache,
+  plotCacheKey,
+  plotFailed,
+  resetThumbQueueForCaseSwitch,
+  setCasesFetchPriority,
+} from "../shared/plot-cache";
+import { attachContext, callCockpitTool } from "../shared/rpc";
+import { store } from "../shared/store";
+import {
+  type DetailSubTab,
+  getResourceData,
+  getResourceError,
+  getResourceTsLabel,
+  toError,
+  toLoading,
+  toReady,
+} from "../shared/types";
+
+export { closeLightbox };
+
+/* ==================== PERSISTENT CASES VIEW (SWR/SIE + BRUSHING & LINKING) ==================== */
+
+function renderCasesStaleSlot() {
+  const slot = document.getElementById("cases-stale-slot");
+  if (!slot) return;
+  const err = getResourceError(store.cases);
+  if (!err || store.cases.status !== "stale_error") {
+    slot.innerHTML = "";
+    return;
+  }
+  slot.innerHTML = buildStaleBarHtml(err, getResourceTsLabel(store.cases), "btn-retry-cases-stale");
+  document.getElementById("btn-retry-cases-stale")?.addEventListener("click", () => void fetchCases(undefined, false));
+}
+
+function ensureCasesShell(): boolean {
+  const pane = document.getElementById("pane-cases");
+  if (!pane) return false;
+  const data = getResourceData(store.cases);
+  if (!data) {
+    pane.dataset.mounted = "0";
+    if (store.cases.status === "fatal_error") {
+      pane.innerHTML = buildFatalErrorCardHtml(store.cases.error, "btn-retry-cases");
+      document.getElementById("btn-retry-cases")?.addEventListener("click", () => void fetchCases(undefined, false));
+    } else {
+      pane.innerHTML = `<div class="card"><div class="skel skel-h"></div><div class="skel skel-line"></div><div class="skel skel-line"></div></div>`;
+    }
+    return false;
+  }
+  if (pane.dataset.mounted === "1") return true;
+  pane.dataset.mounted = "1";
+  pane.innerHTML = `
+    <div id="cases-stale-slot"></div>
+    <div class="cases-layout">
+      <div class="case-list" id="case-list-box">
+        <button type="button" class="list-head-btn" id="btn-toggle-cases" title="展开或收起算例列表">
+          <span id="case-list-title">算例</span>
+          <span class="muted small" id="case-list-chevron">收起 ▴</span>
+        </button>
+        <div class="case-rows" id="case-rows"></div>
+        <div class="v2-jobs-box" id="v2-jobs-box" hidden></div>
+      </div>
+      <div class="card detail-card" id="case-detail-card">
+        <div class="pipeline" id="case-pipeline"></div>
+        <div class="sec-row">
+          <div class="seg" id="sub-seg">
+            <span class="seg-thumb"></span>
+            <button type="button" class="seg-btn" data-sub="overview">物理概览</button>
+            <button type="button" class="seg-btn" data-sub="log" id="seg-btn-log">实时日志</button>
+            <button type="button" class="seg-btn" data-sub="plots" id="seg-btn-plots">全部图件</button>
+          </div>
+        </div>
+        <div class="sub-pane-body" id="case-sub-body"></div>
+      </div>
+    </div>
+  `;
+  document.getElementById("btn-toggle-cases")?.addEventListener("click", () => {
+    store.caseListCollapsed = !store.caseListCollapsed;
+    syncCaseListCollapse();
+  });
+  document.getElementById("sub-seg")?.querySelectorAll<HTMLButtonElement>(".seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      store.userPickedSubTab = true;
+      const next = (btn.dataset.sub as DetailSubTab) || "overview";
+      if (next !== store.subTab) {
+        store.subTab = next;
+        patchCaseDetail(true);
+      }
+    });
+  });
+  return true;
+}
+
+function syncCaseListCollapse() {
+  const box = document.getElementById("case-list-box");
+  const chev = document.getElementById("case-list-chevron");
+  const ttl = document.getElementById("case-list-title");
+  if (!box) return;
+  box.classList.toggle("collapsed", store.caseListCollapsed);
+  if (chev) chev.textContent = store.caseListCollapsed ? "展开 ▾" : "收起 ▴";
+  const cases: any[] = getResourceData(store.cases)?.cases || [];
+  const act = cases.find((c) => c.case_id === store.selectedCase);
+  if (ttl) {
+    ttl.innerHTML =
+      store.caseListCollapsed && act
+        ? `算例 (${cases.length}) · <strong>${esc(act.case_id.split("_")[0])}</strong>`
+        : `算例 (${cases.length})`;
+  }
+}
+
+export function patchCasesView(animateSubPane: boolean) {
+  if (!ensureCasesShell()) return;
+  renderCasesStaleSlot();
+  const casesData = getResourceData(store.cases);
+  const cases: any[] = casesData?.cases || [];
+  syncCaseListCollapse();
+
+  const rowsWrap = document.getElementById("case-rows");
+  if (rowsWrap) {
+    const prevScroll = rowsWrap.scrollTop;
+    const focusedCase = (document.activeElement as HTMLElement)?.dataset?.case || "";
+    const sig = cases
+      .map((c) => `${c.case_id}:${c.stage}:${c.plot_count}:${c.case_id === store.selectedCase}`)
+      .join("|");
+    if (rowsWrap.dataset.sig !== sig) {
+      rowsWrap.dataset.sig = sig;
+      rowsWrap.innerHTML = cases
+        .map((c) => {
+          const sel = c.case_id === store.selectedCase ? " active" : "";
+          const shortName = c.case_id.length > 24 ? c.case_id.slice(0, 23) + "…" : c.case_id;
+          return `<button type="button" class="case-row${sel}" data-case="${esc(c.case_id)}" title="${esc(c.case_id)} · 更新 ${esc(c.updated)}">
+          <span class="case-name">${c.active_lock ? `<span class="dot live pulse sm"></span>` : ""}${esc(shortName)}</span>
+          <span class="case-meta">
+            ${stageBadge(c.stage)}
+            ${c.plot_count ? `<span class="mono muted small">${esc(c.plot_count)}图</span>` : ""}
+          </span>
+        </button>`;
+        })
+        .join("");
+      rowsWrap.querySelectorAll<HTMLButtonElement>(".case-row").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cid = btn.dataset.case || "";
+          if (cid && cid !== store.selectedCase) {
+            store.userPickedSubTab = false;
+            if (window.innerWidth < 820) store.caseListCollapsed = true;
+            void fetchCases(cid, false);
+          }
+        });
+      });
+      rowsWrap.scrollTop = prevScroll;
+      if (focusedCase) {
+        rowsWrap
+          .querySelector<HTMLButtonElement>(`.case-row[data-case="${CSS.escape(focusedCase)}"]`)
+          ?.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  // Render read-only geolab_v2 WAL job ledger strip when available
+  const v2Box = document.getElementById("v2-jobs-box");
+  if (v2Box) {
+    const v2Jobs: any[] = Array.isArray(casesData?.v2_jobs) ? casesData.v2_jobs : [];
+    const v2Err = String(casesData?.v2_jobs_err || "");
+    if (!v2Jobs.length && !v2Err) {
+      v2Box.hidden = true;
+      v2Box.innerHTML = "";
+      delete v2Box.dataset.sig;
+    } else {
+      v2Box.hidden = false;
+      const v2Sig = `${v2Err}|${v2Jobs.map((j) => `${j.job_id}:${j.status}:${j.exit_code}:${j.updated_at}`).join("|")}`;
+      if (v2Box.dataset.sig !== v2Sig) {
+        v2Box.dataset.sig = v2Sig;
+        const okCnt = v2Jobs.filter((j) => j.status === "SUCCEEDED").length;
+        const errRow = v2Err ? `<div class="small c-warn" style="padding:2px 4px">${esc(v2Err)}</div>` : "";
+        v2Box.innerHTML = `<div class="v2-jobs-hd">
+            <span class="mono small">⚡ v2 作业账本 (${v2Jobs.length})</span>
+            <span class="mono small muted">${v2Jobs.length ? `${okCnt}/${v2Jobs.length} 成功` : "只读跳过"}</span>
+          </div>
+          ${errRow}
+          <div class="v2-jobs-list">
+            ${v2Jobs
+              .slice(0, 6)
+              .map((j) => {
+                const st = String(j.status || "");
+                const cls = st === "SUCCEEDED" ? "p-ok" : st === "FAILED" ? "p-err" : "p-warn";
+                const sha = j.output_cas_sha ? String(j.output_cas_sha).slice(0, 7) : "";
+                const rc = j.exit_code !== null && j.exit_code !== undefined ? `rc=${j.exit_code}` : "";
+                return `<div class="v2-job-row" title="Job ${esc(j.job_id)} · ${esc(j.driver || "")} · CAS ${esc(j.output_cas_sha || "无")}">
+                  <span class="mono small truncate"><strong>${esc(j.product || "?")}</strong> · ${esc(j.operation || "run")}</span>
+                  <span class="inline-pills"><span class="pill ${cls}">${esc(st)}</span>${rc ? `<span class="mono small muted">${esc(rc)}</span>` : ""}${sha ? `<span class="mono small muted">${esc(sha)}</span>` : ""}</span>
+                </div>`;
+              })
+              .join("")}
+          </div>`;
+      }
+    }
+  }
+  patchCaseDetail(animateSubPane);
+}
+
+/* ==================== VISUAL ENCODING HELPERS (BULLET GRAPH + SPARKLINE + BRUSH) ==================== */
+
+function evalQuasiStatic(ekPct: unknown, explicitOk: unknown): "ok" | "warn" | "unknown" {
+  if (explicitOk === false) return "warn";
+  if (typeof ekPct === "number" && Number.isFinite(ekPct)) {
+    return ekPct >= 0 && ekPct < 1.0 ? "ok" : "warn";
+  }
+  if (explicitOk === true) return "ok";
+  return "unknown";
+}
+
+function buildBulletSvg(actual: number | null, target: number | null, maxVal: number, errPct: number | null): string {
+  const W = 92, H = 14, cy = 7;
+  const safeMax = Number.isFinite(maxVal) && maxVal > 0 ? maxVal : 1;
+  // Normalize before scaling so huge finite values (e.g. 1e308) cannot overflow maxVal * 1.12 to Infinity
+  const norm = (v: number) => {
+    const r = (v / safeMax) / 1.12;
+    return Number.isFinite(r) ? Math.max(0, Math.min(1, r)) * W : 0;
+  };
+  if (actual !== null && (!Number.isFinite(actual) || actual < 0)) {
+    return `<svg class="bullet-svg" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+      <rect x="0" y="3" width="${W}" height="8" rx="2" fill="color-mix(in srgb, var(--warn) 22%, var(--bg3))"/>
+      <text x="${W / 2}" y="10" text-anchor="middle" fill="var(--warn)" font-size="8" font-family="ui-monospace,monospace">异常值</text>
+    </svg>`;
+  }
+  const ae = errPct !== null && Number.isFinite(errPct) ? Math.abs(errPct) : null;
+  const fill = ae === null ? "var(--accent)" : ae <= 2.0 ? "var(--ok)" : ae <= 5.0 ? "var(--warn)" : "var(--err)";
+  const hasTgt = target !== null && Number.isFinite(target) && target > 0;
+  const xTgt = hasTgt ? norm(target) : 0;
+  const band5 = hasTgt
+    ? `<rect x="${(xTgt * 0.95).toFixed(1)}" y="2" width="${Math.max(2, xTgt * 0.1).toFixed(1)}" height="10" rx="1.5" fill="var(--warn)" opacity="0.22"/>`
+    : "";
+  const band2 = hasTgt
+    ? `<rect x="${(xTgt * 0.98).toFixed(1)}" y="2" width="${Math.max(1.5, xTgt * 0.04).toFixed(1)}" height="10" rx="1" fill="var(--ok)" opacity="0.34"/>`
+    : "";
+  const bar =
+    actual !== null && Number.isFinite(actual) && actual >= 0
+      ? `<rect x="0" y="${cy - 2.5}" width="${norm(actual).toFixed(1)}" height="5" rx="2" fill="${fill}"/>`
+      : "";
+  const tick = hasTgt
+    ? `<line x1="${xTgt.toFixed(1)}" y1="1" x2="${xTgt.toFixed(1)}" y2="13" stroke="currentColor" stroke-width="1.6"/>`
+    : "";
+  return `<svg class="bullet-svg" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+    <rect x="0" y="3" width="${W}" height="8" rx="2" fill="var(--bg3)"/>
+    ${band5}${band2}${bar}${tick}
+  </svg>`;
+}
+
+/** Axis-free inline Sparkline rendered ONLY when >= 3 groups share a numeric moisture gradient. */
+function buildDecaySparkline(groups: any[]): string {
+  const pts = groups
+    .filter((g) => typeof g.water === "number" && Number.isFinite(g.water) && typeof g.actual === "number" && Number.isFinite(g.actual))
+    .sort((a, b) => a.water - b.water);
+  if (pts.length < 3) return "";
+  const W = 68, H = 18, pad = 2.5;
+  const minW = pts[0].water, maxW = pts[pts.length - 1].water;
+  const vals = pts.map((p) => p.actual);
+  const minV = Math.min(...vals), maxV = Math.max(...vals);
+  // Half-span arithmetic prevents maxV - minV overflow on extreme finite numbers (-1e308..1e308)
+  const halfSpanW = maxW / 2 - minW / 2;
+  const halfSpanV = maxV / 2 - minV / 2;
+  const xAt = (w: number) => {
+    const t = halfSpanW > 0 && Number.isFinite(halfSpanW) ? (w / 2 - minW / 2) / halfSpanW : 0.5;
+    const clamped = Number.isFinite(t) ? Math.max(0, Math.min(1, t)) : 0.5;
+    return pad + clamped * (W - pad * 2);
+  };
+  const yAt = (v: number) => {
+    const t = halfSpanV > 0 && Number.isFinite(halfSpanV) ? (v / 2 - minV / 2) / halfSpanV : 0.5;
+    const clamped = Number.isFinite(t) ? Math.max(0, Math.min(1, t)) : 0.5;
+    return H - pad - clamped * (H - pad * 2);
+  };
+  const poly = pts.map((p) => `${xAt(p.water).toFixed(1)},${yAt(p.actual).toFixed(1)}`).join(" ");
+  const dots = pts
+    .map((p) => `<circle cx="${xAt(p.water).toFixed(1)}" cy="${yAt(p.actual).toFixed(1)}" r="1.9" fill="var(--accent)"/>`)
+    .join("");
+  return `<svg class="spark-svg" viewBox="0 0 ${W} ${H}" title="强度随含水率梯度衰减趋势 (${pts.length} 工况)">
+    <polyline points="${poly}" fill="none" stroke="var(--accent)" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+    ${dots}
+  </svg>`;
+}
+
+function plotMatchesBrushedGroup(plotName: string, brushed: string): boolean {
+  if (!brushed) return false;
+  const low = plotName.toLowerCase();
+  const tok = brushed.toLowerCase().trim();
+  if (!tok) return false;
+  if (low.includes(tok)) return true;
+  if (tok.startsWith("sat") && low.includes("sat")) return true;
+  if (tok.startsWith("nat") && low.includes("nat")) return true;
+  const prefix = tok.split(/[_\s-]/)[0];
+  return prefix.length >= 2 && low.includes(prefix);
+}
+
+function renderPairsStrip(det: any): string {
+  const pairs: any[] = det.plot_pairs || [];
+  if (!pairs.length) return "";
+  return `<div class="sub-card">
+    <div class="sec-row" style="margin-bottom:6px">
+      <span class="sec-title">${IC.compare}论文原图 ↔ 本机复现对标组（一键双图同屏）</span>
+      <span class="mono small muted">${pairs.length} 组自动配对</span>
+    </div>
+    <div class="pair-strip">${pairs
+      .map(
+        (pr, idx) => `<button type="button" class="pair-btn" data-pair-idx="${idx}" title="左图 A: ${esc(pr.ref)} ↔ 右图 B: ${esc(pr.sim)}">
+        <span class="pill p-ok">${esc(pr.fig)}</span>
+        <span class="mono small truncate">${esc(pr.ref)} ↔ ${esc(pr.sim)}</span>
+        <span class="mono small muted">${pr.same_size ? "同尺寸" : pr.ar_diff_pct != null ? `ARΔ${esc(pr.ar_diff_pct)}%` : "对比"}</span>
+      </button>`,
+      )
+      .join("")}</div>
+  </div>`;
+}
+
+function renderPhysicsOverview(det: any): string {
+  const phy = det.physics;
+  const kpis: any[] = phy?.kpis || [];
+  const groups: any[] = phy?.groups || [];
+  const plots: any[] = det.plots || [];
+  const activeGrp = store.brushedGroup ? groups.find((g) => g.label === store.brushedGroup) : null;
+  const cracks = activeGrp?.cracks || phy?.cracks;
+  const energy = phy?.energy;
+
+  const kpiHtml = kpis.length
+    ? `<div class="phy-kpis">${kpis
+        .slice(0, 6)
+        .map(
+          (k) =>
+            `<div class="mini-kpi"><div class="small muted">${esc(k.label)}</div><div class="mono mini-val">${esc(k.value)}<span class="unit"> ${esc(k.unit)}</span></div></div>`,
+        )
+        .join("")}</div>`
+    : "";
+
+  // Card 2: Cracks + Brushing & Linking + Equal-Scale Small Multiples
+  const crackGroups = groups.filter((g) => g.cracks && g.cracks.total > 0);
+  const smCracksHtml =
+    crackGroups.length >= 2
+      ? `<div class="sm-cracks">${crackGroups
+          .map((g) => {
+            const isSel = store.brushedGroup === g.label;
+            return `<button type="button" class="sm-row${isSel ? " active" : ""}" data-brush-group="${esc(g.label)}" title="点击筛选/联动 ${esc(g.label)} 工况">
+              <span class="mono small truncate">${esc(g.label)}</span>
+              <span class="stack-bar sm-bar"><span style="width:${esc(g.cracks.tension_pct)}%;background:#60a5fa"></span><span style="width:${esc(g.cracks.shear_pct)}%;background:#f59e0b"></span></span>
+              <span class="mono small muted r">${esc(g.cracks.total.toLocaleString())}</span>
+            </button>`;
+          })
+          .join("")}</div>`
+      : "";
+
+  const crackHtml = cracks
+    ? `<div class="sub-card">
+        <div class="sec-row" style="margin-bottom:5px">
+          <span class="sec-title">${IC.crack}裂纹类型分布${activeGrp?.cracks ? ` · <span class="c-ok">${esc(activeGrp.label)}</span>` : ""}</span>
+          <span class="inline-pills">
+            ${activeGrp?.cracks ? `<button type="button" class="btn-ghost-xs" data-clear-brush="1">清除 ×</button>` : ""}
+            <span class="mono small">${esc(cracks.total.toLocaleString())} 条</span>
+          </span>
+        </div>
+        <div class="stack-bar"><div style="width:${esc(cracks.tension_pct)}%;background:#60a5fa"></div><div style="width:${esc(cracks.shear_pct)}%;background:#f59e0b"></div></div>
+        <div class="sec-row mono small" style="margin-top:5px">
+          <span style="color:#60a5fa">■ 张拉 ${esc(cracks.tension_pct)}% (${esc(cracks.tension.toLocaleString())})</span>
+          <span style="color:#f59e0b">■ 剪切 ${esc(cracks.shear_pct)}% (${esc(cracks.shear.toLocaleString())})</span>
+        </div>
+        ${smCracksHtml}
+      </div>`
+    : "";
+
+  // Card 3: Energy + Per-Group Quasi-Static & AE b-value Pills (unified honest quasi-static verdict!)
+  const qsGroups = groups.filter((g) => g.ek_eb_pct !== undefined || g.quasistatic_ok !== undefined || g.ae_aki_b !== undefined);
+  const qsPillsHtml = qsGroups.length
+    ? `<div class="qs-pills">${qsGroups
+        .map((g) => {
+          const isSel = store.brushedGroup === g.label;
+          const qsState = evalQuasiStatic(g.ek_eb_pct, g.quasistatic_ok);
+          const dotCls = qsState === "ok" ? "c-ok" : qsState === "warn" ? "c-warn" : "muted";
+          const ekTxt = g.ek_eb_pct !== undefined ? `${g.ek_eb_pct}%` : (qsState === "unknown" ? "Ek未知" : "");
+          const bTxt = g.ae_aki_b !== undefined ? ` b=${g.ae_aki_b}` : "";
+          return `<button type="button" class="chip ${isSel ? "active" : ""}" data-brush-group="${esc(g.label)}" title="点击联动 ${esc(g.label)} 工况（准静态门禁 <1%）">
+            <span class="${dotCls}">●</span> ${esc(g.label)} ${esc(ekTxt)}${esc(bTxt)}
+          </button>`;
+        })
+        .join("")}</div>`
+    : "";
+
+  const activeEk = activeGrp ? activeGrp.ek_eb_pct : energy?.ek_eb_pct;
+  const activeQsExplicit = activeGrp ? activeGrp.quasistatic_ok : undefined;
+  const energyQsState = evalQuasiStatic(activeEk, activeQsExplicit);
+  const energyPillCls = energyQsState === "ok" ? "p-ok" : energyQsState === "warn" ? "p-warn" : "p-muted";
+  const energyPillLabel =
+    energyQsState === "ok"
+      ? `准静态达标${activeEk !== undefined ? ` · ${esc(activeEk)}%` : ""}`
+      : energyQsState === "warn"
+        ? `准静态告警${activeEk !== undefined ? ` · ${esc(activeEk)}%` : ""}`
+        : "准静态未知";
+  const energyHtml = energy
+    ? `<div class="sub-card">
+        <div class="sec-row" style="margin-bottom:5px">
+          <span class="sec-title">${IC.energy}机械能分配${activeGrp ? ` · <span class="c-ok">${esc(activeGrp.label)}</span>` : ""}</span>
+          <span class="pill ${energyPillCls}" title="动能/边界功比值 <1% 且未标定失败才满足准静态门禁">${energyPillLabel}</span>
+        </div>
+        <div class="stack-bar">
+          <div style="width:${esc(energy.strain_pct)}%;background:#34d399"></div>
+          <div style="width:${esc(energy.slip_pct)}%;background:#a78bfa"></div>
+          <div style="width:${esc(energy.damp_pct)}%;background:#94a3b8"></div>
+        </div>
+        <div class="legend-grid mono small" style="margin-top:5px">
+          <span><i class="lg-dot" style="background:#34d399"></i>应变 ${esc(energy.strain_pct)}%</span>
+          <span><i class="lg-dot" style="background:#a78bfa"></i>滑移 ${esc(energy.slip_pct)}%</span>
+          <span><i class="lg-dot" style="background:#94a3b8"></i>阻尼 ${esc(energy.damp_pct)}%</span>
+        </div>
+        ${qsPillsHtml}
+      </div>`
+    : "";
+
+  // Card 1: Multi-Condition Calibration Bullet Graph + Decay Sparkline + Keyboard-Accessible Brush
+  const positiveVals = groups
+    .flatMap((g) => [Number(g.actual), Number(g.target)])
+    .filter((v) => Number.isFinite(v) && v > 0);
+  const maxCalibVal = positiveVals.length ? Math.max(...positiveVals) : 1;
+  const sparkHtml = buildDecaySparkline(groups);
+  const groupHtml = groups.length
+    ? `<div class="sub-card">
+        <div class="sec-row" style="margin-bottom:5px">
+          <span class="sec-title">${IC.calib}多工况标定对标（点击行联动裂纹/成图）</span>
+          <span class="inline-pills">
+            ${sparkHtml}
+            ${store.brushedGroup ? `<button type="button" class="btn-ghost-xs" data-clear-brush="1">已选 ${esc(store.brushedGroup)} ×</button>` : `<span class="small muted">≤2% 达标 · ≤5% 临界</span>`}
+          </span>
+        </div>
+        <div class="tbl-scroll"><table class="tbl mono"><thead><tr><th>工况</th><th class="r">目标</th><th class="r">实测</th><th class="r">子弹图 / 误差</th></tr></thead><tbody>
+          ${groups
+            .map((g) => {
+              const ae = g.err_pct !== null && Number.isFinite(g.err_pct) ? Math.abs(g.err_pct) : null;
+              const cls = ae === null ? "muted" : ae <= 2.0 ? "c-ok" : ae <= 5.0 ? "c-warn" : "c-err";
+              const isBrushed = store.brushedGroup === g.label;
+              const bullet = buildBulletSvg(g.actual, g.target, maxCalibVal, g.err_pct);
+              return `<tr class="click-row group-row${isBrushed ? " brushed" : ""}" data-brush-group="${esc(g.label)}" title="点击联动 ${esc(g.label)} 工况（再点取消）">
+              <td><button type="button" class="tbl-link-btn" data-brush-btn="${esc(g.label)}" aria-pressed="${isBrushed}">${esc(g.label)}${g.water !== null && g.water !== undefined ? ` <span class="muted">(${esc(g.water)}%)</span>` : ""}</button></td>
+              <td class="r muted">${esc(g.target ?? "-")}</td>
+              <td class="r">${esc(g.actual ?? "-")}</td>
+              <td class="r ${cls}"><span class="bullet-cell">${bullet}<span>${g.err_pct !== null ? `${esc(g.err_pct > 0 ? "+" : "")}${esc(g.err_pct)}%` : "-"}</span></span></td>
+            </tr>`;
+            })
+            .join("")}
+        </tbody></table></div>
+      </div>`
+    : "";
+
+  // Sort plots so brushed-group matches float first when active
+  const matchedPlotCount = store.brushedGroup
+    ? plots.filter((p) => plotMatchesBrushedGroup(p.name, store.brushedGroup)).length
+    : 0;
+  const sortedOverviewPlots = store.brushedGroup
+    ? [...plots].sort((a, b) => Number(plotMatchesBrushedGroup(b.name, store.brushedGroup)) - Number(plotMatchesBrushedGroup(a.name, store.brushedGroup)))
+    : plots;
+
+  const pinBadge =
+    store.pinnedPlot && store.pinnedPlot.caseId === det.case_id
+      ? `<button type="button" class="btn-ghost-xs" id="btn-clear-pin-overview" title="收回已钉选的左图 A">已钉 A: ${esc(store.pinnedPlot.name.slice(0, 16))} ×</button>`
+      : "";
+  const brushPlotHint =
+    store.brushedGroup && matchedPlotCount === 0 && sortedOverviewPlots.length > 0
+      ? `<div class="small muted" style="margin-bottom:5px">当前 ${sortedOverviewPlots.length} 图中无含 “${esc(store.brushedGroup)}” 命名匹配，已保持全量展示</div>`
+      : "";
+  const stripHtml = sortedOverviewPlots.length
+    ? `<div class="sub-card">
+        <div class="sec-row" style="margin-bottom:6px">
+          <span class="sec-title">${IC.plot}最新成图（点图预览 · 钉选 A 后点任意图同屏对比）</span>
+          <span class="inline-pills">${pinBadge}<span class="mono small muted">共 ${sortedOverviewPlots.length} 张</span></span>
+        </div>
+        ${brushPlotHint}
+        <div class="plot-strip">${sortedOverviewPlots.slice(0, 4).map((p) => renderPlotButton(det.case_id, p, true)).join("")}</div>
+      </div>`
+    : "";
+
+  const fallbackKv =
+    !kpis.length && !groups.length && det.summary_kv.length
+      ? `<div class="tbl-scroll"><table class="tbl kv"><tbody>${det.summary_kv.map((r: any) => `<tr><td class="muted">${esc(r.k)}</td><td class="mono">${esc(r.v)}</td></tr>`).join("")}</tbody></table></div>`
+      : !kpis.length && !plots.length
+        ? `<div class="empty-soft">计算尚未生成物性汇总，可切「实时日志」跟踪进度</div>`
+        : "";
+
+  return `
+    ${phy?.title ? `<div class="case-title">${esc(phy.title)}</div>` : ""}
+    ${kpiHtml}
+    ${crackHtml || energyHtml ? `<div class="two-col">${crackHtml}${energyHtml}</div>` : ""}
+    ${groupHtml}
+    ${renderPairsStrip(det)}
+    ${stripHtml}
+    ${fallbackKv}
+  `;
+}
+
+function renderPlotButton(caseId: string, p: any, compact: boolean): string {
+  const slotKey = `${caseId}/${p.name}`;
+  const ver = plotVersion(p);
+  const ck = plotCacheKey(caseId, p.name, 480, ver);
+  const cached = plotCache.get(ck);
+  const failed = plotFailed.has(ck);
+  const isPinned = store.pinnedPlot?.caseId === caseId && store.pinnedPlot?.name === p.name;
+  const hasOtherPin = Boolean(store.pinnedPlot && store.pinnedPlot.caseId === caseId && store.pinnedPlot.name !== p.name);
+  const isMatched = plotMatchesBrushedGroup(p.name, store.brushedGroup);
+  const roleTag = p.role === "ref" ? `<span class="plot-role-tag">原图</span>` : "";
+  const thumbInner = cached?.data_uri
+    ? `<img class="thumb-img loaded" src="${cached.data_uri}" alt="${esc(p.name)}"/>`
+    : failed
+      ? `<span class="thumb-err">加载失败 · 点此重试</span>`
+      : `<div class="skel skel-fill"></div>`;
+  const pinLabel = isPinned ? "已钉A" : hasOtherPin ? "对比A" : "钉选A";
+  const pinAction = isPinned ? "unpin" : hasOtherPin ? "compare" : "pin";
+  return `<div class="plot-tile${isMatched ? " plot-match" : ""}${isPinned ? " plot-pinned" : ""}">
+    <button type="button" class="plot-card" data-plot="${esc(p.name)}" data-ver="${esc(ver)}">
+      <div class="plot-thumb${compact ? " sm" : ""}" data-slot="${esc(slotKey)}" data-ver="${esc(ver)}">${thumbInner}${roleTag}</div>
+      <div class="plot-cap">
+        <span class="plot-fn" title="${esc(p.name)}">${esc(p.name)}</span>
+        ${compact ? "" : `<span class="mono muted">${esc(p.kb)}K</span>`}
+      </div>
+    </button>
+    <button type="button" class="plot-pin-btn${hasOtherPin ? " cmp-ready" : ""}" data-pin-act="${pinAction}" data-plot="${esc(p.name)}" data-ver="${esc(ver)}" title="${hasOtherPin ? "与已钉选左图 A 同屏对比" : isPinned ? "取消钉选" : "钉选为左图 A，再点其他图即可同屏对比"}">${pinLabel}</button>
+  </div>`;
+}
+
+export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) {
+  const det = getResourceData(store.cases)?.detail;
+  const pipeEl = document.getElementById("case-pipeline");
+  const subBody = document.getElementById("case-sub-body");
+  if (!det || !pipeEl || !subBody) return;
+
+  const pp = det.pipeline || {};
+  const steps: [string, boolean][] = [
+    ["建样", pp.scripts],
+    ["求解", pp.logs],
+    ["汇总", pp.summary],
+    ["督察", pp.verifier],
+    ["结案", pp.closeout],
+  ];
+  pipeEl.innerHTML = steps
+    .map(
+      ([lbl, ok], i) =>
+        `<div class="pipe-step ${ok ? "done" : ""}"><span class="pipe-num">${ok ? "✓" : i + 1}</span><span>${lbl}</span></div>`,
+    )
+    .join("");
+
+  const logBtn = document.getElementById("seg-btn-log");
+  const plotBtn = document.getElementById("seg-btn-plots");
+  if (logBtn) logBtn.innerHTML = `实时日志${det.err_count ? ` <span class="badge-err">${det.err_count}</span>` : ""}`;
+  if (plotBtn) plotBtn.textContent = `全部图件${det.plots.length ? ` (${det.plots.length})` : ""}`;
+
+  const subSeg = document.getElementById("sub-seg");
+  let activeSubEl: HTMLElement | null = null;
+  subSeg?.querySelectorAll<HTMLButtonElement>(".seg-btn").forEach((b) => {
+    const isAct = b.dataset.sub === store.subTab;
+    b.classList.toggle("active", isAct);
+    if (isAct) activeSubEl = b;
+  });
+  requestAnimationFrame(() => moveSlider(subSeg, activeSubEl));
+
+  const logViewKey = `log:${det.case_id}:${det.log_name || ""}:${det.log_lines.length > 0 ? 1 : 0}`;
+  if (!animateEntrance && !forceRebuild && store.subTab === "log" && subBody.dataset.viewKey === logViewKey) {
+    const logBox = subBody.querySelector<HTMLElement>(".log-box");
+    if (logBox) {
+      const wasBottom = logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 24;
+      let anchorLineNo = -1;
+      let anchorOffset = 0;
+      if (!wasBottom) {
+        const boxTop = logBox.getBoundingClientRect().top;
+        for (const row of Array.from(logBox.querySelectorAll<HTMLElement>(".log-ln"))) {
+          const rTop = row.getBoundingClientRect().top;
+          if (rTop >= boxTop - 4) {
+            anchorLineNo = Number(row.dataset.line || -1);
+            anchorOffset = rTop - boxTop;
+            break;
+          }
+        }
+      }
+      logBox.innerHTML = det.log_lines.length
+        ? det.log_lines
+            .map((l: any) => `<div class="log-ln ${l.err ? "log-err" : ""}" data-line="${l.n}"><span class="ln-no">${l.n}</span><span>${esc(l.t)}</span></div>`)
+            .join("")
+        : `<span class="muted">暂无日志输出</span>`;
+      if (wasBottom) logBox.scrollTop = logBox.scrollHeight;
+      else if (anchorLineNo >= 0) {
+        const target = logBox.querySelector<HTMLElement>(`.log-ln[data-line="${anchorLineNo}"]`);
+        if (target) logBox.scrollTop = Math.max(0, target.offsetTop - anchorOffset);
+      }
+      return;
+    }
+  }
+
+  const pinSig = store.pinnedPlot?.caseId === det.case_id ? store.pinnedPlot.name : "";
+  const pairSig = (det.plot_pairs || []).map((pr: any) => `${pr.fig}:${pr.ref}:${pr.sim}`).join(",");
+  const allPlotsSig = det.plots.map((p: any) => `${p.name}:${p.ver ?? `${p.kb}:${p.updated ?? ""}`}`).join(",");
+  const viewKey = store.subTab === "log" ? logViewKey : `${store.subTab}:${det.case_id}`;
+  const contentHash =
+    store.subTab === "plots"
+      ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}`
+      : store.subTab === "overview"
+        ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}:${JSON.stringify({ pp: det.pipeline, phy: det.physics })}`
+        : "";
+  if (!animateEntrance && !forceRebuild && contentHash && subBody.dataset.contentHash === contentHash) {
+    return;
+  }
+
+  subBody.dataset.viewKey = viewKey;
+  subBody.dataset.contentHash = contentHash;
+  if (animateEntrance) {
+    subBody.classList.remove("fade-in");
+    void subBody.offsetWidth;
+    subBody.classList.add("fade-in");
+  } else {
+    subBody.classList.remove("fade-in");
+  }
+
+  if (store.subTab === "overview") {
+    subBody.innerHTML = renderPhysicsOverview(det);
+  } else if (store.subTab === "log") {
+    const ctxBtn =
+      store.canContext && det.log_lines.length
+        ? `<button type="button" class="btn-action" id="btn-attach-log" title="把这段日志附加到下一条对话让 AI 诊断">↗ 交给对话分析</button>`
+        : "";
+    subBody.innerHTML = `
+      <div class="sec-row">
+        <span class="mono muted small truncate" title="${esc(det.log_name)}">${esc(det.log_name || "暂无日志文件")}</span>
+        ${ctxBtn}
+      </div>
+      <div class="log-box mono">${
+        det.log_lines.length
+          ? det.log_lines
+              .map((l: any) => `<div class="log-ln ${l.err ? "log-err" : ""}" data-line="${l.n}"><span class="ln-no">${l.n}</span><span>${esc(l.t)}</span></div>`)
+              .join("")
+          : `<span class="muted">暂无日志输出</span>`
+      }</div>`;
+    document.getElementById("btn-attach-log")?.addEventListener("click", () => {
+      const d = getResourceData(store.cases)?.detail;
+      if (!d) return;
+      const excerpt = (d.log_lines || []).map((l: any) => `${l.n}: ${l.t}`).join("\n");
+      void attachContext(
+        `[Itasca 驾驶舱日志诊断]\n算例: ${d.case_id}\n日志: ${d.log_name} (异常行: ${d.err_count})\n\`\`\`text\n${excerpt}\n\`\`\``,
+        `${d.case_id.split("_")[0]} 日志`,
+      );
+    });
+  } else {
+    const pinBar =
+      store.pinnedPlot && store.pinnedPlot.caseId === det.case_id
+        ? `<div class="sec-row" style="margin-bottom:4px">
+             <span class="small">已钉选左图 A：<strong class="mono">${esc(store.pinnedPlot.name)}</strong>（点任意图的「对比A」同屏对标）</span>
+             <button type="button" class="btn-ghost-xs" id="btn-clear-pin">取消钉选 ×</button>
+           </div>`
+        : "";
+    subBody.innerHTML = `
+      ${renderPairsStrip(det)}
+      ${pinBar}
+      ${
+        det.plots.length
+          ? `<div class="plot-grid">${det.plots.map((p: any) => renderPlotButton(det.case_id, p, false)).join("")}</div>`
+          : `<div class="empty-soft">该算例 outputs/plots/ 暂无成图</div>`
+      }`;
+    document.getElementById("btn-clear-pin")?.addEventListener("click", () => {
+      store.pinnedPlot = null;
+      patchCaseDetail(false, true);
+    });
+  }
+
+  // Bind Brushing & Linking handlers across Calibration, Cracks, and Energy cards (preserve scrollTop!)
+  const toggleBrush = (g: string) => {
+    const pane = document.getElementById("pane-cases");
+    const prevScroll = pane?.scrollTop ?? 0;
+    store.brushedGroup = store.brushedGroup === g ? "" : g;
+    patchCaseDetail(false, true);
+    if (pane) pane.scrollTop = prevScroll;
+  };
+  subBody.querySelectorAll<HTMLElement>("[data-brush-group]").forEach((el) => {
+    el.addEventListener("click", () => toggleBrush(el.dataset.brushGroup || ""));
+  });
+  subBody.querySelectorAll<HTMLButtonElement>("[data-brush-btn]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleBrush(btn.dataset.brushBtn || "");
+    });
+  });
+  subBody.querySelectorAll<HTMLElement>("[data-clear-brush]").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleBrush("");
+    });
+  });
+  document.getElementById("btn-clear-pin-overview")?.addEventListener("click", () => {
+    const pane = document.getElementById("pane-cases");
+    const prevScroll = pane?.scrollTop ?? 0;
+    store.pinnedPlot = null;
+    patchCaseDetail(false, true);
+    if (pane) pane.scrollTop = prevScroll;
+  });
+
+  // Bind Auto-Paired Paper Reference ↔ Sim Plot buttons
+  subBody.querySelectorAll<HTMLButtonElement>("[data-pair-idx]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const pr = det.plot_pairs?.[Number(btn.dataset.pairIdx)];
+      if (!pr) return;
+      const metaA = det.plots.find((p: any) => p.name === pr.ref) || { name: pr.ref, role: "ref" };
+      const metaB = det.plots.find((p: any) => p.name === pr.sim) || { name: pr.sim, role: "sim" };
+      void openCompareViewer(
+        det.case_id,
+        metaA,
+        metaB,
+        det.plots,
+        btn,
+        `${pr.fig} 论文原图 vs 实测`,
+        () => patchCaseDetail(false, true),
+        det.plot_pairs || [],
+      );
+    });
+  });
+
+  // Bind Pin / Compare-with-A buttons
+  subBody.querySelectorAll<HTMLButtonElement>(".plot-pin-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const act = btn.dataset.pinAct;
+      const fname = btn.dataset.plot || "";
+      const ver = btn.dataset.ver || "";
+      const meta = det.plots.find((p: any) => p.name === fname) || { name: fname };
+      if (act === "unpin") {
+        store.pinnedPlot = null;
+        patchCaseDetail(false, true);
+      } else if (act === "pin") {
+        store.pinnedPlot = { caseId: det.case_id, name: fname, ver, role: meta.role };
+        showToast(`已钉选左图 A：${fname}，再点其他图「对比A」同屏对比`);
+        patchCaseDetail(false, true);
+      } else if (act === "compare" && store.pinnedPlot) {
+        const metaA = det.plots.find((p: any) => p.name === store.pinnedPlot!.name) || { name: store.pinnedPlot.name };
+        void openCompareViewer(
+          det.case_id,
+          metaA,
+          meta,
+          det.plots,
+          btn,
+          "同屏 A/B 对比",
+          () => patchCaseDetail(false, true),
+          det.plot_pairs || [],
+        );
+      }
+    });
+  });
+
+  // Bind Plot Preview / Thumbnail Retry buttons
+  subBody.querySelectorAll<HTMLButtonElement>(".plot-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      const fname = card.dataset.plot || "";
+      const ver = card.dataset.ver || "";
+      const cid = getResourceData(store.cases)?.detail?.case_id || "";
+      if (!fname || !cid) return;
+      const thumbSlot = card.querySelector<HTMLElement>(".plot-thumb");
+      const thumbKey = plotCacheKey(cid, fname, 480, ver);
+      if (plotFailed.has(thumbKey) && thumbSlot) {
+        plotFailed.delete(thumbKey);
+        thumbSlot.innerHTML = `<div class="skel skel-fill"></div>`;
+        enqueueThumb(cid, fname, ver);
+        return;
+      }
+      const idx = Math.max(0, det.plots.findIndex((p: any) => p.name === fname));
+      void openSingleViewer(cid, det.plots, idx, card, () => patchCaseDetail(false, true), det.plot_pairs || []);
+    });
+  });
+
+  if (store.subTab === "overview" || store.subTab === "plots") {
+    observeVisibleThumbs(subBody);
+  }
+}
+
+export function onCasesTabActivated() {
+  const data = getResourceData(store.cases);
+  if (!data) {
+    patchCasesView(false);
+    if (!store.casesInFlight) void fetchCases(undefined, false);
+    return;
+  }
+  patchCasesView(false);
+  requestAnimationFrame(() => {
+    const subSeg = document.getElementById("sub-seg");
+    moveSlider(subSeg, subSeg?.querySelector<HTMLElement>(".seg-btn.active") || null);
+  });
+  const subBody = document.getElementById("case-sub-body");
+  if (subBody && (store.subTab === "overview" || store.subTab === "plots")) {
+    observeVisibleThumbs(subBody);
+  }
+}
+
+export async function fetchCases(caseId?: string, silent = false) {
+  const explicit = caseId !== undefined;
+  const wanted = explicit ? caseId : store.selectedCase;
+  if (store.casesInFlight) {
+    // Explicit user case switch always takes precedence over background/manual refresh
+    if (!explicit && store.queuedCase?.explicit) return;
+    if (silent && store.queuedCase && !store.queuedCase.silent) return;
+    store.queuedCase = {
+      caseId: explicit ? wanted : "",
+      silent: explicit ? silent : silent && (store.queuedCase?.silent ?? true),
+      explicit,
+    };
+    return;
+  }
+  store.casesInFlight = true;
+  setCasesFetchPriority(true);
+  const seq = ++store.caseReqSeq;
+  const isCaseSwitch = Boolean(caseId && caseId !== store.selectedCase);
+  if (isCaseSwitch) {
+    resetThumbQueueForCaseSwitch();
+  }
+  store.cases = toLoading(store.cases);
+  if (!getResourceData(store.cases) && store.tab === "cases") {
+    patchCasesView(false);
+  }
+  try {
+    const data = await callCockpitTool("cockpit_list_cases", wanted ? { case_id: wanted } : {});
+    if (seq !== store.caseReqSeq) return;
+    if (data?.ok) {
+      const prevSelected = store.selectedCase;
+      store.cases = toReady(data);
+      store.selectedCase = data.selected || wanted || "";
+      if (store.selectedCase !== prevSelected) {
+        store.brushedGroup = "";
+        if (store.pinnedPlot && store.pinnedPlot.caseId !== store.selectedCase) store.pinnedPlot = null;
+      }
+      if (!store.userPickedSubTab || isCaseSwitch) {
+        const det = data.detail;
+        if (det && !det.pipeline?.summary && det.pipeline?.logs) store.subTab = "log";
+        else store.subTab = "overview";
+      }
+      patchCasesView(!silent || isCaseSwitch);
+    } else {
+      const msg = data?.error || "算例读取失败";
+      store.cases = toError(store.cases, msg);
+      patchCasesView(false);
+      if (!silent) showToast(msg);
+    }
+  } catch (e: any) {
+    if (seq !== store.caseReqSeq) return;
+    const msg = e?.message || "算例探针失败";
+    store.cases = toError(store.cases, msg);
+    patchCasesView(false);
+    if (!silent) showToast(msg);
+  } finally {
+    store.casesInFlight = false;
+    setCasesFetchPriority(false);
+    const next = store.queuedCase;
+    store.queuedCase = null;
+    if (next) void fetchCases(next.explicit ? next.caseId : undefined, next.silent);
+  }
+}

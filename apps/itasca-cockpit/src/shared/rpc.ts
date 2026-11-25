@@ -1,0 +1,95 @@
+import { App } from "@modelcontextprotocol/ext-apps";
+import { esc, showToast } from "./dom";
+import { store } from "./store";
+
+export const app = new App({ name: "Itasca Cockpit", version: "5.2.0" }, {});
+
+// Global 4-slot priority semaphore enforcing Antigravity's max 4 in-flight tools/call cap
+const MAX_IN_FLIGHT_RPC = 4;
+let inFlightRpc = 0;
+const rpcWaiters: Array<{ priority: number; resolve: () => void }> = [];
+
+function acquireRpcSlot(priority: number): Promise<void> {
+  if (inFlightRpc < MAX_IN_FLIGHT_RPC) {
+    inFlightRpc++;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const idx = rpcWaiters.findIndex((w) => w.priority > priority);
+    if (idx < 0) rpcWaiters.push({ priority, resolve });
+    else rpcWaiters.splice(idx, 0, { priority, resolve });
+  });
+}
+
+function releaseRpcSlot() {
+  const next = rpcWaiters.shift();
+  if (next) {
+    next.resolve();
+  } else {
+    inFlightRpc = Math.max(0, inFlightRpc - 1);
+  }
+}
+
+export function parseToolResult(res: any): any {
+  if (res?.structuredContent) return res.structuredContent;
+  const txt = res?.content?.find((c: any) => c.type === "text")?.text;
+  if (txt) {
+    try {
+      return JSON.parse(txt);
+    } catch {
+      return { ok: false, error: txt };
+    }
+  }
+  return { ok: false, error: "Empty response" };
+}
+
+export async function callCockpitTool(name: string, args: Record<string, unknown> = {}): Promise<any> {
+  const isLowPrioThumb = name === "cockpit_get_plot_image" && Number(args?.max_width || 1100) <= 500;
+  await acquireRpcSlot(isLowPrioThumb ? 1 : 0);
+  try {
+    const res = await app.callServerTool({ name, arguments: args });
+    return parseToolResult(res);
+  } finally {
+    releaseRpcSlot();
+  }
+}
+
+export async function attachContext(text: string, label: string) {
+  if (!store.canContext) return;
+  try {
+    await app.updateModelContext({ content: [{ type: "text", text }] });
+    store.attachedLabel = label;
+    renderAttachedBar();
+    showToast(`已交给对话：${label}`);
+  } catch (e: any) {
+    showToast(`附加失败：${e?.message || e}`);
+  }
+}
+
+export async function retractContext() {
+  if (!store.canContext) return;
+  try {
+    await app.updateModelContext({ content: [] });
+    store.attachedLabel = "";
+    renderAttachedBar();
+    showToast("已收回已附加的上下文");
+  } catch (e: any) {
+    showToast(`收回失败：${e?.message || e}`);
+  }
+}
+
+export function renderAttachedBar() {
+  const bar = document.getElementById("attached-bar");
+  if (!bar) return;
+  if (!store.attachedLabel || !store.canContext) {
+    bar.hidden = true;
+    bar.innerHTML = "";
+    return;
+  }
+  bar.hidden = false;
+  bar.innerHTML = `
+    <span class="att-left"><span class="dot ok sm"></span><span class="truncate">已附给下条对话：<strong>${esc(store.attachedLabel)}</strong></span></span>
+    <button type="button" class="btn-ghost-xs" id="btn-retract" title="撤回已附上下文">收回 ×</button>
+  `;
+  document.getElementById("btn-retract")?.addEventListener("click", () => void retractContext());
+}

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "cockpit": {
+      "command": "/Users/l/.local/bin/node",
+      "args": ["${PLUGIN_ROOT}/bin/server.mjs"]
+    }
+  }
+}

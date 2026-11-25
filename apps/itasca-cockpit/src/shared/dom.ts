@@ -1,0 +1,69 @@
+let toastTimer = 0;
+
+export const reducedMotion = (): boolean =>
+  typeof window !== "undefined" &&
+  Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+
+export function esc(s: unknown): string {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export function showToast(msg: string) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.toggle("show", Boolean(msg));
+  if (toastTimer) window.clearTimeout(toastTimer);
+  if (msg) {
+    toastTimer = window.setTimeout(() => {
+      el.classList.remove("show");
+    }, 2400);
+  }
+}
+
+/** GPU-only distortion-free sliding pill via clip-path inset (zero border-radius squashing, zero reflow). */
+export function moveSlider(container: HTMLElement | null, activeBtn: HTMLElement | null) {
+  if (!container || !activeBtn) return;
+  const thumb = container.querySelector<HTMLElement>(".seg-thumb");
+  if (!thumb) return;
+  const cW = container.clientWidth;
+  const bW = activeBtn.offsetWidth;
+  if (cW <= 0 || bW <= 0) return;
+  const leftPx = activeBtn.offsetLeft;
+  const rightPx = Math.max(0, cW - leftPx - bW);
+  thumb.style.clipPath = `inset(2px ${rightPx.toFixed(1)}px 2px ${leftPx.toFixed(1)}px round 5px)`;
+  thumb.style.opacity = "1";
+}
+
+export function setScaleBar(el: HTMLElement | null, pct: number) {
+  if (!el) return;
+  const s = Math.max(0, Math.min(100, pct)) / 100;
+  el.style.transform = `scaleX(${s.toFixed(4)})`;
+}
+
+export function stageBadge(stage: string): string {
+  if (stage === "running") return `<span class="st-pill st-live">运行中</span>`;
+  if (stage === "closed") return `<span class="st-pill st-ok">已结案</span>`;
+  if (stage === "verified") return `<span class="st-pill st-ok">已督察</span>`;
+  if (stage === "summary") return `<span class="st-pill st-info">已汇总</span>`;
+  return `<span class="st-pill st-muted">进行中</span>`;
+}
+
+export function buildStaleBarHtml(msg: string, tsLabel: string, btnId: string): string {
+  const stale = tsLabel ? `（上次成功 ${tsLabel}）` : "";
+  return `<div class="stale-bar" role="status">
+    <span class="err-left"><span class="dot warn sm"></span><span class="truncate" title="${esc(msg)}">${esc(msg)}${esc(stale)}</span></span>
+    <button type="button" class="btn-ghost-xs" id="${esc(btnId)}">重试</button>
+  </div>`;
+}
+
+export function buildFatalErrorCardHtml(msg: string, btnId: string): string {
+  return `<div class="card sec-row fatal-err-card" role="alert">
+    <span class="err-left"><span class="dot err sm"></span><span class="c-err small truncate" title="${esc(msg)}">${esc(msg)}</span></span>
+    <button type="button" class="btn-ghost-xs" id="${esc(btnId)}">重试</button>
+  </div>`;
+}
