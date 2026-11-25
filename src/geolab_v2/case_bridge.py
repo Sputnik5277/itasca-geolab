@@ -220,11 +220,24 @@ def run_v2_case_closeout(
     except Exception as exc:
         return {"accepted": False, "case_id": case_id, "case_dir": str(cdir), "error": str(exc)}
 
+    manifest_p = cdir / "outputs" / "v2_manifest.json"
+    manifest_product = ""
+    if manifest_p.is_file():
+        try:
+            _mruns = json.loads(manifest_p.read_text(encoding="utf-8")).get("runs", [])
+            for _item in reversed(_mruns):
+                if isinstance(_item, dict) and _item.get("product"):
+                    manifest_product = str(_item["product"]).strip()
+                    break
+        except Exception:
+            manifest_product = ""
+    resolved_product = str(summary_data.get("product") or summary_data.get("engine") or manifest_product or product)
+
     receipts = emit_closeout_writeback(
         CloseoutInput(
             case_id=case_id,
             case_dir=str(cdir),
-            product=str(summary_data.get("product") or product),
+            product=resolved_product,
             version=str(summary_data.get("version") or "9.00.184"),
             write_back=bool(write_back),
         ),

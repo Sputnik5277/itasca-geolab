@@ -103,6 +103,19 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         timeout_seconds: float = 90.0,
     ) -> dict[str, Any]:
         """Render an immutable CAS .sav to 2400x1600 PNG + paired project via GuiRenderSidecarDriver (supports Block 3 preset & case_id mirror)."""
+        if sav_origin == "replay_script" and not (custom_python_code or "").strip():
+            return {
+                "job_id": None,
+                "admitted": False,
+                "error": {
+                    "code": CanonicalErrorCode.ADMISSION_REJECTED,
+                    "message": "sav_origin='replay_script' requires non-empty custom_python_code.",
+                },
+                "admission": {
+                    "admitted": False,
+                    "violations": [{"rule_id": "REPLAY_SCRIPT_MISSING_CODE", "severity": "CRITICAL"}],
+                },
+            }
         extra_opts: dict[str, Any] = {"idle_ttl_s": idle_ttl_s, "save_project": save_project}
         if case_id:
             from .case_bridge import validate_case_id
@@ -112,7 +125,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         if custom_python_code:
             extra_opts["custom_python_code"] = custom_python_code
         return sup.submit_job(
-            product=product, script_text="", operation="render", language="python",
+            product=product, script_text=custom_python_code or "", operation="render", language="python",
             input_cas_sha=sav_cas_sha256, sav_origin=sav_origin,
             output_png_name=output_png_name, plot_title=plot_title,
             timeout_seconds=timeout_seconds, inject_threads=False,
@@ -158,7 +171,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         script_text: str,
         operation: Literal["solve", "render"] = "solve",
         language: Literal["dat", "python"] = "dat",
-        sav_origin: Literal["console", "gui"] = "console",
+        sav_origin: Literal["console", "gui", "replay_script"] = "console",
     ) -> dict[str, Any]:
         """Dry-run the single Mutating->Validating AdmissionPipeline without executing the solver."""
         res = sup.admission.evaluate(

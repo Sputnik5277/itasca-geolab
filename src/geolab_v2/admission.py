@@ -141,7 +141,8 @@ class AdmissionPipeline:
 
         for src_name, src_text in sources:
             self._apply_capability_rules(cap.product, driver, language, src_name, src_text, violations)
-            self._apply_rea151_full_linter(cap.product, language, src_name, src_text, violations)
+            lint_text = src_text.replace("\n", "\r\n") if (src_name == "<inline>" and "\r\n" in script_text) else src_text
+            self._apply_rea151_full_linter(cap.product, language, src_name, lint_text, violations)
 
         # V3: Headless driver cannot execute plot bitmap export
         if driver == "ConsoleBatchDriver" and re.search(r"(?im)^\s*plot\s+export\b", text):
@@ -248,7 +249,15 @@ class AdmissionPipeline:
             from itasca_geolab.code.rea151_linter import find_rea151_violations
         except ImportError:
             return
-        ext = ".py" if language == "python" else (".udat" if product == "udec" else ".p3dat")
+        _ext_by_product = {
+            "pfc3d": ".p3dat",
+            "pfc2d": ".p2dat",
+            "flac3d": ".f3dat",
+            "flac2d": ".f2dat",
+            "3dec": ".3ddat",
+            "udec": ".udat",
+        }
+        ext = ".py" if language == "python" else _ext_by_product.get(product.lower(), ".dat")
         fname = src_name if (src_name and src_name != "<inline>") else f"inline_{product}{ext}"
         seen_keys = {(v.rule_id, v.line, v.source_file) for v in violations}
         for hit in find_rea151_violations(text, filename=fname):
@@ -310,7 +319,14 @@ class AdmissionPipeline:
     def _check_python_ast_plot_guard(self, code: str, violations: list[AdmissionViolation]) -> None:
         try:
             tree = ast.parse(code)
-        except SyntaxError:
+        except SyntaxError as exc:
+            violations.append(AdmissionViolation(
+                rule_id="PYTHON_SYNTAX_ERROR",
+                severity="CRITICAL",
+                line=int(getattr(exc, "lineno", 1) or 1),
+                message=f"Python syntax error in script: {exc.msg}",
+                remediation="Fix Python syntax before submitting to solver or GUI sidecar.",
+            ))
             return
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):

@@ -83,10 +83,14 @@ class OutOfProcessSupervisor:
     ) -> dict[str, Any]:
         if self._enforce_dual_host_lock:
             try:
-                from itasca_geolab.dual_host_lock import DualHostLockConflict, assert_host_lock_available
+                from itasca_geolab.code.dual_host_lock import DualHostLockConflict, assert_host_lock_available
                 assert_host_lock_available(host="simulation-v2")
-            except ImportError:
-                pass
+            except ImportError as imp_exc:
+                return {
+                    "job_id": None,
+                    "admitted": False,
+                    "error": {"code": CanonicalErrorCode.ADMISSION_REJECTED, "message": f"dual_host_lock unavailable: {imp_exc}"},
+                }
             except Exception as lock_exc:
                 if type(lock_exc).__name__ == "DualHostLockConflict":
                     return {
