@@ -176,6 +176,24 @@ def collect_parity_brick_entries(parity_bricks_root: Path | None = None) -> list
                     formatted.append(format_contrast_fts_entry(cf, cdoc))
             except Exception:
                 continue
+    tbdir = root / "theory_bundles"
+    if tbdir.is_dir():
+        for tf in sorted(tbdir.glob("TBUNDLE-*.json")):
+            try:
+                tdoc = json.loads(tf.read_text(encoding="utf-8", errors="replace"))
+                if isinstance(tdoc, dict):
+                    formatted.append(format_theory_bundle_fts_entry(tf, tdoc))
+            except Exception:
+                continue
+    prdir = root / "plot_routing_rules"
+    if prdir.is_dir():
+        for pf in sorted(prdir.glob("PRULE-*.json")):
+            try:
+                pdoc = json.loads(pf.read_text(encoding="utf-8", errors="replace"))
+                if isinstance(pdoc, dict):
+                    formatted.append(format_plot_rule_fts_entry(pf, pdoc))
+            except Exception:
+                continue
     return formatted
 
 
@@ -322,3 +340,76 @@ def sync_parity_bricks_to_fts(
     if not entries:
         return 0
     return bulk_upsert(entries, db_path=db_path)
+
+
+def format_theory_bundle_fts_entry(card_path: Path, doc: dict[str, Any]) -> dict[str, Any]:
+    bid = str(doc.get("bundle_id") or doc.get("id") or card_path.stem)
+    title = str(doc.get("title") or bid)[:180]
+    raw = " | ".join([
+        bid,
+        str(doc.get("case_id") or ""),
+        str(doc.get("paper_id") or ""),
+        title,
+        " ".join(str(x) for x in (doc.get("errata_ids") or [])),
+        " ".join(str(x) for x in (doc.get("pending_c_tier_calibration") or [])),
+        " ".join(str(x) for x in (doc.get("required_monitor_probes") or [])),
+        " ".join((doc.get("tab_refs") or {}).keys()),
+    ])
+    return {
+        "id": bid,
+        "title": title,
+        "software": str(doc.get("software") or "flac3d"),
+        "version": "9.0",
+        "collection": "parity_bricks",
+        "kind": "theory_bundle",
+        "evidence_status": "verified",
+        "path": str(card_path),
+        "search_text": f"{raw} {_cjk_bigram_tokens(raw)}"[:24000],
+    }
+
+
+def upsert_theory_bundle_to_fts(card_path: str | Path, *, db_path: Path | None = None) -> int:
+    fp = Path(card_path)
+    if not fp.is_file():
+        return 0
+    doc = json.loads(fp.read_text(encoding="utf-8", errors="replace"))
+    if not isinstance(doc, dict):
+        return 0
+    upsert_entry(format_theory_bundle_fts_entry(fp, doc), db_path=db_path)
+    return 1
+
+
+def format_plot_rule_fts_entry(card_path: Path, doc: dict[str, Any]) -> dict[str, Any]:
+    rid = str(doc.get("rule_id") or doc.get("id") or card_path.stem)
+    title = str(doc.get("title") or rid)[:180]
+    raw = " | ".join([
+        rid,
+        str(doc.get("case_id") or ""),
+        str(doc.get("plot_mode") or ""),
+        " ".join(str(x) for x in (doc.get("process_patterns") or [])),
+        " ".join(str(x) for x in (doc.get("emphasis_tags") or [])),
+        " ".join(str(x) for x in (doc.get("selected_templates") or [])),
+        " ".join(str(x) for x in (doc.get("available_quantities") or [])),
+    ])
+    return {
+        "id": rid,
+        "title": title,
+        "software": "pfc3d",
+        "version": "9.0",
+        "collection": "parity_bricks",
+        "kind": "plot_routing_rule",
+        "evidence_status": "verified",
+        "path": str(card_path),
+        "search_text": f"{raw} {_cjk_bigram_tokens(raw)}"[:24000],
+    }
+
+
+def upsert_plot_rule_to_fts(card_path: str | Path, *, db_path: Path | None = None) -> int:
+    fp = Path(card_path)
+    if not fp.is_file():
+        return 0
+    doc = json.loads(fp.read_text(encoding="utf-8", errors="replace"))
+    if not isinstance(doc, dict):
+        return 0
+    upsert_entry(format_plot_rule_fts_entry(fp, doc), db_path=db_path)
+    return 1

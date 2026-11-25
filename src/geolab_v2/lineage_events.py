@@ -200,22 +200,34 @@ def read_case_lineage_events(
             led = DurableLedger(eff_db)
             con = led._connect(readonly=True)
             try:
-                clauses = ["job_id = ?", "payload_json LIKE ?"]
-                params: list[Any] = [f"case:{cid}", f"%{cid}%"]
                 if tr_set:
                     placeholders = ",".join("?" for _ in tr_set)
-                    clauses.append(f"trace_id IN ({placeholders})")
-                    params.extend(sorted(tr_set))
-                rows = con.execute(
-                    f"SELECT seq, job_id, trace_id, event_type, payload_json, occurred_at "
-                    f"FROM job_events WHERE ({' OR '.join(clauses)}) ORDER BY seq ASC LIMIT 500",
-                    params,
-                ).fetchall()
+                    rows = con.execute(
+                        f"SELECT seq, job_id, trace_id, event_type, payload_json, occurred_at "
+                        f"FROM job_events WHERE trace_id IN ({placeholders}) ORDER BY seq ASC LIMIT 500",
+                        sorted(tr_set),
+                    ).fetchall()
+                else:
+                    rows = con.execute(
+                        "SELECT seq, job_id, trace_id, event_type, payload_json, occurred_at "
+                        "FROM job_events WHERE (job_id = ? OR json_extract(payload_json, '$.case_id') = ?) "
+                        "ORDER BY seq ASC LIMIT 500",
+                        (f"case:{cid}", cid),
+                    ).fetchall()
                 for r in rows:
                     try:
                         pl = json.loads(r["payload_json"] or "{}")
                     except Exception:
                         pl = {}
+                    if not isinstance(pl, dict):
+                        pl = {}
+                    pl_cid = str(pl.get("case_id") or "").strip()
+                    r_jid = str(r["job_id"] or "").strip()
+                    if pl_cid:
+                        if pl_cid != cid:
+                            continue
+                    elif r_jid.startswith("case:") and r_jid != f"case:{cid}":
+                        continue
                     eid = str(pl.get("event_id") or f"sql:{r['seq']}")
                     if eid in seen:
                         continue

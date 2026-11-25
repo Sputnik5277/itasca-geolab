@@ -196,7 +196,11 @@ def distill_case_artifacts(
         pe = {}
 
     case_id = str(rs.get("case_id") or co.get("case_id") or cdir.name)
-    case_short = re.sub(r"[^A-Za-z0-9]+", "-", case_id.split("_")[0]).strip("-").upper() or "CASE"
+    first_tok = case_id.split("_")[0]
+    if re.match(r"^[A-Za-z]\d+[A-Za-z]?$", first_tok):
+        case_short = first_tok.upper()
+    else:
+        case_short = re.sub(r"[^A-Za-z0-9]+", "-", case_id).strip("-").upper()[:40] or "CASE"
     sw = infer_case_product(cdir, rs, co)
     coupling_mode = infer_coupling_mode(rs, co)
     study_preset = str(rs.get("study_preset") or co.get("study_preset") or "").strip()
@@ -227,8 +231,22 @@ def distill_case_artifacts(
     m_ay = re.search(r"([A-Z][a-z]+)(20\d{2})", case_id)
     author_year = f"{m_ay.group(1)} {m_ay.group(2)}" if m_ay else auth_yr
 
+    def _extract_raw_discrepancies(doc: dict[str, Any]) -> list[Any]:
+        for top_k in ("dual_track_discrepancies", "ocr_discrepancies_caught", "paper_typos_and_ocr_corrections", "ocr_and_paper_discrepancies"):
+            val = doc.get(top_k)
+            if isinstance(val, list) and val:
+                return val
+        for parent_k in ("constitutive_and_seepage_equations", "constitutive_and_weakening_equations", "equations_and_discrepancies"):
+            sub = doc.get(parent_k)
+            if isinstance(sub, dict):
+                for sub_k in ("ocr_and_paper_discrepancies", "dual_track_discrepancies", "discrepancies"):
+                    val = sub.get(sub_k)
+                    if isinstance(val, list) and val:
+                        return val
+        return []
+
     errata_cards: list[dict[str, Any]] = []
-    raw_discs = pe.get("dual_track_discrepancies") or pe.get("ocr_discrepancies_caught") or pe.get("paper_typos_and_ocr_corrections") or []
+    raw_discs = _extract_raw_discrepancies(pe)
     if isinstance(raw_discs, list):
         for i, d in enumerate(raw_discs, 1):
             if isinstance(d, str):
@@ -240,9 +258,9 @@ def distill_case_artifacts(
                 sev = "OCR_TYPO"
             elif isinstance(d, dict):
                 did = str(d.get("id") or f"DISC-{i:02d}")
-                nominal = str(d.get("nominal_in_paper") or d.get("observed_in_ocr") or d.get("observed_in_paper") or "").strip()
-                corrected = str(d.get("physically_corrected") or d.get("corrected_from_image") or d.get("resolution") or "").strip()
-                reason = str(d.get("reason") or d.get("impact") or "").strip()
+                nominal = str(d.get("nominal_in_paper") or d.get("observed_in_ocr") or d.get("observed_in_paper") or d.get("observed_in_table") or "").strip()
+                corrected = str(d.get("physically_corrected") or d.get("corrected_from_image") or d.get("corrected_value") or d.get("resolution") or "").strip()
+                reason = str(d.get("reason") or d.get("resolution") or d.get("impact") or "").strip()
                 loc = str(d.get("location") or "").strip()
                 sev = str(d.get("severity") or "DISCREPANCY").strip()
             else:
@@ -335,8 +353,9 @@ def distill_case_artifacts(
             ccard["content_sha256"] = canonical_sha256(ccard)
             contrast_cards.append(ccard)
 
-    # M4 Monitor Prior (real coupling_mode + timings)
-    solve_s = 0.0
+    # M4 Monitor Prior (separate winning solve seconds from total retry seconds)
+    total_spans_s = 0.0
+    winning_spans_s = 0.0
     span_count = 0
     if tl_p.is_file():
         for ln in tl_p.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -344,10 +363,17 @@ def distill_case_artifacts(
                 continue
             try:
                 o = json.loads(ln)
-                solve_s += float(o.get("duration_sec") or (float(o.get("duration_ms") or 0.0) / 1000.0))
+                dur = float(o.get("duration_sec") or (float(o.get("duration_ms") or 0.0) / 1000.0))
+                total_spans_s += dur
+                st_str = str(o.get("status") or "SUCCEEDED").upper()
+                if st_str in ("SUCCEEDED", "PASS", "PASSED", "OK", "COMPLETED"):
+                    winning_spans_s += dur
                 span_count += 1
             except Exception:
                 continue
+    stage_timings = rs.get("stage_timings_sec") if isinstance(rs.get("stage_timings_sec"), dict) else {}
+    rs_solve_total = stage_timings.get("solve_total_sec")
+    winning_solve_sec = float(rs_solve_total) if isinstance(rs_solve_total, (int, float)) else (winning_spans_s or total_spans_s)
     prior_card = {
         "schema_version": "1.0",
         "kind": "monitor_prior",
@@ -356,9 +382,11 @@ def distill_case_artifacts(
         "software": sw,
         "coupling_mode": coupling_mode,
         "study_preset": study_preset,
-        "effective_solve_sec": round(solve_s, 2),
+        "effective_solve_sec": round(winning_solve_sec, 2),
+        "winning_solve_sec": round(winning_solve_sec, 2),
+        "total_including_retries_sec": round(total_spans_s, 2),
         "timing_spans": span_count,
-        "stage_timings_sec": rs.get("stage_timings_sec") if isinstance(rs.get("stage_timings_sec"), dict) else {},
+        "stage_timings_sec": stage_timings,
         "tier": "SILVER",
     }
     prior_card["content_sha256"] = canonical_sha256(prior_card)

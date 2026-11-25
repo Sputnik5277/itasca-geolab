@@ -13,6 +13,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from geolab_v2.capabilities import CapabilityRegistry
 from geolab_v2.case_bridge import _update_closeout_receipt_file, resolve_case_dir, run_v2_case_closeout
+from geolab_v2.lineage_events import emit_lineage_event
 from geolab_v2.knowledge_port import KnowledgePort
 from itasca_geolab.closeout.asset_packager import package_case_research_object
 from itasca_geolab.closeout.contracts import CloseoutInput
@@ -66,12 +67,35 @@ def main() -> int:
     else:
         print(f"[backup] Existing cold backup preserved at {BACKUP_DIR}")
 
+    def _dedup_closeout_lineage_events(cdir_p: Path) -> None:
+        ev_p = cdir_p / "evidence" / "lineage-events.jsonl"
+        if not ev_p.is_file():
+            return
+        rows: list[dict] = []
+        for ln in ev_p.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not ln.strip():
+                continue
+            try:
+                rows.append(json.loads(ln))
+            except Exception:
+                continue
+        non_closeout = [e for e in rows if e.get("event_type") != "CLOSEOUT_CONSOLIDATED"]
+        closeouts = [e for e in rows if e.get("event_type") == "CLOSEOUT_CONSOLIDATED"]
+        if len(closeouts) > 1:
+            kept = non_closeout + [closeouts[-1]]
+            tmp_ev = ev_p.with_suffix(".jsonl.tmp")
+            tmp_ev.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in kept) + "\n", encoding="utf-8")
+            tmp_ev.replace(ev_p)
+
     # 2. Run idempotent backfill on V01..V04
     for cid, mode in TARGET_CASES:
         cdir = resolve_case_dir(cid)
+        _dedup_closeout_lineage_events(cdir)
         if mode == "pre_v2_direct":
             rs = json.loads((cdir / "outputs" / "results_summary.json").read_text(encoding="utf-8"))
             co = json.loads((cdir / "evidence" / "autoloop-closeout.json").read_text(encoding="utf-8"))
+            pe_p = cdir / "outputs" / "paper_extraction.json"
+            pe = json.loads(pe_p.read_text(encoding="utf-8")) if pe_p.is_file() else {}
             req = CloseoutInput(
                 case_id=cid,
                 case_dir=str(cdir),
@@ -85,14 +109,20 @@ def main() -> int:
                 summary_text=f"Bi-level backfill for pre-v2 accepted case {cid}",
                 assertions={"accepted": True, "case_dir": str(cdir), "mode": "pre_v2_direct"},
             )
-            derived_ids = sorted({
-                str(r.record_id) for r in receipts
-                if getattr(r, "record_id", None) and "SKIP" not in r.status and "ERROR" not in r.status
-            })
+            derived_ids_set: set[str] = set()
+            for r in receipts:
+                if "SKIP" in r.status or "ERROR" in r.status:
+                    continue
+                for rid in (getattr(r, "record_ids", None) or (str(r.record_id).split(",") if r.record_id else [])):
+                    s = str(rid).strip()
+                    if s:
+                        derived_ids_set.add(s)
+            derived_ids = sorted(derived_ids_set)
             ef = collect_env_fingerprint(solver_product=req.product)
+            resolved_paper_id = str(rs.get("paper_id") or pe.get("paper_id") or co.get("paper_id") or "").strip() or None
             pkg = package_case_research_object(
                 cdir, verdict="PASS", env_fingerprint=ef,
-                paper_id=str(rs.get("paper_id") or "") or None,
+                paper_id=resolved_paper_id,
                 used_assets=[], derived_assets=derived_ids,
             )
             if pkg.get("ok"):
@@ -100,15 +130,25 @@ def main() -> int:
                     if r.module_id == "M7" and r.substore == "postprocess_ro_crate":
                         r.status = "PACKAGED_RO_CRATE"
                         r.record_id = f"ROCRATE-{cdir.name}"
+                        r.record_ids = [f"ROCRATE-{cdir.name}"]
                         r.record_path = pkg.get("ro_crate_path")
                         r.tier = "SILVER"
                         r.sha256 = pkg.get("ro_crate_sha256") or pkg.get("metrics_lock_sha256")
                         r.skip_reason = None
+            t_id = str(co.get("closeout_trace_id") or f"backfill-{cid}")
+            emit_lineage_event(
+                event_type="CLOSEOUT_CONSOLIDATED",
+                payload={"verdict": "PASS", "used_assets": [], "derived_assets": derived_ids, "ro_crate_sha256": pkg.get("ro_crate_sha256")},
+                trace_id=t_id,
+                case_id=cid,
+                case_dir=cdir,
+                event_id=f"closeout:{cid}:{t_id}",
+            )
             _update_closeout_receipt_file(
                 cdir / "evidence" / "autoloop-closeout.json",
                 receipts_dicts=[r.to_dict() for r in receipts],
                 pkg=pkg,
-                resolved_trace_id=str(co.get("closeout_trace_id") or f"backfill-{cid}"),
+                resolved_trace_id=t_id,
             )
             print(f"[backfill] {cid} ({mode}): accepted=True, modules={sorted({r.module_id for r in receipts})}")
         else:

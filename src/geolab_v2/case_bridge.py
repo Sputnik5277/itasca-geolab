@@ -49,7 +49,16 @@ def mirror_job_outputs_to_case(
     mirror_files: bool = True,
 ) -> dict[str, Any]:
     """Shaft 1: Mirror immutable CAS artifacts (and failed trial records) into case outputs/ with v2_manifest provenance."""
+    from itasca_geolab.core.io_guards import is_pytest_live_target_blocked
+
     cdir = resolve_case_dir(case_id, cases_root=cases_root)
+    if is_pytest_live_target_blocked(cdir):
+        return {
+            "case_dir": str(cdir),
+            "mirrored": {},
+            "manifest_path": None,
+            "skipped_pytest_isolation": True,
+        }
     sim_dir = cdir / "outputs" / "sim"
     plots_dir = cdir / "outputs" / "plots"
     sim_dir.mkdir(parents=True, exist_ok=True)
@@ -366,8 +375,32 @@ def run_v2_case_closeout(
                         break
         except Exception:
             manifest_product = ""
+    co_p = cdir / "evidence" / "autoloop-closeout.json"
+    co_existing: dict[str, Any] = {}
+    if co_p.is_file():
+        try:
+            loaded_co = json.loads(co_p.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(loaded_co, dict):
+                co_existing = loaded_co
+        except Exception:
+            co_existing = {}
+    pe_p = cdir / "outputs" / "paper_extraction.json"
+    pe_data: dict[str, Any] = {}
+    if pe_p.is_file():
+        try:
+            loaded_pe = json.loads(pe_p.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(loaded_pe, dict):
+                pe_data = loaded_pe
+        except Exception:
+            pe_data = {}
+
+    co_trace_id = str(co_existing.get("closeout_trace_id") or "").strip()
+    deterministic_trace = f"trc-case-{hashlib.sha256(case_id.encode('utf-8')).hexdigest()[:12]}"
     resolved_product = str(summary_data.get("product") or summary_data.get("engine") or manifest_product or product)
-    resolved_trace_id = (trace_id or "").strip() or manifest_trace_id or f"trc-{uuid.uuid4().hex[:12]}"
+    resolved_trace_id = (trace_id or "").strip() or manifest_trace_id or co_trace_id or deterministic_trace
+    resolved_paper_id = str(
+        summary_data.get("paper_id") or pe_data.get("paper_id") or co_existing.get("paper_id") or ""
+    ).strip() or None
     eff_db = db_path if db_path is not None else DEFAULT_WORKFLOW_DB_PATH
 
     events = read_case_lineage_events(cdir, db_path=eff_db, trace_ids=[resolved_trace_id])
@@ -394,19 +427,33 @@ def run_v2_case_closeout(
         **wb_extra,
     )
 
+    def _expand_receipt_ids(rcpts: list[Any]) -> list[str]:
+        ids: set[str] = set()
+        for r in rcpts:
+            if "SKIP" in r.status or "ERROR" in r.status:
+                continue
+            r_ids = getattr(r, "record_ids", None)
+            if isinstance(r_ids, list) and r_ids:
+                for item in r_ids:
+                    s = str(item).strip()
+                    if s:
+                        ids.add(s)
+            elif getattr(r, "record_id", None):
+                for part in str(r.record_id).split(","):
+                    s = part.strip()
+                    if s:
+                        ids.add(s)
+        return sorted(ids)
+
     pkg: dict[str, Any] | None = None
     if write_back and cdir.is_dir():
-        derived_ids = sorted({
-            str(r.record_id)
-            for r in receipts
-            if getattr(r, "record_id", None) and "SKIP" not in r.status and "ERROR" not in r.status
-        })
+        derived_ids = _expand_receipt_ids(receipts)
         ef = collect_env_fingerprint(solver_product=resolved_product)
         pkg = package_case_research_object(
             cdir,
             verdict=verdict,
             env_fingerprint=ef,
-            paper_id=str(summary_data.get("paper_id") or "") or None,
+            paper_id=resolved_paper_id,
             used_assets=used_ids,
             derived_assets=derived_ids,
         )
@@ -415,10 +462,12 @@ def run_v2_case_closeout(
                 if r.module_id == "M7" and r.substore == "postprocess_ro_crate":
                     r.status = "PACKAGED_RO_CRATE"
                     r.record_id = f"ROCRATE-{cdir.name}"
+                    r.record_ids = [f"ROCRATE-{cdir.name}"]
                     r.record_path = pkg.get("ro_crate_path")
                     r.tier = "SILVER"
                     r.sha256 = pkg.get("ro_crate_sha256") or pkg.get("metrics_lock_sha256")
                     r.skip_reason = None
+            derived_ids = _expand_receipt_ids(receipts)
         emit_lineage_event(
             event_type="CLOSEOUT_CONSOLIDATED",
             payload={
@@ -434,7 +483,7 @@ def run_v2_case_closeout(
             event_id=f"closeout:{case_id}:{resolved_trace_id}",
         )
         _update_closeout_receipt_file(
-            cdir / "evidence" / "autoloop-closeout.json",
+            co_p,
             receipts_dicts=[r.to_dict() if hasattr(r, 'to_dict') else dict(r.__dict__) for r in receipts],
             pkg=pkg,
             resolved_trace_id=resolved_trace_id,
@@ -455,15 +504,21 @@ def run_v2_case_closeout(
                 )
             except Exception as _rce:
                 rsi_cycle = {"error": f"{type(_rce).__name__}: {_rce}"}
+    fed_into_items: list[str] = []
+    for r in receipts:
+        if "SKIP" in r.status or "ERROR" in r.status:
+            continue
+        r_ids = getattr(r, "record_ids", None)
+        if isinstance(r_ids, list) and r_ids:
+            for item in r_ids:
+                fed_into_items.append(f"{r.substore}:{item}")
+        elif getattr(r, "record_id", None):
+            fed_into_items.append(f"{r.substore}:{r.record_id}")
     lineage_receipt = {
         "trace_id": resolved_trace_id,
         "write_back": bool(write_back),
         "used_assets": used_ids,
-        "fed_into": [
-            f"{r.substore}:{getattr(r, 'record_id', None)}"
-            for r in receipts
-            if getattr(r, "record_id", None) and "SKIP" not in r.status and "ERROR" not in r.status
-        ],
+        "fed_into": fed_into_items,
         "skipped": [r.substore for r in receipts if "SKIP" in r.status],
         **({"rsi_cycle": rsi_cycle} if rsi_cycle is not None else {}),
     }

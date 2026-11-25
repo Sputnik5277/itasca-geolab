@@ -131,7 +131,7 @@ def _collect_open_extract_hashes(cdir: Path, *, max_files: int = 40) -> dict[str
     for sub in (cdir / "outputs", cdir / "evidence"):
         if not sub.is_dir():
             continue
-        for pat in ("*results_summary*.json", "*wave_m1_manifest*.json", "*wave_m1_continuity_summary*.json", "*autoloop-closeout*.json", "*render-review*.json", "*lineage-events*.jsonl", "*.png"):
+        for pat in ("*results_summary*.json", "*wave_m1_manifest*.json", "*wave_m1_continuity_summary*.json", "*autoloop-closeout*.json", "*render-review*.json", "*lineage-events*.jsonl", "theory_spec.json", "theory_to_sim_handoff.json", "gallery_theory_manifest.json", "derivation_card.md", "plot_plan.json", "*.png"):
             candidates.extend(sorted(sub.rglob(pat)))
     seen: set[Path] = set()
     for f in candidates:

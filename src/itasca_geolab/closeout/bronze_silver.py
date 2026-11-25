@@ -170,12 +170,18 @@ def classify_case_scripts(
             silver_seeds.add(p.name)
 
     # For minimal synthetic cases (e.g. unit tests with a single runner script and no trial scripts/anchors),
-    # treat non-trial scripts as Silver; once any anchor or trial script exists, enforce strict AST reachability.
+    # treat non-trial scripts as Silver ONLY when there are no failed jobs; once failed jobs, anchors, or trials exist,
+    # require explicit Silver seeds / AST reachability.
     has_trials = any(TRIAL_NAME_RE.search(p.stem) or p.stem.lower() in sql_bronze_stems for p in scripts)
-    if not silver_seeds and not has_trials:
+    reasons_by_name: dict[str, str] = {}
+    if not silver_seeds and not has_trials and not failed_job_ids:
         silver_set = {p.name for p in scripts}
+        for p in scripts:
+            reasons_by_name[p.name] = "sole_non_failed_script"
     else:
         silver_set = set(silver_seeds)
+        for nm in silver_seeds:
+            reasons_by_name[nm] = "seed_anchor_match"
         queue = list(silver_seeds)
         while queue:
             cur = queue.pop(0)
@@ -185,24 +191,41 @@ def classify_case_scripts(
                     continue
                 if dep not in silver_set:
                     silver_set.add(dep)
+                    reasons_by_name[dep] = f"ast_reachable_from:{cur}"
                     queue.append(dep)
 
     silver_scripts: list[str] = []
     bronze_scripts: list[str] = []
     tiers_by_script: dict[str, str] = {}
+    classification_reasons: dict[str, str] = {}
     for p in scripts:
         rel = p.relative_to(cdir).as_posix()
-        if p.name in silver_set and not TRIAL_NAME_RE.search(p.stem) and p.stem.lower() not in sql_bronze_stems:
+        if TRIAL_NAME_RE.search(p.stem):
+            bronze_scripts.append(rel)
+            tiers_by_script[rel] = "BRONZE"
+            classification_reasons[rel] = "trial_name_pattern"
+        elif p.stem.lower() in sql_bronze_stems:
+            bronze_scripts.append(rel)
+            tiers_by_script[rel] = "BRONZE"
+            classification_reasons[rel] = "sql_bronze_stem"
+        elif p.name in silver_set:
             silver_scripts.append(rel)
             tiers_by_script[rel] = "SILVER"
+            classification_reasons[rel] = reasons_by_name.get(p.name, "seed_or_ast_reachable")
         else:
             bronze_scripts.append(rel)
             tiers_by_script[rel] = "BRONZE"
+            classification_reasons[rel] = (
+                "only_failed_jobs_no_winner"
+                if (failed_job_ids and not win_job_ids and not silver_seeds)
+                else "unreachable_from_silver_seeds"
+            )
 
     return {
         "silver_scripts": sorted(silver_scripts),
         "bronze_scripts": sorted(bronze_scripts),
         "tiers_by_script": tiers_by_script,
+        "classification_reasons": classification_reasons,
         "winning_job_ids": sorted(win_job_ids),
-        "failed_job_ids": sorted(failed_job_ids),
+        "failed_job_ids": sorted(set(failed_job_ids)),
     }

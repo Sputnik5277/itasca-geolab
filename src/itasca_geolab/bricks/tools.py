@@ -15,6 +15,7 @@ from .engine import BrickRepository, compose_check, emit_skeleton, load_doc, val
 from .fts_adapter import DEFAULT_PARITY_BRICKS_ROOT, sync_parity_bricks_to_fts
 from .falsification import record_physics_falsification
 from .promoter import promote_calibration_to_ppc
+from .theory_workbench import run_theory_workbench
 
 
 def _resolve_root(parity_bricks_root: str | None) -> Path:

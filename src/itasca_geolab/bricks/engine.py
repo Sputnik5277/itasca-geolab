@@ -26,6 +26,7 @@ from typing import Any
 _SAFE_MATH_FUNCS = {
     "exp": math.exp,
     "log": math.log,
+    "log10": math.log10,
     "sqrt": math.sqrt,
     "sin": math.sin,
     "cos": math.cos,
@@ -63,6 +64,8 @@ def safe_eval_math(expr: str, env: dict[str, float]) -> float:
             if isinstance(node.op, ast.Div):
                 return l / r
             if isinstance(node.op, ast.Pow):
+                if abs(r) > 100.0 or (abs(l) > 1.0e6 and abs(r) > 4.0):
+                    raise ValueError(f"Exponent guard triggered in math expr: {l}**{r}")
                 return l ** r
             raise ValueError(f"Unsupported binary op: {type(node.op).__name__}")
         if isinstance(node, ast.UnaryOp):
@@ -81,6 +84,7 @@ def safe_eval_math(expr: str, env: dict[str, float]) -> float:
         raise ValueError(f"Disallowed AST node: {type(node).__name__}")
 
     return float(_eval(tree))
+
 
 
 def load_doc(path: Path) -> dict[str, Any]:

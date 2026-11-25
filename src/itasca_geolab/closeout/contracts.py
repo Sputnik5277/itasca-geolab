@@ -30,6 +30,9 @@ class WritebackReceipt:
     tier: str = ""
     sha256: str | None = None
     skip_reason: str | None = None
+    record_ids: list[str] = field(default_factory=list)
+    fts_synced: bool | None = None
+    fts_error: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

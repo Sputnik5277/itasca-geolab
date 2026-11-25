@@ -90,8 +90,12 @@ def ingest_case_to_parity_feedback(
     coupling_mode = infer_coupling_mode(rs, co)
     study_preset = str(rs.get("study_preset") or co.get("study_preset") or "").strip()
 
+    from ..core.io_guards import is_pytest_live_target_blocked
+
     fdir = Path(feedback_dir)
     out_card = fdir / f"CFC-{slug}.json"
+    if is_pytest_live_target_blocked(out_card):
+        return {"ok": False, "reason": "pytest_live_target_blocked", "case_id": case_id}
     prev_doc: dict[str, Any] = {}
     if out_card.is_file():
         try:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import importlib
 
-from . import contracts, doc900_overlay, doc_loader, fts_store, indexer, search
+from . import contracts, doc900_overlay, fts_store, indexer, search
 from .contracts import KnowledgeHit, KnowledgeQuery, KnowledgeResult
 from .search import search_knowledge
 
@@ -24,6 +24,6 @@ __all__ = [
 
 
 def __getattr__(name: str):
-    if name in {"profiles", "resources"}:
+    if name in {"doc_loader", "profiles", "resources"}:
         return importlib.import_module(f".{name}", __package__)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -221,3 +221,197 @@ def render_paper_parity_3row_board(
         "max_rel_err_pct": max(errs, default=0.0),
         "within_pareto_tol": all(e <= pareto_tol_pct for e in errs),
     }
+
+
+_UNIT_FAMILIES: dict[str, tuple[str, float]] = {
+    "pa": ("stress", 1.0e-6),
+    "kpa": ("stress", 1.0e-3),
+    "mpa": ("stress", 1.0),
+    "gpa": ("stress", 1.0e3),
+    "fraction": ("dimensionless", 1.0),
+    "-": ("dimensionless", 1.0),
+    "1": ("dimensionless", 1.0),
+    "%": ("dimensionless", 0.01),
+    "pct": ("dimensionless", 0.01),
+    "rad": ("angle", 1.0),
+    "deg": ("angle", 3.141592653589793 / 180.0),
+    "mm": ("length", 1.0e-3),
+    "cm": ("length", 1.0e-2),
+    "m": ("length", 1.0),
+}
+
+
+def _unit_scale(src_unit: str, dst_unit: str) -> float:
+    su = (src_unit or "-").strip().lower()
+    du = (dst_unit or "-").strip().lower()
+    if su == du:
+        return 1.0
+    if su not in _UNIT_FAMILIES or du not in _UNIT_FAMILIES:
+        raise ValueError(f"Unsupported unit conversion: {src_unit!r} -> {dst_unit!r}")
+    sfam, sscale = _UNIT_FAMILIES[su]
+    dfam, dscale = _UNIT_FAMILIES[du]
+    if sfam != dfam:
+        raise ValueError(f"Incompatible unit families: {src_unit!r} ({sfam}) vs {dst_unit!r} ({dfam})")
+    return sscale / dscale
+
+
+def parse_pfc9_tab(tab_path: str | Path) -> list[tuple[float, float]]:
+    """Parse an Itasca PFC9/FLAC9 .tab file into sorted (x, y) float pairs."""
+    pts: list[tuple[float, float]] = []
+    for ln in Path(tab_path).read_text(encoding="utf-8", errors="replace").splitlines():
+        parts = ln.strip().split()
+        if len(parts) != 2:
+            continue
+        try:
+            pts.append((float(parts[0]), float(parts[1])))
+        except ValueError:
+            continue
+    return sorted(pts, key=lambda p: p[0])
+
+
+def _interp_linear(xs: Sequence[float], ys: Sequence[float], grid: Sequence[float]) -> list[float]:
+    pairs = sorted(zip(xs, ys), key=lambda p: p[0])
+    px = [p[0] for p in pairs]
+    py = [p[1] for p in pairs]
+    out: list[float] = []
+    for gx in grid:
+        if gx <= px[0]:
+            out.append(float(py[0]))
+            continue
+        if gx >= px[-1]:
+            out.append(float(py[-1]))
+            continue
+        for i in range(len(px) - 1):
+            if px[i] <= gx <= px[i + 1]:
+                dx = px[i + 1] - px[i]
+                t = ((gx - px[i]) / dx) if dx > 1e-15 else 0.0
+                out.append(float(py[i] + t * (py[i + 1] - py[i])))
+                break
+    return out
+
+
+def align_and_compare_three_way(
+    *,
+    theory_points: Sequence[tuple[float, float]],
+    sim_points: Sequence[tuple[float, float]],
+    exp_points: Sequence[tuple[float, float]] | None = None,
+    x_units: tuple[str, str, str] = ("fraction", "fraction", "fraction"),
+    y_units: tuple[str, str, str] = ("MPa", "MPa", "MPa"),
+    target_x_unit: str = "fraction",
+    target_y_unit: str = "MPa",
+    n_grid: int = 50,
+) -> dict[str, Any]:
+    """Normalize units, linearly interpolate onto shared x-grid, and compute 3-way quantitative parity."""
+    import math
+
+    if len(theory_points) < 2 or len(sim_points) < 2:
+        raise ValueError("theory_points and sim_points require >=2 points for aligned comparison")
+
+    def _norm(pts: Sequence[tuple[float, float]], xu: str, yu: str) -> list[tuple[float, float]]:
+        sx = _unit_scale(xu, target_x_unit)
+        sy = _unit_scale(yu, target_y_unit)
+        return sorted([(float(x) * sx, float(y) * sy) for x, y in pts], key=lambda p: p[0])
+
+    t_norm = _norm(theory_points, x_units[0], y_units[0])
+    s_norm = _norm(sim_points, x_units[1], y_units[1])
+    e_norm = _norm(exp_points, x_units[2], y_units[2]) if exp_points and len(exp_points) >= 2 else None
+
+    mins = [t_norm[0][0], s_norm[0][0]] + ([e_norm[0][0]] if e_norm else [])
+    maxs = [t_norm[-1][0], s_norm[-1][0]] + ([e_norm[-1][0]] if e_norm else [])
+    x_lo, x_hi = max(mins), min(maxs)
+    if x_hi <= x_lo:
+        raise ValueError(f"No overlapping normalized x-domain across series: [{x_lo}, {x_hi}]")
+
+    n = max(int(n_grid), 5)
+    grid = [x_lo + (x_hi - x_lo) * i / (n - 1) for i in range(n)]
+    ty = _interp_linear([p[0] for p in t_norm], [p[1] for p in t_norm], grid)
+    sy = _interp_linear([p[0] for p in s_norm], [p[1] for p in s_norm], grid)
+    ey = _interp_linear([p[0] for p in e_norm], [p[1] for p in e_norm], grid) if e_norm else None
+
+    def _errs(a: list[float], b: list[float]) -> tuple[float, float, float]:
+        diffs = [ai - bi for ai, bi in zip(a, b)]
+        rmse = math.sqrt(sum(d * d for d in diffs) / len(diffs))
+        mae = sum(abs(d) for d in diffs) / len(diffs)
+        pa, pb = max(a, key=abs), max(b, key=abs)
+        peak_rel = (abs(pa - pb) / max(abs(pb), 1e-12)) * 100.0
+        return round(rmse, 5), round(mae, 5), round(peak_rel, 3)
+
+    st_rmse, st_mae, st_peak = _errs(sy, ty)
+    res: dict[str, Any] = {
+        "ok": True,
+        "target_x_unit": target_x_unit,
+        "target_y_unit": target_y_unit,
+        "x_domain": [round(x_lo, 6), round(x_hi, 6)],
+        "grid_x": grid,
+        "theory_y": ty,
+        "sim_y": sy,
+        "exp_y": ey,
+        "exp_scatter": e_norm,
+        "sim_vs_theory_rmse": st_rmse,
+        "sim_vs_theory_mae": st_mae,
+        "sim_vs_theory_peak_rel_err_pct": st_peak,
+    }
+    if ey is not None:
+        se_rmse, se_mae, se_peak = _errs(sy, ey)
+        te_rmse, te_mae, te_peak = _errs(ty, ey)
+        res.update({
+            "sim_vs_exp_rmse": se_rmse,
+            "sim_vs_exp_mae": se_mae,
+            "sim_vs_exp_peak_rel_err_pct": se_peak,
+            "theory_vs_exp_rmse": te_rmse,
+            "theory_vs_exp_mae": te_mae,
+            "theory_vs_exp_peak_rel_err_pct": te_peak,
+        })
+    return res
+
+
+def render_three_way_parity_overlay(
+    aligned: dict[str, Any],
+    *,
+    title: str,
+    xlabel: str,
+    ylabel: str,
+    out_png: str | Path,
+) -> dict[str, Any]:
+    """Render publication-grade Theory (.tab) x Simulation x Experiment 3-way overlay figure."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from ..plot.pub_font_style import apply_tnr_ticks, configure_pub_tnr_cjk_fonts
+
+    configure_pub_tnr_cjk_fonts()
+    fig, ax = plt.subplots(figsize=(7.4, 4.8), dpi=220, facecolor="#FFFFFF")
+    ax.set_facecolor("#FCFBF8")
+    gx = aligned["grid_x"]
+    ax.plot(gx, aligned["theory_y"], "--", color="#0072B2", linewidth=2.2, label="Analytical Theory (.tab)")
+    ax.plot(gx, aligned["sim_y"], "-", color="#D55E00", linewidth=2.2, label="Simulation")
+    if aligned.get("exp_scatter"):
+        ex, ey = zip(*aligned["exp_scatter"])
+        ax.scatter(ex, ey, s=48, color="#2C241B", marker="o", zorder=5, label="Experimental Truth")
+
+    lines = [
+        f"Sim vs Theory RMSE = {aligned['sim_vs_theory_rmse']:.3g} {aligned['target_y_unit']}",
+        f"Sim vs Theory Peak Err = {aligned['sim_vs_theory_peak_rel_err_pct']:.2f}%",
+    ]
+    if "sim_vs_exp_peak_rel_err_pct" in aligned:
+        lines.append(f"Sim vs Exp Peak Err = {aligned['sim_vs_exp_peak_rel_err_pct']:.2f}%")
+    ax.text(
+        0.03, 0.05, "\n".join(lines),
+        transform=ax.transAxes, fontsize=8.8, va="bottom", ha="left",
+        bbox={"boxstyle": "round,pad=0.35", "facecolor": "#FFFFFF", "edgecolor": "#CBD5E1", "alpha": 0.92},
+    )
+    ax.set_title(title, fontsize=11.8, fontweight="bold", pad=10, color="#1F2937")
+    ax.set_xlabel(xlabel, fontsize=10.5, color="#1F2937")
+    ax.set_ylabel(ylabel, fontsize=10.5, color="#1F2937")
+    ax.grid(True, linestyle="--", alpha=0.28, color="#94A3B8")
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.legend(loc="best", frameon=True, framealpha=0.92, fontsize=9.0)
+    fig.tight_layout(pad=1.2)
+    apply_tnr_ticks(fig)
+
+    out_p = Path(out_png)
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_p, dpi=220)
+    plt.close(fig)
+    return {"ok": True, "out_png": str(out_p), "size_bytes": out_p.stat().st_size}

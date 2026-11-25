@@ -29,8 +29,10 @@ def get_catalog_domain(domain: str) -> dict[str, Any]:
             "domain": "theory",
             "modules": mods,
             "count": len(mods),
+        "l1_entrypoints": {"plot_router": "itasca_geolab.plot.plot_router.build_plot_plan"},
             "l1_entrypoints": {
                 "theory_oracle": "itasca_geolab.bricks.theory_oracle",
+                "theory_workbench": "itasca_geolab.bricks.theory_workbench.run_theory_workbench",
                 "parity_bricks": "itasca_geolab.bricks.engine",
                 "promoter": "itasca_geolab.bricks.promoter.promote_calibration_to_ppc",
                 "falsification": "itasca_geolab.bricks.falsification.record_physics_falsification",
@@ -44,6 +46,7 @@ def get_catalog_domain(domain: str) -> dict[str, Any]:
             "domain": "monitor",
             "modules": mods,
             "count": len(mods),
+        "l1_entrypoints": {"plot_router": "itasca_geolab.plot.plot_router.build_plot_plan"},
             "l1_entrypoints": {
                 "pb_classifier": "itasca_geolab.monitor.pb_classifier.classify_pb_event",
                 "energy_budget": "itasca_geolab.monitor.energy_budget",
@@ -73,6 +76,7 @@ def get_catalog_domain(domain: str) -> dict[str, Any]:
             "extract_profiles": ["energy", "wave_m1", "coupled_m1"],
             "l1_entrypoints": {
                 "postprocess_presets": "itasca_geolab.monitor.postprocess_presets",
+                "three_way_parity": "itasca_geolab.monitor.postprocess_presets.align_and_compare_three_way",
                 "sav_extractor": "itasca_geolab.code.sav_extractor",
                 "coupled_sav_extractor": "itasca_geolab.code.coupled_sav_extractor",
             },
@@ -84,6 +88,7 @@ def get_catalog_domain(domain: str) -> dict[str, Any]:
         "domain": "plot",
         "modules": mods,
         "count": len(mods),
+        "l1_entrypoints": {"plot_router": "itasca_geolab.plot.plot_router.build_plot_plan"},
         "v2_render_presets": {k: list(v) for k, v in VALID_V2_PRESETS.items()},
         "replay_script_templates": dict(REPLAY_SCRIPT_TEMPLATE),
         "plot_boundary": (
