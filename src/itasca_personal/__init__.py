@@ -13,7 +13,7 @@ import importlib.util
 import sys
 
 
-class _AliasLoader(importlib.abc.Loader):
+class _AliasLoader(importlib.abc.InspectLoader):
     def __init__(self, target_name: str, real_spec) -> None:
         self.target_name = target_name
         self.real_spec = real_spec
@@ -27,6 +27,27 @@ class _AliasLoader(importlib.abc.Loader):
         # itasca_geolab never see __package__ != __spec__.parent.
         module.__spec__ = self.real_spec
 
+    def get_code(self, fullname: str):
+        loader = self.real_spec.loader
+        if hasattr(loader, "get_code"):
+            return loader.get_code(self.target_name)
+        return None
+
+    def get_source(self, fullname: str):
+        loader = self.real_spec.loader
+        if hasattr(loader, "get_source"):
+            return loader.get_source(self.target_name)
+        return None
+
+    def get_filename(self, fullname: str):
+        loader = self.real_spec.loader
+        if hasattr(loader, "get_filename"):
+            return loader.get_filename(self.target_name)
+        return self.real_spec.origin
+
+    def is_package(self, fullname: str) -> bool:
+        return self.real_spec.submodule_search_locations is not None
+
 
 class _AliasFinder(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname: str, path=None, target=None):
@@ -35,11 +56,16 @@ class _AliasFinder(importlib.abc.MetaPathFinder):
             real_spec = importlib.util.find_spec(mapped)
             if real_spec is None:
                 return None
-            return importlib.machinery.ModuleSpec(
+            is_pkg = real_spec.submodule_search_locations is not None
+            spec = importlib.machinery.ModuleSpec(
                 fullname,
                 _AliasLoader(mapped, real_spec),
-                is_package=real_spec.submodule_search_locations is not None,
+                origin=real_spec.origin,
+                is_package=is_pkg,
             )
+            if is_pkg:
+                spec.submodule_search_locations = list(real_spec.submodule_search_locations)
+            return spec
         return None
 
 
