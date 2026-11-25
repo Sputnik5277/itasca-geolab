@@ -1899,7 +1899,7 @@ print(json.dumps({"ok": True, "query": q, "elapsed_ms": ms, "count": len(hits), 
 `;
 
 const PY_PARITY_EVOLUTION = `
-import json, time
+import json, re, time
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -2043,12 +2043,24 @@ if ledger_p.is_file():
 incidents.reverse()
 
 # Full 13-signature recurrence audit (historical ledger + older cases vs latest 3 real cases)
-cluster_audit = {"recent3_ids": [], "items": [], "exp_total": 0, "exp_noise": 0, "exp_clean": 0}
+cluster_audit = {
+    "recent3_ids": [], "items": [], "exp_total": 0, "exp_noise": 0, "exp_clean": 0,
+    "linter_present": False, "linter_max_rule": None,
+}
 try:
     sys.path.insert(0, r"D:\\CodexSidecars\\itasca-geolab\\src")
     from itasca_geolab.code.failure_cluster_ledger import FAILURE_SIGNATURES as _FSIGS
 except Exception:
     _FSIGS = ()
+try:
+    _lp_py = Path(r"D:\\CodexSidecars\\itasca-geolab\\src\\itasca_geolab\\code\\rea151_linter.py")
+    if _lp_py.is_file():
+        _ltxt = _lp_py.read_text(encoding="utf-8", errors="replace")
+        _rnums = [int(x) for x in re.findall(r"#(\\d{1,2})\\b", _ltxt)]
+        cluster_audit["linter_present"] = True
+        cluster_audit["linter_max_rule"] = max(_rnums) if _rnums else None
+except Exception:
+    pass
 
 def _read_tail_txt(fp, max_bytes=32768):
     try:
@@ -2085,14 +2097,16 @@ if _FSIGS:
     older = [d for _, d in real_dirs[3:12]]
     cluster_audit["recent3_ids"] = [d.name for d in recent3]
     recent_unreadable = 0
-    def _scan_case_dir(cdir, counter):
-        chunks = []
+    _NEG_LINE_RE = re.compile(r"(?:\\b(?:no|none|zero|without)\\b|未出现|未发现|无异常|未发生|\\b0\\s+(?:degraded|ae|error|fail))", re.IGNORECASE)
+    rec_hits = {}
+    def _scan_case_dir(cdir, counter, hit_map=None):
+        sources = []
         had_unreadable = False
         va = cdir / "evidence" / "verifier-audit.md"
         if va.is_file():
             txt, ok = _read_tail_txt(va, 16384)
             if ok:
-                chunks.append(txt)
+                sources.append(("verifier-audit.md", txt))
             else:
                 had_unreadable = True
         logs = []
@@ -2114,7 +2128,7 @@ if _FSIGS:
             for _, lp in logs[:6]:
                 txt, ok = _read_tail_txt(lp, 32768)
                 if ok:
-                    chunks.append(txt)
+                    sources.append((lp.name, txt))
                     read_cnt += 1
                 else:
                     had_unreadable = True
@@ -2122,16 +2136,26 @@ if _FSIGS:
                 had_unreadable = True
         else:
             had_unreadable = True
-        blob = "\\n".join(chunks)
-        if blob:
+        if sources:
+            case_short = cdir.name.split("_")[0]
             for sig_name, pat, _ in _FSIGS:
-                if pat.search(blob):
+                matched_ev = None
+                for fname, txt in sources:
+                    for raw_ln in txt.splitlines():
+                        if pat.search(raw_ln) and not _NEG_LINE_RE.search(raw_ln):
+                            matched_ev = f"{case_short}/{fname}: {raw_ln.strip()[:90]}"
+                            break
+                    if matched_ev:
+                        break
+                if matched_ev:
                     counter[sig_name] += 1
+                    if hit_map is not None:
+                        hit_map.setdefault(sig_name, []).append(matched_ev)
         return had_unreadable
     for d in older:
         _scan_case_dir(d, hist_c)
     for d in recent3:
-        if _scan_case_dir(d, rec_c):
+        if _scan_case_dir(d, rec_c, rec_hits):
             recent_unreadable += 1
     cluster_audit["recent_unreadable"] = recent_unreadable
     items = []
@@ -2146,6 +2170,7 @@ if _FSIGS:
             "recent3": rc,
             "verdict": verdict,
             "hint": fix_hint[:90],
+            "hits": rec_hits.get(sig_name, [])[:3],
         })
     items.sort(key=lambda x: (0 if x["verdict"] == "recurring" else (1 if x["verdict"] == "unverified" else 2), -x["recent3"], -x["hist"]))
     cluster_audit["items"] = items[:8]

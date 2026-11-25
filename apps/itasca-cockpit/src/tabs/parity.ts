@@ -172,6 +172,12 @@ export function renderParityView() {
           const scopeLbl = sc ? `全量 ${d.incident_total} 条` : `近 ${incs.length} 条样本`;
           const ca = d.cluster_audit && typeof d.cluster_audit === "object" ? d.cluster_audit : null;
           const caItems: any[] = Array.isArray(ca?.items) ? ca.items : [];
+          const linterPill = ca?.linter_present && ca?.linter_max_rule
+            ? `<span class="pill p-ok" title="实测模拟机 rea151_linter.py 最高规则号">Linter 实装 #1–#${esc(ca.linter_max_rule)}</span>`
+            : `<span class="pill p-muted" title="未探测到模拟机 rea151_linter.py">Linter 未探测</span>`;
+          const rec3Short = Array.isArray(ca?.recent3_ids) && ca.recent3_ids.length
+            ? `<span class="pill p-muted" title="最新 3 个真实算例：${esc(ca.recent3_ids.join(", "))}">近3案 ${esc(ca.recent3_ids.map((x: string) => String(x).split("_")[0]).join("/"))}</span>`
+            : "";
           const expHtml = ca && ca.exp_total > 0
             ? `<span class="pill ${ca.exp_noise > 0 ? "p-muted" : "p-ok"}" title="自动过滤 contract probe / smoke 测试探针，仅统计真实科研经验">经验净度 ${ca.exp_clean}/${ca.exp_total}（滤探针 ${ca.exp_noise}）</span>`
             : "";
@@ -182,7 +188,9 @@ export function renderParityView() {
                   const isUnv = it.verdict === "unverified";
                   const pillCls = isRec ? "p-err" : isUnv ? "p-warn" : "p-ok";
                   const pillTxt = isRec ? "仍在复发" : isUnv ? "近3案未读全" : "近3案归零";
-                  return `<div class="cluster-audit-row" title="${esc(it.hint || "")}">
+                  const hitList: string[] = Array.isArray(it.hits) ? it.hits : [];
+                  const tip = hitList.length ? `${hitList.join(" | ")}\n建议：${it.hint || ""}` : String(it.hint || "");
+                  return `<div class="cluster-audit-row" title="${esc(tip)}">
                     <span class="mono small truncate"><strong>${esc(it.sig)}</strong></span>
                     <span class="inline-pills">
                       <span class="mono small muted">历史 ${it.hist} → 近3案 ${it.recent3}</span>
@@ -193,9 +201,10 @@ export function renderParityView() {
                 .join("")}</div>`
             : "";
           return `<div class="rsi-audit-strip">
-            <span class="pill p-ok">门禁 #55–#57</span>
+            ${linterPill}
             <span class="pill p-ok">${scopeLbl} · 已核验 ${verN}</span>
             <span class="pill ${candN > 0 ? "p-warn" : "p-ok"}">CANDIDATE ${candN}</span>
+            ${rec3Short}
             ${expHtml}
           </div>
           ${caListHtml}`;
