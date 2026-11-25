@@ -105,6 +105,7 @@ def build_decision_record(
     verdict: str,
     line: int = 1,
     severity: str = "",
+    case_id: str = "",
 ) -> dict[str, Any]:
     return {
         "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -118,4 +119,5 @@ def build_decision_record(
         "enforcement_action": enforcement_action,
         "verdict": verdict,
         "line": int(line),
+        **({"case_id": case_id} if case_id else {}),
     }

@@ -115,7 +115,11 @@ REPLAY_SCRIPT_TEMPLATE: dict[str, str] = {
         "itasca.command(\"program call 'D:/CodexSidecars/itasca-mcp/own-library/cases/<CASE_ID>/outputs/sim/replay_endstate.p3dat'\")\n"
         "itasca.command(\"plot create 'v2_pub'\")\n"
         "itasca.command(\"plot 'v2_pub' item create ball active on color-by vector-attribute 'displacement'\")\n"
-        "itasca.command(\"project save '{prj_str}'\")\n"
+        "if '{prj_str}':\n"
+        "    try:\n"
+        "        itasca.command(\"project save '{prj_str}'\")\n"
+        "    except Exception:\n"
+        "        pass\n"
         "itasca.command(\"plot 'v2_pub' export bitmap filename '{png_str}' size 2400 1600\")\n"
     ),
     "flac3d": (
@@ -125,7 +129,11 @@ REPLAY_SCRIPT_TEMPLATE: dict[str, str] = {
         "itasca.command(\"program call 'D:/CodexSidecars/itasca-mcp/own-library/cases/<CASE_ID>/outputs/sim/replay_endstate.f3dat'\")\n"
         "itasca.command(\"plot create 'v2_pub'\")\n"
         "itasca.command(\"plot 'v2_pub' item create zone active on contour displacement quantity mag\")\n"
-        "itasca.command(\"project save '{prj_str}'\")\n"
+        "if '{prj_str}':\n"
+        "    try:\n"
+        "        itasca.command(\"project save '{prj_str}'\")\n"
+        "    except Exception:\n"
+        "        pass\n"
         "itasca.command(\"plot 'v2_pub' export bitmap filename '{png_str}' size 2400 1600\")\n"
     ),
 }
@@ -313,6 +321,19 @@ def run_v2_case_closeout(
         summary_text=f"v2 closeout verified for {case_id} ({resolved_trace_id}): {json.dumps(summary_data, ensure_ascii=False)[:600]}",
         assertions=verdict_doc,
     )
+    rsi_cycle: dict[str, Any] | None = None
+    if write_back:
+        from .rsi_promoter import _is_test_token, run_cycle as _run_rsi_cycle
+        if not _is_test_token(case_id):
+            try:
+                rsi_cycle = _run_rsi_cycle(
+                    closeout_case_id=case_id,
+                    closeout_verdict=verdict,
+                    closeout_trace_id=resolved_trace_id,
+                    cases_root=cases_root or DEFAULT_CASES_ROOT,
+                )
+            except Exception as _rce:
+                rsi_cycle = {"error": f"{type(_rce).__name__}: {_rce}"}
     lineage_receipt = {
         "trace_id": resolved_trace_id,
         "write_back": bool(write_back),
@@ -322,6 +343,7 @@ def run_v2_case_closeout(
             if getattr(r, "record_id", None) and "SKIP" not in r.status and "ERROR" not in r.status
         ],
         "skipped": [r.substore for r in receipts if "SKIP" in r.status],
+        **({"rsi_cycle": rsi_cycle} if rsi_cycle is not None else {}),
     }
     if closeout_exc is not None:
         return {

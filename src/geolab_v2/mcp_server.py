@@ -49,6 +49,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         batch_size: int = 1,
         idempotency_key: str | None = None,
         trace_id: str | None = None,
+        bypass_auto_rules: list[str] | None = None,
         timeout_seconds: float = 180.0,
     ) -> dict[str, Any]:
         """Submit a headless solve or UDEC ConPTY job; optional case_id mirrors outputs and batch_size hints concurrent thread budget."""
@@ -59,7 +60,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         return sup.submit_job(
             product=product, script_text=script_text, operation="solve", language=language,
             expected_sav_name=expected_sav_name, idempotency_key=idempotency_key,
-            trace_id=trace_id, timeout_seconds=timeout_seconds, extra=extra_opts,
+            trace_id=trace_id, bypass_auto_rules=bypass_auto_rules, timeout_seconds=timeout_seconds, extra=extra_opts,
         )
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
@@ -102,6 +103,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         save_project: bool = True,
         custom_python_code: str | None = None,
         trace_id: str | None = None,
+        bypass_auto_rules: list[str] | None = None,
         timeout_seconds: float = 90.0,
     ) -> dict[str, Any]:
         """Render an immutable CAS .sav to 2400x1600 PNG + paired project via GuiRenderSidecarDriver (supports Block 3 preset & case_id mirror)."""
@@ -138,7 +140,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
             product=product, script_text=custom_python_code or "", operation="render", language="python",
             input_cas_sha=sav_cas_sha256, sav_origin=sav_origin,
             output_png_name=output_png_name, plot_title=plot_title,
-            trace_id=trace_id, timeout_seconds=timeout_seconds, inject_threads=False,
+            trace_id=trace_id, bypass_auto_rules=bypass_auto_rules, timeout_seconds=timeout_seconds, inject_threads=False,
             extra=extra_opts,
         )
 

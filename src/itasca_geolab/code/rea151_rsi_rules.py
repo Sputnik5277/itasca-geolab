@@ -81,6 +81,55 @@ def strip_comments_safe(raw_text: str, ext: str) -> list[tuple[int, str]]:
     return out_py
 
 
+
+def _eval_py_str_expr(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        parts: list[str] = []
+        for v in node.values:
+            if isinstance(v, ast.Constant) and isinstance(v.value, str):
+                parts.append(v.value)
+            elif isinstance(v, ast.FormattedValue):
+                parts.append("0")
+        return "".join(parts)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = _eval_py_str_expr(node.left), _eval_py_str_expr(node.right)
+        if left is not None and right is not None:
+            return left + right
+    return None
+
+
+def extract_python_command_calls(raw_text: str) -> list[tuple[int, str]]:
+    """Extract Itasca command lines from single/multiline/f-string (itasca|it).command(...) calls via AST."""
+    try:
+        tree = ast.parse(raw_text)
+    except SyntaxError:
+        return []
+    out: list[tuple[int, str]] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        fn = node.func
+        if not (isinstance(fn, ast.Attribute) and fn.attr in ("command", "commands")):
+            continue
+        # Match it.command / itasca.command / obj.it.command
+        base_ok = (isinstance(fn.value, ast.Name) and fn.value.id in ("itasca", "it")) or (
+            isinstance(fn.value, ast.Attribute) and fn.value.attr in ("itasca", "it")
+        )
+        if not base_ok or not node.args:
+            continue
+        payload = _eval_py_str_expr(node.args[0])
+        if not payload:
+            continue
+        base_ln = int(getattr(node.args[0], "lineno", getattr(node, "lineno", 1)) or 1)
+        for off, raw_sub in enumerate(payload.splitlines()):
+            cleaned = strip_dat_inline_comment(raw_sub)
+            if cleaned.strip():
+                out.append((base_ln + off, cleaned))
+    return out
+
+
 def _iter_joined_continuations(code_lines: list[tuple[int, str]]) -> list[tuple[int, str]]:
     """Join Itasca '...' line continuations into single logical commands anchored at start line."""
     joined: list[tuple[int, str]] = []

@@ -94,6 +94,10 @@ class AdmissionPipeline:
         enforcement_policy: dict[str, str] | None = None,
         decision_log_path: Path | None = None,
         source: str = "submit",
+        record_decision: bool = True,
+        bypass_auto_rules: list[str] | tuple[str, ...] | None = None,
+        auto_rules_path: Path | None = None,
+        case_id: str = "",
     ) -> AdmissionResult:
         eff_trace_id = (trace_id or "").strip() or f"trc-{uuid.uuid4().hex[:12]}"
         cap = self.registry.get_product(product)
@@ -156,6 +160,43 @@ class AdmissionPipeline:
             lint_text = src_text.replace("\n", "\r\n") if (src_name == "<inline>" and "\r\n" in script_text) else src_text
             self._apply_rea151_full_linter(cap.product, language, src_name, lint_text, violations)
 
+        # V2.5: Declarative Auto-RSI rules (rsi_rules_auto.json)
+        from .rsi_promoter import load_auto_rules
+        from itasca_geolab.code.rea151_rsi_rules import strip_comments_safe, strip_non_command_quotes
+        _auto_rules = load_auto_rules(auto_rules_path)
+        _auto_stage_map: dict[str, str] = {}
+        if _auto_rules:
+            _ext_auto = ".py" if language == "python" else ".dat"
+            _auto_lines = [(ln, strip_non_command_quotes(c, _ext_auto)) for ln, c in strip_comments_safe(text, _ext_auto)]
+            if language == "python":
+                from itasca_geolab.code.rea151_rsi_rules import extract_python_command_calls
+                _auto_lines.extend(extract_python_command_calls(text))
+            for ar in _auto_rules:
+                _prods = ar.get("products") or []
+                if _prods and cap.product not in _prods:
+                    continue
+                _rid = str(ar.get("rule_id") or "")
+                _st = str(ar.get("stage") or "dryrun").lower()
+                if not _rid or _st not in ("dryrun", "warn", "deny"):
+                    continue
+                _auto_stage_map[_rid] = _st
+                try:
+                    _apat = re.compile(str(ar.get("pattern") or ""), re.IGNORECASE)
+                except re.error:
+                    continue
+                for _aln, _ac in _auto_lines:
+                    if _ac.strip() and _apat.search(_ac):
+                        violations.append(AdmissionViolation(
+                            rule_id=_rid,
+                            severity="CRITICAL" if _st == "deny" else "WARNING",
+                            line=_aln,
+                            message=str(ar.get("message") or _rid),
+                            remediation=str(ar.get("remediation") or "Review auto-RSI hazard."),
+                            evidence_id=f"auto_rsi:{ar.get('cluster_sig', '')}",
+                            source_file="<inline>",
+                        ))
+                        break
+
         # V3: Headless driver cannot execute plot bitmap export
         if driver == "ConsoleBatchDriver" and re.search(r"(?im)^\s*plot\s+export\b", text):
             violations.append(AdmissionViolation(
@@ -167,22 +208,33 @@ class AdmissionPipeline:
                 evidence_id="ev_b532cb2eb8374b18f6ff04256b2303441347bb7ba72ae198c93b60c4b9958946",
             ))
 
+        bypass_set = {str(b).strip() for b in (bypass_auto_rules or ()) if str(b).strip()}
+        eff_policy = dict(_auto_stage_map)
+        if enforcement_policy:
+            eff_policy.update(enforcement_policy)
+
         intercepted_by: list[str] = []
         warned_by: list[str] = []
         dryrun_preview: list[str] = []
+        bypassed_by: list[str] = []
         decision_records: list[dict[str, Any]] = []
         for v in violations:
-            action = resolve_enforcement_action(v.rule_id, v.severity, enforcement_policy)
-            v.enforcement_action = action
-            if action == "deny":
-                intercepted_by.append(v.rule_id)
-                verdict = "DENY"
-            elif action == "dryrun":
-                dryrun_preview.append(v.rule_id)
-                verdict = "DRYRUN"
+            if v.rule_id.startswith("AUTO_RSI_") and v.rule_id in bypass_set:
+                action = "bypass"
+                verdict = "BYPASS"
+                bypassed_by.append(v.rule_id)
             else:
-                warned_by.append(v.rule_id)
-                verdict = "WARN"
+                action = resolve_enforcement_action(v.rule_id, v.severity, eff_policy)
+                if action == "deny":
+                    intercepted_by.append(v.rule_id)
+                    verdict = "DENY"
+                elif action == "dryrun":
+                    dryrun_preview.append(v.rule_id)
+                    verdict = "DRYRUN"
+                else:
+                    warned_by.append(v.rule_id)
+                    verdict = "WARN"
+            v.enforcement_action = action
             decision_records.append(build_decision_record(
                 trace_id=eff_trace_id,
                 product=cap.product,
@@ -193,6 +245,7 @@ class AdmissionPipeline:
                 verdict=verdict,
                 line=v.line,
                 severity=v.severity,
+                case_id=case_id,
             ))
         if not decision_records:
             decision_records.append(build_decision_record(
@@ -205,8 +258,9 @@ class AdmissionPipeline:
                 verdict="ALLOW",
                 line=0,
                 severity="INFO",
+                case_id=case_id,
             ))
-        decision_written = append_decision_records(decision_records, log_path=decision_log_path)
+        decision_written = append_decision_records(decision_records, log_path=decision_log_path) if record_decision else False
         receipt = {
             "trace_id": eff_trace_id,
             "rules_evaluated": 57 + len(self.registry.rules),
@@ -218,6 +272,7 @@ class AdmissionPipeline:
             "intercepted_by": sorted(set(intercepted_by)),
             "warned_by": sorted(set(warned_by)),
             "dryrun_preview": sorted(set(dryrun_preview)),
+            "bypassed_by": sorted(set(bypassed_by)),
             "decision_log_written": decision_written,
         }
         return AdmissionResult(
@@ -361,6 +416,9 @@ class AdmissionPipeline:
             (ln, strip_non_command_quotes(c, ext_hint))
             for ln, c in strip_comments_safe(text, ext_hint)
         ]
+        if language == "python":
+            from itasca_geolab.code.rea151_rsi_rules import extract_python_command_calls
+            cleaned_lines.extend(extract_python_command_calls(text))
         cleaned_text = "\n".join(c for _, c in cleaned_lines)
         has_large_strain = bool(re.search(r"(?im)^\s*model\s+large-strain\s+on\b", cleaned_text))
         for rule in self.registry.rules:

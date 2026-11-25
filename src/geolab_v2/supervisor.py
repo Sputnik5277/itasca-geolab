@@ -80,6 +80,7 @@ class OutOfProcessSupervisor:
         inject_threads: bool = True,
         work_dir: Path | str | None = None,
         trace_id: str | None = None,
+        bypass_auto_rules: list[str] | None = None,
         extra: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         eff_trace_id = (trace_id or "").strip() or f"trc-{uuid.uuid4().hex[:12]}"
@@ -125,6 +126,8 @@ class OutOfProcessSupervisor:
             sav_origin=sav_origin,
             trace_id=eff_trace_id,
             source=f"submit:{operation}",
+            bypass_auto_rules=bypass_auto_rules,
+            case_id=str((extra or {}).get("case_id") or ""),
         )
         job_id, created = self.ledger.create_job(
             product=adm.product,

@@ -30,7 +30,7 @@ function acquireRpcSlot(priority: number): Promise<void> {
     const qTimer = setTimeout(() => {
       const i = rpcWaiters.indexOf(waiter);
       if (i >= 0) rpcWaiters.splice(i, 1);
-      reject(new Error(`RPC queue timeout (${QUEUE_WAIT_TIMEOUT_MS / 1000}s): too many hung host calls`));
+      reject(new Error(`RPC 排队超时 (${QUEUE_WAIT_TIMEOUT_MS / 1000}s)：底层宿主请求阻塞，建议关闭并重开 Itasca 驾驶舱标签页恢复`));
     }, QUEUE_WAIT_TIMEOUT_MS);
     const idx = rpcWaiters.findIndex((w) => w.priority > priority);
     if (idx < 0) rpcWaiters.push(waiter);

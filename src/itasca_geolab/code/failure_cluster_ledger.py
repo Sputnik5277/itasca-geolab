@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 FAILURE_SIGNATURES: tuple[tuple[str, re.Pattern[str], str], ...] = (
-    ("THREAD_OVERRIDE", re.compile(r"program\s+threads\s+\d+.*override|4x8=32|threads\s+8", re.I),
+    ("THREAD_OVERRIDE", re.compile(r"program\s+threads\s+\d+.*override|4x8=32|thread_override_conflict|oversubscrib", re.I),
      "Strip hardcoded `program threads` in src/itasca_geolab/code/batch_scheduler.py isolated copy."),
     ("JOB_REAP_GUI", re.compile(r"httpx\.ConnectError|All connection attempts failed|MainWindowHandle\s*=\s*0", re.I),
      "Launch GUI via detached Session-1 ScheduledTask and assert MainWindowHandle!=0 in gui_job gate."),

@@ -543,6 +543,13 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
         return []
     ext = os.path.splitext(filename)[1].lower() if filename else ""
     code_lines = _strip_comments(script_text, ext)
+    _py_cmd_lines: list[tuple[int, str]] = []
+    if ext == ".py" or (ext == "" and re.search(r"\b(?:itasca|it)\s*\.\s*commands?\s*\(", script_text)):
+        from .rea151_rsi_rules import extract_python_command_calls
+        _py_cmd_lines = extract_python_command_calls(script_text)
+        if _py_cmd_lines:
+            code_lines = code_lines + _py_cmd_lines
+    _py_cmd_line_nos = {ln for ln, _ in _py_cmd_lines}
     full_code = "\n".join(text for _, text in code_lines)
     full_lower = full_code.lower()
 
@@ -739,9 +746,11 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
     violations.extend(_find_pfc_p0_violations(code_lines, full_lower, raw_text=script_text, ext=ext))
     violations.extend(_check_fish_perf_and_batch4b_rules(code_lines, full_lower, raw_text=script_text, ext=ext))
     # P0-1 (#43-#45): PFC9 embedded Python model reset & invalid CLI/plot keywords (red->green 2026-11-23)
-    if ext == ".py" and re.search(r"\bimport\s+itasca\b", script_text):
+    if (ext == ".py" or _py_cmd_lines) and re.search(r"\bimport\s+itasca\b", script_text):
         for ln, c in code_lines:
-            if re.search(r"it\.command\(\s*[rf]?[\"'].*?\bmodel\s+(?:new|restore)\b", c, re.IGNORECASE):
+            if re.search(r"(?:itasca|it)\.commands?\(\s*[rf]?[\"'].*?\bmodel\s+(?:new|restore)\b", c, re.IGNORECASE) or (
+                ln in _py_cmd_line_nos and re.search(r"^\s*model\s+(?:new|restore)\b", c, re.IGNORECASE)
+            ):
                 violations.append({
                     "rule": "PFC9_EMBEDDED_PY_MODEL_RESET",
                     "severity": "CRITICAL",
@@ -884,7 +893,14 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
                     })
     from .rea151_rsi_rules import find_rsi_promoted_violations
     violations.extend(find_rsi_promoted_violations(full_lower, code_lines, ext=ext))
-    return violations
+    deduped: list[dict[str, Any]] = []
+    seen_rl: set[tuple[str, int]] = set()
+    for v in violations:
+        k = (str(v.get("rule") or ""), int(v.get("line") or 0))
+        if k not in seen_rl:
+            seen_rl.add(k)
+            deduped.append(v)
+    return deduped
 
 
 def check_rea151_gate(

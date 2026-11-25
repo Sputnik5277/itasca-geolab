@@ -288,6 +288,13 @@ class GuiRenderSidecarDriver:
                         .replace("{png_str}", png_str)
                         .replace("{prj_str}", prj_str or "")
                     )
+                    if not prj_str:
+                        import re as _re_prj
+                        render_py = _re_prj.sub(
+                            r"(?im)^[ \t]*(?:itasca|it)\.commands?\(\s*[\"\']project\s+save\s+[\"\']{2}\s*[\"\']\s*\)[ \t]*\n?",
+                            "",
+                            render_py,
+                        )
                 else:
                     if not spec.input_sav_path or not spec.input_sav_path.is_file():
                         raise FileNotFoundError(f"Missing input CAS .sav: {spec.input_sav_path}")

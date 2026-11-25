@@ -1524,6 +1524,8 @@ async function runVerification(opts) {
           const parity = rParity.msg.result?.structuredContent;
           assert(!rParity.msg.error && parity?.ok === true, "Live parity_evolution failed");
           assert(rParity.rawBytes < MAX_RESULT_BYTES, "Parity result exceeded 1 MiB");
+          assert(Number(parity?.cluster_audit?.linter_max_rule || 0) >= 57, `Expected linter_max_rule >= 57, got ${parity?.cluster_audit?.linter_max_rule}`);
+          assert(Array.isArray(parity?.admission_summary?.auto_rules), "Expected admission_summary.auto_rules array");
 
           const traceProbeId = cases.v2_jobs?.[0]?.trace_id || cases.v2_jobs?.[0]?.job_id;
           if (traceProbeId) {

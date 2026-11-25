@@ -243,9 +243,29 @@ export function renderParityView() {
                       })
                       .join("")}</div>`
                   : `<div class="small muted" style="margin-top:4px">${adm.log_exists ? "暂无拦截/灰度命中记录" : "尚无 decision_logs.jsonl（首次 V2 准入后自动生成）"}</div>`;
+                const autoList: any[] = Array.isArray(adm.auto_rules) ? adm.auto_rules : [];
+                const autoHtml = autoList.length
+                  ? `<div class="cluster-audit-list" style="margin-top:5px">${autoList
+                      .map((ar) => {
+                        const st = String(ar.stage || "dryrun").toLowerCase();
+                        const cd = Boolean(ar.in_cooldown);
+                        const hits = Number(ar.submit_hits || 0);
+                        const badgeCls = cd ? "p-warn" : st === "deny" ? "p-ok" : st === "warn" ? "p-warn" : "p-muted";
+                        const badgeTxt = cd ? "COOLDOWN" : st === "deny" ? "AUTO-DENY ✓" : st === "warn" ? `WARN ${hits}/5` : `DRYRUN ${hits}/3`;
+                        const pct = st === "deny" ? 100 : st === "warn" ? Math.min(100, Math.round((hits / 5) * 100)) : Math.min(100, Math.round((hits / 3) * 100));
+                        return `<div class="cluster-audit-row" title="Cluster ${esc(ar.cluster_sig || "")} · 正式评估 ${esc(ar.formal_evals || 0)} · 失败关联 ${(Number(ar.fail_ratio || 0) * 100).toFixed(0)}%">
+                          <span class="mono small truncate"><strong>${esc(ar.rule_id)}</strong></span>
+                          <span class="inline-pills" style="min-width:130px;gap:6px">
+                            <div class="bar-track" style="width:52px"><div class="bar-fill-gpu bg-ok" style="transform:scaleX(${(pct / 100).toFixed(3)})"></div></div>
+                            <span class="pill ${badgeCls}">${esc(badgeTxt)}</span>
+                          </span>
+                        </div>`;
+                      })
+                      .join("")}</div>`
+                  : "";
                 return `<div style="margin-top:8px;padding-top:7px;border-top:1px dashed var(--line)">
                   <div class="sec-row" style="margin-bottom:4px">
-                    <span class="small muted"><strong>② 准入拦截 Admission</strong>（结构化 decision_logs，与存量 .log 隔离）</span>
+                    <span class="small muted"><strong>② 准入拦截 Admission</strong>（结构化 decision_logs + Wave 4 自动升格机）</span>
                   </div>
                   <div class="rsi-audit-strip">
                     <span class="pill ${adm.deny_cnt > 0 ? "p-err" : "p-ok"}">拦截 DENY ${adm.deny_cnt || 0}</span>
@@ -253,6 +273,7 @@ export function renderParityView() {
                     <span class="pill p-muted" title="仅灰度预览，绝不计入存量复发">灰度 DRYRUN ${adm.dryrun_cnt || 0}</span>
                     <span class="pill p-ok">放行 ALLOW ${adm.allow_cnt || 0}</span>
                   </div>
+                  ${autoHtml}
                   ${topHtml}
                 </div>`;
               })()

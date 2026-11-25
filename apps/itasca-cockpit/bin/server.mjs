@@ -1187,7 +1187,13 @@ res.update({
         "fts_ms": fts_ms,
     },
 })
-print(json.dumps(res, ensure_ascii=False))
+import math as _hmath
+def _hs_san(o):
+    if isinstance(o, float): return o if _hmath.isfinite(o) else None
+    if isinstance(o, dict): return {k: _hs_san(v) for k, v in o.items()}
+    if isinstance(o, list): return [_hs_san(v) for v in o]
+    return o
+print(json.dumps(_hs_san(res), ensure_ascii=False, allow_nan=False))
 `;
 
 const PY_LIST_CASES = `
@@ -1205,8 +1211,10 @@ def _finite_num(v):
 def _sanitize_json(obj):
     if isinstance(obj, float):
         return obj if _finite_num(obj) else None
+    if isinstance(obj, (bytes, bytearray)):
+        return bytes(obj).hex()[:64]
     if isinstance(obj, dict):
-        return {k: _sanitize_json(v) for k, v in obj.items()}
+        return {str(k): _sanitize_json(v) for k, v in obj.items()}
     if isinstance(obj, list):
         return [_sanitize_json(v) for v in obj]
     return obj
@@ -1234,25 +1242,31 @@ if wanted_trace:
     import sqlite3 as _sq
     v2_db = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\v2-workflow.sqlite3")
     job_info = None
-    _con, _err = _open_v2_db_ro(v2_db)
-    if _con is not None:
-        try:
-            _con.row_factory = _sq.Row
-            _cols = {r[1] for r in _con.execute("PRAGMA table_info(jobs)")}
-            _sel_cols = ["job_id", "idempotency_key", "product", "driver", "operation", "status", "worker_pid", "exit_code", "output_cas_sha", "created_at", "updated_at"]
-            for _opt_c in ("trace_id", "threads_assigned", "case_id"):
-                if _opt_c in _cols:
-                    _sel_cols.append(_opt_c)
-            if "trace_id" in _cols:
-                _row = _con.execute(f"SELECT {', '.join(_sel_cols)} FROM jobs WHERE trace_id = ? LIMIT 1", (wanted_trace,)).fetchone()
-            else:
-                _row = None
-            if _row is None:
-                _row = _con.execute(f"SELECT {', '.join(_sel_cols)} FROM jobs WHERE job_id = ? LIMIT 1", (wanted_trace,)).fetchone()
-            if _row:
-                job_info = dict(_row)
-        finally:
-            _con.close()
+    db_warning = None
+    try:
+        _con, _err = _open_v2_db_ro(v2_db)
+        if _err and _err != "missing":
+            db_warning = _err
+        if _con is not None:
+            try:
+                _con.row_factory = _sq.Row
+                _cols = {r[1] for r in _con.execute("PRAGMA table_info(jobs)")}
+                _sel_cols = ["job_id", "idempotency_key", "product", "driver", "operation", "status", "worker_pid", "exit_code", "output_cas_sha", "created_at", "updated_at"]
+                for _opt_c in ("trace_id", "threads_assigned", "case_id"):
+                    if _opt_c in _cols:
+                        _sel_cols.append(_opt_c)
+                if "trace_id" in _cols:
+                    _row = _con.execute(f"SELECT {', '.join(_sel_cols)} FROM jobs WHERE trace_id = ? LIMIT 1", (wanted_trace,)).fetchone()
+                else:
+                    _row = None
+                if _row is None:
+                    _row = _con.execute(f"SELECT {', '.join(_sel_cols)} FROM jobs WHERE job_id = ? LIMIT 1", (wanted_trace,)).fetchone()
+                if _row:
+                    job_info = dict(_row)
+            finally:
+                _con.close()
+    except Exception as _dbe:
+        db_warning = f"{type(_dbe).__name__}: {str(_dbe)[:120]}"
     spans = []
     seen_spans = set()
     _tl_candidates = [Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\timing-ledger.jsonl")]
@@ -1334,7 +1348,7 @@ if wanted_trace:
                 continue
             if _ir.get("trace_id") == wanted_trace:
                 incidents_tr.append({"incident_id": str(_ir.get("incident_id") or "")[:40], "status": str(_ir.get("status") or "")[:24], "trigger_type": str(_ir.get("trigger_type") or "")[:48], "problem": str(_ir.get("problem") or "")[:140]})
-    print(json.dumps(_sanitize_json({"ok": True, "trace_detail": {"trace_id": wanted_trace, "job": job_info, "timing_spans": spans[:20], "decisions": decisions[:20], "incidents": incidents_tr[:10]}}), ensure_ascii=False, allow_nan=False))
+    print(json.dumps(_sanitize_json({"ok": True, "trace_detail": {"trace_id": wanted_trace, "job": job_info, "db_warning": db_warning, "timing_spans": spans[:20], "decisions": decisions[:20], "incidents": incidents_tr[:10]}}), ensure_ascii=False, allow_nan=False))
     raise SystemExit(0)
 
 lock_scope = ""
@@ -1810,8 +1824,9 @@ if detail is not None:
             pass
 
     def _job_matches_case(j):
-        if str(j.get("case_id") or "").strip() == sel_id:
-            return True
+        jc = str(j.get("case_id") or "").strip()
+        if jc:
+            return jc == sel_id
         if str(j.get("trace_id") or "") in manifest_trace_ids and j.get("trace_id"):
             return True
         if str(j.get("job_id") or "") in manifest_job_ids:
@@ -1996,8 +2011,9 @@ if detail is not None:
     for _cj in case_v2_jobs:
         if _cj.get("trace_id") and _cj["trace_id"] not in _trace_ids:
             _trace_ids.append(str(_cj["trace_id"]))
-        if _case_threads is None and _cj.get("threads_assigned"):
-            _case_threads = int(_cj["threads_assigned"])
+        _cth = _cj.get("threads_assigned")
+        if _case_threads is None and _finite_num(_cth) and int(_cth) > 0:
+            _case_threads = int(_cth)
     for _mt in manifest_trace_ids:
         if _mt not in _trace_ids:
             _trace_ids.append(_mt)
@@ -2014,7 +2030,10 @@ if detail is not None:
                 if not isinstance(_sp, dict):
                     continue
                 _ph = str(_sp.get("phase") or "other")
-                _dm = float(_sp.get("duration_ms") or 0.0)
+                _dm_raw = _sp.get("duration_ms")
+                if not _finite_num(_dm_raw) or float(_dm_raw) < 0:
+                    continue
+                _dm = float(_dm_raw)
                 _th_raw = _sp.get("threads")
                 _th = int(_th_raw) if _finite_num(_th_raw) and int(_th_raw) > 0 else (_case_threads or 1)
             except Exception:
@@ -2168,7 +2187,13 @@ hits = fts_store.search_fts(
 ) if q else []
 ms = round((time.perf_counter() - t0) * 1000.0, 1)
 sw_dist = dict(Counter(str(h.get("software") or "unknown") for h in hits))
-print(json.dumps({"ok": True, "query": q, "elapsed_ms": ms, "count": len(hits), "sw_dist": sw_dist, "hits": hits}, ensure_ascii=False))
+import math as _fmath
+def _f_san(o):
+    if isinstance(o, float): return o if _fmath.isfinite(o) else None
+    if isinstance(o, dict): return {k: _f_san(v) for k, v in o.items()}
+    if isinstance(o, list): return [_f_san(v) for v in o]
+    return o
+print(json.dumps(_f_san({"ok": True, "query": q, "elapsed_ms": ms, "count": len(hits), "sw_dist": sw_dist, "hits": hits}), ensure_ascii=False, allow_nan=False))
 `;
 
 const PY_PARITY_EVOLUTION = `
@@ -2243,8 +2268,9 @@ if cases_root.is_dir():
                             break
                     if _p_num(sd.get("elastic_modulus_gpa")):
                         e_gpa = round(float(sd["elastic_modulus_gpa"]), 2)
-                    ct, cs = int(sd.get("crack_tension") or 0), int(sd.get("crack_shear") or 0)
-                    tot = int(sd.get("crack_total") or (ct + cs))
+                    ct = int(sd["crack_tension"]) if _p_num(sd.get("crack_tension")) else 0
+                    cs = int(sd["crack_shear"]) if _p_num(sd.get("crack_shear")) else 0
+                    tot = int(sd["crack_total"]) if _p_num(sd.get("crack_total")) else (ct + cs)
                     if tot > 0:
                         ten_pct = round(ct / tot * 100.0, 1)
                     ep = sd.get("energy_partition_final_J") or sd.get("energy_budget") or sd.get("energy_partition")
@@ -2356,14 +2382,24 @@ except Exception as _fexc:
     _FSIGS = ()
     cluster_audit["import_error"] = f"{type(_fexc).__name__}: {_fexc}"[:160]
 try:
-    _lp_py = Path(r"D:\\CodexSidecars\\itasca-geolab\\src\\itasca_geolab\\code\\rea151_linter.py")
-    if _lp_py.is_file():
-        _ltxt = _lp_py.read_text(encoding="utf-8", errors="replace")
-        _rnums = [int(x) for x in re.findall(r"#(\\d{1,2})\\b", _ltxt)]
+    from itasca_geolab.code.rule_catalog import RULE_CATALOG as _RCAT
+    if _RCAT:
         cluster_audit["linter_present"] = True
-        cluster_audit["linter_max_rule"] = max(_rnums) if _rnums else None
+        cluster_audit["linter_max_rule"] = len(_RCAT)
 except Exception:
-    pass
+    try:
+        _rnums = []
+        for _rf in (
+            Path(r"D:\\CodexSidecars\\itasca-geolab\\src\\itasca_geolab\\code\\rea151_linter.py"),
+            Path(r"D:\\CodexSidecars\\itasca-geolab\\src\\itasca_geolab\\code\\rea151_rsi_rules.py"),
+        ):
+            if _rf.is_file():
+                _ltxt = _rf.read_text(encoding="utf-8", errors="replace")
+                _rnums.extend(int(x) for x in re.findall(r"(?m)^\\s*#\\s*#(\\d{1,2})\\b", _ltxt))
+                cluster_audit["linter_present"] = True
+        cluster_audit["linter_max_rule"] = max(_rnums) if _rnums else None
+    except Exception:
+        pass
 
 def _read_head_tail_txt(fp, head_bytes=16384, tail_bytes=32768):
     try:
@@ -2413,7 +2449,10 @@ if _FSIGS:
         if va.is_file():
             txt, ok, trunc = _read_head_tail_txt(va, 8192, 16384)
             if ok:
-                sources.append(("verifier-audit.md", txt))
+                # Only surface explicit BLOCKING FAIL lines from verifier-audit.md; skip routine checklist prose
+                bf_only = "\\n".join(ln for ln in txt.splitlines() if "BLOCKING FAIL" in ln)
+                if bf_only:
+                    sources.append(("verifier-audit.md", bf_only))
                 had_truncated = had_truncated or trunc
             else:
                 had_unreadable = True
@@ -2561,6 +2600,36 @@ if _dlog_p.is_file():
         for k, v in _icount.most_common(6)
     ]
     admission_summary["recent_decisions"] = list(reversed(_rec_dec[-6:]))
+
+_auto_rules_p = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\rsi_rules_auto.json")
+_auto_out = []
+if _auto_rules_p.is_file():
+    try:
+        _ard = json.loads(_auto_rules_p.read_text(encoding="utf-8", errors="replace"))
+        _now_ar = time.time()
+        for _ar in (_ard.get("rules") or []) if isinstance(_ard, dict) else []:
+            if not isinstance(_ar, dict):
+                continue
+            try:
+                _m = _ar.get("metrics") if isinstance(_ar.get("metrics"), dict) else {}
+                _cd = _ar.get("cooldown_until")
+                _sh = _m.get("submit_hits")
+                _fe = _m.get("formal_evals")
+                _fr = _m.get("fail_ratio")
+                _auto_out.append({
+                    "rule_id": str(_ar.get("rule_id") or "")[:64],
+                    "cluster_sig": str(_ar.get("cluster_sig") or "")[:48],
+                    "stage": str(_ar.get("stage") or "dryrun").lower(),
+                    "submit_hits": int(_sh) if _p_num(_sh) else 0,
+                    "formal_evals": int(_fe) if _p_num(_fe) else 0,
+                    "fail_ratio": float(_fr) if _p_num(_fr) else 0.0,
+                    "in_cooldown": bool(_p_num(_cd) and _now_ar < float(_cd)),
+                })
+            except Exception:
+                continue
+    except Exception:
+        pass
+admission_summary["auto_rules"] = _auto_out[:12]
 
 print(json.dumps(_p_sanitize({
     "ok": True,
@@ -2720,17 +2789,18 @@ registerAppTool(
       const summaryTxt = `host=${safeData.hostname || "simulation"} cpu=${safeData.cpu_pct ?? "?"}% v2=${v2Supervisor?.ok ? "ok" : "down"}`;
       return { content: [{ type: "text", text: summaryTxt }], structuredContent: safeData };
     } catch (e) {
+      const em = String(e?.message || e).slice(0, 2000);
       const [tailscale, v2Supervisor] = await Promise.all([tsPromise, v2Promise]);
       const link = buildLinkTopologyPayload({
         ok: false,
-        sshMeta: e?.sshMeta || { rtt_ms: 0, attempts: 1, error: e.message },
+        sshMeta: e?.sshMeta || { rtt_ms: 0, attempts: 1, error: em },
         tailscale,
         v2Supervisor,
         remoteData: null,
-        errorMsg: e.message,
+        errorMsg: em,
       });
-      const err = { ok: false, error: e.message, link };
-      return { isError: true, content: [{ type: "text", text: `host_status error: ${e.message}` }], structuredContent: err };
+      const err = { ok: false, error: em, link };
+      return { isError: true, content: [{ type: "text", text: `host_status error: ${em}` }], structuredContent: err };
     }
   },
 );
@@ -2760,7 +2830,8 @@ registerAppTool(
         : `cases=${safeData.cases?.length || 0} selected=${safeData.detail?.case_id || cid || "none"}`;
       return { content: [{ type: "text", text: summaryTxt }], structuredContent: safeData };
     } catch (e) {
-      return { isError: true, content: [{ type: "text", text: e.message }], structuredContent: { ok: false, error: e.message } };
+      const em = String(e?.message || e).slice(0, 2000);
+      return { isError: true, content: [{ type: "text", text: em }], structuredContent: { ok: false, error: em } };
     }
   },
 );
@@ -2788,7 +2859,8 @@ registerAppTool(
       );
       return { content: [{ type: "text", text: data.ok ? `${filename} (${data.sent_kb} KB)` : data.error }], structuredContent: data };
     } catch (e) {
-      return { isError: true, content: [{ type: "text", text: e.message }], structuredContent: { ok: false, error: e.message } };
+      const em = String(e?.message || e).slice(0, 2000);
+      return { isError: true, content: [{ type: "text", text: em }], structuredContent: { ok: false, error: em } };
     }
   },
 );
@@ -2813,7 +2885,8 @@ registerAppTool(
       const safeData = enforceToolPayloadBudget(data);
       return { content: [{ type: "text", text: `${safeData.count ?? 0} hits in ${safeData.elapsed_ms ?? 0}ms` }], structuredContent: safeData };
     } catch (e) {
-      return { isError: true, content: [{ type: "text", text: e.message }], structuredContent: { ok: false, error: e.message } };
+      const em = String(e?.message || e).slice(0, 2000);
+      return { isError: true, content: [{ type: "text", text: em }], structuredContent: { ok: false, error: em } };
     }
   },
 );
@@ -2832,7 +2905,8 @@ registerAppTool(
       const safeData = enforceToolPayloadBudget(data);
       return { content: [{ type: "text", text: `${safeData.matrix?.length || 0} cases, ${safeData.cfc_total || 0} CFCs` }], structuredContent: safeData };
     } catch (e) {
-      return { isError: true, content: [{ type: "text", text: e.message }], structuredContent: { ok: false, error: e.message } };
+      const em = String(e?.message || e).slice(0, 2000);
+      return { isError: true, content: [{ type: "text", text: em }], structuredContent: { ok: false, error: em } };
     }
   },
 );
