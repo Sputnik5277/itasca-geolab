@@ -1,0 +1,219 @@
+"""Three integration shafts connecting geolab_v2 kernel to Block 3 Plot, Block 6 Closeout, and own-library/cases."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import shutil
+import time
+from pathlib import Path
+from typing import Any
+
+SAFE_CASE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,95}$")
+DEFAULT_CASES_ROOT = Path(r"D:\CodexSidecars\itasca-mcp\own-library\cases")
+
+
+def validate_case_id(case_id: str) -> str:
+    cid = (case_id or "").strip()
+    if not SAFE_CASE_ID_RE.match(cid) or ".." in cid or "/" in cid or "\\" in cid:
+        raise ValueError(f"Unsafe or invalid case_id: {case_id!r} (must match {SAFE_CASE_ID_RE.pattern})")
+    return cid
+
+
+def resolve_case_dir(case_id: str, *, cases_root: Path | None = None) -> Path:
+    cid = validate_case_id(case_id)
+    root = (cases_root or DEFAULT_CASES_ROOT).resolve()
+    cdir = (root / cid).resolve()
+    if root not in cdir.parents:
+        raise ValueError(f"Path traversal blocked for case_id: {case_id!r}")
+    return cdir
+
+
+def mirror_job_outputs_to_case(
+    *,
+    case_id: str,
+    job_id: str,
+    product: str,
+    operation: str,
+    produced_files: dict[str, Path],
+    cas_hashes: dict[str, str],
+    work_dir: Path | None = None,
+    cases_root: Path | None = None,
+) -> dict[str, Any]:
+    """Shaft 1: Mirror immutable CAS artifacts into own-library/cases/<case_id>/outputs/ with v2_manifest provenance."""
+    cdir = resolve_case_dir(case_id, cases_root=cases_root)
+    sim_dir = cdir / "outputs" / "sim"
+    plots_dir = cdir / "outputs" / "plots"
+    sim_dir.mkdir(parents=True, exist_ok=True)
+    plots_dir.mkdir(parents=True, exist_ok=True)
+
+    mirrored: dict[str, str] = {}
+    for kind, src in produced_files.items():
+        if not src.is_file():
+            continue
+        dst = (plots_dir / src.name) if kind in ("png", "prj") else (sim_dir / src.name)
+        shutil.copy2(src, dst)
+        mirrored[kind] = str(dst)
+
+    # Also mirror results_summary.json if the headless solve script emitted one inside work_dir
+    if work_dir is not None:
+        src_sum = work_dir / "results_summary.json"
+        if src_sum.is_file() and src_sum.stat().st_size > 0:
+            dst_sum = cdir / "outputs" / "results_summary.json"
+            shutil.copy2(src_sum, dst_sum)
+            mirrored["results_summary"] = str(dst_sum)
+
+    manifest_p = cdir / "outputs" / "v2_manifest.json"
+    entries: list[dict[str, Any]] = []
+    if manifest_p.is_file():
+        try:
+            old = json.loads(manifest_p.read_text(encoding="utf-8"))
+            if isinstance(old, dict) and isinstance(old.get("runs"), list):
+                entries = list(old["runs"])
+        except Exception:
+            entries = []
+    entries.append({
+        "job_id": job_id,
+        "product": product,
+        "operation": operation,
+        "cas_hashes": dict(cas_hashes),
+        "mirrored": dict(mirrored),
+        "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    })
+    manifest_p.write_text(
+        json.dumps({"schema": "geolab.v2_case_manifest@1.0", "case_id": case_id, "runs": entries[-50:]}, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    return {"case_dir": str(cdir), "mirrored": mirrored, "manifest_path": str(manifest_p)}
+
+
+def build_v2_preset_render_code(
+    product: str,
+    preset: str,
+    sav_str: str,
+    png_str: str,
+    title: str,
+    *,
+    prj_str: str | None = None,
+) -> str:
+    """Shaft 2: Pure-codegen Block 3 Lego preset renderer (zero upstream bridge coupling, TNR+STIX + project save)."""
+    from itasca_geolab.plot.figure_spec import _style
+
+    _style_prod = "pfc3d" if product.lower() in ("pfc2d", "pfc3d") else "flac3d"
+    style = _style("paper", _style_prod)
+    safe_title = (title or "Itasca-GeoLab Publication Figure").replace("'", "").replace('"', "")
+    font = "Times New Roman"
+    p_low = product.lower()
+    preset_low = (preset or "rock_mode_b").strip().lower()
+    is_3d = p_low in ("pfc3d", "flac3d", "3dec")
+
+    cmds: list[str] = [
+        "plot create 'v2_pub'",
+        "plot 'v2_pub' clear",
+        f"plot 'v2_pub' background '{style.background}'",
+        "plot 'v2_pub' outline active on width 2 color 'black'",
+        f"plot 'v2_pub' title active true text '{safe_title}' size {15 if len(safe_title) > 54 else (18 if len(safe_title) > 40 else 22)} family '{font}' style bold color 'black'",
+        "plot 'v2_pub' legend active true placement left size 26,55",
+    ]
+
+    if p_low in ("pfc3d", "pfc2d"):
+        if preset_low in ("rock_mode_b", "displacement", "pfc_displacement"):
+            cmds.append(
+                "plot 'v2_pub' item create ball active on color-by vector-attribute 'displacement' "
+                f"legend active on title active true text 'Displacement |u| (m) [ISRM +Comp]' size 22 family '{font}' style bold color 'black' "
+                f"scaled labels active true size 16 family '{font}' style normal color 'black' format 0 precision 4"
+            )
+            # Overlay fractures/cracks when present (non-fatal if model has no DFN/fractures)
+            fracture_cmd = (
+                "try:\n"
+                "    itasca.command(\"plot 'v2_pub' item create fracture active on color-by uniform color 'crimson' legend active off\")\n"
+                "except Exception:\n"
+                "    pass\n"
+            )
+        else:
+            cmds.append(
+                "plot 'v2_pub' item create ball active on color-by attribute 'velocity' "
+                f"legend active on title active true text 'Velocity |v| (m/s)' size 22 family '{font}' style bold color 'black' "
+                f"scaled labels active true size 16 family '{font}' style normal color 'black' format 0 precision 4"
+            )
+            fracture_cmd = ""
+    elif p_low == "3dec":
+        cmds.append("plot 'v2_pub' item create block active on contour displacement quantity mag")
+        fracture_cmd = ""
+    else:
+        cmds.append("plot 'v2_pub' item create zone active on contour displacement quantity mag")
+        fracture_cmd = ""
+
+    cmds.append("plot 'v2_pub' item create axes active on")
+    if is_3d:
+        cmds.append("plot 'v2_pub' view projection parallel")
+    cmds.extend([
+        "plot 'v2_pub' view reset",
+        "plot 'v2_pub' current",
+        "plot 'v2_pub' show",
+        "plot 'v2_pub' update on",
+    ])
+
+    py_lines = [
+        "import itasca",
+        'itasca.command("python-reset-state false")',
+        f'itasca.command("model restore \'{sav_str}\'")',
+        "try:\n    itasca.command(\"plot 'v2_pub' delete\")\nexcept Exception:\n    pass",
+    ]
+    for c in cmds:
+        py_lines.append(f'itasca.command({c!r})')
+    if fracture_cmd:
+        py_lines.append(fracture_cmd.rstrip())
+    if prj_str:
+        py_lines.append(f"try:\n    itasca.command(\"project save '{prj_str}'\")\nexcept Exception:\n    pass")
+    py_lines.append(f'itasca.command("plot \'v2_pub\' export bitmap filename \'{png_str}\' size 2400 1600")')
+    return "\n".join(py_lines) + "\n"
+
+
+def run_v2_case_closeout(
+    case_id: str,
+    *,
+    write_back: bool = False,
+    require_render_review: bool = False,
+    product: str = "pfc2d",
+    cases_root: Path | None = None,
+) -> dict[str, Any]:
+    """Shaft 3: Bridge geolab_v2 itasca_artifact(action='closeout') to Block 6 closeout_own_case & safe writeback."""
+    from itasca_geolab.closeout.assertions import _validate_results_summary, closeout_own_case
+    from itasca_geolab.closeout.contracts import CloseoutInput
+    from itasca_geolab.closeout.writeback import emit_closeout_writeback
+
+    cdir = resolve_case_dir(case_id, cases_root=cases_root)
+    summary_p = cdir / "outputs" / "results_summary.json"
+    if not summary_p.is_file():
+        return {"accepted": False, "case_id": case_id, "error": f"Missing {summary_p}"}
+
+    try:
+        summary_data = _validate_results_summary(summary_p)
+        verdict_doc = closeout_own_case(cdir, require_render_review=require_render_review)
+        verdict = "PASS" if verdict_doc.get("accepted") else "FAIL"
+    except Exception as exc:
+        return {"accepted": False, "case_id": case_id, "case_dir": str(cdir), "error": str(exc)}
+
+    receipts = emit_closeout_writeback(
+        CloseoutInput(
+            case_id=case_id,
+            case_dir=str(cdir),
+            product=str(summary_data.get("product") or product),
+            version=str(summary_data.get("version") or "9.00.184"),
+            write_back=bool(write_back),
+        ),
+        verdict=verdict,
+        summary_text=f"v2 closeout verified for {case_id}: {json.dumps(summary_data, ensure_ascii=False)[:600]}",
+        assertions=verdict_doc,
+    )
+    pngs = sorted((cdir / "outputs" / "plots").glob("*.png")) if (cdir / "outputs" / "plots").is_dir() else []
+    png_hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs}
+    return {
+        "accepted": True,
+        "case_id": case_id,
+        "case_dir": str(cdir),
+        "closeout": verdict_doc,
+        "png_sha256": png_hashes,
+        "writeback_receipts": [r.__dict__ for r in receipts],
+    }

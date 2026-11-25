@@ -52,7 +52,7 @@ class ConsoleBatchDriver:
             script_path.write_text(spec.script_text, encoding="utf-8")
             wrapper = work_dir / f"run_{spec.job_id}.dat"
             wrapper.write_text(
-                f'python exec(open(r"{script_path}", encoding="utf-8").read())\nprogram quit\n',
+                f'python-reset-state false\npython exec(open(r"{script_path}", encoding="utf-8").read())\nprogram quit\n',
                 encoding="utf-8",
             )
             call_target = wrapper

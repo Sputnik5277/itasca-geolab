@@ -47,13 +47,19 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         script_text: str,
         language: Literal["dat", "python"] = "dat",
         expected_sav_name: str | None = None,
+        case_id: str | None = None,
         idempotency_key: str | None = None,
         timeout_seconds: float = 180.0,
     ) -> dict[str, Any]:
-        """Submit a headless solve or UDEC ConPTY job through AdmissionPipeline into the Out-of-Process Supervisor."""
+        """Submit a headless solve or UDEC ConPTY job; optional case_id mirrors outputs to own-library/cases/<case_id>/."""
+        extra_opts: dict[str, Any] = {}
+        if case_id:
+            from .case_bridge import validate_case_id
+            extra_opts["case_id"] = validate_case_id(case_id)
         return sup.submit_job(
             product=product, script_text=script_text, operation="solve", language=language,
-            expected_sav_name=expected_sav_name, idempotency_key=idempotency_key, timeout_seconds=timeout_seconds,
+            expected_sav_name=expected_sav_name, idempotency_key=idempotency_key,
+            timeout_seconds=timeout_seconds, extra=extra_opts,
         )
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
@@ -88,13 +94,20 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         plot_title: str = "Itasca-GeoLab v2 Render",
         output_png_name: str = "render_2400x1600.png",
         sav_origin: Literal["console", "gui"] = "console",
+        case_id: str | None = None,
+        preset: str | None = None,
         idle_ttl_s: float = 0.0,
         save_project: bool = True,
         custom_python_code: str | None = None,
         timeout_seconds: float = 90.0,
     ) -> dict[str, Any]:
-        """Render an immutable CAS .sav to 2400x1600 PNG via GuiRenderSidecarDriver (TNR baseline, optional project save & custom plot code)."""
+        """Render an immutable CAS .sav to 2400x1600 PNG + paired project via GuiRenderSidecarDriver (supports Block 3 preset & case_id mirror)."""
         extra_opts: dict[str, Any] = {"idle_ttl_s": idle_ttl_s, "save_project": save_project}
+        if case_id:
+            from .case_bridge import validate_case_id
+            extra_opts["case_id"] = validate_case_id(case_id)
+        if preset:
+            extra_opts["preset"] = preset
         if custom_python_code:
             extra_opts["custom_python_code"] = custom_python_code
         return sup.submit_job(
@@ -107,11 +120,19 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_artifact(
-        action: Literal["verify", "locate"],
-        sha256: str,
-        ext: Literal[".sav", ".png"] = ".sav",
+        action: Literal["verify", "locate", "closeout"],
+        sha256: str = "",
+        ext: Literal[".sav", ".png", ".p2prj", ".p3prj", ".f3prj", ".3dprj"] = ".sav",
+        case_id: str | None = None,
+        write_back: bool = False,
+        require_render_review: bool = False,
     ) -> dict[str, Any]:
-        """Verify SHA-256 integrity or locate an immutable CAS artifact (.sav / .png)."""
+        """Verify/locate immutable CAS artifacts or run Block 6 case closeout (write_back defaults False to prevent smoke pollution)."""
+        if action == "closeout":
+            if not case_id:
+                return {"accepted": False, "error": "case_id required for action='closeout'"}
+            from .case_bridge import run_v2_case_closeout
+            return run_v2_case_closeout(case_id, write_back=write_back, require_render_review=require_render_review)
         try:
             p = sup.cas.get_path(sha256, ext)
             ok = sup.cas.verify(sha256, ext) if action == "verify" else True

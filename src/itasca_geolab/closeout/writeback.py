@@ -53,9 +53,15 @@ def emit_closeout_writeback(
         return [WritebackReceipt(substore="none", status="SKIPPED")]
     if _is_unisolated_pytest_live_target():
         return [WritebackReceipt(substore="isolated_test", status="SKIPPED")]
+    case_label = Path(req.case_id or req.case_dir or req.run_id or "unnamed_case").name
+    lbl_low = case_label.lower()
+    own_root = OWN_LIBRARY_ROOT.resolve()
+    fb_p = Path(DEFAULT_FEEDBACK_DIR).resolve()
+    targets_live = (fb_p == own_root or own_root in fb_p.parents)
+    if not os.environ.get("PYTEST_CURRENT_TEST") and targets_live and (lbl_low.startswith("_") or any(tok in lbl_low for tok in ("e2e", "smoke", "dryrun", "pytest"))):
+        return [WritebackReceipt(substore="ephemeral_smoke_blocked", status="SKIPPED")]
     facade = HistoryFacade()
     receipts: list[WritebackReceipt] = []
-    case_label = Path(req.case_id or req.case_dir or req.run_id or "unnamed_case").name
     if verdict == "PASS":
         try:
             res = facade.write_record(

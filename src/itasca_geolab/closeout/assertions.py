@@ -256,7 +256,11 @@ def _validate_results_summary(summary_path: Path) -> dict:
     data = json.loads(summary_path.read_text(encoding='utf-8'))
     peak_stress = float(data.get('peak_stress_mpa') or 0.0)
     crack_total = int(data.get('crack_total') or 0)
-    if peak_stress <= 0 or crack_total <= 0:
+    is_cont = str(data.get('product') or '').strip().lower() in ('flac3d', 'flac2d', '3dec', 'udec') and 'crack_total' not in data
+    if is_cont:
+        if peak_stress <= 0 and not any(float(data.get(k) or 0.0) != 0.0 for k in ('max_disp_mm', 'max_disp_m', 'max_pore_pressure_kpa', 'fos', 'safety_factor')):
+            raise ValueError('Silent zero continuum physics output detected in results_summary.json.')
+    elif peak_stress <= 0 or crack_total <= 0:
         raise ValueError('Silent zero physics output detected (peak_stress_mpa <= 0 or crack_total <= 0).')
     energy = data.get('energy_partition_final_J') or {}
     boundary_work = float(energy.get('boundary_work') or 0.0)
@@ -291,7 +295,7 @@ def _validate_case_projects(root: Path, spec: dict) -> list[dict]:
     prj_files: list[Path] = []
     for directory in search_dirs:
         if directory.is_dir():
-            for ext in ('*.p3prj', '*.f3prj'):
+            for ext in ('*.p3prj', '*.p2prj', '*.f3prj', '*.f2prj', '*.3dprj', '*.udprj'):
                 for p in sorted(directory.glob(ext)):
                     if p not in prj_files:
                         prj_files.append(p)
@@ -630,10 +634,10 @@ def closeout_own_case(case_dir: str | Path, *, require_render_review: bool = Fal
     paired = 0
     for png in pngs:
         _validate_png_visual_sanity(png)
-        if any(png.with_suffix(ext).is_file() for ext in (".p3prj", ".f3prj", ".3dprj", ".udprj")):
+        if any(png.with_suffix(ext).is_file() for ext in (".p3prj", ".p2prj", ".f3prj", ".f2prj", ".3dprj", ".udprj")):
             paired += 1
     if paired == 0:
-        raise ValueError(f"No paired .p3prj/.f3prj/.3dprj/.udprj files found alongside PNGs in {plots_dir}")
+        raise ValueError(f"No paired .p3prj/.p2prj/.f3prj/.f2prj/.3dprj/.udprj files found alongside PNGs in {plots_dir}")
     receipt = root / "evidence" / "autoloop-closeout.json"
     if not receipt.is_file():
         raise ValueError(f"Missing evidence/autoloop-closeout.json in {root}")

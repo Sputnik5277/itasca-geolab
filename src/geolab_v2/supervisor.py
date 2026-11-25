@@ -198,13 +198,29 @@ class OutOfProcessSupervisor:
         try:
             outcome = driver.run(spec, work_dir, self.dump_dir, _on_event, _on_pid)
             out_sha = None
+            cas_hashes: dict[str, str] = {}
             for kind, fpath in outcome.produced_files.items():
                 if fpath.is_file():
                     blob = self.cas.put_file(fpath, kind=kind)
                     self.ledger.register_blob(blob.sha256, blob.kind, blob.ext, blob.size_bytes, str(blob.path))
-                    out_sha = blob.sha256
+                    if out_sha is None or kind in ("sav", "png"):
+                        out_sha = blob.sha256
+                    cas_hashes[kind] = blob.sha256
                     outcome.result[f"{kind}_cas_sha256"] = blob.sha256
                     outcome.result[f"{kind}_cas_path"] = str(blob.path)
+            case_id = spec.extra.get("case_id")
+            if case_id and outcome.status == "SUCCEEDED":
+                from .case_bridge import mirror_job_outputs_to_case
+                mir = mirror_job_outputs_to_case(
+                    case_id=str(case_id),
+                    job_id=job_id,
+                    product=spec.product,
+                    operation=spec.operation,
+                    produced_files=outcome.produced_files,
+                    cas_hashes=cas_hashes,
+                    work_dir=work_dir,
+                )
+                outcome.result["case_mirror"] = mir
             cur = self.ledger.get_job(job_id)
             final_status = "CANCELLED" if (cur and cur["status"] == "CANCELLED") else outcome.status
             self.ledger.transition(

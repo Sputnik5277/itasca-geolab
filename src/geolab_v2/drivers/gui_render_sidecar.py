@@ -165,7 +165,8 @@ class GuiRenderSidecarDriver:
 
         epoch = uuid.uuid4().hex[:12]
         job_obj = Win32JobObject()
-        mproc = job_obj.spawn_in_job([str(gui_exe), "call", str(boot_dat)], cwd=work_dir, log_path=None, no_window=False)
+        boot_log = work_dir / f"v2_sidecar_boot_{port}.log"
+        mproc = job_obj.spawn_in_job([str(gui_exe), "call", str(boot_dat)], cwd=work_dir, log_path=boot_log, no_window=False)
         acl = _ThinUpstreamBridgeACL(f"http://127.0.0.1:{port}")
         on_event("SIDECAR_SPAWNED", {"pid": mproc.pid, "port": port, "epoch": epoch, "bridge": "upstream-v0.6.16-pure"})
 
@@ -275,18 +276,26 @@ class GuiRenderSidecarDriver:
                 t_ready = time.perf_counter() - t0
 
                 out_png = work_dir / spec.output_png_name
+                prj_ext = {"pfc3d": ".p3prj", "pfc2d": ".p2prj", "flac3d": ".f3prj", "flac2d": ".f2prj", "3dec": ".3dprj"}.get(spec.product, ".prj")
+                out_prj = (work_dir / (Path(spec.output_png_name).stem + prj_ext)) if spec.extra.get("save_project", True) else None
+                prj_str = str(out_prj).replace("\\", "/") if out_prj is not None else None
                 if spec.extra.get("custom_python_code"):
                     sav_str = str(spec.input_sav_path).replace("\\", "/") if spec.input_sav_path else ""
                     png_str = str(out_png).replace("\\", "/")
-                    render_py = str(spec.extra["custom_python_code"]).format(sav_str=sav_str, png_str=png_str)
+                    render_py = str(spec.extra["custom_python_code"]).format(sav_str=sav_str, png_str=png_str, prj_str=prj_str or "")
                 else:
                     if not spec.input_sav_path or not spec.input_sav_path.is_file():
                         raise FileNotFoundError(f"Missing input CAS .sav: {spec.input_sav_path}")
                     sav_str = str(spec.input_sav_path).replace("\\", "/")
                     png_str = str(out_png).replace("\\", "/")
-                    prj_ext = {"pfc3d": ".p3prj", "pfc2d": ".p2prj", "flac3d": ".f3prj", "flac2d": ".f2prj", "3dec": ".3dprj"}.get(spec.product, ".prj")
-                    prj_str = str(work_dir / (Path(spec.output_png_name).stem + prj_ext)).replace("\\", "/") if spec.extra.get("save_project", True) else None
-                    render_py = self._build_default_render_code(spec.product, sav_str, png_str, spec.plot_title, prj_str=prj_str)
+                    preset_name = spec.extra.get("preset")
+                    if preset_name:
+                        from ..case_bridge import build_v2_preset_render_code
+                        render_py = build_v2_preset_render_code(
+                            spec.product, str(preset_name), sav_str, png_str, spec.plot_title, prj_str=prj_str
+                        )
+                    else:
+                        render_py = self._build_default_render_code(spec.product, sav_str, png_str, spec.plot_title, prj_str=prj_str)
 
                 resp = acl.execute_code(render_py, timeout=spec.timeout_seconds)
                 log_path.write_text(json.dumps(resp, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -317,6 +326,10 @@ class GuiRenderSidecarDriver:
                 elapsed = time.perf_counter() - t0
                 if keep_after and eff_idle_ttl > 0:
                     self._arm_idle_timer(eff_idle_ttl)
+                produced: dict[str, Path] = {"png": out_png}
+                prj_saved = out_prj if (out_prj is not None and out_prj.is_file() and out_prj.stat().st_size > 0) else None
+                if prj_saved is not None:
+                    produced["prj"] = prj_saved
                 return DriverOutcome(
                     status="SUCCEEDED",
                     worker_pid=mproc.pid,
@@ -324,10 +337,12 @@ class GuiRenderSidecarDriver:
                     peak_memory_bytes=peak_mem,
                     elapsed_seconds=elapsed,
                     log_path=log_path,
-                    produced_files={"png": out_png},
+                    produced_files=produced,
                     result={
                         "png_path": str(out_png), "png_width": dims[0], "png_height": dims[1],
-                        "png_bytes": out_png.stat().st_size, "sidecar_epoch": epoch,
+                        "png_bytes": out_png.stat().st_size,
+                        "prj_path": str(prj_saved) if prj_saved else None,
+                        "sidecar_epoch": epoch,
                         "sidecar_port": used_port, "main_window_handle": hwnd,
                         "reused_warm": reused_warm, "idle_ttl_s": eff_idle_ttl,
                         "readiness_seconds": round(t_ready, 3), "elapsed_seconds": round(elapsed, 3),
