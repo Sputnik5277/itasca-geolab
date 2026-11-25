@@ -120,13 +120,16 @@ class DurableLedger:
     ) -> tuple[str, bool]:
         now = time.time()
         with self._tx() as con:
-            if idempotency_key:
+            admitted = bool(admission.get("admitted"))
+            if idempotency_key and admitted:
                 row = con.execute("SELECT job_id FROM jobs WHERE idempotency_key = ?", (idempotency_key,)).fetchone()
                 if row:
                     return str(row["job_id"]), False
             job_id = uuid.uuid4().hex[:16]
-            status = "ADMITTED" if admission.get("admitted") else "FAILED"
-            err_json = None if admission.get("admitted") else json.dumps(
+            status = "ADMITTED" if admitted else "FAILED"
+            # Do not poison idempotency_key when rejected at admission so fixed resubmissions succeed.
+            stored_idem_key = idempotency_key if admitted else None
+            err_json = None if admitted else json.dumps(
                 {"code": "ADMISSION_REJECTED", "violations": admission.get("violations", [])},
                 ensure_ascii=False,
             )
@@ -138,7 +141,7 @@ class DurableLedger:
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    job_id, idempotency_key, product, driver, operation, status,
+                    job_id, stored_idem_key, product, driver, operation, status,
                     input_cas_sha, json.dumps(admission, ensure_ascii=False), err_json, now, now,
                 ),
             )

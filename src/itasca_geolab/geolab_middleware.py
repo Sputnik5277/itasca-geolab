@@ -142,7 +142,7 @@ def _fuse_query_doc_outbound(payload: dict[str, Any], args: dict[str, Any]) -> b
     try:
         from . import index as _personal_index
 
-        bm25_res = _personal_index.search(query=query, software=software, backend="bm25", limit=3)
+        bm25_res = _personal_index.search(query=query, software=software, backend="auto", limit=3)
         if isinstance(bm25_res, dict):
             personal_bm25_top3 = list(bm25_res.get("entries") or bm25_res.get("results") or [])[:3]
     except Exception as exc:

@@ -284,7 +284,9 @@ class GuiRenderSidecarDriver:
                         raise FileNotFoundError(f"Missing input CAS .sav: {spec.input_sav_path}")
                     sav_str = str(spec.input_sav_path).replace("\\", "/")
                     png_str = str(out_png).replace("\\", "/")
-                    render_py = self._build_default_render_code(spec.product, sav_str, png_str, spec.plot_title)
+                    prj_ext = {"pfc3d": ".p3prj", "pfc2d": ".p2prj", "flac3d": ".f3prj", "flac2d": ".f2prj", "3dec": ".3dprj"}.get(spec.product, ".prj")
+                    prj_str = str(work_dir / (Path(spec.output_png_name).stem + prj_ext)).replace("\\", "/") if spec.extra.get("save_project", True) else None
+                    render_py = self._build_default_render_code(spec.product, sav_str, png_str, spec.plot_title, prj_str=prj_str)
 
                 resp = acl.execute_code(render_py, timeout=spec.timeout_seconds)
                 log_path.write_text(json.dumps(resp, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -357,17 +359,29 @@ class GuiRenderSidecarDriver:
                     self._arm_idle_timer(eff_idle_ttl)
 
     @staticmethod
-    def _build_default_render_code(product: str, sav_str: str, png_str: str, title: str) -> str:
+    def _build_default_render_code(
+        product: str, sav_str: str, png_str: str, title: str, *, prj_str: str | None = None
+    ) -> str:
         safe_title = title.replace("'", "")
+        font = "Times New Roman"
         proj_cmd = "itasca.command(\"plot 'v2_pub' view projection parallel\")\n" if product in ("pfc3d", "flac3d", "3dec") else ""
         if product in ("pfc3d", "pfc2d"):
             item_cmd = (
                 "itasca.command(\"plot 'v2_pub' item create ball active on color-by vector-attribute 'displacement' "
-                "legend active on title active true text 'Displacement |u| (m) [ISRM +Comp]' size 22 family 'Arial' style bold color 'black' "
-                "scaled labels active true size 16 family 'Arial' style normal color 'black' format 0 precision 4\")\n"
+                f"legend active on title active true text 'Displacement |u| (m) [ISRM +Comp]' size 22 family '{font}' style bold color 'black' "
+                f"scaled labels active true size 16 family '{font}' style normal color 'black' format 0 precision 4\")\n"
+            )
+        elif product == "3dec":
+            item_cmd = (
+                "try:\n    itasca.command(\"plot 'v2_pub' item create block active on contour displacement quantity mag\")\n"
+                "except Exception:\n    itasca.command(\"plot 'v2_pub' item create zone active on contour displacement quantity mag\")\n"
             )
         else:
             item_cmd = "itasca.command(\"plot 'v2_pub' item create zone active on contour displacement quantity mag\")\n"
+        prj_cmd = (
+            f"try:\n    itasca.command(\"project save '{prj_str}'\")\nexcept Exception:\n    pass\n"
+            if prj_str else ""
+        )
         return (
             "import itasca\n"
             "itasca.command(\"python-reset-state false\")\n"
@@ -377,7 +391,7 @@ class GuiRenderSidecarDriver:
             "itasca.command(\"plot 'v2_pub' clear\")\n"
             "itasca.command(\"plot 'v2_pub' background 'white'\")\n"
             "itasca.command(\"plot 'v2_pub' outline active on width 2 color 'black'\")\n"
-            f"itasca.command(\"plot 'v2_pub' title active true text '{safe_title}' size 22 family 'Arial' style bold color 'black'\")\n"
+            f"itasca.command(\"plot 'v2_pub' title active true text '{safe_title}' size 22 family '{font}' style bold color 'black'\")\n"
             "itasca.command(\"plot 'v2_pub' legend active true placement left size 26,55\")\n"
             + item_cmd
             + "itasca.command(\"plot 'v2_pub' item create axes active on\")\n"
@@ -386,5 +400,6 @@ class GuiRenderSidecarDriver:
             + "itasca.command(\"plot 'v2_pub' current\")\n"
             + "itasca.command(\"plot 'v2_pub' show\")\n"
             + "itasca.command(\"plot 'v2_pub' update on\")\n"
+            + prj_cmd
             + f"itasca.command(\"plot 'v2_pub' export bitmap filename '{png_str}' size 2400 1600\")\n"
         )

@@ -579,15 +579,15 @@ def preflight_script(script_path: Path, repo: BrickRepository) -> dict[str, Any]
 
 
 def _cjk_bigram_tokens(text: str) -> str:
-    """Append CJK 2-grams/3-grams so SQLite default unicode61 FTS5 matches Chinese substrings with zero DDL changes."""
-    cjk_runs = re.findall(r"[\u4e00-\u9fff]{2,}", text)
-    grams: set[str] = set()
-    for run in cjk_runs:
-        for n in (2, 3, 4):
-            if len(run) >= n:
-                for i in range(len(run) - n + 1):
-                    grams.add(run[i : i + n])
-    return text + "\n" + " ".join(sorted(grams))
+    """Append ordered deduplicated CJK 2-grams (no Unicode-order bias/truncation, idempotent)."""
+    base = text.split("\n__CJK2G__\n", 1)[0]
+    seen: dict[str, None] = {}
+    for run in re.findall(r"[\u4e00-\u9fff]{2,}", base):
+        for i in range(len(run) - 1):
+            seen.setdefault(run[i : i + 2], None)
+    if not seen:
+        return base
+    return base + "\n__CJK2G__\n" + " ".join(seen.keys())
 
 
 def ensure_fts_schema(db_path: Path) -> None:
@@ -689,46 +689,27 @@ def build_fts_entries(repo: BrickRepository) -> list[dict[str, Any]]:
             "evidence_status": doc["evidence_status"],
             "path": str(fp),
             "payload": doc,
-            "search_text": _cjk_bigram_tokens(raw_text)[:16000],
+            "search_text": raw_text[:24000],
         })
     return entries
 
 
 def index_fts(root: Path, db_path: Path) -> dict[str, Any]:
+    from ..knowledge.fts_store import bulk_upsert
+
     repo = BrickRepository(root)
     entries = build_fts_entries(repo)
-    ensure_fts_schema(db_path)
-    now_s = dt.datetime.now(dt.timezone.utc).isoformat()
-    with sqlite3.connect(db_path, timeout=15.0) as conn:
-        conn.execute("PRAGMA journal_mode=WAL;")
-        conn.execute("PRAGMA busy_timeout=5000;")
-        for e in entries:
-            payload_str = json.dumps(e["payload"], ensure_ascii=False)
-            conn.execute(
-                """
-                INSERT INTO entries_meta (id, title, software, version, collection, kind, evidence_status, path, updated_at, payload_json)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET
-                    title=excluded.title, software=excluded.software, version=excluded.version,
-                    collection=excluded.collection, kind=excluded.kind,
-                    evidence_status=excluded.evidence_status, path=excluded.path,
-                    updated_at=excluded.updated_at, payload_json=excluded.payload_json
-                """,
-                (
-                    e["id"], e["title"], e["software"], e["version"], e["collection"],
-                    e["kind"], e["evidence_status"], e["path"], now_s, payload_str,
-                ),
-            )
-            conn.execute("DELETE FROM entries_fts WHERE id = ?", (e["id"],))
-            conn.execute(
-                "INSERT INTO entries_fts (id, title, software, version, collection, kind, path, search_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    e["id"], e["title"], e["software"], e["version"], e["collection"],
-                    e["kind"], e["path"], e["search_text"],
-                ),
-            )
-        conn.commit()
-    return {"db": str(db_path), "indexed": len(entries)}
+    formatted: list[dict[str, Any]] = []
+    for e in entries:
+        row = dict(e["payload"])
+        row.update({
+            "id": e["id"], "title": e["title"], "software": e["software"], "version": e["version"],
+            "collection": e["collection"], "kind": e["kind"], "evidence_status": e["evidence_status"],
+            "path": e["path"], "search_text": e["search_text"],
+        })
+        formatted.append(row)
+    indexed = bulk_upsert(formatted, db_path=db_path)
+    return {"db": str(db_path), "indexed": indexed}
 
 
 def _sanitize_query(raw: str) -> str:

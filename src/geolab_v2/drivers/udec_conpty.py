@@ -159,8 +159,34 @@ class UdecConptyDriver:
             if not k32.CreatePipe(ctypes.byref(out_r), ctypes.byref(out_w), None, 0):
                 raise ctypes.WinError(ctypes.get_last_error())
 
+            k32.CreatePipe.argtypes = [ctypes.POINTER(wintypes.HANDLE), ctypes.POINTER(wintypes.HANDLE), ctypes.c_void_p, wintypes.DWORD]
+            k32.CreatePipe.restype = wintypes.BOOL
             k32.CreatePseudoConsole.argtypes = [COORD, wintypes.HANDLE, wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p)]
             k32.CreatePseudoConsole.restype = ctypes.c_long
+            k32.ClosePseudoConsole.argtypes = [ctypes.c_void_p]
+            k32.ClosePseudoConsole.restype = None
+            k32.InitializeProcThreadAttributeList.argtypes = [ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(ctypes.c_size_t)]
+            k32.InitializeProcThreadAttributeList.restype = wintypes.BOOL
+            k32.UpdateProcThreadAttribute.argtypes = [ctypes.c_void_p, wintypes.DWORD, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_void_p]
+            k32.UpdateProcThreadAttribute.restype = wintypes.BOOL
+            k32.DeleteProcThreadAttributeList.argtypes = [ctypes.c_void_p]
+            k32.DeleteProcThreadAttributeList.restype = None
+            k32.CreateProcessW.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, ctypes.c_void_p, ctypes.c_void_p, wintypes.BOOL, wintypes.DWORD, ctypes.c_void_p, wintypes.LPCWSTR, ctypes.c_void_p, ctypes.c_void_p]
+            k32.CreateProcessW.restype = wintypes.BOOL
+            k32.ResumeThread.argtypes = [wintypes.HANDLE]
+            k32.ResumeThread.restype = wintypes.DWORD
+            k32.ReadFile.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
+            k32.ReadFile.restype = wintypes.BOOL
+            k32.WriteFile.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
+            k32.WriteFile.restype = wintypes.BOOL
+            k32.CancelIoEx.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+            k32.CancelIoEx.restype = wintypes.BOOL
+            k32.CloseHandle.argtypes = [wintypes.HANDLE]
+            k32.CloseHandle.restype = wintypes.BOOL
+            k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+            k32.WaitForSingleObject.restype = wintypes.DWORD
+            k32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+            k32.GetExitCodeProcess.restype = wintypes.BOOL
             hr = k32.CreatePseudoConsole(COORD(120, 40), in_r, out_w, 0, ctypes.byref(hpc))
             if hr != 0:
                 raise OSError(f"CreatePseudoConsole failed HRESULT=0x{hr & 0xFFFFFFFF:08X}")
@@ -226,7 +252,8 @@ class UdecConptyDriver:
                 k32.WriteFile(in_w, data, len(data), ctypes.byref(nw), None)
 
             deadline = time.perf_counter() + spec.timeout_seconds
-            _wait_prompt(0, min(deadline, time.perf_counter() + 20.0))
+            if not _wait_prompt(0, min(deadline, time.perf_counter() + 20.0)):
+                raise TimeoutError("UDEC ConPTY initial prompt timeout (20s)")
             for raw_line in spec.script_text.splitlines():
                 ln = raw_line.strip()
                 if not ln or ln.startswith(";"):

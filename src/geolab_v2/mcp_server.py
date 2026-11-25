@@ -8,6 +8,7 @@ from fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
 from .errors import CanonicalErrorCode
+from .knowledge_port import KnowledgePort
 from .supervisor import OutOfProcessSupervisor
 
 V2_INSTRUCTIONS = """Itasca-GeoLab v2 Execution Kernel (Approved 1A/2A/3A: Out-of-Process Supervisor + Headless-First).
@@ -37,6 +38,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         keep_gui_warm=False,
         gui_idle_ttl_s=0.0,
     )
+    kport = KnowledgePort(sup.registry)
     mcp = FastMCP("itasca-geolab-v2", instructions=V2_INSTRUCTIONS)
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
@@ -87,15 +89,20 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         output_png_name: str = "render_2400x1600.png",
         sav_origin: Literal["console", "gui"] = "console",
         idle_ttl_s: float = 0.0,
+        save_project: bool = True,
+        custom_python_code: str | None = None,
         timeout_seconds: float = 90.0,
     ) -> dict[str, Any]:
-        """Render an immutable CAS .sav to 2400x1600 PNG via GuiRenderSidecarDriver (Decision 2A: ephemeral default, optional idle_ttl_s=300)."""
+        """Render an immutable CAS .sav to 2400x1600 PNG via GuiRenderSidecarDriver (TNR baseline, optional project save & custom plot code)."""
+        extra_opts: dict[str, Any] = {"idle_ttl_s": idle_ttl_s, "save_project": save_project}
+        if custom_python_code:
+            extra_opts["custom_python_code"] = custom_python_code
         return sup.submit_job(
             product=product, script_text="", operation="render", language="python",
             input_cas_sha=sav_cas_sha256, sav_origin=sav_origin,
             output_png_name=output_png_name, plot_title=plot_title,
             timeout_seconds=timeout_seconds, inject_threads=False,
-            extra={"idle_ttl_s": idle_ttl_s},
+            extra=extra_opts,
         )
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
@@ -113,17 +120,14 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
             return {"sha256": sha256, "verified": False, "error": {"code": CanonicalErrorCode.ARTIFACT_INTEGRITY_ERROR, "message": str(exc)}}
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
-    def itasca_knowledge(query: str, product: str | None = None) -> dict[str, Any]:
-        """Query the runtime CapabilityRegistry (products, thread knee, drivers, REA-151 hazard rules)."""
-        q = query.strip().lower()
-        hits = []
-        for r in sup.registry.rules:
-            if product and product.lower() not in r.get("products", []):
-                continue
-            if not q or q in json.dumps(r, ensure_ascii=False).lower():
-                hits.append(r)
-        prod_info = sup.registry.raw["products"].get(product.lower()) if product else None
-        return {"query": query, "product": prod_info, "matching_rules": hits[:12], "total_rules": len(hits)}
+    def itasca_knowledge(
+        query: str,
+        product: str | None = None,
+        version_family: str | None = None,
+        limit: int = 8,
+    ) -> dict[str, Any]:
+        """Query unified KnowledgePort: CapabilityRegistry + 104k+ SQLite FTS5 (read-only) + 4-Store known errors + 9.00 delta."""
+        return kport.query(query, product=product, version_family=version_family, limit=limit)
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_verify(

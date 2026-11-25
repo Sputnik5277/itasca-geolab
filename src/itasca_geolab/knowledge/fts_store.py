@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -71,6 +72,15 @@ def _connect(db_path: Path | None = None) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute("PRAGMA busy_timeout=5000;")
     conn.execute("PRAGMA synchronous=NORMAL;")
+    return conn
+
+
+def _connect_ro(db_path: Path | None = None) -> sqlite3.Connection:
+    target = Path(db_path) if db_path else DEFAULT_FTS_DB_PATH
+    uri = f"file:{target.resolve().as_posix()}?mode=ro"
+    conn = sqlite3.connect(uri, uri=True, timeout=15.0, factory=_ClosingConnection)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=5000;")
     return conn
 
 
@@ -186,7 +196,7 @@ def _upsert_one(conn: sqlite3.Connection, entry: dict[str, Any]) -> None:
     conn.execute("DELETE FROM entries_fts WHERE id = ?", (eid,))
     conn.execute(
         "INSERT INTO entries_fts (id, title, software, version, collection, kind, path, search_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (eid, _cjk_bigram_tokens(title), software, version, collection, kind, path, _cjk_bigram_tokens(search_text[:12000])[:16000]),
+        (eid, _cjk_bigram_tokens(title), software, version, collection, kind, path, _cjk_bigram_tokens(search_text[:24000])[:48000]),
     )
 
 
@@ -225,13 +235,26 @@ def bulk_upsert(entries: Iterable[dict[str, Any]], db_path: Path | None = None) 
     return count
 
 
-def _extract_fts_tokens(raw: str) -> list[str]:
-    import re
-    from ..bricks.engine import _cjk_bigram_tokens
+_CJK_STOP_SPLIT_RE = re.compile(r"[的了和与在中对及下上是为]|怎么|如何|什么|进行|研究|分析|模拟")
 
-    expanded = _cjk_bigram_tokens(raw or "")
-    toks = [t for t in re.findall(r"[a-zA-Z0-9_.+#一-鿿-]+", expanded) if len(t.strip("-")) >= 2]
-    return list(dict.fromkeys(toks))[:12]
+
+def _extract_fts_tokens(raw: str) -> list[str]:
+    out: list[str] = []
+    for seg in re.findall(r"[a-zA-Z0-9_.+#-]+|[一-鿿]+", raw or ""):
+        if re.fullmatch(r"[一-鿿]+", seg):
+            for sub in _CJK_STOP_SPLIT_RE.split(seg):
+                if len(sub) < 2:
+                    continue
+                if len(sub) <= 3:
+                    out.append(sub)
+                    if len(sub) == 3:
+                        out.extend([sub[:2], sub[1:]])
+                else:
+                    out.extend(sub[i : i + 2] for i in range(0, len(sub) - 1, 2))
+                    out.extend(sub[i : i + 2] for i in range(1, len(sub) - 1, 2))
+        elif len(seg.strip("-")) >= 2:
+            out.append(seg)
+    return list(dict.fromkeys(out))[:24]
 
 
 def _sanitize_fts_query(raw: str, *, mode: str = "or") -> str:
@@ -241,7 +264,7 @@ def _sanitize_fts_query(raw: str, *, mode: str = "or") -> str:
     if mode == "and":
         return " AND ".join(f'"{t}"' for t in tokens[:6])
     distinct = [t for t in tokens if t.lower() not in _FTS_COMMON_STOP]
-    return " OR ".join(f'"{t}"' for t in (distinct or tokens)[:12])
+    return " OR ".join(f'"{t}"' for t in (distinct or tokens)[:20])
 
 
 def get_entry_by_id(entry_id: str, db_path: Path | None = None) -> dict[str, Any] | None:
@@ -249,7 +272,7 @@ def get_entry_by_id(entry_id: str, db_path: Path | None = None) -> dict[str, Any
     target = Path(db_path) if db_path else DEFAULT_FTS_DB_PATH
     if not entry_id or not target.is_file():
         return None
-    with _connect(target) as conn:
+    with _connect_ro(target) as conn:
         row = conn.execute(
             "SELECT id, title, software, version, collection, kind, evidence_status, path, updated_at, payload_json "
             "FROM entries_meta WHERE id = ? LIMIT 1",
@@ -293,7 +316,6 @@ def search_fts(
     target = Path(db_path) if db_path else DEFAULT_FTS_DB_PATH
     if not target.is_file() or not _extract_fts_tokens(query):
         return []
-    ensure_schema(target)
     lim = max(1, min(int(limit), 50))
     wanted_version = normalize_version(product_version) if product_version else None
     wanted_family = normalize_family_filter(version_family) if version_family else None
@@ -345,15 +367,25 @@ def search_fts(
 
     fetch_lim = min(lim * 4, 200) if (prefer_version or (wanted_version and len(version_key(wanted_version)) >= 3)) else lim
     full_sql = base_sql + filters + "ORDER BY rank ASC LIMIT ?"
-    with _connect(target) as conn:
-        and_expr = _sanitize_fts_query(query, mode="and")
-        rows = conn.execute(full_sql, [and_expr, *f_params, fetch_lim]).fetchall() if and_expr else []
-        if len(rows) < min(3, lim):
-            or_expr = _sanitize_fts_query(query, mode="or")
-            if or_expr and or_expr != and_expr:
-                or_rows = conn.execute(full_sql, [or_expr, *f_params, fetch_lim]).fetchall()
-                seen = {r["id"] for r in rows}
-                rows = (list(rows) + [r for r in or_rows if r["id"] not in seen])[:fetch_lim]
+    and_expr = _sanitize_fts_query(query, mode="and")
+    or_expr = _sanitize_fts_query(query, mode="or")
+    def _run_q(conn: sqlite3.Connection):
+        r1 = conn.execute(full_sql, [and_expr, *f_params, fetch_lim]).fetchall() if and_expr else []
+        if len(r1) < min(3, lim) and or_expr and or_expr != and_expr:
+            r2 = conn.execute(full_sql, [or_expr, *f_params, fetch_lim]).fetchall()
+            seen = {r["id"] for r in r1}
+            r1 = (list(r1) + [r for r in r2 if r["id"] not in seen])[:fetch_lim]
+        return r1
+    try:
+        with _connect_ro(target) as conn:
+            rows = _run_q(conn)
+    except sqlite3.OperationalError as exc:
+        if "no such column" in str(exc).lower() and not _is_live_db_under_pytest(target):
+            ensure_schema(target)
+            with _connect_ro(target) as conn:
+                rows = _run_q(conn)
+        else:
+            raise
 
     out: list[dict[str, Any]] = []
     for r in rows:
@@ -377,7 +409,7 @@ def stats(db_path: Path | None = None) -> dict[str, Any]:
     target = Path(db_path) if db_path else DEFAULT_FTS_DB_PATH
     if not target.is_file():
         return {"exists": False, "path": str(target), "count": 0}
-    with _connect(target) as conn:
+    with _connect_ro(target) as conn:
         row = conn.execute("SELECT COUNT(*) AS cnt FROM entries_meta").fetchone()
     return {"exists": True, "path": str(target), "count": int(row["cnt"]) if row else 0}
 

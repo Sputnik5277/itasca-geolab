@@ -33,7 +33,7 @@ def format_case_feedback_fts_entry(fp: Path, doc: dict[str, Any]) -> dict[str, A
         "kind": "case_feedback",
         "evidence_status": "verified",
         "path": str(fp),
-        "search_text": _cjk_bigram_tokens(raw_text)[:16000],
+        "search_text": raw_text[:24000],
     })
     return row
 
@@ -84,7 +84,7 @@ def collect_parity_brick_entries(parity_bricks_root: Path | None = None) -> list
             "kind": "paper_archetype",
             "evidence_status": "verified",
             "path": str(Path(__file__).resolve().parent.parent / "plot" / "paper_archetypes.py"),
-            "search_text": _cjk_bigram_tokens(raw)[:16000],
+            "search_text": raw[:24000],
         })
         formatted.append(row)
     pkg_root = Path(__file__).resolve().parent.parent
@@ -136,7 +136,7 @@ def collect_parity_brick_entries(parity_bricks_root: Path | None = None) -> list
             "kind": "code_capability",
             "evidence_status": "verified",
             "path": str(pkg_root / cap["rel_path"]),
-            "search_text": _cjk_bigram_tokens(raw)[:16000],
+            "search_text": raw[:24000],
         })
     fdir = root / "falsifications"
     if fdir.is_dir():
@@ -170,7 +170,7 @@ def format_falsification_fts_entry(card_path: Path, doc: dict[str, Any]) -> dict
         "kind": "physics_falsification",
         "evidence_status": str(doc.get("evidence_status") or "runtime_falsified"),
         "path": str(card_path),
-        "search_text": _cjk_bigram_tokens(raw)[:16000],
+        "search_text": raw[:24000],
     }
 
 

@@ -162,7 +162,7 @@ class ConsoleBatchDriver:
 
         u32 = (rc or 0) & 0xFFFFFFFF
         if rc != 0:
-            is_crash = u32 >= 0x80000000 or rc in (-1, 1, 137, 0xC0000005, 0xC0000409)
+            is_crash = u32 >= 0x80000000 or rc in (-1, 137, 0xC0000005, 0xC0000409)
             dump = write_crash_evidence(
                 dump_dir, job_id=spec.job_id, pid=pid or 0, exit_code=rc if rc is not None else -1,
                 product=spec.product, driver=self.driver_name, log_path=log_path,
@@ -200,8 +200,18 @@ class ConsoleBatchDriver:
         produced: dict[str, Path] = {}
         if spec.expected_sav_name:
             sav_p = work_dir / spec.expected_sav_name
-            if sav_p.is_file():
+            if sav_p.is_file() and sav_p.stat().st_size > 0:
                 produced["sav"] = sav_p
+            else:
+                return DriverOutcome(
+                    status="FAILED", worker_pid=pid, exit_code=0,
+                    peak_memory_bytes=peak_mem, elapsed_seconds=elapsed,
+                    log_path=log_path,
+                    error={
+                        "code": CanonicalErrorCode.ARTIFACT_INTEGRITY_ERROR,
+                        "message": f"Expected .sav artifact '{spec.expected_sav_name}' was not produced in {work_dir}",
+                    },
+                )
         else:
             savs = sorted(work_dir.glob("*.sav"), key=lambda p: p.stat().st_mtime, reverse=True)
             if savs:

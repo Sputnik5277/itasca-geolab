@@ -21,6 +21,7 @@ import json
 import os
 import signal
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -66,18 +67,20 @@ class HotReloadTokenStore:
 
     def __init__(self, token_path: Path) -> None:
         self.token_path = Path(token_path)
+        self._lock = threading.Lock()
         self._mtime_ns: int = -1
         self._data: dict[str, Any] = {}
 
     def _reload_if_needed(self) -> dict[str, Any]:
-        try:
-            st = self.token_path.stat()
-            if st.st_mtime_ns != self._mtime_ns:
-                self._data = json.loads(self.token_path.read_text(encoding="utf-8"))
-                self._mtime_ns = st.st_mtime_ns
-        except Exception:
-            pass
-        return self._data
+        with self._lock:
+            try:
+                st = self.token_path.stat()
+                if st.st_mtime_ns != self._mtime_ns:
+                    self._data = json.loads(self.token_path.read_text(encoding="utf-8"))
+                    self._mtime_ns = st.st_mtime_ns
+            except Exception:
+                pass
+            return dict(self._data)
 
     @property
     def active_kid(self) -> str:
@@ -200,7 +203,10 @@ class V2SecurityAndSSEMiddleware:
             return
 
         host_hdr = self._get_header(scope, b"host").strip()
-        host_only = host_hdr.split(":")[0].lower()
+        if host_hdr.startswith("["):
+            host_only = host_hdr.split("]", 1)[0].lstrip("[").lower()
+        else:
+            host_only = host_hdr.split(":")[0].lower()
         if host_only not in self.allowed_hosts:
             await self._send_json(
                 send, 403,

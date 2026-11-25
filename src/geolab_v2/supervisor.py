@@ -29,6 +29,8 @@ class OutOfProcessSupervisor:
         keep_gui_warm: bool = False,
         gui_idle_ttl_s: float = 0.0,
         lease_ttl_s: float = 15.0,
+        max_concurrent_jobs: int = 4,
+        enforce_dual_host_lock: bool = True,
     ) -> None:
         self.runtime_dir = Path(runtime_dir)
         self.runtime_dir.mkdir(parents=True, exist_ok=True)
@@ -54,6 +56,10 @@ class OutOfProcessSupervisor:
         self._active_lock = threading.Lock()
         self._active_jobs: dict[str, tuple[int, Win32JobObject]] = {}
         self._threads: dict[str, threading.Thread] = {}
+        self._concurrency_sem = threading.BoundedSemaphore(max(1, int(max_concurrent_jobs)))
+        self._enforce_dual_host_lock = bool(enforce_dual_host_lock)
+        self._shutdown_lock = threading.Lock()
+        self._shutdown_done = False
         self.reconciled_on_startup = self.ledger.reconcile_stale_on_startup(is_pid_alive)
 
     def submit_job(
@@ -74,11 +80,38 @@ class OutOfProcessSupervisor:
         work_dir: Path | str | None = None,
         extra: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        if self._enforce_dual_host_lock:
+            try:
+                from itasca_geolab.dual_host_lock import DualHostLockConflict, assert_host_lock_available
+                assert_host_lock_available(host="simulation-v2")
+            except ImportError:
+                pass
+            except Exception as lock_exc:
+                if type(lock_exc).__name__ == "DualHostLockConflict":
+                    return {
+                        "job_id": None,
+                        "admitted": False,
+                        "error": {"code": CanonicalErrorCode.ADMISSION_REJECTED, "message": str(lock_exc)},
+                    }
+
+        if input_cas_sha:
+            try:
+                self.cas.get_path(input_cas_sha, ".sav")
+            except FileNotFoundError as exc:
+                return {
+                    "job_id": None,
+                    "admitted": False,
+                    "error": {"code": CanonicalErrorCode.ARTIFACT_INTEGRITY_ERROR, "message": str(exc)},
+                }
+
+        with self._active_lock:
+            active_workers = max(1, len(self._active_jobs) + 1)
         adm = self.admission.evaluate(
             product=product,
             script_text=script_text,
             operation=operation,
             language=language,
+            concurrent_workers=active_workers,
             inject_threads=inject_threads,
             work_dir=work_dir,
             sav_origin=sav_origin,
@@ -118,6 +151,18 @@ class OutOfProcessSupervisor:
         return {"job_id": job_id, "admitted": True, "driver": adm.driver, "mutations_applied": adm.mutations_applied}
 
     def _run_worker(self, job_id: str, driver_name: str, spec: DriverJobSpec) -> None:
+        acquired_sem = False
+        try:
+            self._concurrency_sem.acquire()
+            acquired_sem = True
+            self._run_worker_leased(job_id, driver_name, spec)
+        finally:
+            if acquired_sem:
+                self._concurrency_sem.release()
+            with self._active_lock:
+                self._threads.pop(job_id, None)
+
+    def _run_worker_leased(self, job_id: str, driver_name: str, spec: DriverJobSpec) -> None:
         fence = self.ledger.acquire_lease(job_id, self.supervisor_id, ttl_seconds=self.lease_ttl_s)
         if fence is None:
             return
@@ -202,12 +247,19 @@ class OutOfProcessSupervisor:
             self.ledger.transition(job_id, status="CANCELLED", exit_code=130, event_type="JOB_TERMINATED_BY_SUPERVISOR", event_payload={"pid": pid})
             return {"job_id": job_id, "state": "CANCELLED", "terminated_pid": pid}
         j = self.ledger.get_job(job_id)
+        if j and j["status"] in ("ADMITTED", "RUNNING"):
+            self.ledger.transition(job_id, status="CANCELLED", exit_code=130, event_type="JOB_CANCELLED_BEFORE_SPAWN", event_payload={"prior_status": j["status"]})
+            return {"job_id": job_id, "state": "CANCELLED", "terminated_pid": None}
         return {"job_id": job_id, "state": j["status"] if j else "NOT_FOUND"}
 
     def list_jobs(self, offset: int = 0, limit: int = 20) -> dict[str, Any]:
         return self.ledger.list_jobs(offset=offset, limit=limit)
 
     def shutdown(self) -> None:
+        with self._shutdown_lock:
+            if self._shutdown_done:
+                return
+            self._shutdown_done = True
         with self._active_lock:
             for _, (_, job_obj) in list(self._active_jobs.items()):
                 job_obj.terminate_and_drain(0)

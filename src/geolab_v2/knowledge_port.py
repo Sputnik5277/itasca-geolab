@@ -1,0 +1,116 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from .capabilities import CapabilityRegistry
+
+_SOFTWARE_FAMILY_EXPAND: dict[str, tuple[str, ...]] = {
+    "pfc3d": ("pfc3d", "pfc"),
+    "pfc2d": ("pfc2d", "pfc"),
+    "pfc": ("pfc", "pfc3d", "pfc2d"),
+    "flac3d": ("flac3d", "flac"),
+    "flac2d": ("flac2d", "flac"),
+    "flac": ("flac", "flac3d", "flac2d"),
+    "3dec": ("3dec",),
+    "udec": ("udec",),
+}
+
+
+class KnowledgePort:
+    """Unified read-only knowledge facade for geolab_v2: Capabilities + 104k+ FTS5 + 4-Store errors + 9.00 delta."""
+
+    def __init__(self, registry: CapabilityRegistry, *, delta_path: Path | None = None) -> None:
+        self.registry = registry
+        self.delta_path = delta_path or (Path(__file__).resolve().parents[2] / "config" / "verified_900_delta.json")
+
+    def query(
+        self,
+        query: str,
+        *,
+        product: str | None = None,
+        version_family: str | None = None,
+        limit: int = 8,
+    ) -> dict[str, Any]:
+        q = (query or "").strip()
+        q_low = q.lower()
+        prod_key = product.strip().lower() if product else None
+        lim = max(1, min(int(limit), 25))
+
+        # 1. Runtime capability rules (REA-151 declarative hazards)
+        rule_hits: list[dict[str, Any]] = []
+        for r in self.registry.rules:
+            if prod_key and prod_key not in r.get("products", []):
+                continue
+            if not q_low or q_low in json.dumps(r, ensure_ascii=False).lower():
+                rule_hits.append(r)
+        prod_info = self.registry.raw.get("products", {}).get(prod_key) if prod_key else None
+
+        # 2. Unified 104k+ SQLite FTS5 store (pure read-only mode=ro + software family expansion)
+        fts_hits: list[dict[str, Any]] = []
+        fts_total_rows = 0
+        fts_warning: str | None = None
+        try:
+            from itasca_geolab.knowledge import fts_store
+
+            st = fts_store.stats()
+            fts_total_rows = int(st.get("count") or 0)
+            if q and st.get("exists"):
+                sws = _SOFTWARE_FAMILY_EXPAND.get(prod_key, (prod_key,)) if prod_key else None
+                fts_hits = fts_store.search_fts(
+                    q,
+                    softwares=sws,
+                    version_family=version_family,
+                    exclude_udec=(prod_key != "udec"),
+                    exclude_probes=True,
+                    limit=lim,
+                )
+        except Exception as exc:
+            fts_warning = f"fts_store:{type(exc).__name__}: {exc}"
+
+        # 3. 4-Store known error warnings
+        error_warnings: list[dict[str, Any]] = []
+        if q:
+            try:
+                from itasca_geolab import errors as personal_errors
+
+                seen: set[str] = set()
+                sw_targets = _SOFTWARE_FAMILY_EXPAND.get(prod_key, (prod_key,)) if prod_key else (None,)
+                for sw in sw_targets:
+                    res = personal_errors.search_errors(query=q, software=sw, limit=2)
+                    for item in (res.get("results") or res.get("entries") or []) if isinstance(res, dict) else []:
+                        rid = str(item.get("record_id") or item.get("entry_id") or item.get("id") or "")
+                        if rid and rid in seen:
+                            continue
+                        if rid:
+                            seen.add(rid)
+                        error_warnings.append(item)
+                error_warnings = error_warnings[:3]
+            except Exception:
+                pass
+
+        # 4. Verified 9.00.184 delta provenance (if present)
+        delta_meta: dict[str, Any] | None = None
+        if self.delta_path.is_file():
+            try:
+                raw_delta = json.loads(self.delta_path.read_text(encoding="utf-8"))
+                delta_meta = {
+                    "verified_on": raw_delta.get("verified_on"),
+                    "generated_at": raw_delta.get("generated_at"),
+                    "products": list((raw_delta.get("products") or {}).keys()),
+                }
+            except Exception:
+                delta_meta = None
+
+        return {
+            "query": q,
+            "product": prod_info,
+            "matching_rules": rule_hits[:12],
+            "total_rules": len(rule_hits),
+            "fts_total_rows": fts_total_rows,
+            "fts_hits": fts_hits,
+            "known_error_warnings": error_warnings,
+            "verified_900_delta": delta_meta,
+            "fts_warning": fts_warning,
+        }

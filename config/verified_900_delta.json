@@ -1,0 +1,4546 @@
+{
+  "schema": "geolab.verified_900_delta@1.0.0",
+  "verified_on": "9.00.184",
+  "generated_at": "2026-11-25T02:41:32+00:00",
+  "provenance_contract": {
+    "REAL_ENGINE": "Directly measured from local headless Itasca 9.00.184 console execution.",
+    "DERIVED": "Deterministic diff against upstream-clean 9.8-swept JSON seed.",
+    "NOT_CAPTURED": "Skipped destructive/GUI-only command or unprobed field; never zero-filled."
+  },
+  "products": {
+    "pfc3d": {
+      "status": "VERIFIED",
+      "provenance": "REAL_ENGINE",
+      "elapsed_s": 1.41,
+      "exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\pfc3d900_console.exe",
+      "commands_probed": 146,
+      "commands_enum_parsed": 58,
+      "keywords_checked": 733,
+      "keywords_missing_in_900_enum": 108,
+      "drift_rate_pct": 14.73,
+      "command_drifts": [
+        {
+          "cmd": "ball attribute",
+          "missing_in_900_enum": [
+            "add",
+            "gradient",
+            "multiply",
+            "replace"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "ball cfd group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "ball cfd history",
+          "missing_in_900_enum": [
+            "extra",
+            "force",
+            "id",
+            "position",
+            "xforce",
+            "yforce",
+            "zforce"
+          ],
+          "extra_in_900_enum": [
+            "ball",
+            "interpreter",
+            "name",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "ball group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "ball history",
+          "missing_in_900_enum": [
+            "extra"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "ball thermal attribute",
+          "missing_in_900_enum": [
+            "gradient"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "ball thermal group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "ball thermal history",
+          "missing_in_900_enum": [
+            "extra",
+            "id",
+            "index",
+            "position",
+            "type"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "name",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "inlet create",
+          "missing_in_900_enum": [
+            "active",
+            "brick-id",
+            "flow-velocity",
+            "group",
+            "orientation",
+            "position",
+            "relaxation-steps",
+            "relaxation-time",
+            "rotation-center",
+            "spin",
+            "velocity"
+          ],
+          "extra_in_900_enum": [
+            "id",
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "inlet modify",
+          "missing_in_900_enum": [
+            "active",
+            "brick-id",
+            "flow-velocity",
+            "group",
+            "orientation",
+            "position",
+            "relaxation-steps",
+            "relaxation-time",
+            "rotation-center",
+            "spin",
+            "velocity"
+          ],
+          "extra_in_900_enum": [
+            "id",
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump attribute",
+          "missing_in_900_enum": [
+            "add",
+            "gradient",
+            "multiply",
+            "replace"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump cfd group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump cfd history",
+          "missing_in_900_enum": [
+            "extra",
+            "id",
+            "position"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "name",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump history",
+          "missing_in_900_enum": [
+            "extra",
+            "force-unbalanced-"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump thermal attribute",
+          "missing_in_900_enum": [
+            "gradient"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump thermal extra",
+          "missing_in_900_enum": [
+            "pebble"
+          ],
+          "extra_in_900_enum": [
+            "between",
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump thermal group",
+          "missing_in_900_enum": [
+            "pebble",
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump thermal history",
+          "missing_in_900_enum": [
+            "extra",
+            "id",
+            "index",
+            "position",
+            "type"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "name",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "contact group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "element cfd group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "element cfd history",
+          "missing_in_900_enum": [
+            "extra",
+            "id",
+            "position"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "name",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "model configure",
+          "missing_in_900_enum": [
+            "fluid-explicit",
+            "fluid-flow",
+            "fluid-implicit"
+          ],
+          "extra_in_900_enum": [
+            "fluid",
+            "interpreter",
+            "of",
+            "plugins",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock attribute",
+          "missing_in_900_enum": [
+            "add",
+            "gradient",
+            "multiply",
+            "replace"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock facet group",
+          "missing_in_900_enum": [
+            "intersection",
+            "slot",
+            "tolerance"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock hide",
+          "missing_in_900_enum": [
+            "undo"
+          ],
+          "extra_in_900_enum": [
+            "annulus",
+            "aspect-ratio",
+            "bmaterial",
+            "boolean",
+            "by",
+            "cmodel",
+            "collection",
+            "component-id",
+            "component-id-list",
+            "concave",
+            "contact",
+            "cylinder"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock history",
+          "missing_in_900_enum": [
+            "extra"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock select",
+          "missing_in_900_enum": [
+            "undo"
+          ],
+          "extra_in_900_enum": [
+            "annulus",
+            "aspect-ratio",
+            "bmaterial",
+            "boolean",
+            "by",
+            "cmodel",
+            "collection",
+            "component-id",
+            "component-id-list",
+            "concave",
+            "contact",
+            "cylinder"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock thermal attribute",
+          "missing_in_900_enum": [
+            "gradient"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock thermal group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock thermal history",
+          "missing_in_900_enum": [
+            "id",
+            "position"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "name",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "wall attribute",
+          "missing_in_900_enum": [
+            "add",
+            "gradient",
+            "multiply",
+            "replace"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "number",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "wall group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "wall history",
+          "missing_in_900_enum": [
+            "extra"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "wall thermal attribute",
+          "missing_in_900_enum": [
+            "gradient"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "number",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "wall thermal extra",
+          "missing_in_900_enum": [
+            "facet"
+          ],
+          "extra_in_900_enum": [
+            "between",
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "wall thermal group",
+          "missing_in_900_enum": [
+            "facet",
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        }
+      ],
+      "python_live_modules_count": 74,
+      "python_live_own_symbols": 459,
+      "python_upstream_own_symbols": 518,
+      "python_live_only_sample": [
+        "itasca.ball.Ball",
+        "itasca.ball.BallIter",
+        "itasca.clump.Clump",
+        "itasca.clump.ClumpIter",
+        "itasca.contact.Contact",
+        "itasca.contact.ContactIter",
+        "itasca.measure.MeasureIter",
+        "itasca.rblock.RBlock",
+        "itasca.rblock.RBlockIter",
+        "itasca.wall",
+        "itasca.wall.Wall",
+        "itasca.wall.WallIter",
+        "itasca.wall.count",
+        "itasca.wall.energy",
+        "itasca.wall.facet",
+        "itasca.wall.find",
+        "itasca.wall.inbox",
+        "itasca.wall.list",
+        "itasca.wall.maxid",
+        "itasca.wall.near",
+        "itasca.wall.vertex"
+      ],
+      "python_upstream_missing_on_900_sample": [
+        "itasca.ball.cfd.count",
+        "itasca.ball.cfd.find",
+        "itasca.ball.cfd.inbox",
+        "itasca.ball.cfd.list",
+        "itasca.ball.cfd.maxid",
+        "itasca.ball.cfd.near",
+        "itasca.ball.thermal.count",
+        "itasca.ball.thermal.find",
+        "itasca.ball.thermal.inbox",
+        "itasca.ball.thermal.list",
+        "itasca.ball.thermal.maxid",
+        "itasca.ball.thermal.near",
+        "itasca.ballarray.fill_rotation",
+        "itasca.ballarray.rotation",
+        "itasca.ballarray.set_rotation",
+        "itasca.clump.cfd.count",
+        "itasca.clump.cfd.find",
+        "itasca.clump.cfd.inbox",
+        "itasca.clump.cfd.list",
+        "itasca.clump.cfd.maxid",
+        "itasca.clump.cfd.near",
+        "itasca.clump.cfd.pebble",
+        "itasca.clump.cfd.pebble.count",
+        "itasca.clump.cfd.pebble.find",
+        "itasca.clump.cfd.pebble.inbox",
+        "itasca.clump.cfd.pebble.list",
+        "itasca.clump.cfd.pebble.maxid",
+        "itasca.clump.cfd.pebble.near",
+        "itasca.clump.pebble.count",
+        "itasca.clump.pebble.find",
+        "itasca.clump.pebble.inbox",
+        "itasca.clump.pebble.list",
+        "itasca.clump.pebble.maxid",
+        "itasca.clump.pebble.near",
+        "itasca.clump.template.count",
+        "itasca.clump.template.find",
+        "itasca.clump.template.findpebble",
+        "itasca.clump.template.list",
+        "itasca.clump.template.make",
+        "itasca.clump.template.maxid"
+      ]
+    },
+    "pfc2d": {
+      "status": "VERIFIED",
+      "provenance": "REAL_ENGINE",
+      "elapsed_s": 1.49,
+      "exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\pfc2d900_console.exe",
+      "commands_probed": 128,
+      "commands_enum_parsed": 49,
+      "keywords_checked": 454,
+      "keywords_missing_in_900_enum": 92,
+      "drift_rate_pct": 20.26,
+      "command_drifts": [
+        {
+          "cmd": "ball attribute",
+          "missing_in_900_enum": [
+            "add",
+            "gradient",
+            "multiply",
+            "replace"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "ball group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "ball history",
+          "missing_in_900_enum": [
+            "extra"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "ball thermal attribute",
+          "missing_in_900_enum": [
+            "gradient"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "ball thermal group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "ball thermal history",
+          "missing_in_900_enum": [
+            "extra",
+            "id",
+            "index",
+            "position",
+            "type"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "name",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "inlet create",
+          "missing_in_900_enum": [
+            "active",
+            "brick-id",
+            "flow-velocity",
+            "group",
+            "orientation",
+            "position",
+            "relaxation-steps",
+            "relaxation-time",
+            "rotation-center",
+            "spin",
+            "velocity"
+          ],
+          "extra_in_900_enum": [
+            "id",
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "inlet modify",
+          "missing_in_900_enum": [
+            "active",
+            "brick-id",
+            "flow-velocity",
+            "group",
+            "orientation",
+            "position",
+            "relaxation-steps",
+            "relaxation-time",
+            "rotation-center",
+            "spin",
+            "velocity"
+          ],
+          "extra_in_900_enum": [
+            "id",
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump attribute",
+          "missing_in_900_enum": [
+            "add",
+            "gradient",
+            "multiply",
+            "replace"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump history",
+          "missing_in_900_enum": [
+            "extra",
+            "force-unbalanced-"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump thermal attribute",
+          "missing_in_900_enum": [
+            "gradient"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump thermal extra",
+          "missing_in_900_enum": [
+            "pebble"
+          ],
+          "extra_in_900_enum": [
+            "between",
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump thermal group",
+          "missing_in_900_enum": [
+            "pebble",
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "clump thermal history",
+          "missing_in_900_enum": [
+            "extra",
+            "id",
+            "index",
+            "position",
+            "type"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "name",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "contact group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "model configure",
+          "missing_in_900_enum": [
+            "fluid-explicit",
+            "fluid-flow",
+            "fluid-implicit",
+            "imass"
+          ],
+          "extra_in_900_enum": [
+            "fluid",
+            "interpreter",
+            "of",
+            "plugins",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock attribute",
+          "missing_in_900_enum": [
+            "add",
+            "gradient",
+            "multiply",
+            "replace"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock facet group",
+          "missing_in_900_enum": [
+            "intersection",
+            "slot",
+            "tolerance"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock history",
+          "missing_in_900_enum": [
+            "extra"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock thermal attribute",
+          "missing_in_900_enum": [
+            "gradient"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock thermal group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "rblock thermal history",
+          "missing_in_900_enum": [
+            "id",
+            "position"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "name",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "wall attribute",
+          "missing_in_900_enum": [
+            "add",
+            "axis-angle",
+            "gradient",
+            "multiply",
+            "position-z",
+            "replace"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "number",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "wall group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "wall history",
+          "missing_in_900_enum": [
+            "extra"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "wall initialize",
+          "missing_in_900_enum": [
+            "axis-angle",
+            "position-z"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "number",
+            "of",
+            "python",
+            "range",
+            "rotation",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "wall thermal attribute",
+          "missing_in_900_enum": [
+            "gradient"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "number",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "wall thermal extra",
+          "missing_in_900_enum": [
+            "facet"
+          ],
+          "extra_in_900_enum": [
+            "between",
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "wall thermal group",
+          "missing_in_900_enum": [
+            "facet",
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "range",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        }
+      ],
+      "python_live_modules_count": 64,
+      "python_live_own_symbols": 453,
+      "python_upstream_own_symbols": 518,
+      "python_live_only_sample": [
+        "itasca.ball.Ball",
+        "itasca.ball.BallIter",
+        "itasca.clump.Clump",
+        "itasca.clump.ClumpIter",
+        "itasca.contact.Contact",
+        "itasca.contact.ContactIter",
+        "itasca.measure.MeasureIter",
+        "itasca.rblock.RBlock",
+        "itasca.rblock.RBlockIter",
+        "itasca.wall",
+        "itasca.wall.Wall",
+        "itasca.wall.WallIter",
+        "itasca.wall.count",
+        "itasca.wall.energy",
+        "itasca.wall.facet",
+        "itasca.wall.find",
+        "itasca.wall.inbox",
+        "itasca.wall.list",
+        "itasca.wall.maxid",
+        "itasca.wall.near",
+        "itasca.wall.vertex"
+      ],
+      "python_upstream_missing_on_900_sample": [
+        "itasca.ball.cfd",
+        "itasca.ball.cfd.count",
+        "itasca.ball.cfd.find",
+        "itasca.ball.cfd.inbox",
+        "itasca.ball.cfd.list",
+        "itasca.ball.cfd.maxid",
+        "itasca.ball.cfd.near",
+        "itasca.ball.thermal.count",
+        "itasca.ball.thermal.find",
+        "itasca.ball.thermal.inbox",
+        "itasca.ball.thermal.list",
+        "itasca.ball.thermal.maxid",
+        "itasca.ball.thermal.near",
+        "itasca.ballarray.euler",
+        "itasca.ballarray.fill_euler",
+        "itasca.ballarray.set_euler",
+        "itasca.clump.cfd",
+        "itasca.clump.cfd.count",
+        "itasca.clump.cfd.find",
+        "itasca.clump.cfd.inbox",
+        "itasca.clump.cfd.list",
+        "itasca.clump.cfd.maxid",
+        "itasca.clump.cfd.near",
+        "itasca.clump.cfd.pebble",
+        "itasca.clump.cfd.pebble.count",
+        "itasca.clump.cfd.pebble.find",
+        "itasca.clump.cfd.pebble.inbox",
+        "itasca.clump.cfd.pebble.list",
+        "itasca.clump.cfd.pebble.maxid",
+        "itasca.clump.cfd.pebble.near",
+        "itasca.clump.pebble.count",
+        "itasca.clump.pebble.find",
+        "itasca.clump.pebble.inbox",
+        "itasca.clump.pebble.list",
+        "itasca.clump.pebble.maxid",
+        "itasca.clump.pebble.near",
+        "itasca.clump.template.count",
+        "itasca.clump.template.find",
+        "itasca.clump.template.findpebble",
+        "itasca.clump.template.list"
+      ]
+    },
+    "flac3d": {
+      "status": "VERIFIED",
+      "provenance": "REAL_ENGINE",
+      "elapsed_s": 1.44,
+      "exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\flac3d900_console.exe",
+      "commands_probed": 132,
+      "commands_enum_parsed": 80,
+      "keywords_checked": 818,
+      "keywords_missing_in_900_enum": 473,
+      "drift_rate_pct": 57.82,
+      "command_drifts": [
+        {
+          "cmd": "model configure",
+          "missing_in_900_enum": [
+            "fluid-explicit",
+            "fluid-flow",
+            "fluid-implicit"
+          ],
+          "extra_in_900_enum": [
+            "fluid",
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude block create', '9.0': 'sketch block create'}",
+          "missing_in_900_enum": [
+            "at-group",
+            "automatic-group",
+            "by-edges-group",
+            "by-points-group"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude block group', '9.0': 'sketch block group'}",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude block id', '9.0': 'sketch block id'}",
+          "missing_in_900_enum": [
+            "cycle",
+            "cycle-clock-wise",
+            "cycle-counter-clock-wise",
+            "multiplier",
+            "split"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude block list', '9.0': 'sketch block list'}",
+          "missing_in_900_enum": [
+            "extra",
+            "information",
+            "points"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude block position', '9.0': 'sketch block position'}",
+          "missing_in_900_enum": [
+            "cycle",
+            "cycle-clock-wise",
+            "multiplier",
+            "split"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge combine', '9.0': 'sketch edge combine'}",
+          "missing_in_900_enum": [
+            "id",
+            "tolerance"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge create', '9.0': 'sketch edge create'}",
+          "missing_in_900_enum": [
+            "automatic",
+            "by-points-type-spline",
+            "by-table",
+            "polyline"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge delete', '9.0': 'sketch edge delete'}",
+          "missing_in_900_enum": [
+            "invalid"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge group', '9.0': 'sketch edge group'}",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge id', '9.0': 'sketch edge id'}",
+          "missing_in_900_enum": [
+            "control-point",
+            "control-point-add",
+            "control-point-clear",
+            "control-point-move",
+            "control-point-remove",
+            "ratio",
+            "ratio-isolate",
+            "size",
+            "split",
+            "type",
+            "type-arc",
+            "type-curve"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge list', '9.0': 'sketch edge list'}",
+          "missing_in_900_enum": [
+            "blocks",
+            "extra",
+            "information",
+            "type"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge ratio', '9.0': 'sketch edge ratio'}",
+          "missing_in_900_enum": [
+            "automatic"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge length', '9.0': 'sketch edge zone-length'}",
+          "missing_in_900_enum": [
+            "min-size"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude export', '9.0': 'sketch export'}",
+          "missing_in_900_enum": [
+            "edge",
+            "filename",
+            "format",
+            "mesh",
+            "set",
+            "three"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude mesh list', '9.0': 'sketch mesh list'}",
+          "missing_in_900_enum": [
+            "information"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude mesh mode', '9.0': 'sketch mesh mode'}",
+          "missing_in_900_enum": [
+            "mixed",
+            "quad"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude mesh type', '9.0': 'sketch mesh type'}",
+          "missing_in_900_enum": [
+            "mixed",
+            "unstructured"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude point create', '9.0': 'sketch point create'}",
+          "missing_in_900_enum": [
+            "merge-tolerance"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude point delete', '9.0': 'sketch point delete'}",
+          "missing_in_900_enum": [
+            "invalid"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude point group', '9.0': 'sketch point group'}",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude point id', '9.0': 'sketch point id'}",
+          "missing_in_900_enum": [
+            "merge",
+            "move-to"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude point list', '9.0': 'sketch point list'}",
+          "missing_in_900_enum": [
+            "edges",
+            "extra",
+            "information"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude point transform', '9.0': 'sketch point transform'}",
+          "missing_in_900_enum": [
+            "control-point",
+            "merge-tolerance",
+            "origin",
+            "rotate",
+            "scale",
+            "translate"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude segment add', '9.0': 'sketch segment add'}",
+          "missing_in_900_enum": [
+            "number",
+            "position"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "sketch segment create",
+          "missing_in_900_enum": [
+            "group",
+            "length",
+            "ratio",
+            "ratio-reverse",
+            "size",
+            "type",
+            "type-curve",
+            "type-polyline",
+            "type-simple",
+            "type-spline"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "sketch segment group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude segment index', '9.0': 'sketch segment id'}",
+          "missing_in_900_enum": [
+            "control-point",
+            "control-point-add",
+            "control-point-clear",
+            "control-point-move",
+            "control-point-remove",
+            "length",
+            "ratio",
+            "ratio-reverse",
+            "size",
+            "split",
+            "type",
+            "type-curve"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude segment list', '9.0': 'sketch segment list'}",
+          "missing_in_900_enum": [
+            "extra",
+            "information",
+            "type"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "sketch segment-node create",
+          "missing_in_900_enum": [
+            "group",
+            "tolerance-merge"
+          ],
+          "extra_in_900_enum": [
+            "floating",
+            "interpreter",
+            "of",
+            "point",
+            "python",
+            "source",
+            "tokens",
+            "values"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "sketch segment-node group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "sketch segment-node id",
+          "missing_in_900_enum": [
+            "group",
+            "merge",
+            "move-to"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "to",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude set automatic-validate', '9.0': 'sketch set automatic-validate'}",
+          "missing_in_900_enum": [
+            "tolerance"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude set automatic-zone', '9.0': 'sketch set automatic-zone'}",
+          "missing_in_900_enum": [
+            "direction",
+            "direction-both",
+            "direction-construction",
+            "direction-extrusion",
+            "edge",
+            "size",
+            "total"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "sketch set copy",
+          "missing_in_900_enum": [
+            "blocks",
+            "edges",
+            "group",
+            "points",
+            "translate"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "target",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude set list', '9.0': 'sketch set list'}",
+          "missing_in_900_enum": [
+            "all",
+            "information",
+            "metadata",
+            "polygons",
+            "quality"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude set metadata', '9.0': 'sketch set metadata'}",
+          "missing_in_900_enum": [
+            "clear",
+            "set"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude set system', '9.0': 'sketch set system'}",
+          "missing_in_900_enum": [
+            "normal-axis",
+            "origin",
+            "u-axis",
+            "v-axis",
+            "w-axis"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude set update-polygons', '9.0': 'sketch set update-polygons'}",
+          "missing_in_900_enum": [
+            "no-warning"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "ball-zone",
+            "block",
+            "brick",
+            "building-blocks",
+            "call",
+            "cfd",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "sketch shape create",
+          "missing_in_900_enum": [
+            "center",
+            "full-section",
+            "internal",
+            "origin",
+            "reverse",
+            "slope-1-bench",
+            "slope-2-bench",
+            "slope-3-bench",
+            "slope-dam",
+            "slope-open-pit",
+            "slope-simple",
+            "tunnel-circle"
+          ],
+          "extra_in_900_enum": [
+            "block",
+            "edge",
+            "interpreter",
+            "mesh",
+            "of",
+            "path",
+            "point",
+            "python",
+            "section",
+            "segment",
+            "segment-node",
+            "set"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone apply",
+          "missing_in_900_enum": [
+            "fish",
+            "fish-local",
+            "gradient",
+            "servo",
+            "table",
+            "vary"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone attach",
+          "missing_in_900_enum": [
+            "by-face-snap",
+            "by-face-tolerance-absolute",
+            "by-face-tolerance-angle",
+            "by-face-tolerance-relative",
+            "gridpointid-to-edgeids",
+            "gridpointid-to-edgeids-snap",
+            "gridpointid-to-edgeids-weight",
+            "gridpointid-to-faceid",
+            "gridpointid-to-faceid-snap",
+            "gridpointid-to-faceid-weight",
+            "gridpointid-to-gridpointid",
+            "group-remove"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone cmodel",
+          "missing_in_900_enum": [
+            "assign-anisotropic",
+            "assign-burgers",
+            "assign-burgers-mohr",
+            "assign-cap-yield",
+            "assign-cap-yield-simplified",
+            "assign-cavehoek",
+            "assign-columnar-basalt",
+            "assign-concrete",
+            "assign-double-yield",
+            "assign-drucker-prager",
+            "assign-elastic",
+            "assign-finn"
+          ],
+          "extra_in_900_enum": [
+            "anisotropic",
+            "burgers",
+            "burgers-mohr",
+            "cap-yield",
+            "cap-yield-simplified",
+            "cavehoek",
+            "columnar-basalt",
+            "concrete",
+            "double-yield",
+            "drucker-prager",
+            "elastic",
+            "finn"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone convergence-norm",
+          "missing_in_900_enum": [
+            "infinity",
+            "maximum"
+          ],
+          "extra_in_900_enum": [
+            "apply",
+            "apply-remove",
+            "attach",
+            "cmodel",
+            "consolidation",
+            "copy",
+            "create",
+            "creep",
+            "delete",
+            "densify",
+            "dynamic",
+            "export"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone create",
+          "missing_in_900_enum": [
+            "dimension",
+            "edge",
+            "fill",
+            "group",
+            "merge",
+            "point",
+            "ratio",
+            "size",
+            "sweep-axis"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone face apply",
+          "missing_in_900_enum": [
+            "acceleration-tangential",
+            "cutoff",
+            "datum",
+            "fish",
+            "fish-local",
+            "gradient",
+            "head-saturation",
+            "pore-pressure-maximum",
+            "pore-pressure-saturation",
+            "quiet-tangential",
+            "servo",
+            "table"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone face group",
+          "missing_in_900_enum": [
+            "internal",
+            "remove",
+            "slot",
+            "surface"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone generate",
+          "missing_in_900_enum": [
+            "domain",
+            "from-geometry-cut-angle",
+            "from-geometry-gradation-surface",
+            "from-geometry-gradation-volume",
+            "from-geometry-grid-file",
+            "from-geometry-maximum-edge",
+            "from-geometry-minimum-edge",
+            "from-geometry-set",
+            "from-geometry-size-surface",
+            "from-geometry-size-volume",
+            "from-geometry-tetrahedron",
+            "from-sketch-area-check"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone geometry",
+          "missing_in_900_enum": [
+            "test",
+            "tolerance",
+            "update-interval"
+          ],
+          "extra_in_900_enum": [
+            "apply",
+            "apply-remove",
+            "attach",
+            "cmodel",
+            "consolidation",
+            "copy",
+            "create",
+            "creep",
+            "delete",
+            "densify",
+            "dynamic",
+            "export"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone gridpoint create",
+          "missing_in_900_enum": [
+            "group",
+            "name"
+          ],
+          "extra_in_900_enum": [
+            "floating",
+            "interpreter",
+            "of",
+            "point",
+            "python",
+            "source",
+            "tokens",
+            "values"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone gridpoint fix",
+          "missing_in_900_enum": [
+            "add",
+            "gradient",
+            "multiply",
+            "saturation",
+            "vary"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone gridpoint free",
+          "missing_in_900_enum": [
+            "saturation"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone gridpoint group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone gridpoint initialize",
+          "missing_in_900_enum": [
+            "add",
+            "extra",
+            "force-applied",
+            "force-applied-x",
+            "force-applied-y",
+            "force-applied-z",
+            "gradient",
+            "local",
+            "multiplier",
+            "multiply",
+            "vary"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone gridpoint list",
+          "missing_in_900_enum": [
+            "extra",
+            "pore-pressure",
+            "saturation"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone gridpoint pore-pressure",
+          "missing_in_900_enum": [
+            "geometry",
+            "head",
+            "plane",
+            "table"
+          ],
+          "extra_in_900_enum": [
+            "create",
+            "fix",
+            "force-reaction",
+            "force-reaction-x",
+            "force-reaction-y",
+            "force-reaction-z",
+            "free",
+            "group",
+            "interpreter",
+            "list",
+            "merge",
+            "of"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone hide",
+          "missing_in_900_enum": [
+            "undo"
+          ],
+          "extra_in_900_enum": [
+            "active",
+            "annulus",
+            "aspect-ratio",
+            "bmaterial",
+            "boolean",
+            "by",
+            "cmodel",
+            "collection",
+            "component-id",
+            "component-id-list",
+            "concave",
+            "contact"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone history",
+          "missing_in_900_enum": [
+            "balloon",
+            "density-wet",
+            "extra",
+            "gravity",
+            "gridpointid",
+            "index",
+            "label",
+            "log",
+            "mobility-coefficient",
+            "mobility-coefficient-xx",
+            "mobility-coefficient-xy",
+            "mobility-coefficient-xz"
+          ],
+          "extra_in_900_enum": [
+            "fluid-bulk-modulus",
+            "saturation-apparent",
+            "strain-r",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone initialize",
+          "missing_in_900_enum": [
+            "add",
+            "extra",
+            "gradient",
+            "multiply",
+            "vary"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone interface element",
+          "missing_in_900_enum": [
+            "add",
+            "extra",
+            "gradient",
+            "multiply",
+            "vary"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone interface group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone interface node",
+          "missing_in_900_enum": [
+            "add",
+            "extra",
+            "gradient",
+            "multiply",
+            "vary"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone interface tolerance-contact",
+          "missing_in_900_enum": [
+            "add",
+            "gradient",
+            "multiply",
+            "vary"
+          ],
+          "extra_in_900_enum": [
+            "floating",
+            "interpreter",
+            "of",
+            "point",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone list",
+          "missing_in_900_enum": [
+            "begin",
+            "end",
+            "extra",
+            "gravity",
+            "gridpointid",
+            "index",
+            "log",
+            "name",
+            "position",
+            "profile-acceleration",
+            "profile-acceleration-x",
+            "profile-acceleration-y"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone mechanical",
+          "missing_in_900_enum": [
+            "damping-combined",
+            "damping-local",
+            "energy-active",
+            "energy-clear"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone relax",
+          "missing_in_900_enum": [
+            "excavate-fish",
+            "excavate-fish-local",
+            "excavate-minimum",
+            "excavate-name",
+            "excavate-servo-bound",
+            "excavate-servo-increment",
+            "excavate-step",
+            "excavate-table",
+            "excavate-table-creep",
+            "excavate-table-dynamic",
+            "excavate-table-fluid",
+            "excavate-table-mechanical"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone results",
+          "missing_in_900_enum": [
+            "extra"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone select",
+          "missing_in_900_enum": [
+            "undo"
+          ],
+          "extra_in_900_enum": [
+            "active",
+            "annulus",
+            "aspect-ratio",
+            "bmaterial",
+            "boolean",
+            "by",
+            "cmodel",
+            "collection",
+            "component-id",
+            "component-id-list",
+            "concave",
+            "contact"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone slice",
+          "missing_in_900_enum": [
+            "by-plane"
+          ],
+          "extra_in_900_enum": [
+            "apply",
+            "apply-remove",
+            "attach",
+            "cmodel",
+            "consolidation",
+            "copy",
+            "create",
+            "creep",
+            "delete",
+            "densify",
+            "dynamic",
+            "export"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone water",
+          "missing_in_900_enum": [
+            "density-effective",
+            "density-skip-assignment",
+            "plane-effective",
+            "plane-normal",
+            "plane-origin",
+            "plane-skip-assignment",
+            "set-effective",
+            "set-skip-assignment"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        }
+      ],
+      "python_live_modules_count": 74,
+      "python_live_own_symbols": 212,
+      "python_upstream_own_symbols": 642,
+      "python_live_only_sample": [
+        "itasca.attach.Attach",
+        "itasca.attach.AttachIter",
+        "itasca.gridpoint.Gridpoint",
+        "itasca.gridpoint.GridpointIter",
+        "itasca.gridpointarray.set_fluid_tension",
+        "itasca.interface.Interface",
+        "itasca.interface.InterfaceIter",
+        "itasca.structure.Beam",
+        "itasca.structure.Cable",
+        "itasca.structure.Geogrid",
+        "itasca.structure.Liner",
+        "itasca.structure.Pile",
+        "itasca.structure.Shell",
+        "itasca.structure.StructureIter",
+        "itasca.zone.Zone",
+        "itasca.zone.ZoneIter"
+      ],
+      "python_upstream_missing_on_900_sample": [
+        "itasca.interfaceelementarray.length",
+        "itasca.interfacenodearray.length",
+        "itasca.interfacenodearray.prop_scalar_set",
+        "itasca.structure.beamarray",
+        "itasca.structure.beamarray.area",
+        "itasca.structure.beamarray.component_id",
+        "itasca.structure.beamarray.density",
+        "itasca.structure.beamarray.extra",
+        "itasca.structure.beamarray.force",
+        "itasca.structure.beamarray.force_nodal",
+        "itasca.structure.beamarray.id",
+        "itasca.structure.beamarray.in_group",
+        "itasca.structure.beamarray.length",
+        "itasca.structure.beamarray.load",
+        "itasca.structure.beamarray.local_system",
+        "itasca.structure.beamarray.mark",
+        "itasca.structure.beamarray.moment",
+        "itasca.structure.beamarray.moment_plastic",
+        "itasca.structure.beamarray.moment_plastic_y",
+        "itasca.structure.beamarray.moment_plastic_z",
+        "itasca.structure.beamarray.poisson",
+        "itasca.structure.beamarray.pos",
+        "itasca.structure.beamarray.set_area",
+        "itasca.structure.beamarray.set_density",
+        "itasca.structure.beamarray.set_extra",
+        "itasca.structure.beamarray.set_group",
+        "itasca.structure.beamarray.set_load",
+        "itasca.structure.beamarray.set_mark",
+        "itasca.structure.beamarray.set_moment_plastic",
+        "itasca.structure.beamarray.set_moment_plastic_y",
+        "itasca.structure.beamarray.set_moment_plastic_z",
+        "itasca.structure.beamarray.set_poisson",
+        "itasca.structure.beamarray.set_thermal_expansion",
+        "itasca.structure.beamarray.set_young",
+        "itasca.structure.beamarray.thermal_expansion",
+        "itasca.structure.beamarray.type",
+        "itasca.structure.beamarray.volume",
+        "itasca.structure.beamarray.ydir",
+        "itasca.structure.beamarray.young",
+        "itasca.structure.cablearray"
+      ]
+    },
+    "flac2d": {
+      "status": "VERIFIED",
+      "provenance": "REAL_ENGINE",
+      "elapsed_s": 1.34,
+      "exe": "D:\\Program Files\\Itasca\\ItascaSoftware900\\exe64\\pfc2d900_console.exe",
+      "commands_probed": 102,
+      "commands_enum_parsed": 78,
+      "keywords_checked": 771,
+      "keywords_missing_in_900_enum": 476,
+      "drift_rate_pct": 61.74,
+      "command_drifts": [
+        {
+          "cmd": "model configure",
+          "missing_in_900_enum": [
+            "array",
+            "cfd",
+            "energy",
+            "feblock",
+            "fluid-explicit",
+            "fluid-flow",
+            "fluid-implicit",
+            "highorder",
+            "hotetra",
+            "imass",
+            "matrixflow"
+          ],
+          "extra_in_900_enum": [
+            "fluid",
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude block create', '9.0': 'sketch block create'}",
+          "missing_in_900_enum": [
+            "at-group",
+            "automatic-group",
+            "by-edges-group",
+            "by-points-group"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude block group', '9.0': 'sketch block group'}",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude block id', '9.0': 'sketch block id'}",
+          "missing_in_900_enum": [
+            "cycle",
+            "cycle-clock-wise",
+            "cycle-counter-clock-wise",
+            "multiplier",
+            "split"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude block list', '9.0': 'sketch block list'}",
+          "missing_in_900_enum": [
+            "extra",
+            "information",
+            "points"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude block position', '9.0': 'sketch block position'}",
+          "missing_in_900_enum": [
+            "cycle",
+            "cycle-clock-wise",
+            "multiplier",
+            "split"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge combine', '9.0': 'sketch edge combine'}",
+          "missing_in_900_enum": [
+            "id",
+            "tolerance"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge create', '9.0': 'sketch edge create'}",
+          "missing_in_900_enum": [
+            "automatic",
+            "by-points-type-spline",
+            "by-table",
+            "polyline"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge delete', '9.0': 'sketch edge delete'}",
+          "missing_in_900_enum": [
+            "invalid"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge group', '9.0': 'sketch edge group'}",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge id', '9.0': 'sketch edge id'}",
+          "missing_in_900_enum": [
+            "control-point",
+            "control-point-add",
+            "control-point-clear",
+            "control-point-move",
+            "control-point-remove",
+            "ratio",
+            "ratio-isolate",
+            "size",
+            "split",
+            "type",
+            "type-arc",
+            "type-curve"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge list', '9.0': 'sketch edge list'}",
+          "missing_in_900_enum": [
+            "blocks",
+            "extra",
+            "information",
+            "type"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge ratio', '9.0': 'sketch edge ratio'}",
+          "missing_in_900_enum": [
+            "automatic"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude edge length', '9.0': 'sketch edge zone-length'}",
+          "missing_in_900_enum": [
+            "min-size"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude export', '9.0': 'sketch export'}",
+          "missing_in_900_enum": [
+            "edge",
+            "filename",
+            "format",
+            "mesh",
+            "set"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "sketch fracture create",
+          "missing_in_900_enum": [
+            "dfn",
+            "group"
+          ],
+          "extra_in_900_enum": [
+            "block",
+            "edge",
+            "interpreter",
+            "mesh",
+            "of",
+            "point",
+            "python",
+            "section",
+            "set",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "sketch fracture domain",
+          "missing_in_900_enum": [
+            "by-edges",
+            "by-nodes",
+            "by-positions",
+            "clear",
+            "extent"
+          ],
+          "extra_in_900_enum": [
+            "block",
+            "edge",
+            "interpreter",
+            "mesh",
+            "of",
+            "point",
+            "python",
+            "section",
+            "set",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "sketch joint-set create",
+          "missing_in_900_enum": [
+            "angle",
+            "dip",
+            "dip-direction",
+            "dip-direction-model",
+            "gap",
+            "group",
+            "keep-domain",
+            "origin",
+            "spacing",
+            "trace"
+          ],
+          "extra_in_900_enum": [
+            "block",
+            "edge",
+            "interpreter",
+            "mesh",
+            "of",
+            "point",
+            "python",
+            "section",
+            "set",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "sketch joint-set domain",
+          "missing_in_900_enum": [
+            "by-edges",
+            "by-nodes",
+            "by-positions",
+            "clear",
+            "extent"
+          ],
+          "extra_in_900_enum": [
+            "block",
+            "edge",
+            "interpreter",
+            "mesh",
+            "of",
+            "point",
+            "python",
+            "section",
+            "set",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude mesh list', '9.0': 'sketch mesh list'}",
+          "missing_in_900_enum": [
+            "information"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude mesh mode', '9.0': 'sketch mesh mode'}",
+          "missing_in_900_enum": [
+            "mixed",
+            "quad"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude mesh type', '9.0': 'sketch mesh type'}",
+          "missing_in_900_enum": [
+            "mixed",
+            "unstructured"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude point create', '9.0': 'sketch point create'}",
+          "missing_in_900_enum": [
+            "merge-tolerance"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude point delete', '9.0': 'sketch point delete'}",
+          "missing_in_900_enum": [
+            "invalid"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude point group', '9.0': 'sketch point group'}",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude point id', '9.0': 'sketch point id'}",
+          "missing_in_900_enum": [
+            "merge",
+            "move-to"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude point list', '9.0': 'sketch point list'}",
+          "missing_in_900_enum": [
+            "edges",
+            "extra",
+            "information"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude point transform', '9.0': 'sketch point transform'}",
+          "missing_in_900_enum": [
+            "control-point",
+            "merge-tolerance",
+            "origin",
+            "rotate",
+            "scale",
+            "translate"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude set automatic-validate', '9.0': 'sketch set automatic-validate'}",
+          "missing_in_900_enum": [
+            "tolerance"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude set automatic-zone', '9.0': 'sketch set automatic-zone'}",
+          "missing_in_900_enum": [
+            "direction",
+            "direction-both",
+            "direction-construction",
+            "direction-extrusion",
+            "edge",
+            "size",
+            "total"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "sketch set copy",
+          "missing_in_900_enum": [
+            "blocks",
+            "edges",
+            "group",
+            "points",
+            "translate"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "target",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude set list', '9.0': 'sketch set list'}",
+          "missing_in_900_enum": [
+            "all",
+            "information",
+            "metadata",
+            "polygons",
+            "quality"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude set metadata', '9.0': 'sketch set metadata'}",
+          "missing_in_900_enum": [
+            "clear",
+            "set"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude set system', '9.0': 'sketch set system'}",
+          "missing_in_900_enum": [
+            "normal-axis",
+            "origin",
+            "u-axis",
+            "v-axis"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "{'7.0': 'extrude set update-polygons', '9.0': 'sketch set update-polygons'}",
+          "missing_in_900_enum": [
+            "no-warning"
+          ],
+          "extra_in_900_enum": [
+            "automatic-model-save",
+            "ball",
+            "brick",
+            "call",
+            "clump",
+            "contact",
+            "contactfluid",
+            "continue",
+            "customer-title-1",
+            "customer-title-2",
+            "data",
+            "directory"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "sketch shape create",
+          "missing_in_900_enum": [
+            "center",
+            "full-section",
+            "internal",
+            "origin",
+            "reverse",
+            "slope-1-bench",
+            "slope-2-bench",
+            "slope-3-bench",
+            "slope-dam",
+            "slope-open-pit",
+            "slope-simple",
+            "tunnel-circle"
+          ],
+          "extra_in_900_enum": [
+            "block",
+            "edge",
+            "interpreter",
+            "mesh",
+            "of",
+            "point",
+            "python",
+            "section",
+            "set",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "sketch tessellate create",
+          "missing_in_900_enum": [
+            "distance",
+            "elongation-angle",
+            "elongation-ratio",
+            "group",
+            "hexagonal",
+            "keep-domain",
+            "number",
+            "quad",
+            "triangulation",
+            "tries"
+          ],
+          "extra_in_900_enum": [
+            "block",
+            "edge",
+            "interpreter",
+            "mesh",
+            "of",
+            "point",
+            "python",
+            "section",
+            "set",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "sketch tessellate domain",
+          "missing_in_900_enum": [
+            "by-edges",
+            "by-nodes",
+            "by-positions",
+            "clear",
+            "extent"
+          ],
+          "extra_in_900_enum": [
+            "block",
+            "edge",
+            "interpreter",
+            "mesh",
+            "of",
+            "point",
+            "python",
+            "section",
+            "set",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone apply",
+          "missing_in_900_enum": [
+            "fish",
+            "fish-local",
+            "gradient",
+            "servo",
+            "table",
+            "vary"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone attach",
+          "missing_in_900_enum": [
+            "by-face-snap",
+            "by-face-tolerance-absolute",
+            "by-face-tolerance-angle",
+            "by-face-tolerance-relative",
+            "gridpointid-to-edgeids",
+            "gridpointid-to-edgeids-snap",
+            "gridpointid-to-edgeids-weight",
+            "gridpointid-to-faceid",
+            "gridpointid-to-faceid-snap",
+            "gridpointid-to-faceid-weight",
+            "gridpointid-to-gridpointid",
+            "group-remove"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone cmodel",
+          "missing_in_900_enum": [
+            "assign-anisotropic",
+            "assign-burgers",
+            "assign-burgers-mohr",
+            "assign-cap-yield",
+            "assign-cap-yield-simplified",
+            "assign-cavehoek",
+            "assign-concrete",
+            "assign-double-yield",
+            "assign-drucker-prager",
+            "assign-elastic",
+            "assign-finn",
+            "assign-hoek-brown"
+          ],
+          "extra_in_900_enum": [
+            "anisotropic",
+            "burgers",
+            "burgers-mohr",
+            "cap-yield",
+            "cap-yield-simplified",
+            "cavehoek",
+            "concrete",
+            "double-yield",
+            "drucker-prager",
+            "elastic",
+            "finn",
+            "hoek-brown"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone convergence-norm",
+          "missing_in_900_enum": [
+            "infinity",
+            "maximum"
+          ],
+          "extra_in_900_enum": [
+            "apply",
+            "apply-remove",
+            "attach",
+            "cmodel",
+            "copy",
+            "create",
+            "create2d",
+            "creep",
+            "delete",
+            "densify",
+            "disable-bad-overlay",
+            "dynamic"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone create",
+          "missing_in_900_enum": [
+            "dimension",
+            "edge",
+            "fill",
+            "group",
+            "merge",
+            "point",
+            "ratio",
+            "size",
+            "sweep-axis"
+          ],
+          "extra_in_900_enum": [
+            "annular-sector",
+            "interpreter",
+            "of",
+            "python",
+            "quadrilateral",
+            "sector",
+            "sector-quad",
+            "source",
+            "tokens",
+            "triangle",
+            "tunnel-quad",
+            "uniform-triangle"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone create2d",
+          "missing_in_900_enum": [
+            "dimension",
+            "edge",
+            "fill",
+            "group",
+            "merge",
+            "point",
+            "ratio",
+            "size"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone face apply",
+          "missing_in_900_enum": [
+            "acceleration-dip",
+            "acceleration-strike",
+            "acceleration-z",
+            "cutoff",
+            "datum",
+            "fish",
+            "fish-local",
+            "gradient",
+            "head-saturation",
+            "pore-pressure-maximum",
+            "pore-pressure-saturation",
+            "quiet-dip"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone face group",
+          "missing_in_900_enum": [
+            "internal",
+            "remove",
+            "slot",
+            "surface"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone generate",
+          "missing_in_900_enum": [
+            "from-sketch-area-check",
+            "from-topography",
+            "from-topography-direction",
+            "from-topography-face-group",
+            "from-topography-geometry-set",
+            "from-topography-group",
+            "from-topography-ratio",
+            "from-topography-segments"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone geometry",
+          "missing_in_900_enum": [
+            "test",
+            "tolerance",
+            "update-interval"
+          ],
+          "extra_in_900_enum": [
+            "apply",
+            "apply-remove",
+            "attach",
+            "cmodel",
+            "copy",
+            "create",
+            "create2d",
+            "creep",
+            "delete",
+            "densify",
+            "disable-bad-overlay",
+            "dynamic"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone gridpoint create",
+          "missing_in_900_enum": [
+            "group",
+            "name"
+          ],
+          "extra_in_900_enum": [
+            "floating",
+            "interpreter",
+            "of",
+            "point",
+            "python",
+            "source",
+            "tokens",
+            "values"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone gridpoint fix",
+          "missing_in_900_enum": [
+            "add",
+            "gradient",
+            "head",
+            "multiply",
+            "saturation",
+            "vary"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone gridpoint free",
+          "missing_in_900_enum": [
+            "head",
+            "saturation"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone gridpoint group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone gridpoint initialize",
+          "missing_in_900_enum": [
+            "add",
+            "extra",
+            "force-applied",
+            "force-applied-x",
+            "force-applied-y",
+            "force-z",
+            "gradient",
+            "local",
+            "multiplier",
+            "multiply",
+            "vary"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone gridpoint list",
+          "missing_in_900_enum": [
+            "extra",
+            "pore-pressure",
+            "saturation"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone gridpoint pore-pressure",
+          "missing_in_900_enum": [
+            "geometry",
+            "head",
+            "import",
+            "plane",
+            "table"
+          ],
+          "extra_in_900_enum": [
+            "create",
+            "fix",
+            "force-reaction",
+            "force-reaction-x",
+            "force-reaction-y",
+            "free",
+            "group",
+            "interpreter",
+            "list",
+            "merge",
+            "of",
+            "python"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone history",
+          "missing_in_900_enum": [
+            "balloon",
+            "density-wet",
+            "extra",
+            "gravity",
+            "gridpointid",
+            "index",
+            "label",
+            "log",
+            "mobility-coefficient",
+            "mobility-coefficient-xx",
+            "mobility-coefficient-xy",
+            "mobility-coefficient-yy"
+          ],
+          "extra_in_900_enum": [
+            "fluid-bulk-modulus",
+            "saturation-apparent",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone initialize",
+          "missing_in_900_enum": [
+            "add",
+            "extra",
+            "gradient",
+            "multiply",
+            "vary"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone interface element",
+          "missing_in_900_enum": [
+            "add",
+            "extra",
+            "gradient",
+            "multiply",
+            "vary"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone interface group",
+          "missing_in_900_enum": [
+            "remove",
+            "slot"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone interface node",
+          "missing_in_900_enum": [
+            "add",
+            "extra",
+            "gradient",
+            "multiply",
+            "vary"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone interface tolerance-contact",
+          "missing_in_900_enum": [
+            "add",
+            "gradient",
+            "multiply",
+            "vary"
+          ],
+          "extra_in_900_enum": [
+            "floating",
+            "interpreter",
+            "of",
+            "point",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone list",
+          "missing_in_900_enum": [
+            "begin",
+            "end",
+            "extra",
+            "gravity",
+            "gridpointid",
+            "index",
+            "log",
+            "name",
+            "position",
+            "profile-acceleration",
+            "profile-acceleration-x",
+            "profile-acceleration-y"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone mechanical",
+          "missing_in_900_enum": [
+            "damping-combined",
+            "damping-local",
+            "energy-active",
+            "energy-clear"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone relax",
+          "missing_in_900_enum": [
+            "excavate-fish",
+            "excavate-fish-local",
+            "excavate-minimum",
+            "excavate-name",
+            "excavate-servo-bound",
+            "excavate-servo-increment",
+            "excavate-step",
+            "excavate-table",
+            "excavate-table-creep",
+            "excavate-table-dynamic",
+            "excavate-table-fluid",
+            "excavate-table-mechanical"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone remesh",
+          "missing_in_900_enum": [
+            "boundary",
+            "clear",
+            "extra",
+            "interpolation",
+            "reference-update",
+            "shape-quality"
+          ],
+          "extra_in_900_enum": [
+            "apply",
+            "apply-remove",
+            "attach",
+            "cmodel",
+            "copy",
+            "create",
+            "create2d",
+            "creep",
+            "delete",
+            "densify",
+            "disable-bad-overlay",
+            "dynamic"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone results",
+          "missing_in_900_enum": [
+            "extra"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        },
+        {
+          "cmd": "zone water",
+          "missing_in_900_enum": [
+            "density-effective",
+            "density-skip-assignment",
+            "plane-effective",
+            "plane-normal",
+            "plane-origin",
+            "plane-skip-assignment",
+            "set-effective",
+            "set-skip-assignment"
+          ],
+          "extra_in_900_enum": [
+            "interpreter",
+            "of",
+            "python",
+            "source",
+            "tokens"
+          ],
+          "provenance": "DERIVED"
+        }
+      ],
+      "python_live_modules_count": 64,
+      "python_live_own_symbols": 190,
+      "python_upstream_own_symbols": 642,
+      "python_live_only_sample": [
+        "itasca.attach.Attach",
+        "itasca.attach.AttachIter",
+        "itasca.gridpoint.Gridpoint",
+        "itasca.gridpoint.GridpointIter",
+        "itasca.gridpointarray.set_fluid_tension",
+        "itasca.interface.Interface",
+        "itasca.interface.InterfaceIter",
+        "itasca.zone.Zone",
+        "itasca.zone.ZoneIter"
+      ],
+      "python_upstream_missing_on_900_sample": [
+        "itasca.interfaceelementarray.area",
+        "itasca.interfacenodearray.area",
+        "itasca.interfacenodearray.prop_scalar_set",
+        "itasca.structure",
+        "itasca.structure.beamarray",
+        "itasca.structure.beamarray.area",
+        "itasca.structure.beamarray.component_id",
+        "itasca.structure.beamarray.density",
+        "itasca.structure.beamarray.extra",
+        "itasca.structure.beamarray.force",
+        "itasca.structure.beamarray.force_nodal",
+        "itasca.structure.beamarray.id",
+        "itasca.structure.beamarray.in_group",
+        "itasca.structure.beamarray.length",
+        "itasca.structure.beamarray.load",
+        "itasca.structure.beamarray.local_system",
+        "itasca.structure.beamarray.mark",
+        "itasca.structure.beamarray.moment",
+        "itasca.structure.beamarray.moment_plastic",
+        "itasca.structure.beamarray.moment_plastic_y",
+        "itasca.structure.beamarray.moment_plastic_z",
+        "itasca.structure.beamarray.poisson",
+        "itasca.structure.beamarray.pos",
+        "itasca.structure.beamarray.set_area",
+        "itasca.structure.beamarray.set_density",
+        "itasca.structure.beamarray.set_extra",
+        "itasca.structure.beamarray.set_group",
+        "itasca.structure.beamarray.set_load",
+        "itasca.structure.beamarray.set_mark",
+        "itasca.structure.beamarray.set_moment_plastic",
+        "itasca.structure.beamarray.set_moment_plastic_y",
+        "itasca.structure.beamarray.set_moment_plastic_z",
+        "itasca.structure.beamarray.set_poisson",
+        "itasca.structure.beamarray.set_thermal_expansion",
+        "itasca.structure.beamarray.set_young",
+        "itasca.structure.beamarray.thermal_expansion",
+        "itasca.structure.beamarray.type",
+        "itasca.structure.beamarray.volume",
+        "itasca.structure.beamarray.ydir",
+        "itasca.structure.beamarray.young"
+      ]
+    }
+  }
+}

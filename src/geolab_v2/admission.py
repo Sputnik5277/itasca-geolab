@@ -141,6 +141,7 @@ class AdmissionPipeline:
 
         for src_name, src_text in sources:
             self._apply_capability_rules(cap.product, driver, language, src_name, src_text, violations)
+            self._apply_rea151_full_linter(cap.product, language, src_name, src_text, violations)
 
         # V3: Headless driver cannot execute plot bitmap export
         if driver == "ConsoleBatchDriver" and re.search(r"(?im)^\s*plot\s+export\b", text):
@@ -153,7 +154,7 @@ class AdmissionPipeline:
                 evidence_id="ev_b532cb2eb8374b18f6ff04256b2303441347bb7ba72ae198c93b60c4b9958946",
             ))
 
-        critical = [v for v in violations if v.severity == "CRITICAL"]
+        critical = [v for v in violations if v.severity in ("CRITICAL", "ERROR")]
         return AdmissionResult(
             admitted=(len(critical) == 0),
             product=cap.product,
@@ -233,6 +234,39 @@ class AdmissionPipeline:
             sub_txt = cand.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
             sources.append((str(cand), sub_txt))
             self._expand_dat_calls(sub_txt, cand.parent, sources, violations, seen=seen, depth=depth + 1)
+
+    def _apply_rea151_full_linter(
+        self,
+        product: str,
+        language: str,
+        src_name: str,
+        text: str,
+        violations: list[AdmissionViolation],
+    ) -> None:
+        """Bridge full 57-rule itasca_geolab rea151_linter (preserving severity stratification)."""
+        try:
+            from itasca_geolab.code.rea151_linter import find_rea151_violations
+        except ImportError:
+            return
+        ext = ".py" if language == "python" else (".udat" if product == "udec" else ".p3dat")
+        fname = src_name if (src_name and src_name != "<inline>") else f"inline_{product}{ext}"
+        seen_keys = {(v.rule_id, v.line, v.source_file) for v in violations}
+        for hit in find_rea151_violations(text, filename=fname):
+            rid = str(hit.get("rule") or "REA151_RULE")
+            sev = str(hit.get("severity") or "WARNING").upper()
+            ln = int(hit.get("line") or 1)
+            key = (rid, ln, src_name)
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            violations.append(AdmissionViolation(
+                rule_id=rid,
+                severity=sev,
+                line=ln,
+                message=str(hit.get("msg") or hit.get("content") or rid),
+                remediation=str(hit.get("fix_action") or "Follow REA-151 specification."),
+                source_file=src_name,
+            ))
 
     def _apply_capability_rules(
         self, product: str, driver: str, language: str, src_name: str, text: str,

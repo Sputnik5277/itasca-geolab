@@ -16,9 +16,10 @@ dependencies = [
 [project.scripts]
 itasca-geolab = "itasca_geolab.server:main"
 itasca-personal = "itasca_geolab.server:main"
+itasca-geolab-v2 = "geolab_v2.mcp_server:build_v2_server"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/itasca_geolab", "src/itasca_personal"]
+packages = ["src/itasca_geolab", "src/itasca_personal", "src/geolab_v2"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
