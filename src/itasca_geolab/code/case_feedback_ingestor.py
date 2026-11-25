@@ -1,8 +1,10 @@
-"""Pipe-3 Feedback Ingestor: distill verified case closeouts into own-library/parity-bricks/cases_feedback/ (<=160L)."""
+"""Pipe-3 Feedback Ingestor: distill verified case closeouts into own-library/parity-bricks/cases_feedback/."""
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -11,12 +13,27 @@ from ..bricks.pid_resolver import path_to_pid
 DEFAULT_FEEDBACK_DIR = Path(r"D:\CodexSidecars\itasca-mcp\own-library\parity-bricks\cases_feedback")
 
 
+def _atomic_write_json(path: Path, doc: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
 def ingest_case_to_parity_feedback(
     case_dir: str | Path,
     *,
     feedback_dir: str | Path = DEFAULT_FEEDBACK_DIR,
+    db_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Read a closed case's results_summary + autoloop-closeout + scripts and upsert a reusable feedback card."""
+    """Read a closed case's evidence and upsert a Silver-filtered, idempotent feedback card."""
+    from ..closeout.bronze_silver import classify_case_scripts
+    from ..closeout.contrastive_distiller import (
+        canonical_sha256,
+        infer_case_product,
+        infer_coupling_mode,
+        validate_gold_promotion_guard,
+    )
     cdir = Path(case_dir)
     rs_p = cdir / "outputs" / "results_summary.json"
     co_p = cdir / "evidence" / "autoloop-closeout.json"
@@ -24,30 +41,29 @@ def ingest_case_to_parity_feedback(
 
     rs = json.loads(rs_p.read_text(encoding="utf-8", errors="replace")) if rs_p.is_file() else {}
     co = json.loads(co_p.read_text(encoding="utf-8", errors="replace")) if co_p.is_file() else {}
-    case_id = str((rs.get("case_id") if isinstance(rs, dict) else None) or (co.get("case_id") if isinstance(co, dict) else None) or cdir.name)
-    if (not isinstance(rs, dict) or not rs) and (not isinstance(co, dict) or not co):
+    if not isinstance(rs, dict):
+        rs = {}
+    if not isinstance(co, dict):
+        co = {}
+    case_id = str(rs.get("case_id") or co.get("case_id") or cdir.name)
+    if not rs and not co:
         return {"ok": False, "reason": "missing_case_evidence", "case_id": case_id}
     slug = case_id.replace("-", "").upper()
 
-    import re as _re
-    script_exts = (".p3dat", ".f3dat", ".p3fis", ".fis", ".py")
-    script_paths: list[Path] = [f for f in cdir.glob("*") if f.is_file() and f.suffix.lower() in script_exts]
-    sdir = cdir / "scripts"
-    if sdir.is_dir():
-        script_paths.extend(
-            f for f in sdir.rglob("*")
-            if f.is_file() and "__pycache__" not in f.parts and f.suffix.lower() in script_exts
-        )
-    scripts = sorted({f.relative_to(cdir).as_posix() for f in script_paths})
+    cls = classify_case_scripts(cdir, db_path=db_path)
+    scripts = cls["silver_scripts"]
+    bronze_scripts = cls["bronze_scripts"]
+    silver_paths = [cdir / rel for rel in scripts if (cdir / rel).is_file()]
+
     plots = sorted(f.name for f in (cdir / "outputs" / "plots").glob("*.png")) if (cdir / "outputs" / "plots").is_dir() else []
     _ignore_mods = {"contracts", "__init__"}
     plot_mods: set[str] = set()
     mon_mods: set[str] = set()
-    for fp in script_paths:
+    for fp in silver_paths:
         if fp.suffix.lower() == ".py":
             body = fp.read_text(encoding="utf-8", errors="replace")
-            plot_mods.update(_re.findall(r"itasca_(?:geolab|personal)\.plot\.([a-zA-Z0-9_]+)", body))
-            mon_mods.update(_re.findall(r"itasca_(?:geolab|personal)\.monitor\.([a-zA-Z0-9_]+)", body))
+            plot_mods.update(re.findall(r"itasca_(?:geolab|personal)\.plot\.([a-zA-Z0-9_]+)", body))
+            mon_mods.update(re.findall(r"itasca_(?:geolab|personal)\.monitor\.([a-zA-Z0-9_]+)", body))
     for wsum_p in sorted(cdir.rglob("wave_m1_analysis_summary.json"))[:8]:
         try:
             wsum = json.loads(wsum_p.read_text(encoding="utf-8", errors="replace"))
@@ -70,29 +86,55 @@ def ingest_case_to_parity_feedback(
             except Exception:
                 timing_parse_errors += 1
 
+    software = infer_case_product(cdir, rs, co)
+    coupling_mode = infer_coupling_mode(rs, co)
+    study_preset = str(rs.get("study_preset") or co.get("study_preset") or "").strip()
+
+    fdir = Path(feedback_dir)
+    out_card = fdir / f"CFC-{slug}.json"
+    prev_doc: dict[str, Any] = {}
+    if out_card.is_file():
+        try:
+            loaded = json.loads(out_card.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(loaded, dict):
+                prev_doc = loaded
+        except Exception:
+            prev_doc = {}
+
     card = {
         "schema": "case-feedback-card-v1",
         "case_id": case_id,
         "title": rs.get("title") or co.get("title") or cdir.name,
-        "coupling_mode": rs.get("coupling_mode") or co.get("coupling_mode") or "unknown",
+        "software": software,
+        "coupling_mode": coupling_mode,
+        "study_preset": study_preset,
         "sign_convention": rs.get("sign_convention", "ISRM_compression_positive"),
         "source_case_pid": path_to_pid(cdir),
         "known_good_scripts": scripts,
+        "bronze_trial_scripts": bronze_scripts,
+        "script_tiers": cls["tiers_by_script"],
         "plot_modules_used": sorted(plot_mods),
         "monitor_modules_used": sorted(mon_mods),
         "verified_plots": plots,
         "effective_solve_sec": round(solve_s, 2),
         "timing_ledger_parse_errors": timing_parse_errors,
-        "key_metrics": {k: v for k, v in rs.items() if k not in ("branches", "plots") and not isinstance(v, (list, dict))},
-        "ingested_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "key_metrics": {k: v for k, v in rs.items() if k not in ("branches", "plots") and isinstance(v, (int, float, str, bool))},
+        "ingested_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
 
-    fdir = Path(feedback_dir)
-    fdir.mkdir(parents=True, exist_ok=True)
-    out_card = fdir / f"CFC-{slug}.json"
-    out_card.write_text(json.dumps(card, ensure_ascii=False, indent=2), encoding="utf-8")
+    ok_guard, guard_errs = validate_gold_promotion_guard(card)
+    if not ok_guard:
+        return {"ok": False, "reason": "; ".join(guard_errs), "case_id": case_id}
 
-    # Rebuild lightweight index for instant next-case retrieval
+    if prev_doc and canonical_sha256(prev_doc) == canonical_sha256(card):
+        card["ingested_at_utc"] = str(prev_doc.get("ingested_at_utc") or card["ingested_at_utc"])
+        card_sha = hashlib.sha256(out_card.read_bytes()).hexdigest()
+        changed = False
+    else:
+        _atomic_write_json(out_card, card)
+        card_sha = hashlib.sha256(out_card.read_bytes()).hexdigest()
+        changed = True
+
     idx_entries = []
     for p in sorted(fdir.glob("CFC-*.json")):
         try:
@@ -100,6 +142,7 @@ def ingest_case_to_parity_feedback(
             idx_entries.append({
                 "case_id": c.get("case_id"),
                 "title": c.get("title"),
+                "software": c.get("software", "pfc3d"),
                 "coupling_mode": c.get("coupling_mode"),
                 "card_file": p.name,
                 "effective_solve_sec": c.get("effective_solve_sec"),
@@ -107,8 +150,23 @@ def ingest_case_to_parity_feedback(
             })
         except Exception:
             continue
-    (fdir / "index.json").write_text(json.dumps({"count": len(idx_entries), "cards": idx_entries}, ensure_ascii=False, indent=2), encoding="utf-8")
-    return {"ok": True, "card_path": str(out_card), "case_id": case_id, "indexed_total": len(idx_entries)}
+    idx_path = fdir / "index.json"
+    idx_doc = {"count": len(idx_entries), "cards": idx_entries}
+    idx_raw = json.dumps(idx_doc, ensure_ascii=False, indent=2)
+    if not idx_path.is_file() or idx_path.read_text(encoding="utf-8", errors="replace") != idx_raw:
+        idx_path.write_text(idx_raw, encoding="utf-8")
+
+    return {
+        "ok": True,
+        "card_path": str(out_card),
+        "case_id": case_id,
+        "sha256": card_sha,
+        "changed": changed,
+        "silver_count": len(scripts),
+        "bronze_count": len(bronze_scripts),
+        "coupling_mode": coupling_mode,
+        "indexed_total": len(idx_entries),
+    }
 
 
 def search_case_feedback(query: str, *, feedback_dir: str | Path = DEFAULT_FEEDBACK_DIR) -> list[dict[str, Any]]:

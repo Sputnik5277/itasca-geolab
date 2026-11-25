@@ -275,7 +275,10 @@ def _validate_results_summary(summary_path: Path) -> dict:
     if stage_timings is not None:
         if not isinstance(stage_timings, dict):
             raise ValueError('Invalid stage_timings_sec in results_summary.json: must be a dict.')
-        total_sec = float(stage_timings.get('total_sec') or 0.0)
+        total_sec = (
+            float(stage_timings.get('total_sec') or 0.0) if 'total_sec' in stage_timings
+            else sum(float(v) for v in stage_timings.values() if isinstance(v, (int, float)) and not isinstance(v, bool))
+        )
         if total_sec <= 0.0:
             raise ValueError('Invalid stage_timings_sec in results_summary.json: total_sec must be > 0.')
         for k, v in stage_timings.items():

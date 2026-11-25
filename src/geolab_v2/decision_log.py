@@ -15,13 +15,15 @@ VALID_ENFORCEMENT_ACTIONS = frozenset({"dryrun", "warn", "deny"})
 
 # Map linter/capability rule IDs to canonical 13-signature cluster buckets
 RULE_TO_CLUSTER_SIG: dict[str, str] = {
-    "PFC9_PLOT_VIEW_ORTHOGRAPHIC_EXTRA": "gui_command_syntax",
-    "PFC9_WALL_DELETE_NO_WALLS": "gui_command_syntax",
-    "PFC9_RESTORE_CHART_HISTORY_EMPTY": "gui_command_syntax",
-    "PFC9_FREEZE_THAW_LIN_MODE_ONE": "gui_command_syntax",
-    "CAPABILITY_CONSOLE_SAV_HANDOFF_UNSAFE": "console_sav_handoff",
-    "FORBIDDEN_PLOT_LIBRARY": "plot_guard",
-    "LINTER_UNAVAILABLE": "linter_unavailable",
+    "PFC9_PLOT_VIEW_ORTHOGRAPHIC_EXTRA": "CONSOLE_SYNTAX_STALL",
+    "PFC9_WALL_DELETE_NO_WALLS": "CONSOLE_SYNTAX_STALL",
+    "PFC9_RESTORE_CHART_HISTORY_EMPTY": "CONSOLE_SYNTAX_STALL",
+    "PFC9_FREEZE_THAW_LIN_MODE_ONE": "CONSOLE_SYNTAX_STALL",
+    "PFC9_INVALID_PLOT_KEYWORD": "CONSOLE_SYNTAX_STALL",
+    "V9_PFC_WALL_DELETE_BARE": "CONSOLE_SYNTAX_STALL",
+    "CAPABILITY_CONSOLE_SAV_HANDOFF_UNSAFE": "CORRUPT_SAV_BYTEPACK",
+    "FORBIDDEN_PLOT_LIBRARY": "PLOT_GUARD",
+    "LINTER_UNAVAILABLE": "PREFLIGHT_BLOCKED",
 }
 
 
@@ -67,8 +69,10 @@ def cluster_sig_for_rule(rule_id: str) -> str:
     if "thread" in low:
         return "THREAD_OVERRIDE"
     if "plot" in low or "chart" in low:
-        return "gui_command_syntax"
-    return "preflight_rule"
+        return "CONSOLE_SYNTAX_STALL"
+    if "sav" in low or "bytepack" in low:
+        return "CORRUPT_SAV_BYTEPACK"
+    return "PREFLIGHT_BLOCKED"
 
 
 def append_decision_records(

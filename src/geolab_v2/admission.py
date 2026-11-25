@@ -183,9 +183,9 @@ class AdmissionPipeline:
                     continue
                 _rid = str(ar.get("rule_id") or "")
                 _st = str(ar.get("stage") or "dryrun").lower()
-                if not _rid or _st not in ("dryrun", "warn", "deny"):
+                if not _rid or _st not in ("held", "dryrun", "warn", "deny"):
                     continue
-                _auto_stage_map[_rid] = _st
+                _auto_stage_map[_rid] = "dryrun" if _st == "held" else _st
                 try:
                     _apat = re.compile(str(ar.get("pattern") or ""), re.IGNORECASE)
                 except re.error:
@@ -230,7 +230,7 @@ class AdmissionPipeline:
         bypassed_by: list[str] = []
         decision_records: list[dict[str, Any]] = []
         for v in violations:
-            if v.rule_id.startswith("AUTO_RSI_") and v.rule_id in bypass_set:
+            if v.rule_id.startswith(("AUTO_RSI_", "RSI_CANDIDATE_")) and v.rule_id in bypass_set:
                 action = "bypass"
                 verdict = "BYPASS"
                 bypassed_by.append(v.rule_id)

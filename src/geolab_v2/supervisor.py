@@ -143,7 +143,15 @@ class OutOfProcessSupervisor:
         if not created:
             existing_job = self.ledger.get_job(job_id) or {}
             return {"job_id": job_id, "trace_id": existing_job.get("trace_id") or adm.trace_id, "deduplicated": True, "job": existing_job}
+        _cid_sub = str((extra or {}).get("case_id") or "")
+        _croot_sub = Path(extra["cases_root"]) if (extra or {}).get("cases_root") else None
         if not adm.admitted:
+            from .lineage_events import emit_lineage_event
+            emit_lineage_event(
+                event_type="VERIFY_GATE_HIT",
+                payload={"admitted": False, "intercepted_by": (adm.lineage_receipt or {}).get("intercepted_by", [])},
+                trace_id=adm.trace_id, case_id=_cid_sub, job_id=job_id, cases_root=_croot_sub, ledger=self.ledger,
+            )
             return {"job_id": job_id, "trace_id": adm.trace_id, "admitted": False, "admission": adm.to_dict(), "lineage_receipt": adm.lineage_receipt, "job": self.ledger.get_job(job_id)}
 
         spec = DriverJobSpec(
@@ -167,6 +175,12 @@ class OutOfProcessSupervisor:
             t = threading.Thread(target=self._run_worker, args=(job_id, adm.driver, spec), daemon=True)
             self._threads[job_id] = t
         t.start()
+        from .lineage_events import emit_lineage_event
+        emit_lineage_event(
+            event_type="TRIAL_SUBMITTED",
+            payload={"product": adm.product, "operation": adm.operation, "driver": adm.driver},
+            trace_id=adm.trace_id, case_id=_cid_sub, job_id=job_id, cases_root=_croot_sub, ledger=self.ledger,
+        )
         return {
             "job_id": job_id,
             "trace_id": adm.trace_id,
@@ -245,21 +259,31 @@ class OutOfProcessSupervisor:
             threads_val = int(spec.extra.get("threads_assigned") or 1)
             cases_root_opt = spec.extra.get("cases_root")
             mir: dict[str, Any] | None = None
-            if case_id and outcome.status == "SUCCEEDED":
-                from .case_bridge import mirror_job_outputs_to_case
-                mir = mirror_job_outputs_to_case(
-                    case_id=str(case_id),
-                    job_id=job_id,
-                    product=spec.product,
-                    operation=spec.operation,
-                    produced_files=outcome.produced_files,
-                    cas_hashes=cas_hashes,
-                    work_dir=work_dir,
-                    trace_id=trace_id_val,
-                    threads_assigned=threads_val,
-                    cases_root=Path(cases_root_opt) if cases_root_opt else None,
-                )
-                outcome.result["case_mirror"] = mir
+            if case_id:
+                from .case_bridge import mirror_job_outputs_to_case, resolve_case_dir
+                _croot_p = Path(cases_root_opt) if cases_root_opt else None
+                _should_mirror = (outcome.status == "SUCCEEDED")
+                if not _should_mirror:
+                    try:
+                        _should_mirror = resolve_case_dir(str(case_id), cases_root=_croot_p).is_dir()
+                    except ValueError:
+                        _should_mirror = False
+                if _should_mirror:
+                    mir = mirror_job_outputs_to_case(
+                        case_id=str(case_id),
+                        job_id=job_id,
+                        product=spec.product,
+                        operation=spec.operation,
+                        produced_files=outcome.produced_files,
+                        cas_hashes=cas_hashes,
+                        work_dir=work_dir,
+                        trace_id=trace_id_val,
+                        threads_assigned=threads_val,
+                        cases_root=_croot_p,
+                        status=outcome.status,
+                        mirror_files=(outcome.status == "SUCCEEDED"),
+                    )
+                    outcome.result["case_mirror"] = mir
             cur = self.ledger.get_job(job_id)
             final_status = "CANCELLED" if (cur and cur["status"] == "CANCELLED") else outcome.status
             self._emit_v2_timing_span(
@@ -280,6 +304,16 @@ class OutOfProcessSupervisor:
                 log_path=str(outcome.log_path) if outcome.log_path else None,
                 crash_dump_path=str(outcome.crash_dump_path) if outcome.crash_dump_path else None,
                 output_cas_sha=out_sha, result=outcome.result, error=outcome.error,
+            )
+            from .lineage_events import emit_lineage_event
+            emit_lineage_event(
+                event_type="TRIAL_PROMOTED_SILVER" if final_status == "SUCCEEDED" else "TRIAL_FAILED",
+                payload={"status": final_status, "operation": spec.operation, "exit_code": outcome.exit_code},
+                trace_id=trace_id_val,
+                case_id=str(case_id or ""),
+                job_id=job_id,
+                cases_root=Path(cases_root_opt) if cases_root_opt else None,
+                ledger=self.ledger,
             )
         except Exception as exc:
             crash_dur_ms = round(max(0.0, (time.perf_counter() - t0_mono) * 1000.0), 2)

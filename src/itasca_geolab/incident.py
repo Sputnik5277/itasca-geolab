@@ -32,12 +32,14 @@ States:
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 LEDGER_PATH = Path(__file__).resolve().parent / "evolution_ledger.jsonl"
+_LIVE_LEDGER_PATH = LEDGER_PATH.resolve()
 
 # Machine may only create these. Anything beyond needs a human.
 MACHINE_STATES = frozenset({"CANDIDATE"})
@@ -80,6 +82,12 @@ def _read_all(path: Path | None = None) -> list[dict[str, Any]]:
 
 def _append(entry: dict[str, Any], path: Path | None = None) -> dict[str, Any]:
     path = path or LEDGER_PATH
+    if os.environ.get("PYTEST_CURRENT_TEST") and os.environ.get("ITASCA_ALLOW_PYTEST_LIVE_WRITEBACK") != "1":
+        try:
+            if Path(path).resolve() == _LIVE_LEDGER_PATH:
+                return entry
+        except OSError:
+            pass
     with path.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return entry

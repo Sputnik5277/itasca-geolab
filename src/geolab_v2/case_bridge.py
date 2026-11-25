@@ -45,8 +45,10 @@ def mirror_job_outputs_to_case(
     trace_id: str | None = None,
     threads_assigned: int | None = None,
     cases_root: Path | None = None,
+    status: str = "SUCCEEDED",
+    mirror_files: bool = True,
 ) -> dict[str, Any]:
-    """Shaft 1: Mirror immutable CAS artifacts into own-library/cases/<case_id>/outputs/ with v2_manifest provenance."""
+    """Shaft 1: Mirror immutable CAS artifacts (and failed trial records) into case outputs/ with v2_manifest provenance."""
     cdir = resolve_case_dir(case_id, cases_root=cases_root)
     sim_dir = cdir / "outputs" / "sim"
     plots_dir = cdir / "outputs" / "plots"
@@ -54,20 +56,21 @@ def mirror_job_outputs_to_case(
     plots_dir.mkdir(parents=True, exist_ok=True)
 
     mirrored: dict[str, str] = {}
-    for kind, src in produced_files.items():
-        if not src.is_file():
-            continue
-        dst = (plots_dir / src.name) if kind in ("png", "prj") else (sim_dir / src.name)
-        shutil.copy2(src, dst)
-        mirrored[kind] = str(dst)
+    if mirror_files:
+        for kind, src in produced_files.items():
+            if not src.is_file():
+                continue
+            dst = (plots_dir / src.name) if kind in ("png", "prj") else (sim_dir / src.name)
+            shutil.copy2(src, dst)
+            mirrored[kind] = str(dst)
 
-    # Also mirror results_summary.json if the headless solve script emitted one inside work_dir
-    if work_dir is not None:
-        src_sum = work_dir / "results_summary.json"
-        if src_sum.is_file() and src_sum.stat().st_size > 0:
-            dst_sum = cdir / "outputs" / "results_summary.json"
-            shutil.copy2(src_sum, dst_sum)
-            mirrored["results_summary"] = str(dst_sum)
+        # Also mirror results_summary.json if the headless solve script emitted one inside work_dir
+        if work_dir is not None:
+            src_sum = work_dir / "results_summary.json"
+            if src_sum.is_file() and src_sum.stat().st_size > 0:
+                dst_sum = cdir / "outputs" / "results_summary.json"
+                shutil.copy2(src_sum, dst_sum)
+                mirrored["results_summary"] = str(dst_sum)
 
     manifest_p = cdir / "outputs" / "v2_manifest.json"
     with _MANIFEST_LOCK:
@@ -82,6 +85,7 @@ def mirror_job_outputs_to_case(
         entries.append({
             "job_id": job_id,
             "trace_id": trace_id or "",
+            "status": status,
             "threads_assigned": threads_assigned,
             "product": product,
             "operation": operation,
@@ -240,6 +244,43 @@ def build_v2_preset_render_code(
     return "\n".join(py_lines) + "\n"
 
 
+def _update_closeout_receipt_file(
+    receipt_path: Path,
+    *,
+    receipts_dicts: list[dict[str, Any]],
+    pkg: dict[str, Any] | None,
+    resolved_trace_id: str,
+) -> bool:
+    from .lineage_events import _is_blocked_pytest_live_path
+    if _is_blocked_pytest_live_path(receipt_path):
+        return False
+    existing: dict[str, Any] = {}
+    if receipt_path.is_file():
+        try:
+            loaded = json.loads(receipt_path.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(loaded, dict):
+                existing = loaded
+        except Exception:
+            existing = {}
+    updated = dict(existing)
+    updated["bi_level_closeout_version"] = "2.0"
+    updated["closeout_trace_id"] = updated.get("closeout_trace_id") or resolved_trace_id
+    updated["writeback_receipts"] = receipts_dicts
+    if isinstance(pkg, dict) and pkg.get("ok"):
+        updated["ro_crate_path"] = pkg.get("ro_crate_path")
+        updated["metrics_lock_sha256"] = pkg.get("metrics_lock_sha256")
+        updated["prov_used"] = pkg.get("used_assets") or []
+        updated["prov_was_derived_from"] = pkg.get("derived_assets") or []
+    # Deterministic idempotency: skip rewrite if content is already identical
+    if existing == updated:
+        return False
+    receipt_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = receipt_path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(receipt_path)
+    return True
+
+
 def run_v2_case_closeout(
     case_id: str,
     *,
@@ -249,11 +290,22 @@ def run_v2_case_closeout(
     product: str = "pfc2d",
     trace_id: str | None = None,
     cases_root: Path | None = None,
+    db_path: Path | None = None,
+    parity_bricks_root: Path | None = None,
+    fts_db_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Shaft 3: Bridge geolab_v2 itasca_artifact(action='closeout') to Block 6 closeout (full or headless_numeric)."""
+    """Shaft 3: Bridge geolab_v2 itasca_artifact(action='closeout') to Block 6 bi-level closeout & RSI cycle."""
     from itasca_geolab.closeout.assertions import _collect_summary_blockers, _validate_results_summary, closeout_own_case
+    from itasca_geolab.closeout.asset_packager import package_case_research_object
     from itasca_geolab.closeout.contracts import CloseoutInput
     from itasca_geolab.closeout.writeback import emit_closeout_writeback
+    from itasca_geolab.code.env_fingerprint import collect_env_fingerprint
+    from .lineage_events import (
+        DEFAULT_WORKFLOW_DB_PATH,
+        emit_lineage_event,
+        extract_intake_used_ids,
+        read_case_lineage_events,
+    )
 
     cdir = resolve_case_dir(case_id, cases_root=cases_root)
     summary_p = cdir / "outputs" / "results_summary.json"
@@ -269,9 +321,17 @@ def run_v2_case_closeout(
             blockers = _collect_summary_blockers(summary_data)
             if blockers:
                 raise ValueError(f"Summary quality gate blocked headless closeout: {', '.join(blockers)}")
-            receipt = cdir / "evidence" / "autoloop-closeout.json"
-            if not receipt.is_file():
+            receipt_p = cdir / "evidence" / "autoloop-closeout.json"
+            if not receipt_p.is_file():
                 raise ValueError(f"Missing evidence/autoloop-closeout.json in {cdir}")
+            try:
+                co_doc = json.loads(receipt_p.read_text(encoding="utf-8"))
+            except Exception as exc:
+                raise ValueError(f"Unreadable evidence/autoloop-closeout.json: {exc}") from exc
+            if not isinstance(co_doc, dict):
+                raise ValueError("Invalid evidence/autoloop-closeout.json: expected JSON object")
+            if not (co_doc.get("accepted") is True or str(co_doc.get("status") or "").upper() in ("PASS", "PASSED", "CLOSED")):
+                raise ValueError("Headless closeout blocked: autoloop-closeout.json is not accepted/PASS")
             manifest_p = cdir / "outputs" / "v2_manifest.json"
             runs = json.loads(manifest_p.read_text(encoding="utf-8")).get("runs", []) if manifest_p.is_file() else []
             verdict_doc = {
@@ -308,7 +368,18 @@ def run_v2_case_closeout(
             manifest_product = ""
     resolved_product = str(summary_data.get("product") or summary_data.get("engine") or manifest_product or product)
     resolved_trace_id = (trace_id or "").strip() or manifest_trace_id or f"trc-{uuid.uuid4().hex[:12]}"
+    eff_db = db_path if db_path is not None else DEFAULT_WORKFLOW_DB_PATH
 
+    events = read_case_lineage_events(cdir, db_path=eff_db, trace_ids=[resolved_trace_id])
+    used_ids = extract_intake_used_ids(events)
+
+    wb_extra: dict[str, Any] = {}
+    if parity_bricks_root is not None:
+        wb_extra["parity_bricks_root"] = parity_bricks_root
+    if fts_db_path is not None:
+        wb_extra["fts_db_path"] = fts_db_path
+    if db_path is not None:
+        wb_extra["db_path"] = db_path
     receipts = emit_closeout_writeback(
         CloseoutInput(
             case_id=case_id,
@@ -320,7 +391,55 @@ def run_v2_case_closeout(
         verdict=verdict,
         summary_text=f"v2 closeout verified for {case_id} ({resolved_trace_id}): {json.dumps(summary_data, ensure_ascii=False)[:600]}",
         assertions=verdict_doc,
+        **wb_extra,
     )
+
+    pkg: dict[str, Any] | None = None
+    if write_back and cdir.is_dir():
+        derived_ids = sorted({
+            str(r.record_id)
+            for r in receipts
+            if getattr(r, "record_id", None) and "SKIP" not in r.status and "ERROR" not in r.status
+        })
+        ef = collect_env_fingerprint(solver_product=resolved_product)
+        pkg = package_case_research_object(
+            cdir,
+            verdict=verdict,
+            env_fingerprint=ef,
+            paper_id=str(summary_data.get("paper_id") or "") or None,
+            used_assets=used_ids,
+            derived_assets=derived_ids,
+        )
+        if pkg.get("ok"):
+            for r in receipts:
+                if r.module_id == "M7" and r.substore == "postprocess_ro_crate":
+                    r.status = "PACKAGED_RO_CRATE"
+                    r.record_id = f"ROCRATE-{cdir.name}"
+                    r.record_path = pkg.get("ro_crate_path")
+                    r.tier = "SILVER"
+                    r.sha256 = pkg.get("ro_crate_sha256") or pkg.get("metrics_lock_sha256")
+                    r.skip_reason = None
+        emit_lineage_event(
+            event_type="CLOSEOUT_CONSOLIDATED",
+            payload={
+                "verdict": verdict,
+                "used_assets": used_ids,
+                "derived_assets": derived_ids,
+                "ro_crate_sha256": (pkg or {}).get("ro_crate_sha256"),
+            },
+            trace_id=resolved_trace_id,
+            case_id=case_id,
+            case_dir=cdir,
+            db_path=eff_db,
+            event_id=f"closeout:{case_id}:{resolved_trace_id}",
+        )
+        _update_closeout_receipt_file(
+            cdir / "evidence" / "autoloop-closeout.json",
+            receipts_dicts=[r.to_dict() if hasattr(r, 'to_dict') else dict(r.__dict__) for r in receipts],
+            pkg=pkg,
+            resolved_trace_id=resolved_trace_id,
+        )
+
     rsi_cycle: dict[str, Any] | None = None
     if write_back:
         from .rsi_promoter import _is_test_token, run_cycle as _run_rsi_cycle
@@ -330,13 +449,16 @@ def run_v2_case_closeout(
                     closeout_case_id=case_id,
                     closeout_verdict=verdict,
                     closeout_trace_id=resolved_trace_id,
+                    db_path=eff_db,
                     cases_root=cases_root or DEFAULT_CASES_ROOT,
+                    parity_bricks_root=parity_bricks_root,
                 )
             except Exception as _rce:
                 rsi_cycle = {"error": f"{type(_rce).__name__}: {_rce}"}
     lineage_receipt = {
         "trace_id": resolved_trace_id,
         "write_back": bool(write_back),
+        "used_assets": used_ids,
         "fed_into": [
             f"{r.substore}:{getattr(r, 'record_id', None)}"
             for r in receipts
@@ -352,7 +474,7 @@ def run_v2_case_closeout(
             "case_id": case_id,
             "case_dir": str(cdir),
             "error": str(closeout_exc),
-            "writeback_receipts": [r.__dict__ for r in receipts],
+            "writeback_receipts": [r.to_dict() if hasattr(r, 'to_dict') else dict(r.__dict__) for r in receipts],
             "lineage_receipt": lineage_receipt,
         }
 
@@ -365,6 +487,7 @@ def run_v2_case_closeout(
         "case_dir": str(cdir),
         "closeout": verdict_doc,
         "png_sha256": png_hashes,
-        "writeback_receipts": [r.__dict__ for r in receipts],
+        "writeback_receipts": [r.to_dict() if hasattr(r, 'to_dict') else dict(r.__dict__) for r in receipts],
         "lineage_receipt": lineage_receipt,
+        **({"ro_crate": pkg} if pkg else {}),
     }

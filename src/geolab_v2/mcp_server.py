@@ -198,9 +198,21 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         product: str | None = None,
         version_family: str | None = None,
         limit: int = 8,
+        trace_id: str | None = None,
+        case_id: str | None = None,
     ) -> dict[str, Any]:
         """Query unified KnowledgePort: CapabilityRegistry + 115k+ SQLite FTS5 (read-only) + 4-Store known errors + 9.00 delta."""
-        return kport.query(query, product=product, version_family=version_family, limit=limit)
+        res = kport.query(query, product=product, version_family=version_family, limit=limit)
+        if trace_id or case_id:
+            from .lineage_events import emit_lineage_event
+            emit_lineage_event(
+                event_type="INTAKE_HYDRATED",
+                payload={"query": query, **(res.get("lineage_receipt") or {}).get("hydrated_from", {})},
+                trace_id=trace_id or "",
+                case_id=case_id or "",
+                ledger=sup.ledger,
+            )
+        return res
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_verify(
@@ -210,11 +222,26 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         language: Literal["dat", "python"] = "dat",
         sav_origin: Literal["console", "gui", "replay_script"] = "console",
         trace_id: str | None = None,
+        case_id: str | None = None,
     ) -> dict[str, Any]:
         """Dry-run the single Mutating->Validating AdmissionPipeline without executing the solver."""
         res = sup.admission.evaluate(
-            product=product, script_text=script_text, operation=operation, language=language, sav_origin=sav_origin, trace_id=trace_id, source='verify'
+            product=product, script_text=script_text, operation=operation, language=language,
+            sav_origin=sav_origin, trace_id=trace_id, source='verify', case_id=case_id or "",
         )
+        if trace_id or case_id:
+            from .lineage_events import emit_lineage_event
+            emit_lineage_event(
+                event_type="VERIFY_GATE_HIT",
+                payload={
+                    "admitted": res.admitted,
+                    "intercepted_by": (res.lineage_receipt or {}).get("intercepted_by", []),
+                    "warned_by": (res.lineage_receipt or {}).get("warned_by", []),
+                },
+                trace_id=res.trace_id,
+                case_id=case_id or "",
+                ledger=sup.ledger,
+            )
         return res.to_dict()
 
     @mcp.resource("itasca://capabilities")

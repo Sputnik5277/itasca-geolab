@@ -44,6 +44,13 @@ SIGNATURE_TO_AUTO_RULE: dict[str, dict[str, Any]] = {
         "message": "Zero dt_thresh collapses AE clustering into a single event.",
         "remediation": "Use adaptive dt_thresh in itasca_geolab.monitor.moment_tensor_ae.",
     },
+    "CONSOLE_SYNTAX_STALL": {
+        "rule_id": "AUTO_RSI_CONSOLE_SYNTAX_STALL",
+        "pattern": r"(?:^|\n)\s*wall\s+delete\s+range\b|\bmodel\s+large-strain\s+on\b(?=[\s\S]*Illegal\s+geometry)",
+        "products": ["pfc3d", "pfc2d", "flac3d", "flac2d", "3dec"],
+        "message": "Console syntax or geometry-incompatible command detected from failed trial cluster.",
+        "remediation": "Check wall delete 'walls' keyword / FLAC3D large-strain compatibility before submit.",
+    },
 }
 
 _CANONICAL_HOLDOUT: tuple[tuple[str, str, str], ...] = (
@@ -80,7 +87,7 @@ def load_auto_rules(rules_path: Path | None = None) -> list[dict[str, Any]]:
     try:
         raw = json.loads(p.read_text(encoding="utf-8"))
         if isinstance(raw, dict) and isinstance(raw.get("rules"), list):
-            return [r for r in raw["rules"] if isinstance(r, dict) and str(r.get("rule_id") or "").startswith("AUTO_RSI_")]
+            return [r for r in raw["rules"] if isinstance(r, dict) and str(r.get("rule_id") or "").startswith(("AUTO_RSI_", "RSI_CANDIDATE_"))]
     except Exception:
         pass
     return []
@@ -108,6 +115,8 @@ def save_auto_rules(
         st = str(r.get("stage") or "dryrun").lower()
         if rid and st in ("dryrun", "warn", "deny"):
             existing_pol[rid] = st
+        elif rid and st == "held":
+            existing_pol[rid] = "dryrun"
     ok_pol = _atomic_write_json(pp, existing_pol)
     return ok_rules and ok_pol
 
@@ -139,8 +148,8 @@ def verify_zero_holdout_false_positives(
     return hits == 0, round(fp_rate, 4)
 
 
-def _scan_recent_case_clusters(cases_root: Path | None) -> dict[str, int]:
-    """Scan recent 3 real cases' solver logs (ignoring routine verifier-audit.md prose) for cluster recurrence."""
+def _scan_recent_case_clusters(cases_root: Path | None, db_path: Path | None = None) -> dict[str, int]:
+    """Scan recent 3 real cases' solver logs + DurableLedger failed job logs for cluster recurrence."""
     if not cases_root or not cases_root.is_dir():
         return {}
     from itasca_geolab.code.failure_cluster_ledger import FAILURE_SIGNATURES
@@ -176,6 +185,34 @@ def _scan_recent_case_clusters(cases_root: Path | None) -> dict[str, int]:
         for sig, rx, _ in FAILURE_SIGNATURES:
             if rx.search(blob):
                 counts[sig] = counts.get(sig, 0) + 1
+    if db_path and db_path.is_file():
+        try:
+            con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
+            rows = con.execute(
+                "SELECT DISTINCT case_id, log_path FROM jobs WHERE status IN ('FAILED', 'CRASHED') AND log_path IS NOT NULL ORDER BY created_at DESC LIMIT 24"
+            ).fetchall()
+            con.close()
+            by_case_hits: dict[str, set[str]] = {}
+            for cid, lp_str in rows:
+                cid_s = str(cid or "").strip()
+                if _is_test_token(cid_s):
+                    continue
+                lp = Path(str(lp_str))
+                if not lp.is_file():
+                    continue
+                try:
+                    txt = lp.read_text(encoding="utf-8", errors="replace")[-32768:]
+                except OSError:
+                    continue
+                bucket = cid_s or lp.parent.name
+                for sig, rx, _ in FAILURE_SIGNATURES:
+                    if rx.search(txt):
+                        by_case_hits.setdefault(bucket, set()).add(sig)
+            for sigs in by_case_hits.values():
+                for sig in sigs:
+                    counts[sig] = counts.get(sig, 0) + 1
+        except Exception:
+            pass
     return counts
 
 
@@ -198,6 +235,7 @@ def run_cycle(
     decision_log_path: Path | None = None,
     db_path: Path | None = None,
     cases_root: Path | None = None,
+    parity_bricks_root: Path | None = None,
     holdout_scripts: list[tuple[str, str, str]] | None = None,
     now_ts: float | None = None,
 ) -> dict[str, Any]:
@@ -241,11 +279,11 @@ def run_cycle(
     promoted: list[dict[str, str]] = []
     demoted: list[dict[str, str]] = []
 
-    # 3. CLUSTERED -> dryrun from recent 3 real cases
-    covered_sigs = set(RULE_TO_CLUSTER_SIG.values()) | {str(r.get("cluster_sig") or "") for r in rules}
-    rec_counts = _scan_recent_case_clusters(cases_root)
+    # 3. CLUSTERED -> dryrun from recent 3 real cases + failed DurableLedger logs
+    covered_sigs = {s.upper() for s in RULE_TO_CLUSTER_SIG.values()} | {str(r.get("cluster_sig") or "").upper() for r in rules}
+    rec_counts = _scan_recent_case_clusters(cases_root, db_path=db_path)
     for sig, cnt in rec_counts.items():
-        if cnt >= 2 and sig not in covered_sigs and sig in SIGNATURE_TO_AUTO_RULE:
+        if cnt >= 2 and sig.upper() not in covered_sigs and sig in SIGNATURE_TO_AUTO_RULE:
             tmpl = SIGNATURE_TO_AUTO_RULE[sig]
             ok_fp, _ = verify_zero_holdout_false_positives(tmpl["pattern"], tmpl["products"], holdout_scripts)
             if ok_fp:
@@ -275,6 +313,50 @@ def run_cycle(
                 rules.append(entry)
                 by_id[entry["rule_id"]] = entry
                 created_dryrun.append(entry["rule_id"])
+
+    # 3b. Register HELD contrastive candidate rules from parity-bricks/contrast/CONTRAST-*.json (1A: stay HELD until approved)
+    pb_contrast_dir = (Path(parity_bricks_root) / "contrast") if parity_bricks_root else None
+    if pb_contrast_dir and pb_contrast_dir.is_dir():
+        for cf in sorted(pb_contrast_dir.glob("CONTRAST-*.json")):
+            try:
+                cdoc = json.loads(cf.read_text(encoding="utf-8", errors="replace"))
+            except Exception:
+                continue
+            cand = cdoc.get("candidate_rsi_rule") if isinstance(cdoc, dict) else None
+            if not isinstance(cand, dict):
+                continue
+            crid = str(cand.get("rule_id") or "").strip()
+            forb = [str(c).strip() for c in (cand.get("forbidden_cmds") or []) if str(c).strip()]
+            if not crid or not forb or crid in by_id:
+                continue
+            pat = "|".join(re.escape(c) for c in forb[:4])
+            prods = [str(p) for p in (cand.get("products") or ["flac3d"])]
+            ok_fp, _ = verify_zero_holdout_false_positives(pat, prods, holdout_scripts)
+            if not ok_fp:
+                continue
+            centry = {
+                "rule_id": crid,
+                "cluster_sig": f"CONTRAST:{cdoc.get('contrast_id', cf.stem)}",
+                "pattern": pat,
+                "products": prods,
+                "severity": "WARNING",
+                "stage": "held",
+                "admission_state": "HELD",
+                "source_contrast_id": str(cdoc.get("contrast_id") or cf.stem),
+                "message": f"Contrastive trial delta rule from {cdoc.get('case_id', '')}: avoid {forb[0]}",
+                "remediation": f"Prefer {cand.get('recommended_cmds') or ['canonical Silver recipe']}",
+                "created_at": now,
+                "updated_at": now,
+                "cooldown_until": None,
+                "metrics": {
+                    "submit_hits": 0, "distinct_traces": [], "distinct_cases": [],
+                    "formal_evals": 0, "warn_hits": 0, "fail_correlated_hits": 0,
+                    "bypass_pass_streak": 0, "last_bypass_at": None,
+                },
+            }
+            rules.append(centry)
+            by_id[crid] = centry
+            created_dryrun.append(crid)
 
     # 4. Compute formal metrics per auto rule & evaluate state transitions
     formal_rows = [
@@ -380,5 +462,15 @@ def run_cycle(
         "created_dryrun": created_dryrun,
         "promoted": promoted,
         "demoted": demoted,
-        "active_auto_rules": [{"rule_id": r["rule_id"], "stage": r["stage"]} for r in rules],
+        "active_auto_rules": [
+            {
+                "rule_id": r["rule_id"],
+                "stage": r["stage"],
+                "admission_state": (
+                    "DEMOTED" if (isinstance(r.get("cooldown_until"), (int, float)) and now < float(r["cooldown_until"]))
+                    else {"held": "HELD", "dryrun": "HELD", "warn": "WATCH", "deny": "PROMOTED"}.get(str(r.get("stage") or "").lower(), "HELD")
+                ),
+            }
+            for r in rules
+        ],
     }

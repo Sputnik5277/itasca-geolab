@@ -131,7 +131,7 @@ def _collect_open_extract_hashes(cdir: Path, *, max_files: int = 40) -> dict[str
     for sub in (cdir / "outputs", cdir / "evidence"):
         if not sub.is_dir():
             continue
-        for pat in ("*results_summary*.json", "*wave_m1_manifest*.json", "*wave_m1_continuity_summary*.json", "*autoloop-closeout*.json", "*render-review*.json", "*.png"):
+        for pat in ("*results_summary*.json", "*wave_m1_manifest*.json", "*wave_m1_continuity_summary*.json", "*autoloop-closeout*.json", "*render-review*.json", "*lineage-events*.jsonl", "*.png"):
             candidates.extend(sorted(sub.rglob(pat)))
     seen: set[Path] = set()
     for f in candidates:
@@ -147,12 +147,39 @@ def _collect_open_extract_hashes(cdir: Path, *, max_files: int = 40) -> dict[str
     return hashes
 
 
+def _load_used_assets_from_events(cdir: Path) -> list[str]:
+    ev_p = cdir / "evidence" / "lineage-events.jsonl"
+    if not ev_p.is_file():
+        return []
+    used: set[str] = set()
+    for ln in ev_p.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not ln.strip():
+            continue
+        try:
+            ev = json.loads(ln)
+        except Exception:
+            continue
+        if not isinstance(ev, dict) or ev.get("event_type") != "INTAKE_HYDRATED":
+            continue
+        pl = ev.get("payload") or {}
+        if not isinstance(pl, dict):
+            continue
+        for key in ("fts_ids", "error_ids", "capability_rule_ids", "used_ids"):
+            for item in pl.get(key) or []:
+                s = str(item).strip()
+                if s:
+                    used.add(s)
+    return sorted(used)
+
+
 def package_case_research_object(
     case_dir: str | Path,
     *,
     verdict: str = "PASS",
     env_fingerprint: dict[str, Any] | None = None,
     paper_id: str | None = None,
+    used_assets: list[str] | None = None,
+    derived_assets: list[str] | None = None,
 ) -> dict[str, Any]:
     """Emit `outputs/metrics_lock.json` and `ro-crate-metadata.json` (RO-Crate 1.1 + W3C PROV)."""
     cdir = Path(case_dir)
@@ -200,12 +227,26 @@ def package_case_research_object(
         "generated_at_utc": now_utc,
     }
     lock_path = cdir / "outputs" / "metrics_lock.json"
-    _atomic_write_json(lock_path, metrics_lock)
+    _reuse_lock = False
+    if lock_path.is_file():
+        try:
+            _old_lock = json.loads(lock_path.read_text(encoding="utf-8"))
+            if isinstance(_old_lock, dict) and _old_lock.get("metrics_lock_sha256") == lock_sha:
+                _reuse_lock = True
+        except Exception:
+            _reuse_lock = False
+    if not _reuse_lock:
+        _atomic_write_json(lock_path, metrics_lock)
 
     # 2. Build RO-Crate 1.1 + W3C PROV metadata
     tiering = build_sav_tiering_audit(cdir)
     open_hashes = _collect_open_extract_hashes(cdir)
     open_hashes["outputs/metrics_lock.json"] = _sha256_file(lock_path)
+
+    resolved_used = sorted({str(u).strip() for u in (used_assets if used_assets is not None else _load_used_assets_from_events(cdir)) if str(u).strip()})
+    resolved_derived = sorted({str(d).strip() for d in (derived_assets or []) if str(d).strip()})
+    prov_used_nodes = [{"@id": u} for u in resolved_used]
+    prov_derived_nodes = [{"@id": d} for d in resolved_derived]
 
     has_part = [{"@id": rel} for rel in sorted(open_hashes)]
     file_entities = [
@@ -243,12 +284,16 @@ def package_case_research_object(
                 "env_fingerprint": ef,
                 "storage_tiering": tiering,
                 "hasPart": has_part,
+                "prov:used": prov_used_nodes,
+                "prov:wasDerivedFrom": prov_derived_nodes,
             },
             {
                 "@id": "#activity-closeout",
                 "@type": ["CreateAction", "prov:Activity"],
                 "endTime": now_utc,
                 "prov:wasAssociatedWith": {"@id": f"urn:itasca:repo:itasca-geolab@{geolab_sha}"},
+                "prov:used": prov_used_nodes,
+                "prov:wasDerivedFrom": prov_derived_nodes,
                 "result": [{"@id": "outputs/metrics_lock.json"}],
             },
             {
@@ -261,7 +306,23 @@ def package_case_research_object(
         ],
     }
     crate_path = cdir / "ro-crate-metadata.json"
-    _atomic_write_json(crate_path, crate)
+    _reuse_crate = False
+    if crate_path.is_file():
+        try:
+            _old_crate = json.loads(crate_path.read_text(encoding="utf-8"))
+            _old_ds = next((n for n in (_old_crate.get("@graph") or []) if isinstance(n, dict) and n.get("@id") == "./"), None)
+            if isinstance(_old_ds, dict) and (
+                _old_ds.get("metrics_lock_sha256") == lock_sha
+                and _old_ds.get("verdict") == verdict
+                and _old_ds.get("hasPart") == has_part
+                and _old_ds.get("prov:used") == prov_used_nodes
+                and _old_ds.get("prov:wasDerivedFrom") == prov_derived_nodes
+            ):
+                _reuse_crate = True
+        except Exception:
+            _reuse_crate = False
+    if not _reuse_crate:
+        _atomic_write_json(crate_path, crate)
 
     return {
         "ok": True,
@@ -273,4 +334,7 @@ def package_case_research_object(
         "metrics_count": len(metrics),
         "open_hashed_files": len(open_hashes),
         "tier1_sav_mb": tiering["tier1_sav_mb"],
+        "used_assets": resolved_used,
+        "derived_assets": resolved_derived,
+        "ro_crate_sha256": _sha256_file(crate_path),
     }

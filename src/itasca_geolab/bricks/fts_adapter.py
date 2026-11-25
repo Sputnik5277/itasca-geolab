@@ -23,11 +23,22 @@ def format_case_feedback_fts_entry(fp: Path, doc: dict[str, Any]) -> dict[str, A
     plot_mods = " ".join(str(x) for x in (doc.get("plot_modules_used") or []))
     metrics = " ".join(f"{k}={v}" for k, v in (doc.get("key_metrics") or {}).items())
     raw_text = " ".join([card_id, case_id, title, coupling, scripts, mon_mods, plot_mods, metrics])
+    sw = str(doc.get("software") or "").strip().lower()
+    if not sw:
+        cm_low = coupling.lower()
+        if "flac3d" in cm_low and "pfc3d" not in cm_low:
+            sw = "flac3d"
+        elif "3dec" in cm_low:
+            sw = "3dec"
+        elif "udec" in cm_low:
+            sw = "udec"
+        else:
+            sw = "pfc3d"
     row = dict(doc)
     row.update({
         "id": card_id,
         "title": title,
-        "software": "pfc3d",
+        "software": sw,
         "version": "9.0",
         "collection": "parity_bricks",
         "kind": "case_feedback",
@@ -147,7 +158,103 @@ def collect_parity_brick_entries(parity_bricks_root: Path | None = None) -> list
                     formatted.append(format_falsification_fts_entry(pf, fdoc))
             except Exception:
                 continue
+    edir = root / "errata"
+    if edir.is_dir():
+        for ef in sorted(edir.glob("ERRATA-*.json")):
+            try:
+                edoc = json.loads(ef.read_text(encoding="utf-8", errors="replace"))
+                if isinstance(edoc, dict) and str(edoc.get("admission_stage") or "").upper() != "REJECTED":
+                    formatted.append(format_errata_fts_entry(ef, edoc))
+            except Exception:
+                continue
+    cdir = root / "contrast"
+    if cdir.is_dir():
+        for cf in sorted(cdir.glob("CONTRAST-*.json")):
+            try:
+                cdoc = json.loads(cf.read_text(encoding="utf-8", errors="replace"))
+                if isinstance(cdoc, dict):
+                    formatted.append(format_contrast_fts_entry(cf, cdoc))
+            except Exception:
+                continue
     return formatted
+
+
+def format_errata_fts_entry(card_path: Path, doc: dict[str, Any]) -> dict[str, Any]:
+    eid = str(doc.get("errata_id") or doc.get("id") or card_path.stem)
+    title = str(doc.get("title") or eid)[:180]
+    raw = " | ".join([
+        eid,
+        str(doc.get("paper_id") or ""),
+        f"DOI:{doc.get('doi')}" if doc.get("doi") else "",
+        str(doc.get("case_id") or ""),
+        str(doc.get("location") or ""),
+        f"FORBIDDEN_NOMINAL:{doc.get('forbidden_nominal_formula') or ''}",
+        f"CORRECTED:{doc.get('corrected_formula') or ''}",
+        f"REASON:{doc.get('physical_reason') or ''}",
+        str(doc.get("bilingual_keywords") or ""),
+    ])
+    row = dict(doc)
+    row.update({
+        "id": eid,
+        "title": title,
+        "software": str(doc.get("software") or "pfc3d").lower(),
+        "version": "9.0",
+        "collection": "parity_bricks_errata",
+        "kind": "literature_errata",
+        "evidence_status": "standoff_errata_verified",
+        "path": str(card_path),
+        "search_text": raw[:24000],
+    })
+    return row
+
+
+def format_contrast_fts_entry(card_path: Path, doc: dict[str, Any]) -> dict[str, Any]:
+    cid = str(doc.get("contrast_id") or doc.get("id") or card_path.stem)
+    title = str(doc.get("title") or cid)[:180]
+    raw = " | ".join([
+        cid,
+        str(doc.get("case_id") or ""),
+        str(doc.get("silver_ref") or ""),
+        f"REMOVED_CMDS:{doc.get('removed_cmds') or []}",
+        f"ADDED_CMDS:{doc.get('added_cmds') or []}",
+        f"SYMPTOMS:{doc.get('forensic_symptoms') or []}",
+        json.dumps(doc.get("trials") or [], ensure_ascii=False)[:4000],
+    ])
+    row = dict(doc)
+    row.update({
+        "id": cid,
+        "title": title,
+        "software": str(doc.get("software") or "pfc3d").lower(),
+        "version": "9.0",
+        "collection": "parity_bricks_contrast",
+        "kind": "contrastive_insight",
+        "evidence_status": "runtime_evidence",
+        "path": str(card_path),
+        "search_text": raw[:24000],
+    })
+    return row
+
+
+def upsert_errata_card_to_fts(card_path: str | Path, *, db_path: Path | None = None) -> int:
+    fp = Path(card_path)
+    if not fp.is_file():
+        return 0
+    doc = json.loads(fp.read_text(encoding="utf-8", errors="replace"))
+    if not isinstance(doc, dict) or str(doc.get("admission_stage") or "").upper() == "REJECTED":
+        return 0
+    upsert_entry(format_errata_fts_entry(fp, doc), db_path=db_path)
+    return 1
+
+
+def upsert_contrast_card_to_fts(card_path: str | Path, *, db_path: Path | None = None) -> int:
+    fp = Path(card_path)
+    if not fp.is_file():
+        return 0
+    doc = json.loads(fp.read_text(encoding="utf-8", errors="replace"))
+    if not isinstance(doc, dict):
+        return 0
+    upsert_entry(format_contrast_fts_entry(fp, doc), db_path=db_path)
+    return 1
 
 def format_falsification_fts_entry(card_path: Path, doc: dict[str, Any]) -> dict[str, Any]:
     fid = str(doc.get("falsification_id") or card_path.stem)

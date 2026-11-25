@@ -21,10 +21,15 @@ class CloseoutInput:
 @dataclass
 class WritebackReceipt:
     substore: str
-    status: str  # "PASS_PATTERN" | "FAIL_ERROR" | "SKIPPED"
+    status: str  # "PASS_PATTERN" | "FAIL_ERROR" | "SKIPPED" | "CONSOLIDATED" | ...
     record_id: str | None = None
     record_path: str | None = None
     error: str | None = None
+    module_id: str = ""
+    target_pool: str = ""
+    tier: str = ""
+    sha256: str | None = None
+    skip_reason: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
