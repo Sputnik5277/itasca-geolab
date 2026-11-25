@@ -11,6 +11,8 @@ import {
   toReady,
 } from "../shared/types";
 
+let showAllFtsHits = false;
+
 export async function runFtsSearch() {
   const q = store.ftsQuery.trim();
   if (!q) {
@@ -34,9 +36,9 @@ export async function runFtsSearch() {
     const parsed = await callCockpitTool("cockpit_search_fts", args);
     const curTuple = `${store.ftsQuery.trim()}|${store.ftsSw}|${store.ftsVf}`;
     if (seq !== store.ftsReqSeq || reqTuple !== curTuple) {
-      if (store.ftsQuery.trim()) store.queuedFts = true;
       return;
     }
+    showAllFtsHits = false;
     if (parsed?.ok) {
       store.fts = toReady(parsed);
     } else {
@@ -151,7 +153,7 @@ export function renderFtsResultsOnly() {
   const data = getResourceData(store.fts);
   const err = getResourceError(store.fts);
 
-  if (store.ftsInFlight && !data) {
+  if (store.ftsInFlight && !data && store.fts.status !== "idle") {
     box.innerHTML = `<div class="card"><div class="skel skel-h"></div><div class="skel skel-line"></div></div>`;
     return;
   }
@@ -181,6 +183,8 @@ export function renderFtsResultsOnly() {
   }
 
   const hits: any[] = data.hits || [];
+  const shownHits = showAllFtsHits || hits.length <= 5 ? hits : hits.slice(0, 5);
+  const hidHits = hits.length - shownHits.length;
   const distPills = Object.entries(data.sw_dist || {})
     .map(([k, v]) => `<span class="pill p-muted">${esc(k)} ${v}</span>`)
     .join("");
@@ -196,14 +200,14 @@ export function renderFtsResultsOnly() {
       <div class="inline-pills">${distPills}</div>
     </div>
     <div class="fts-list">${
-      hits.length
-        ? hits
+      shownHits.length
+        ? shownHits
             .map(
               (h, i) => `<div class="card fts-item">
             <div class="sec-row">
               <span class="fts-title">${esc(h.title || h.id)}</span>
               <span class="inline-pills">
-                <span class="pill p-ok">${esc(h.software)} ${esc(h.version)}</span>
+                <span class="pill p-ok" title="${esc(h.software)} ${esc(h.version)}">${esc(h.software)} ${esc(h.version)}</span>
                 ${store.canContext ? `<button type="button" class="btn-action" data-cite="${i}">↗ 交给对话分析</button>` : ""}
               </span>
             </div>
@@ -213,8 +217,17 @@ export function renderFtsResultsOnly() {
             .join("")
         : `<div class="empty-soft">无匹配条目，可放宽软件或版本筛选</div>`
     }</div>
+    ${
+      hits.length > 5
+        ? `<button type="button" class="parity-more-btn" id="btn-fts-fold">${showAllFtsHits ? "收起检索结果（仅看 Top 5）▴" : `展开其余 ${hidHits} 条命中 ▾`}</button>`
+        : ""
+    }
   `;
   document.getElementById("btn-retry-fts-stale")?.addEventListener("click", () => void runFtsSearch());
+  document.getElementById("btn-fts-fold")?.addEventListener("click", () => {
+    showAllFtsHits = !showAllFtsHits;
+    renderFtsResultsOnly();
+  });
   box.querySelectorAll<HTMLButtonElement>("[data-cite]").forEach((b) => {
     b.addEventListener("click", () => {
       const h = getResourceData(store.fts)?.hits?.[Number(b.dataset.cite)];

@@ -1316,6 +1316,7 @@ def extract_physics(sd: dict) -> dict:
                         "target": round(target, 3) if target is not None else None,
                         "actual": round(actual, 3) if actual is not None else None,
                         "err_pct": round(err, 2) if err is not None else None,
+                        "err_pass": (abs(err) <= 2.0) if err is not None else None,
                     }
                     g_ct = _nonneg_int(item.get("crack_tension"))
                     g_cs = _nonneg_int(item.get("crack_shear"))
@@ -1356,7 +1357,7 @@ def extract_physics(sd: dict) -> dict:
         if _finite_num(sd.get("dry_ucs_mpa")):
             err = float(sd["dry_err_vs_exp_pct"]) if _finite_num(sd.get("dry_err_vs_exp_pct")) else None
             act = float(sd["dry_ucs_mpa"])
-            flat_rows.append({"label": "Dry", "water": 0.0, "target": _safe_target(act, err), "actual": round(act, 3), "err_pct": round(err, 2) if err is not None else None})
+            flat_rows.append({"label": "Dry", "water": 0.0, "target": _safe_target(act, err), "actual": round(act, 3), "err_pct": round(err, 2) if err is not None else None, "err_pass": (abs(err) <= 2.0) if err is not None else None})
         for fk, fv in sd.items():
             if fk.endswith("_ucs_mpa") and fk != "dry_ucs_mpa" and _finite_num(fv):
                 prefix = fk[:-8]

@@ -20,6 +20,9 @@ import {
 
 let onOpenCaseCb: ((caseId: string) => void) | null = null;
 let showAllParityRows = false;
+let showAllTrigs = false;
+let showAllIncs = false;
+let showAllCfcs = false;
 
 export function bindParityNavigation(onOpenCase: (caseId: string) => void) {
   onOpenCaseCb = onOpenCase;
@@ -77,7 +80,7 @@ export function renderParityView() {
     if (va == null && vb == null) return 0;
     if (va == null) return 1;
     if (vb == null) return -1;
-    if (typeof va === "string") return va.localeCompare(vb) * dir;
+    if (typeof va === "string" || typeof vb === "string") return String(va).localeCompare(String(vb)) * dir;
     return (Number(va) - Number(vb)) * dir;
   });
 
@@ -155,8 +158,9 @@ export function renderParityView() {
                 .map((r) => {
                   const isPass = typeof r.err_pass === "boolean" ? r.err_pass : Number(r.max_err_pct) <= 2.0;
                   const errCls = r.max_err_pct == null ? "muted" : isPass ? "c-ok" : r.max_err_pct <= 5.0 ? "c-warn" : "c-err";
-                  const shortId = r.case_id.length > 22 ? r.case_id.slice(0, 21) + "…" : r.case_id;
-                  return `<tr class="click-row" data-jump="${esc(r.case_id)}" title="点击切至 ${esc(r.case_id)} 详情">
+                  const cidStr = String(r.case_id || "");
+                  const shortId = cidStr.length > 20 ? cidStr.slice(0, 19) + "…" : cidStr;
+                  return `<tr class="click-row" data-jump="${esc(cidStr)}" title="点击切至 ${esc(cidStr)} 详情">
                   <td style="font-family:var(--font);font-weight:500">${esc(shortId)}</td>
                   <td>${stageBadge(r.stage)}</td>
                   <td class="r">${r.peak_mpa ?? "-"}</td>
@@ -226,43 +230,53 @@ export function renderParityView() {
           </div>
           ${caListHtml}`;
         })()}
-        ${
-          trigs.length
-            ? `<div class="trig-bars">${trigs
-                .map((t) => {
-                  const pct = Math.round((t.count / maxTrig) * 100);
-                  return `<div class="trig-row">
+        ${(() => {
+          if (!trigs.length) return "";
+          const shownTrigs = showAllTrigs || trigs.length <= 4 ? trigs : trigs.slice(0, 4);
+          const hidTrigs = trigs.length - shownTrigs.length;
+          return `<div class="trig-bars">${shownTrigs
+            .map((t) => {
+              const pct = Math.round((Number(t.count || 0) / maxTrig) * 100);
+              return `<div class="trig-row">
             <span class="mono small truncate" title="${esc(t.trigger)}">${esc(t.trigger)}</span>
             <div class="bar-track" style="flex:1"><div class="bar-fill-gpu bg-warn" style="transform:scaleX(${(pct / 100).toFixed(3)})"></div></div>
             <span class="mono small muted" style="min-width:22px;text-align:right">${t.count}</span>
           </div>`;
-                })
-                .join("")}</div>`
-            : ""
-        }
+            })
+            .join("")}</div>${
+            trigs.length > 4
+              ? `<button type="button" class="parity-more-btn" id="btn-trigs-fold">${showAllTrigs ? "收起触发器分布（仅看 Top 4）▴" : `展开其余 ${hidTrigs} 项触发器 ▾`}</button>`
+              : ""
+          }`;
+        })()}
         <div class="inc-list" style="margin-top:8px">
-          ${
-            incs
-              .slice(0, 6)
-              .map(
-                (inc, idx) => {
+          ${(() => {
+            if (!incs.length) return `<div class="empty-soft">暂无事故记账</div>`;
+            const shownIncs = showAllIncs || incs.length <= 2 ? incs : incs.slice(0, 2);
+            const hidIncs = incs.length - shownIncs.length;
+            return (
+              shownIncs
+                .map((inc, idx) => {
                   const st = String(inc.status || "").toUpperCase();
                   const stCls = st === "VERIFIED" ? "p-ok" : st === "CANDIDATE" ? "p-warn" : "p-muted";
                   return `<div class="inc-row">
             <div class="sec-row">
-              <span class="mono small"><strong>${esc(inc.case_id || inc.trigger)}</strong> <span class="muted">· ${esc(inc.ts)}</span></span>
+              <span class="mono small truncate"><strong>${esc(inc.case_id || inc.trigger)}</strong> <span class="muted">· ${esc(inc.ts)}</span></span>
               <span class="inline-pills">
                 ${st ? `<span class="pill ${stCls}">${esc(st)}</span>` : ""}
-                <span class="pill p-muted">${esc(inc.trigger)}</span>
+                <span class="pill p-muted" title="${esc(inc.trigger)}">${esc(inc.trigger)}</span>
                 ${store.canContext ? `<button type="button" class="btn-ghost-xs" data-inc="${idx}">↗ 复盘</button>` : ""}
               </span>
             </div>
             <div class="small muted truncate" title="${esc(inc.problem)}">${esc(inc.problem)}</div>
           </div>`;
-                },
-              )
-              .join("") || `<div class="empty-soft">暂无事故记账</div>`
-          }
+                })
+                .join("") +
+              (incs.length > 2
+                ? `<button type="button" class="parity-more-btn" id="btn-incs-fold">${showAllIncs ? "收起事故记账（仅看最新 2 条）▴" : `展开其余 ${hidIncs} 条事故记账 ▾`}</button>`
+                : "")
+            );
+          })()}
         </div>
       </div>
 
@@ -272,19 +286,27 @@ export function renderParityView() {
           <span class="pill p-ok">共 ${d.cfc_total} 张已入库</span>
         </div>
         <div class="inc-list">
-          ${
-            cfcs
-              .map(
-                (c) => `<div class="inc-row cfc-row">
+          ${(() => {
+            if (!cfcs.length) return `<div class="empty-soft">暂无 CFC 反馈卡</div>`;
+            const shownCfcs = showAllCfcs || cfcs.length <= 3 ? cfcs : cfcs.slice(0, 3);
+            const hidCfcs = cfcs.length - shownCfcs.length;
+            return (
+              shownCfcs
+                .map(
+                  (c) => `<div class="inc-row cfc-row">
             <div class="sec-row">
-              <span class="mono small" style="font-weight:600">${esc(c.id)}</span>
+              <span class="mono small truncate" style="font-weight:600">${esc(c.id)}</span>
               <span class="mono small muted">${esc(c.updated)}</span>
             </div>
             <div class="small muted truncate" title="${esc(c.title)}">${esc(c.title)}</div>
           </div>`,
-              )
-              .join("") || `<div class="empty-soft">暂无 CFC 反馈卡</div>`
-          }
+                )
+                .join("") +
+              (cfcs.length > 3
+                ? `<button type="button" class="parity-more-btn" id="btn-cfcs-fold">${showAllCfcs ? "收起 CFC 列表（仅看最新 3 张）▴" : `展开其余 ${hidCfcs} 张 CFC ▾`}</button>`
+                : "")
+            );
+          })()}
         </div>
       </div>
     </div>
@@ -293,6 +315,18 @@ export function renderParityView() {
   document.getElementById("btn-retry-parity-stale")?.addEventListener("click", () => void fetchParityEvolution(true));
   document.getElementById("btn-parity-fold")?.addEventListener("click", () => {
     showAllParityRows = !showAllParityRows;
+    renderParityView();
+  });
+  document.getElementById("btn-trigs-fold")?.addEventListener("click", () => {
+    showAllTrigs = !showAllTrigs;
+    renderParityView();
+  });
+  document.getElementById("btn-incs-fold")?.addEventListener("click", () => {
+    showAllIncs = !showAllIncs;
+    renderParityView();
+  });
+  document.getElementById("btn-cfcs-fold")?.addEventListener("click", () => {
+    showAllCfcs = !showAllCfcs;
     renderParityView();
   });
   pane.querySelectorAll<HTMLElement>(".sort-th").forEach((el) => {

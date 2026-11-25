@@ -36,6 +36,8 @@ import {
   toReady,
 } from "../shared/types";
 
+let showAllV2Jobs = false;
+
 export { closeLightbox };
 
 /* ==================== PERSISTENT CASES VIEW (SWR/SIE + BRUSHING & LINKING) ==================== */
@@ -159,7 +161,8 @@ export function patchCasesView(animateSubPane: boolean) {
       rowsWrap.querySelectorAll<HTMLButtonElement>(".case-row").forEach((btn) => {
         btn.addEventListener("click", () => {
           const cid = btn.dataset.case || "";
-          if (cid && cid !== store.selectedCase) {
+          const activeTarget = store.queuedCase || store.selectedCase;
+          if (cid && cid !== activeTarget) {
             store.userPickedSubTab = false;
             if (window.innerWidth < 820) store.caseListCollapsed = true;
             void fetchCases(cid, false);
@@ -197,7 +200,7 @@ export function patchCasesView(animateSubPane: boolean) {
       const shownJobs = effFilter === "formal" ? formalJobs : v2Jobs;
       const selLow = (store.selectedCase || "").toLowerCase();
       const selShort = selLow.split("_")[0] || "";
-      const v2Sig = `${effFilter}|${selLow}|${v2Err}|${v2Jobs.map((j) => `${j.job_id}:${j.status}:${j.exit_code}:${j.updated_at}:${isFormalJob(j)}`).join("|")}`;
+      const v2Sig = `${effFilter}|${showAllV2Jobs}|${selLow}|${v2Err}|${v2Jobs.map((j) => `${j.job_id}:${j.status}:${j.exit_code}:${j.updated_at}:${isFormalJob(j)}`).join("|")}`;
       if (v2Box.dataset.sig !== v2Sig) {
         v2Box.dataset.sig = v2Sig;
         const okCnt = shownJobs.filter((j) => j.status === "SUCCEEDED").length;
@@ -208,14 +211,16 @@ export function patchCasesView(animateSubPane: boolean) {
               <button type="button" class="v2-filter-btn${effFilter === "all" ? " active" : ""}" data-v2-filter="all">全部 ${v2Jobs.length}</button>
             </span>`
           : `<span class="mono small muted">${shownJobs.length ? `${okCnt}/${shownJobs.length} 成功` : "只读跳过"}</span>`;
+        const maxV2 = showAllV2Jobs ? 8 : 3;
+        const visibleJobs = shownJobs.slice(0, maxV2);
+        const hidJobs = Math.min(8, shownJobs.length) - visibleJobs.length;
         v2Box.innerHTML = `<div class="v2-jobs-hd">
             <span class="mono small">v2 作业账本</span>
             ${filterBtns}
           </div>
           ${errRow}
           <div class="v2-jobs-list">
-            ${shownJobs
-              .slice(0, 6)
+            ${visibleJobs
               .map((j) => {
                 const st = String(j.status || "").toUpperCase();
                 const isRun = st === "RUNNING";
@@ -241,12 +246,20 @@ export function patchCasesView(animateSubPane: boolean) {
                 </div>`;
               })
               .join("")}
-          </div>`;
+          </div>${
+            shownJobs.length > 3
+              ? `<button type="button" class="parity-more-btn" id="btn-v2-jobs-fold">${showAllV2Jobs ? "收起作业账本（仅看最新 3 条）▴" : `展开其余 ${hidJobs} 条作业 ▾`}</button>`
+              : ""
+          }`;
         v2Box.querySelectorAll<HTMLButtonElement>("[data-v2-filter]").forEach((btn) => {
           btn.addEventListener("click", () => {
             store.v2JobsFilter = btn.dataset.v2Filter === "all" ? "all" : "formal";
             patchCasesView(false);
           });
+        });
+        document.getElementById("btn-v2-jobs-fold")?.addEventListener("click", () => {
+          showAllV2Jobs = !showAllV2Jobs;
+          patchCasesView(false);
         });
       }
     }
@@ -486,7 +499,8 @@ function renderPhysicsOverview(det: any): string {
           ${groups
             .map((g) => {
               const ae = g.err_pct !== null && Number.isFinite(g.err_pct) ? Math.abs(g.err_pct) : null;
-              const cls = ae === null ? "muted" : ae <= 2.0 ? "c-ok" : ae <= 5.0 ? "c-warn" : "c-err";
+              const isPass = typeof g.err_pass === "boolean" ? g.err_pass : (ae !== null && ae <= 2.0);
+              const cls = ae === null ? "muted" : isPass ? "c-ok" : ae <= 5.0 ? "c-warn" : "c-err";
               const isBrushed = store.brushedGroup === g.label;
               const bullet = buildBulletSvg(g.actual, g.target, maxCalibVal, g.err_pct);
               return `<tr class="click-row group-row${isBrushed ? " brushed" : ""}" data-brush-group="${esc(g.label)}" title="点击联动 ${esc(g.label)} 工况（再点取消）">

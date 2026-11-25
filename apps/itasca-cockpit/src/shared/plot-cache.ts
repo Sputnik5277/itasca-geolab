@@ -1,3 +1,4 @@
+import { safeImgDataUri } from "./dom";
 import { callCockpitTool } from "./rpc";
 
 const MAX_PLOT_ITEMS = 48;
@@ -180,16 +181,20 @@ function drainThumbQueue() {
 }
 
 function renderThumbIntoSlots(slotKey: string, ver: string, filename: string, dataUri: string) {
+  const safeUri = safeImgDataUri(dataUri);
+  if (!safeUri) return;
   document.querySelectorAll<HTMLElement>(`.plot-thumb[data-slot="${CSS.escape(slotKey)}"]`).forEach((slot) => {
     if ((slot.dataset.ver || "") !== ver) return;
     if (slot.querySelector("img")) return;
+    const roleTag = slot.querySelector(".plot-role-tag");
     const img = document.createElement("img");
-    img.src = dataUri;
+    img.src = safeUri;
     img.alt = filename;
     img.className = "thumb-img";
     img.onload = () => img.classList.add("loaded");
     slot.innerHTML = "";
     slot.appendChild(img);
+    if (roleTag) slot.appendChild(roleTag);
   });
 }
 
