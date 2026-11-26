@@ -237,7 +237,11 @@ def check_m3_m4_script_guards(script_text: str, *, product: str = "") -> list[di
             else:
                 seen_hids[hid] = idx
 
-        if re.search(r"\bhistory\b[^\n]*\benergy-", code, re.IGNORECASE) and "model energy mechanical on" not in low_full:
+        if re.search(r"\bhistory\b[^\n]*\benergy-", code, re.IGNORECASE) and not (
+        "model energy mechanical on" in low_full
+        or "zone mechanical energy active true" in low_full
+        or "zone mechanical energy active on" in low_full
+    ):
             violations.append({
                 "rule_id": "M4_MISSING_ENERGY_SWITCH",
                 "severity": "CRITICAL",

@@ -78,12 +78,13 @@ def render_sff_coordination_figure(
 
     ax2_r = ax2.twinx()
     l_s = ax2_r.plot(xs, slips, color="#C62828", marker="D", markersize=6.5, linewidth=0.0, linestyle="None", label="接触滑移率 $S$ (%)（lin_slip）")
-    s_top = max(max(slips, default=1.0) * 1.48, 10.0)
+    s_top = max(max(slips, default=1.0) * 1.85, 22.0)
     ax2_r.set_ylim(-6.0, s_top)
     ax2_r.set_ylabel("接触滑移比例 $S$ (%)", color="#C62828", fontsize=10.5)
     ax2_r.tick_params(axis="y", labelcolor="#C62828")
     for i, sl in enumerate(slips):
-        y_off = -9.5 if 20.0 <= sl <= 60.0 else 5.0
+        # Keep badge clear of upper-center legend box for all slip ranges (low & high)
+        y_off = -0.10 * s_top if sl >= 0.45 * s_top else 0.055 * s_top
         va_m = "top" if y_off < 0 else "bottom"
         ax2_r.text(
             i, sl + y_off, f"S={sl:.1f}%", ha="center", va=va_m, fontsize=7.8,
@@ -116,9 +117,19 @@ def render_sff_coordination_figure(
     ax3.legend(loc="upper right", fontsize=8.2, frameon=True, framealpha=0.95)
     ax3.grid(True, linestyle="--", alpha=0.35)
 
-    fig.subplots_adjust(left=0.055, right=0.975, top=0.84, bottom=0.16, wspace=0.52)
+    # Wrap overly long case labels (>18 chars) to prevent left-border tick clipping
+    for _ax in (ax1, ax2):
+        _wrapped = []
+        for _lb in labels:
+            _s = str(_lb)
+            if len(_s) > 18 and " (" in _s:
+                _wrapped.append(_s.replace(" (", "\n(", 1))
+            else:
+                _wrapped.append(_s)
+        _ax.set_xticklabels(_wrapped, rotation=16, ha="right", fontsize=9.0)
+    fig.subplots_adjust(left=0.085, right=0.975, top=0.84, bottom=0.20, wspace=0.52)
     out_p = Path(out_png)
     out_p.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_p, dpi=200)
+    fig.savefig(out_p, dpi=200, bbox_inches="tight", pad_inches=0.14)
     plt.close(fig)
     return {"path": str(out_p), "size_bytes": out_p.stat().st_size, "n_cases": len(items)}

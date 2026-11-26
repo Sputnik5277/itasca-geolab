@@ -72,7 +72,7 @@ def test_wave3_strict_preset_validation_and_flac3d_presets() -> None:
 
     for pr, kw in (
         ("flac_stress", "contour stress quantity zz"),
-        ("flac_plastic", "color-by state"),
+        ("flac_plastic", "label state"),
         ("flac_pore_pressure", "contour pore-pressure"),
     ):
         code = build_v2_preset_render_code("flac3d", pr, "a.sav", "a.png", "T")

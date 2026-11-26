@@ -48,7 +48,6 @@ RULE_CATALOG: tuple[dict[str, Any], ...] = (
     {"rule": "V9_PIP_INSTALL_ITASCA", "mac_alias": "V9_PIP_INSTALL_ITASCA", "severity": "WARNING", "category": "v9_migration"},
     {"rule": "AE_FAKE_RANDOM_DATA", "mac_alias": "AE_FAKE_RANDOM_DATA", "severity": "CRITICAL", "category": "physics_safety"},
     {"rule": "PFC9_EMBEDDED_PY_MODEL_RESET", "mac_alias": "PFC9_EMBEDDED_PY_MODEL_RESET", "severity": "CRITICAL", "category": "pfc9_syntax"},
-    {"rule": "PFC9_BARE_PYTHON_RESET_STATE", "mac_alias": "PFC9_BARE_PYTHON_RESET_STATE", "severity": "CRITICAL", "category": "v9_migration"},
     {"rule": "PFC9_INVALID_PLOT_KEYWORD", "mac_alias": "PFC9_INVALID_PLOT_KEYWORD", "severity": "CRITICAL", "category": "pfc9_syntax"},
     {"rule": "FLAC3D_REFLECT_WITHOUT_MERGE", "mac_alias": "FLAC3D_REFLECT_WITHOUT_MERGE", "severity": "CRITICAL", "category": "physics_safety"},
     {"rule": "FLAC3D_RANGE_COMPOUND_NOT", "mac_alias": "FLAC3D_RANGE_COMPOUND_NOT", "severity": "WARNING", "category": "physics_safety"},
@@ -68,6 +67,10 @@ RULE_CATALOG: tuple[dict[str, Any], ...] = (
     {"rule": "ITASCA_PYTHON_EXEC_SEMICOLON", "mac_alias": "ITASCA_PYTHON_EXEC_SEMICOLON", "severity": "CRITICAL", "category": "cli_syntax"},
     {"rule": "FLAC3D_PYTHON_RESET_STATE_SCOPE", "mac_alias": "FLAC3D_PYTHON_RESET_STATE_SCOPE", "severity": "CRITICAL", "category": "flac3d"},
     {"rule": "FLAC3D_ENERGY_WITHOUT_ACTIVE", "mac_alias": "FLAC3D_ENERGY_WITHOUT_ACTIVE", "severity": "CRITICAL", "category": "flac3d"},
+    {"rule": "FLAC3D_INVALID_ENERGY_HISTORY", "mac_alias": "FLAC3D_INVALID_ENERGY_HISTORY", "severity": "CRITICAL", "category": "flac3d"},
+    {"rule": "PFC9_BALL_CREATE_KWARGS", "mac_alias": "PFC9_BALL_CREATE_KWARGS", "severity": "CRITICAL", "category": "pfc9_syntax"},
+    {"rule": "ITASCA_BARE_PYTHON_BLOCK_IN_DAT", "mac_alias": "ITASCA_BARE_PYTHON_BLOCK_IN_DAT", "severity": "CRITICAL", "category": "cli_syntax"},
+    {"rule": "FLAC3D_PLOT_INVALID_ZONE_SYNTAX", "mac_alias": "FLAC3D_PLOT_INVALID_ZONE_SYNTAX", "severity": "CRITICAL", "category": "flac3d"},
 )
 
 

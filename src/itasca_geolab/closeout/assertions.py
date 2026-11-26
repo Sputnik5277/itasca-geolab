@@ -53,6 +53,7 @@ PAPER_DISCREPANCY_EVIDENCE_FIELDS: tuple[str, ...] = (
 )
 
 
+
 def _co_var(name: str, default):
     mod = _sys.modules.get("itasca_geolab.case_closeout")
     if mod is not None and hasattr(mod, name):
@@ -692,3 +693,5 @@ def closeout_own_case(
         except Exception as exc:
             result["timing_warning"] = f"{type(exc).__name__}: {exc}"
     return result
+
+from .error_tier_gate import check_error_tiers_and_2x_redline  # noqa: E402,F401

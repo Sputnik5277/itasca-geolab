@@ -44,8 +44,8 @@ def find_flac3d_and_cli_violations(
                             "fix_action": "Swap point 1 and point 3 so ((p1-p0)x(p2-p0)).(p3-p0) > 0 (right-handed).",
                         })
 
-    if ext == ".py":
-        has_state_ctx = "state(" in full_lower or "zonearray" in full_lower
+    if ext in {".py", ".f3dat", ".dat", ""}:
+        has_state_ctx = ext == ".py" and ("state(" in full_lower or "zonearray" in full_lower)
         has_za_ctx = "zonearray" in full_lower
         for idx, line in code_lines:
             if has_state_ctx and (
@@ -86,20 +86,45 @@ def find_flac3d_and_cli_violations(
                     "fix_action": "Remove `;` from `python exec` single-line statements; use `python exec(open('D:/.../driver.py').read())` or `program call`.",
                 })
 
-    # #62: FLAC3D 9.0 rejects `model python-reset-state` (valid keyword is `program python-reset-state`)
+    # #62: Itasca 9.00.184 rejects both `model python-reset-state` and `program python-reset-state` (valid syntax is bare `python-reset-state false`)
     if ext in {".f3dat", ".p3dat", ".p2dat", ".3ddat", ".udat", ".dat", ""}:
         for idx, line in code_lines:
-            if re.match(r"^\s*model\s+python-reset-state\b", line, re.IGNORECASE):
+            m_prs = re.match(r"^\s*(model|program)\s+python-reset-state\b", line, re.IGNORECASE)
+            if m_prs:
+                bad_scope = m_prs.group(1).lower()
                 violations.append({
                     "rule": "FLAC3D_PYTHON_RESET_STATE_SCOPE",
                     "severity": "CRITICAL",
                     "line": idx,
                     "content": line.strip()[:120],
-                    "msg": "Itasca 9.0 rejects 'model python-reset-state' (Bad conversion of parameter number 2).",
-                    "fix_action": "Use 'program python-reset-state false' instead of 'model python-reset-state'.",
+                    "msg": f"Itasca 9.00.184 rejects '{bad_scope} python-reset-state' (Bad conversion of parameter number 2).",
+                    "fix_action": "Use bare 'python-reset-state false' (no 'program' or 'model' prefix).",
+                })
+            if re.match(r"^\s*python\s*$", line, re.IGNORECASE):
+                violations.append({
+                    "rule": "ITASCA_BARE_PYTHON_BLOCK_IN_DAT",
+                    "severity": "CRITICAL",
+                    "line": idx,
+                    "content": line.strip()[:120],
+                    "msg": "Bare 'python' line in Itasca 9.00.184 .dat/.f3dat triggers NameError: name 'python' is not defined in batch mode.",
+                    "fix_action": "Use single-line python exec(open(r'...', encoding='utf-8').read()) or program call instead of bare python block.",
                 })
 
-    # #63: FLAC3D 9.0 requires `zone mechanical energy active true` before reading zone mechanical energy
+    # #66: PFC 9.0 Python it.ball.create() takes positional args only (rejects keyword arguments)
+    if ext in {".py", ".p3dat", ".p2dat", ".dat", ""}:
+        for idx, line in code_lines:
+            if re.search(r"\bball\s*\.\s*create\s*\([^)]*\b[a-zA-Z_]\w*\s*=", line):
+                violations.append({
+                    "rule": "PFC9_BALL_CREATE_KWARGS",
+                    "severity": "CRITICAL",
+                    "line": idx,
+                    "content": line.strip()[:120],
+                    "msg": "PFC 9.0 it.ball.create() takes positional arguments only and raises TypeError on keyword arguments.",
+                    "fix_action": "Call it.ball.create(radius, position_vec) with positional arguments only.",
+                })
+
+    # #63 & #65: FLAC3D 9.0 requires `zone mechanical energy active true` (NOT PFC's `model energy mechanical on`)
+    # and rejects PFC-style `history ... mechanical energy-elastic/plastic`.
     is_flac_ctx = ext == ".f3dat" or (
         ("zone " in full_lower or "zonearray" in full_lower or "itasca.zone" in full_lower)
         and "ballarray" not in full_lower
@@ -107,27 +132,67 @@ def find_flac3d_and_cli_violations(
     )
     if is_flac_ctx:
         energy_active_line = None
+        is_model_driver = ext in {".f3dat", ".dat"} or any(
+            tok in full_lower for tok in ("model new", "zone create", "model solve", "model cycle")
+        )
         for idx, line in code_lines:
             if re.search(
-                r"zone\s+mechanical\s+energy\s+active\s+(?:true|on)|model\s+energy\s+(?:mechanical\s+)?(?:true|on)|zone\.mech\.energy\.active\s*=\s*true",
+                r"zone\s+mechanical\s+energy\s+active\s+(?:true|on)|zone\.mech\.energy\.active\s*=\s*true",
                 line,
                 re.IGNORECASE,
             ):
                 if energy_active_line is None:
                     energy_active_line = idx
-            if re.search(
-                r"(?:zone\s+history\s+mechanical\s+energy|zone\.mech\.energy\b|energy-(?:elastic|plastic|total)\b)",
+            if ext in {".f3dat", ".dat", ""} and re.search(
+                r"^\s*(?:zone\s+)?history\b[^\n]*\bmechanical\s+energy-(?:elastic|plastic|total|strain|slip|kinetic)\b",
                 line,
                 re.IGNORECASE,
-            ) and not re.search(r"zone\s+mechanical\s+energy\s+active", line, re.IGNORECASE):
+            ):
+                violations.append({
+                    "rule": "FLAC3D_INVALID_ENERGY_HISTORY",
+                    "severity": "CRITICAL",
+                    "line": idx,
+                    "content": line.strip()[:120],
+                    "msg": "FLAC3D 9.00.184 rejects 'history ... mechanical energy-elastic/plastic' (Bad conversion of parameter).",
+                    "fix_action": "Enable 'zone mechanical energy active true' and record energy via FISH 'zone.work.elastic.total(z)' / 'zone.work.plastic.total(z)'.",
+                })
+            energy_query_re = (
+                r"(?:zone\s+history\s+mechanical\s+energy|zone\.mech\.energy\b|zone\.work\.(?:elastic|plastic)\b|work_(?:elastic|plastic)_total\s*\(|energy-(?:elastic|plastic|total)\b)"
+                if is_model_driver
+                else r"(?:zone\s+history\s+mechanical\s+energy|zone\.mech\.energy\b|energy-(?:elastic|plastic|total)\b)"
+            )
+            if re.search(energy_query_re, line, re.IGNORECASE) and not re.search(r"zone\s+mechanical\s+energy\s+active", line, re.IGNORECASE):
                 if energy_active_line is None or idx < energy_active_line:
                     violations.append({
                         "rule": "FLAC3D_ENERGY_WITHOUT_ACTIVE",
                         "severity": "CRITICAL",
                         "line": idx,
                         "content": line.strip()[:120],
-                        "msg": "FLAC3D 9.0 reads zone mechanical energy / energy-elastic before enabling 'zone mechanical energy active true'.",
+                        "msg": "FLAC3D 9.0 reads zone mechanical energy / work_elastic before enabling 'zone mechanical energy active true' (PFC 'model energy mechanical on' does not activate FLAC3D zone energy).",
                         "fix_action": "Execute 'zone mechanical energy active true' before querying zone mechanical energy.",
+                    })
+
+    # #64: FLAC3D 9.00.184 'plot ... item create zone' rejects PFC-style 'color-options', 'ramp blue-white-red', 'color-by', and 'cut plane'
+    if ext in {".f3dat", ".dat", ".py", ""}:
+        for idx, line in code_lines:
+            if re.search(r"\bitem\s+create\s+zone\b", line, re.IGNORECASE):
+                bad_plot_tok = None
+                if re.search(r"\bcolor-options\b", line, re.IGNORECASE):
+                    bad_plot_tok = "color-options"
+                elif re.search(r"\bramp\s+blue-white-red\b", line, re.IGNORECASE):
+                    bad_plot_tok = "ramp blue-white-red"
+                elif re.search(r"\bcolor-by\b", line, re.IGNORECASE):
+                    bad_plot_tok = "color-by"
+                elif re.search(r"\bcut\s+plane\b", line, re.IGNORECASE):
+                    bad_plot_tok = "cut plane"
+                if bad_plot_tok:
+                    violations.append({
+                        "rule": "FLAC3D_PLOT_INVALID_ZONE_SYNTAX",
+                        "severity": "CRITICAL",
+                        "line": idx,
+                        "content": line.strip()[:120],
+                        "msg": f"FLAC3D 9.00.184 'plot item create zone' rejects '{bad_plot_tok}' (Unused extra parameter crash in GuiRenderSidecarDriver).",
+                        "fix_action": "Use FLAC3D 9.0 syntax: 'contour ... ramp rainbow [minimum ... maximum ...] range ...' or 'label state' (omit color-options/blue-white-red/color-by/cut plane).",
                     })
 
     return violations

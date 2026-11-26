@@ -17,12 +17,13 @@ def test_p0_1_blocks_embedded_python_model_new_and_restore() -> None:
 
 
 def test_p0_1_blocks_bare_python_reset_state_and_invalid_plot_keywords() -> None:
-    bad_dat = "python-reset-state false\nmodel restore 'a.sav'\n"
+    # Real Itasca 9.00.184 rejects 'program/model python-reset-state' and accepts bare 'python-reset-state false'.
+    bad_dat = "program python-reset-state false\nmodel restore 'a.sav'\n"
     rules = {v["rule"] for v in find_rea151_violations(bad_dat, filename="run.p3dat")}
-    assert "PFC9_BARE_PYTHON_RESET_STATE" in rules
+    assert "FLAC3D_PYTHON_RESET_STATE_SCOPE" in rules
 
-    good_dat = "program python-reset-state false\nmodel restore 'a.sav'\n"
-    assert "PFC9_BARE_PYTHON_RESET_STATE" not in {v["rule"] for v in find_rea151_violations(good_dat, filename="run.p3dat")}
+    good_dat = "python-reset-state false\nmodel restore 'a.sav'\n"
+    assert "FLAC3D_PYTHON_RESET_STATE_SCOPE" not in {v["rule"] for v in find_rea151_violations(good_dat, filename="run.p3dat")}
 
     bad_plot = "plot 'P1' view projection orthographic\nplot 'P1' legend copyright active false\n"
     prules = {v["rule"] for v in find_rea151_violations(bad_plot, filename="plot.p3dat")}

@@ -764,17 +764,6 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
                     "msg": "Calling it.command('model new|restore') inside embedded PFC9 Python resets the running Python thread and hangs.",
                     "fix_action": "Execute 'model new' or 'model restore' in the top-level .p3dat BEFORE 'program call <script.py>'.",
                 })
-    if ext in {".dat", ".p3dat", ".f3dat", ".p2dat"}:
-        for ln, c in code_lines:
-            if re.search(r"^\s*python-reset-state\b", c, re.IGNORECASE):
-                violations.append({
-                    "rule": "PFC9_BARE_PYTHON_RESET_STATE",
-                    "severity": "CRITICAL",
-                    "line": ln,
-                    "content": c.strip()[:120],
-                    "msg": "Bare 'python-reset-state' is deprecated PFC 7.0 syntax and halts PFC 9.0 GUI scripts.",
-                    "fix_action": "Use PFC 9.0 syntax 'program python-reset-state false'.",
-                })
     for ln, c in code_lines:
         from .rea151_rsi_rules import strip_non_command_quotes
         _c_unq = strip_non_command_quotes(c, ext)

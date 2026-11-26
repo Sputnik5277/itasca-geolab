@@ -152,8 +152,12 @@ def check_phase_plan_requirements(script_text: str, required_phases: Sequence[st
     missing: list[dict[str, str]] = []
     for phase in required_phases:
         tok = str(phase).strip().upper()
-        if tok == "ENERGY_ON" and "model energy mechanical on" not in low:
-            missing.append({"phase": tok, "reason": "Missing `model energy mechanical on` required by energy-budget phase plan."})
+        if tok == "ENERGY_ON" and not (
+            "model energy mechanical on" in low
+            or "zone mechanical energy active true" in low
+            or "zone mechanical energy active on" in low
+        ):
+            missing.append({"phase": tok, "reason": "Missing `model energy mechanical on` (PFC) or `zone mechanical energy active true` (FLAC3D) required by energy-budget phase plan."})
         elif tok == "CYCLIC_LOAD" and not (
             ("unload" in low or "floor" in low) and ("level" in low or "stage" in low or "cyc_" in low)
         ):

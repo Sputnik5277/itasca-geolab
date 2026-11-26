@@ -333,16 +333,21 @@ class GuiRenderSidecarDriver:
                 peak_mem = ephemeral_job.peak_memory_bytes() if ephemeral_job else 0
 
                 if not resp["ok"]:
+                    crash_diag = self._classify_sidecar_crash(out_png, str(resp.get("error") or resp.get("status") or ""))
                     dump = write_crash_evidence(
                         dump_dir, job_id=spec.job_id, pid=mproc.pid, exit_code=-1,
                         product=spec.product, driver=self.driver_name, log_path=log_path,
-                        peak_mem_bytes=peak_mem, extra={"bridge_response": resp, "epoch": epoch},
+                        peak_mem_bytes=peak_mem, extra={"bridge_response": resp, "epoch": epoch, "crash_diag": crash_diag},
                     )
                     return DriverOutcome(
                         status="FAILED", worker_pid=mproc.pid, exit_code=-1,
                         peak_memory_bytes=peak_mem, elapsed_seconds=time.perf_counter() - t0,
                         log_path=log_path, crash_dump_path=dump,
-                        error={"code": CanonicalErrorCode.SIDECAR_RENDER_FAILED, "message": resp.get("error")},
+                        error={
+                            "code": CanonicalErrorCode.SIDECAR_RENDER_FAILED,
+                            "message": resp.get("error"),
+                            **crash_diag,
+                        },
                     )
 
                 dims = read_png_dimensions(out_png)
@@ -383,17 +388,18 @@ class GuiRenderSidecarDriver:
             except Exception as exc:
                 peak_mem = ephemeral_job.peak_memory_bytes() if ephemeral_job else 0
                 pid_val = mproc.pid if mproc else 0
+                crash_diag = self._classify_sidecar_crash(out_png, f"{type(exc).__name__}: {exc}")
                 dump = write_crash_evidence(
                     dump_dir, job_id=spec.job_id, pid=pid_val, exit_code=-1,
                     product=spec.product, driver=self.driver_name, log_path=log_path,
-                    peak_mem_bytes=peak_mem, extra={"exception": f"{type(exc).__name__}: {exc}"},
+                    peak_mem_bytes=peak_mem, extra={"exception": f"{type(exc).__name__}: {exc}", "crash_diag": crash_diag},
                 )
                 err_code = CanonicalErrorCode.GUI_WINDOW_NOT_READY if "GUI_WINDOW_NOT_READY" in str(exc) else CanonicalErrorCode.SIDECAR_RENDER_FAILED
                 return DriverOutcome(
                     status="FAILED", worker_pid=pid_val or None, exit_code=-1,
                     peak_memory_bytes=peak_mem, elapsed_seconds=time.perf_counter() - t0,
                     log_path=log_path, crash_dump_path=dump,
-                    error={"code": err_code, "message": str(exc)},
+                    error={"code": err_code, "message": str(exc), **crash_diag},
                 )
             finally:
                 if not keep_after and ephemeral_job is not None:
@@ -405,11 +411,30 @@ class GuiRenderSidecarDriver:
                     self._arm_idle_timer(eff_idle_ttl)
 
     @staticmethod
+    def _classify_sidecar_crash(out_png: Path, error_text: str) -> dict[str, Any]:
+        """Distinguish post-export Qt/OpenGL exit crash (WinError 10054 after PNG written) from pre-export failure."""
+        dims = read_png_dimensions(out_png)
+        is_conn_reset = any(tok in (error_text or "") for tok in ("10054", "ConnectionResetError", "transport_error"))
+        if dims and out_png.is_file() and out_png.stat().st_size > 0:
+            return {
+                "crash_stage": "POST_EXPORT_GUI_CRASH" if is_conn_reset else "POST_EXPORT_ERROR",
+                "png_valid_on_disk": True,
+                "png_path": str(out_png),
+                "png_width": dims[0],
+                "png_height": dims[1],
+                "png_bytes": out_png.stat().st_size,
+            }
+        return {
+            "crash_stage": "PRE_EXPORT_CRASH",
+            "png_valid_on_disk": False,
+        }
+
+    @staticmethod
     def _build_warm_cleanup_code() -> str:
         """Reset stale model/FISH state, plots, and residual globals before reusing a warm GUI sidecar process."""
         return (
             "import itasca\n"
-            "try:\n    itasca.command(\"program python-reset-state false\")\nexcept Exception:\n    pass\n"
+            "try:\n    itasca.command(\"python-reset-state false\")\nexcept Exception:\n    pass\n"
             "try:\n    itasca.command(\"model new\")\nexcept Exception:\n    pass\n"
             "try:\n    itasca.command(\"plot 'v2_pub' delete\")\nexcept Exception:\n    pass\n"
             "_keep = {'itasca', 'it', 'itasca_mcp_bridge', 'os', 'sys', 'In', 'Out', 'get_ipython', 'exit', 'quit'}\n"

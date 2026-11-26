@@ -118,7 +118,7 @@ def test_pfc_cracks_wheat_translucent_and_flac_s1_cutaway_presets() -> None:
 
     flac_s1 = build_v2_preset_render_code("flac3d", "flac_s1_cutaway", "C:/f.sav", "C:/f.png", "Sigma1")
     assert "keep_3q" in flac_s1
-    assert "ramp blue-white-red" in flac_s1
+    assert "ramp rainbow" in flac_s1 and "color-options" not in flac_s1
 
 
 def test_no_legacy_jet_turbo_defaults_and_tab_unit_scaling(tmp_path: Path) -> None:
@@ -152,7 +152,7 @@ def test_gui_sidecar_warm_cleanup_and_custom_plot_delete_guard() -> None:
     import re
 
     clean = GuiRenderSidecarDriver._build_warm_cleanup_code()
-    assert "program python-reset-state false" in clean
+    assert "python-reset-state false" in clean and "program python-reset-state" not in clean
     assert "model new" in clean
     assert clean.index("model new") < clean.index("plot 'v2_pub' delete")
 
@@ -169,12 +169,12 @@ def test_flac3d_rules_62_63_red_to_green_and_hygiene_gates() -> None:
     from itasca_geolab.code.rea151_linter import find_rea151_violations
     from itasca_geolab.code.rule_catalog import RULE_CATALOG
 
-    assert len(RULE_CATALOG) == 63
+    assert len(RULE_CATALOG) == 66
 
     # #62 red -> green
     v62 = find_rea151_violations("model python-reset-state false\n", filename="a.f3dat")
     assert any(v["rule"] == "FLAC3D_PYTHON_RESET_STATE_SCOPE" and v["severity"] == "CRITICAL" for v in v62)
-    v62_ok = find_rea151_violations("program python-reset-state false\n", filename="a.f3dat")
+    v62_ok = find_rea151_violations("python-reset-state false\n", filename="a.f3dat")
     assert not any(v["rule"] == "FLAC3D_PYTHON_RESET_STATE_SCOPE" for v in v62_ok)
 
     # #63 red -> green (and 0 false positive on PFC3D)

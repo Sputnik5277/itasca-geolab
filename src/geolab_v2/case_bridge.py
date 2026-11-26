@@ -136,7 +136,7 @@ def mirror_job_outputs_to_case(
 VALID_V2_PRESETS: dict[str, tuple[str, ...]] = {
     "pfc3d": ("rock_mode_b", "displacement", "pfc_displacement", "velocity", "pfc_velocity", "pfc_cracks_red_blue", "pfc_cracks_frameless"),
     "pfc2d": ("rock_mode_b", "displacement", "pfc_displacement", "velocity", "pfc_velocity", "pfc_cracks_red_blue", "pfc_cracks_frameless"),
-    "flac3d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure", "flac_3quarter_cutaway", "flac_s1_cutaway"),
+    "flac3d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure", "flac_3quarter_cutaway", "flac_s1_cutaway", "flac_s3_cutaway"),
     "flac2d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure", "flac_3quarter_cutaway", "flac_s1_cutaway"),
     "3dec": ("rock_mode_b", "displacement", "3dec_displacement"),
 }
@@ -276,10 +276,10 @@ def build_v2_preset_render_code(
         if preset_low == "flac_stress":
             cmds.append("plot 'v2_pub' item create zone active on contour stress quantity zz")
         elif preset_low == "flac_plastic":
-            cmds.append("plot 'v2_pub' item create zone active on color-by state")
+            cmds.append("plot 'v2_pub' item create zone active on label state")
         elif preset_low == "flac_pore_pressure":
             cmds.append("plot 'v2_pub' item create zone active on contour pore-pressure")
-        elif preset_low in ("flac_3quarter_cutaway", "flac_s1_cutaway"):
+        elif preset_low in ("flac_3quarter_cutaway", "flac_s1_cutaway", "flac_s3_cutaway"):
             if p_low == "flac3d":
                 _fish_3q = (
                     "fish define _v2_tag_3q\n"
@@ -314,7 +314,13 @@ def build_v2_preset_render_code(
                     cmds.extend(["plot 'v2_pub' outline active off", "plot 'v2_pub' title active false", "plot 'v2_pub' legend active false"])
                     cmds.append(
                         "plot 'v2_pub' item create zone active on contour stress quantity maximum method average "
-                        "color-options scaled ramp blue-white-red range group 'keep_3q' slot 'v2_cutaway'"
+                        "ramp rainbow range group 'keep_3q' slot 'v2_cutaway'"
+                    )
+                elif preset_low == "flac_s3_cutaway":
+                    cmds.extend(["plot 'v2_pub' outline active off", "plot 'v2_pub' title active false", "plot 'v2_pub' legend active false"])
+                    cmds.append(
+                        "plot 'v2_pub' item create zone active on contour stress quantity minimum method average "
+                        "ramp rainbow range group 'keep_3q' slot 'v2_cutaway'"
                     )
                 else:
                     cmds.append(
@@ -408,6 +414,7 @@ def run_v2_case_closeout(
     parity_bricks_root: Path | None = None,
     fts_db_path: Path | None = None,
     roadmap_root: Path | None = None,
+    require_auditor_verdict: bool | None = None,
 ) -> dict[str, Any]:
     """Shaft 3: Bridge geolab_v2 itasca_artifact(action='closeout') to Block 6 bi-level closeout & RSI cycle."""
     from itasca_geolab.closeout.assertions import _collect_summary_blockers, _validate_results_summary, closeout_own_case
@@ -481,7 +488,17 @@ def run_v2_case_closeout(
                 if pk_chk.get("warnings"):
                     verdict_doc.setdefault("closeout_warnings", []).extend(pk_chk["warnings"])
         from .rsi_live_hook import evaluate_auditor_verdict, record_live_failure_to_cluster_ledger
-        aud_chk = evaluate_auditor_verdict(cdir)
+        from itasca_geolab.closeout.assertions import check_error_tiers_and_2x_redline
+        # D6a: Enforce auditor_verdict.json presence on full-pipeline v2 cases (or when explicitly required),
+        # while remaining backward-compatible with pre-v2 legacy formal backfills (V01-V04) and minimal unit fixtures.
+        _is_legacy_formal = bool(_PROTECTED_CASE_PREFIX_RE.match((case_id or "").strip()))
+        _has_v2_plot_exec = (cdir / "outputs" / "plot_execution_receipt.json").is_file()
+        _req_aud = (
+            bool(require_auditor_verdict)
+            if require_auditor_verdict is not None
+            else (mode == "full" and not _is_legacy_formal and _has_v2_plot_exec)
+        )
+        aud_chk = evaluate_auditor_verdict(cdir, require_present=(_req_aud and bool(verdict_doc.get("accepted"))))
         if aud_chk.get("checked") or aud_chk.get("present"):
             verdict_doc["auditor_verdict_check"] = aud_chk
             verdict_doc["effective_auditor_verdict"] = aud_chk.get("effective_verdict")
@@ -490,6 +507,24 @@ def run_v2_case_closeout(
             if aud_chk.get("vetoed"):
                 verdict_doc["accepted"] = False
                 verdict_doc.setdefault("closeout_warnings", []).extend(aud_chk["reasons"])
+        # D6b: Mechanically enforce 4-tier error thresholds and >2x formula-forensic redline
+        _aud_raw = None
+        _aud_p = cdir / "evidence" / "auditor_verdict.json"
+        if _aud_p.is_file():
+            try:
+                _aud_raw = json.loads(_aud_p.read_text(encoding="utf-8", errors="replace"))
+            except (OSError, json.JSONDecodeError):
+                _aud_raw = None
+        err_chk = check_error_tiers_and_2x_redline(
+            summary_data,
+            product=str(summary_data.get("product") or product or ""),
+            auditor_doc=_aud_raw,
+        )
+        if err_chk.get("checked"):
+            verdict_doc["error_tier_check"] = err_chk
+            if err_chk.get("vetoed"):
+                verdict_doc["accepted"] = False
+                verdict_doc.setdefault("closeout_warnings", []).extend(err_chk.get("reasons") or [])
         verdict = "PASS" if verdict_doc.get("accepted") else "FAIL"
         _soft_warns = list(verdict_doc.get("closeout_warnings") or [])
         if verdict == "FAIL" or _soft_warns:

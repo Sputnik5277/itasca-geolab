@@ -76,12 +76,13 @@ def record_live_failure_to_cluster_ledger(
     return {"recorded": True, "ledger_path": str(ledger_p), "record": rec}
 
 
-def evaluate_auditor_verdict(case_dir: str | Path) -> dict[str, Any]:
+def evaluate_auditor_verdict(case_dir: str | Path, *, require_present: bool = False) -> dict[str, Any]:
     """Read and enforce evidence/auditor_verdict.json (auditor_verdict.v1) 3-state verdict & 2-lock veto.
 
     Allowed verdicts: PASS | PASS_WITH_PAPER_DISCREPANCY | BLOCKING_FAIL.
     PASS_WITH_PAPER_DISCREPANCY requires disc_confirmed=True plus all 3 ironclad evidence fields
     (ocr_source_coords, numeric_counterproof, figure_jpg_check); otherwise auto-downgrades to BLOCKING_FAIL.
+    When require_present=True (e.g. mode='full'), a missing auditor_verdict.json vetoes closeout as BLOCKING_FAIL.
     """
     from itasca_geolab.closeout.assertions import (
         AUDITOR_VERDICT_STATES,
@@ -91,6 +92,15 @@ def evaluate_auditor_verdict(case_dir: str | Path) -> dict[str, Any]:
     cdir = Path(case_dir)
     vp = cdir / "evidence" / "auditor_verdict.json"
     if not vp.is_file():
+        if require_present:
+            return {
+                "checked": True,
+                "present": False,
+                "vetoed": True,
+                "verdict": "BLOCKING_FAIL",
+                "effective_verdict": "BLOCKING_FAIL",
+                "reasons": ["auditor_verdict_missing_in_full_mode"],
+            }
         return {"checked": False, "present": False, "vetoed": False, "reasons": []}
     try:
         doc = json.loads(vp.read_text(encoding="utf-8"))
