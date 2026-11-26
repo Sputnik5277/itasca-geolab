@@ -464,6 +464,9 @@ def run_v2_case_closeout(
         aud_chk = evaluate_auditor_verdict(cdir)
         if aud_chk.get("checked") or aud_chk.get("present"):
             verdict_doc["auditor_verdict_check"] = aud_chk
+            verdict_doc["effective_auditor_verdict"] = aud_chk.get("effective_verdict")
+            if aud_chk.get("paper_discrepancy_certified"):
+                verdict_doc["paper_discrepancy_certified"] = True
             if aud_chk.get("vetoed"):
                 verdict_doc["accepted"] = False
                 verdict_doc.setdefault("closeout_warnings", []).extend(aud_chk["reasons"])

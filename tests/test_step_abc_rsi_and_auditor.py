@@ -162,3 +162,111 @@ def test_promote_calibration_to_ppc_is_wired_in_writeback() -> None:
 
     src = inspect.getsource(writeback.emit_closeout_writeback)
     assert "promote_calibration_to_ppc" in src
+
+
+def test_four_tier_error_ssot_and_dry_benchmark_calibration() -> None:
+    from itasca_geolab.closeout.assertions import (
+        AUDITOR_VERDICT_STATES,
+        ERROR_TIER_THRESHOLDS,
+        PAPER_DISCREPANCY_EVIDENCE_FIELDS,
+        PHYSICS_SELF_CONSISTENCY_LOCKS,
+    )
+    from itasca_geolab.code.calibrate_3pass import evaluate_calibration_window, get_dry_benchmark_tolerance
+
+    assert ERROR_TIER_THRESHOLDS["tier1_analytical_vv_pct"] == 2.0
+    assert ERROR_TIER_THRESHOLDS["tier2_dry_benchmark_flac_pct"] == 3.0
+    assert ERROR_TIER_THRESHOLDS["tier2_dry_benchmark_pfc_pct"] == 5.0
+    assert ERROR_TIER_THRESHOLDS["tier3_extrapolation_target_pct"] == 10.0
+    assert ERROR_TIER_THRESHOLDS["tier3_extrapolation_hard_max_pct"] == 15.0
+    assert ERROR_TIER_THRESHOLDS["tier4_micro_features_pct"] == 15.0
+    assert PHYSICS_SELF_CONSISTENCY_LOCKS["coord_number_min"] == 9.0
+    assert PHYSICS_SELF_CONSISTENCY_LOCKS["ek_eb_max"] == 0.01
+    assert PHYSICS_SELF_CONSISTENCY_LOCKS["damage_initial"] == 1.0
+    assert set(AUDITOR_VERDICT_STATES) == {"PASS", "PASS_WITH_PAPER_DISCREPANCY", "BLOCKING_FAIL"}
+    assert set(PAPER_DISCREPANCY_EVIDENCE_FIELDS) == {
+        "ocr_source_coords",
+        "numeric_counterproof",
+        "figure_jpg_check",
+    }
+
+    assert get_dry_benchmark_tolerance("flac3d") == 0.03
+    assert get_dry_benchmark_tolerance("pfc3d") == 0.05
+    # 4% error fails FLAC3D Tier-2 (<=3%) but passes PFC3D Tier-2 (<=5%)
+    v_flac = evaluate_calibration_window(10.4, 104.0, 10.0, 100.0, mode="dry_benchmark", engine="flac3d")
+    v_pfc = evaluate_calibration_window(10.4, 104.0, 10.0, 100.0, mode="dry_benchmark", engine="pfc3d")
+    assert v_flac["passed"] is False
+    assert v_pfc["passed"] is True
+
+
+def test_pass_with_paper_discrepancy_two_locks_veto_and_accept(tmp_path: Path, monkeypatch) -> None:
+    import geolab_v2.case_bridge as cb
+    import geolab_v2.rsi_live_hook as rlh
+
+    case_dir = tmp_path / "cases" / "V10_PaperDiscCase"
+    ev = case_dir / "evidence"
+    ev.mkdir(parents=True)
+    (case_dir / "outputs").mkdir(parents=True)
+    (case_dir / "outputs" / "results_summary.json").write_text(
+        json.dumps({"case_id": "V10_PaperDiscCase", "product": "flac3d", "peak_stress_mpa": 65.0}),
+        encoding="utf-8",
+    )
+    (ev / "autoloop-closeout.json").write_text(json.dumps({"accepted": True, "status": "PASS"}), encoding="utf-8")
+    rt = tmp_path / "runtime"
+    rt.mkdir(parents=True)
+    orig_record = rlh.record_live_failure_to_cluster_ledger
+    monkeypatch.setattr(rlh, "record_live_failure_to_cluster_ledger", lambda _rd, **kw: orig_record(rt, **kw))
+
+    # Case 1: PASS_WITH_PAPER_DISCREPANCY without disc_confirmed / 3 evidence fields -> auto-downgraded to BLOCKING_FAIL
+    (ev / "auditor_verdict.json").write_text(
+        json.dumps({
+            "schema_version": "auditor_verdict.v1",
+            "case_id": "V10_PaperDiscCase",
+            "verdict": "PASS_WITH_PAPER_DISCREPANCY",
+            "disc_confirmed": False,
+            "bypassed_mcp": False,
+            "ocr_4node_checked": True,
+            "p0_falsification_cleared": True,
+            "blocking_reasons": [],
+        }),
+        encoding="utf-8",
+    )
+    out_bad = cb.run_v2_case_closeout(
+        "V10_PaperDiscCase",
+        cases_root=tmp_path / "cases",
+        mode="headless_numeric",
+        write_back=False,
+        require_render_review=False,
+        db_path=tmp_path / "wf.sqlite3",
+    )
+    assert out_bad["accepted"] is False
+    assert out_bad["closeout"]["effective_auditor_verdict"] == "BLOCKING_FAIL"
+    assert out_bad["closeout"]["auditor_verdict_check"]["downgraded_from_paper_discrepancy"] is True
+
+    # Case 2: PASS_WITH_PAPER_DISCREPANCY with disc_confirmed=True + all 3 ironclad evidence fields -> PASS
+    (ev / "auditor_verdict.json").write_text(
+        json.dumps({
+            "schema_version": "auditor_verdict.v1",
+            "case_id": "V10_PaperDiscCase",
+            "verdict": "PASS_WITH_PAPER_DISCREPANCY",
+            "disc_confirmed": True,
+            "ocr_source_coords": "Ding2026 Table 3 p.8 row 4",
+            "numeric_counterproof": "analytical check yields 64.8 MPa vs paper typo 84.8 MPa",
+            "figure_jpg_check": "Fig. 9 JPG visual peak aligns with 65.0 MPa",
+            "bypassed_mcp": False,
+            "ocr_4node_checked": True,
+            "p0_falsification_cleared": True,
+            "blocking_reasons": [],
+        }),
+        encoding="utf-8",
+    )
+    out_ok = cb.run_v2_case_closeout(
+        "V10_PaperDiscCase",
+        cases_root=tmp_path / "cases",
+        mode="headless_numeric",
+        write_back=False,
+        require_render_review=False,
+        db_path=tmp_path / "wf.sqlite3",
+    )
+    assert out_ok["accepted"] is True
+    assert out_ok["closeout"]["effective_auditor_verdict"] == "PASS_WITH_PAPER_DISCREPANCY"
+    assert out_ok["closeout"]["paper_discrepancy_certified"] is True

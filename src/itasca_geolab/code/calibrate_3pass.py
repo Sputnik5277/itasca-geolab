@@ -16,15 +16,29 @@ class CalibrationSample:
     seating_preload_mpa: float = 0.5
 
 
+def get_dry_benchmark_tolerance(engine: str = "pfc3d") -> float:
+    """Return Tier-2 dry benchmark convergence tolerance aligned with M7 SSOT (FLAC <= 3%, PFC <= 5%)."""
+    from itasca_geolab.closeout.assertions import ERROR_TIER_THRESHOLDS
+
+    eng = (engine or "pfc3d").strip().lower()
+    if eng.startswith("flac"):
+        return ERROR_TIER_THRESHOLDS["tier2_dry_benchmark_flac_pct"] / 100.0
+    return ERROR_TIER_THRESHOLDS["tier2_dry_benchmark_pfc_pct"] / 100.0
+
+
 def evaluate_calibration_window(
     obs_e_gpa: float,
     obs_ucs_mpa: float,
     target_e_gpa: float = 6.15,
     target_ucs_mpa: float = 76.10,
-    mode: Literal["pareto", "strict"] = "pareto",
+    mode: Literal["pareto", "strict", "dry_benchmark"] = "pareto",
+    engine: str = "pfc3d",
 ) -> dict:
-    """Evaluate calibration convergence against Pareto (+/-12%) or strict (+/-5%) tolerance."""
-    tol = 0.12 if mode == "pareto" else 0.05
+    """Evaluate calibration convergence: dry_benchmark/strict aligns with Tier-2 (FLAC<=3%, PFC<=5%), pareto=+/-12%."""
+    if mode in ("dry_benchmark", "strict"):
+        tol = get_dry_benchmark_tolerance(engine)
+    else:
+        tol = 0.12
     e_err = (obs_e_gpa - target_e_gpa) / target_e_gpa
     ucs_err = (obs_ucs_mpa - target_ucs_mpa) / target_ucs_mpa
     passed = abs(e_err) <= tol and abs(ucs_err) <= tol
@@ -41,14 +55,15 @@ def propose_next_calibration_params(
     history: list[CalibrationSample],
     target_e_gpa: float = 6.15,
     target_ucs_mpa: float = 76.10,
-    mode: Literal["pareto", "strict"] = "pareto",
+    mode: Literal["pareto", "strict", "dry_benchmark"] = "pareto",
+    engine: str = "pfc3d",
 ) -> dict:
     """Compute Pass 2 first-order scaling or Pass 3 secant/power-law update with overshoot guard."""
     if not history:
         raise ValueError("history must contain at least Pass 1 sample")
     last = history[-1]
     verdict = evaluate_calibration_window(
-        last.obs_e_gpa, last.obs_ucs_mpa, target_e_gpa, target_ucs_mpa, mode=mode
+        last.obs_e_gpa, last.obs_ucs_mpa, target_e_gpa, target_ucs_mpa, mode=mode, engine=engine
     )
     if verdict["passed"]:
         return {"action": "ACCEPT", "verdict": verdict, "next_params": None}

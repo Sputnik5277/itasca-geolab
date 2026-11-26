@@ -77,7 +77,17 @@ def record_live_failure_to_cluster_ledger(
 
 
 def evaluate_auditor_verdict(case_dir: str | Path) -> dict[str, Any]:
-    """Read and enforce evidence/auditor_verdict.json (auditor_verdict.v1) one-vote veto."""
+    """Read and enforce evidence/auditor_verdict.json (auditor_verdict.v1) 3-state verdict & 2-lock veto.
+
+    Allowed verdicts: PASS | PASS_WITH_PAPER_DISCREPANCY | BLOCKING_FAIL.
+    PASS_WITH_PAPER_DISCREPANCY requires disc_confirmed=True plus all 3 ironclad evidence fields
+    (ocr_source_coords, numeric_counterproof, figure_jpg_check); otherwise auto-downgrades to BLOCKING_FAIL.
+    """
+    from itasca_geolab.closeout.assertions import (
+        AUDITOR_VERDICT_STATES,
+        PAPER_DISCREPANCY_EVIDENCE_FIELDS,
+    )
+
     cdir = Path(case_dir)
     vp = cdir / "evidence" / "auditor_verdict.json"
     if not vp.is_file():
@@ -85,16 +95,44 @@ def evaluate_auditor_verdict(case_dir: str | Path) -> dict[str, Any]:
     try:
         doc = json.loads(vp.read_text(encoding="utf-8"))
     except Exception as exc:
-        return {"checked": True, "present": True, "vetoed": True, "reasons": [f"auditor_verdict_parse_error:{exc}"]}
+        return {
+            "checked": True,
+            "present": True,
+            "vetoed": True,
+            "verdict": "BLOCKING_FAIL",
+            "effective_verdict": "BLOCKING_FAIL",
+            "reasons": [f"auditor_verdict_parse_error:{exc}"],
+        }
 
     reasons: list[str] = []
     if str(doc.get("schema_version") or "") != "auditor_verdict.v1":
         reasons.append(f"invalid_auditor_schema:{doc.get('schema_version')!r}")
+
     verdict = str(doc.get("verdict") or "").strip().upper()
+    downgraded = False
+    paper_disc_certified = False
+
     if verdict == "BLOCKING_FAIL":
         reasons.append("auditor_verdict:BLOCKING_FAIL")
-    elif verdict != "PASS":
+    elif verdict == "PASS_WITH_PAPER_DISCREPANCY":
+        disc_ok = doc.get("disc_confirmed") is True
+        if not disc_ok:
+            reasons.append("auditor_veto:disc_not_confirmed")
+        ev_map = doc.get("discrepancy_evidence") if isinstance(doc.get("discrepancy_evidence"), dict) else {}
+        missing_ev: list[str] = []
+        for fld in PAPER_DISCREPANCY_EVIDENCE_FIELDS:
+            val = doc.get(fld) if doc.get(fld) is not None else ev_map.get(fld)
+            if val is None or (isinstance(val, str) and not val.strip()) or (isinstance(val, (list, dict)) and len(val) == 0):
+                missing_ev.append(fld)
+        if missing_ev:
+            reasons.append("auditor_veto:missing_discrepancy_evidence:" + ",".join(missing_ev))
+        if not disc_ok or missing_ev:
+            downgraded = True
+        else:
+            paper_disc_certified = True
+    elif verdict not in AUDITOR_VERDICT_STATES:
         reasons.append(f"auditor_verdict_unknown:{verdict!r}")
+
     if doc.get("bypassed_mcp") is True:
         reasons.append("auditor_veto:bypassed_mcp")
     if doc.get("p0_falsification_cleared") is False:
@@ -104,11 +142,17 @@ def evaluate_auditor_verdict(case_dir: str | Path) -> dict[str, Any]:
     for br in doc.get("blocking_reasons") or []:
         if str(br).strip():
             reasons.append(f"auditor_blocking:{str(br).strip()}")
+
+    vetoed = len(reasons) > 0
+    effective_verdict = "BLOCKING_FAIL" if vetoed else verdict
     return {
         "checked": True,
         "present": True,
-        "vetoed": len(reasons) > 0,
+        "vetoed": vetoed,
         "verdict": verdict,
+        "effective_verdict": effective_verdict,
+        "downgraded_from_paper_discrepancy": downgraded,
+        "paper_discrepancy_certified": paper_disc_certified and not vetoed,
         "reasons": reasons,
         "path": str(vp),
     }

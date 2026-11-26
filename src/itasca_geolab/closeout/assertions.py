@@ -22,6 +22,38 @@ from mcp.types import ToolAnnotations
 
 import sys as _sys
 
+# --- M7 4-Tier Error Standards & Physics Self-Consistency Locks (SSOT) ---
+ERROR_TIER_THRESHOLDS: dict[str, float] = {
+    "tier1_analytical_vv_pct": 2.0,
+    "tier2_dry_benchmark_flac_pct": 3.0,
+    "tier2_dry_benchmark_pfc_pct": 5.0,
+    "tier3_extrapolation_target_pct": 10.0,
+    "tier3_extrapolation_hard_max_pct": 15.0,
+    "tier4_micro_features_pct": 15.0,
+}
+
+PHYSICS_SELF_CONSISTENCY_LOCKS: dict[str, float | int] = {
+    "ek_eb_max": 0.01,
+    "orphan_balls_max": 0,
+    "coord_number_min": 9.0,
+    "mesh_convergence_pct": 2.0,
+    "poisson_min": 0.0,
+    "poisson_max": 0.5,
+    "damage_initial": 1.0,
+}
+
+AUDITOR_VERDICT_STATES: tuple[str, ...] = (
+    "PASS",
+    "PASS_WITH_PAPER_DISCREPANCY",
+    "BLOCKING_FAIL",
+)
+
+PAPER_DISCREPANCY_EVIDENCE_FIELDS: tuple[str, ...] = (
+    "ocr_source_coords",
+    "numeric_counterproof",
+    "figure_jpg_check",
+)
+
 
 def _co_var(name: str, default):
     mod = _sys.modules.get("itasca_geolab.case_closeout")
