@@ -85,4 +85,49 @@ def find_flac3d_and_cli_violations(
                     "msg": "Itasca 9.0 CLI splits `python exec` on semicolons `;` even inside quotes, causing SyntaxError: unterminated string literal.",
                     "fix_action": "Remove `;` from `python exec` single-line statements; use `python exec(open('D:/.../driver.py').read())` or `program call`.",
                 })
+
+    # #62: FLAC3D 9.0 rejects `model python-reset-state` (valid keyword is `program python-reset-state`)
+    if ext in {".f3dat", ".p3dat", ".p2dat", ".3ddat", ".udat", ".dat", ""}:
+        for idx, line in code_lines:
+            if re.match(r"^\s*model\s+python-reset-state\b", line, re.IGNORECASE):
+                violations.append({
+                    "rule": "FLAC3D_PYTHON_RESET_STATE_SCOPE",
+                    "severity": "CRITICAL",
+                    "line": idx,
+                    "content": line.strip()[:120],
+                    "msg": "Itasca 9.0 rejects 'model python-reset-state' (Bad conversion of parameter number 2).",
+                    "fix_action": "Use 'program python-reset-state false' instead of 'model python-reset-state'.",
+                })
+
+    # #63: FLAC3D 9.0 requires `zone mechanical energy active true` before reading zone mechanical energy
+    is_flac_ctx = ext == ".f3dat" or (
+        ("zone " in full_lower or "zonearray" in full_lower or "itasca.zone" in full_lower)
+        and "ballarray" not in full_lower
+        and "ball generate" not in full_lower
+    )
+    if is_flac_ctx:
+        energy_active_line = None
+        for idx, line in code_lines:
+            if re.search(
+                r"zone\s+mechanical\s+energy\s+active\s+(?:true|on)|model\s+energy\s+(?:mechanical\s+)?(?:true|on)|zone\.mech\.energy\.active\s*=\s*true",
+                line,
+                re.IGNORECASE,
+            ):
+                if energy_active_line is None:
+                    energy_active_line = idx
+            if re.search(
+                r"(?:zone\s+history\s+mechanical\s+energy|zone\.mech\.energy\b|energy-(?:elastic|plastic|total)\b)",
+                line,
+                re.IGNORECASE,
+            ) and not re.search(r"zone\s+mechanical\s+energy\s+active", line, re.IGNORECASE):
+                if energy_active_line is None or idx < energy_active_line:
+                    violations.append({
+                        "rule": "FLAC3D_ENERGY_WITHOUT_ACTIVE",
+                        "severity": "CRITICAL",
+                        "line": idx,
+                        "content": line.strip()[:120],
+                        "msg": "FLAC3D 9.0 reads zone mechanical energy / energy-elastic before enabling 'zone mechanical energy active true'.",
+                        "fix_action": "Execute 'zone mechanical energy active true' before querying zone mechanical energy.",
+                    })
+
     return violations

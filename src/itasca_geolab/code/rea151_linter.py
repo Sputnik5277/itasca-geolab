@@ -444,10 +444,12 @@ def _check_fish_perf_and_batch4b_rules(
             })
 
     # 9: Batch 4B Pitfall 8 - PFC9_MISSING_ENERGY_MECHANICAL_ON
-    reads_mech_energy = bool(
+    reads_mech_energy = (ext != ".f3dat") and bool(
         re.search(r"\bmech\.energy\s*\(|\bhistory\s+mechanical\s+energy\b|\benergy\.value\s*\(", full_lower)
     )
-    enables_mech_energy = bool(re.search(r"\bmodel\s+energy\s+mechanical\s+on\b", full_lower))
+    enables_mech_energy = bool(
+        re.search(r"\bmodel\s+energy\s+mechanical\s+on\b|\bzone\s+mechanical\s+energy\s+active\s+(?:true|on)\b", full_lower)
+    )
     restores_sav = bool(re.search(r"\bmodel\s+restore\b", full_lower))
     if reads_mech_energy and not enables_mech_energy and not restores_sav:
         e_line = next(

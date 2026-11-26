@@ -155,7 +155,7 @@ def render_ae_diagnostics_figure(
     if ra_info.get("has_waveform", False):
         ras = [p["ra"] for p in sub]
         afs = [p["af"] for p in sub]
-        sc = ax_c.scatter(ras, afs, c=ctau, s=sizes, cmap="turbo", alpha=0.72, edgecolors="none")
+        sc = ax_c.scatter(ras, afs, c=ctau, s=sizes, cmap="viridis", alpha=0.72, edgecolors="none")
         x_max = max(ras) * 1.05 if ras else 300.0
         b_int = ra_info["boundary"]["intercept"]
         b_slp = ra_info["boundary"]["slope"]
@@ -171,7 +171,7 @@ def render_ae_diagnostics_figure(
     else:
         mws = [p["mw"] for p in sub]
         rvals = [p["r_val"] for p in sub]
-        sc = ax_c.scatter(mws, rvals, c=ctau, s=sizes, cmap="turbo", alpha=0.72, edgecolors="none")
+        sc = ax_c.scatter(mws, rvals, c=ctau, s=sizes, cmap="viridis", alpha=0.72, edgecolors="none")
         ax_c.axhline(30.0, color="#C62828", linestyle="--", linewidth=1.5, label="张拉/混合界线 R=+30%")
         ax_c.axhline(-30.0, color="#1565C0", linestyle=":", linewidth=1.5, label="混合/压剪界线 R=-30%")
         ax_c.axhspan(30.0, 105.0, color="#FFEBEE", alpha=0.28, zorder=0)

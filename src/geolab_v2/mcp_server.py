@@ -537,6 +537,15 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                         table2_res = extract_table2_characteristic_stresses(p["stress_strain_rows"])
                     elif p.get("stress_strain_csv"):
                         table2_res = extract_table2_from_csv(p["stress_strain_csv"])
+                    agg_res = None
+                    if bool(p.get("aggregate_summary", False)):
+                        from itasca_geolab.closeout.summary_aggregator import aggregate_case_summary
+                        agg_res = aggregate_case_summary(
+                            cdir,
+                            pareto_tol_pct=float(p.get("pareto_tol_pct", 30.0)),
+                            analytical_tol_pct=float(p.get("analytical_tol_pct", 2.0)),
+                            write_output=bool(write_outputs),
+                        )
                     out_payload = {
                         "ok": bool(pp_res.get("ok", True)),
                         "stage": stage,
@@ -544,6 +553,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                         "missing_core_modules": missing_core,
                         "core_4of4_complete": len(missing_core) == 0,
                         "table2_stresses": table2_res,
+                        "summary_aggregation": agg_res,
                         "case_id": cid,
                         "trace_id": eff_trace,
                         "write_outputs": bool(write_outputs),

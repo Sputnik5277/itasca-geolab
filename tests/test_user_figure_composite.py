@@ -372,7 +372,7 @@ def test_fracture_age_and_age_norm_color_by(tmp_path: Path):
         })
         spec = uf._check_slots(expanded, "pfc3d")
         cmds = uf.build_lego_commands(uf.STYLES["paper"], "AGE1", spec, "C:/out.png", (2400, 1600))
-        assert any(f'color-by numeric-property "{cb}"' in c and "ramp rainbow" in c for c in cmds)
+        assert any(f'color-by numeric-property "{cb}"' in c and "ramp blue-cyan-white-yellow-red" in c for c in cmds)
 
 
 def test_ball_group_color_by_with_and_without_group_colors(tmp_path: Path):
@@ -431,4 +431,4 @@ def test_ball_axial_stress_color_by(tmp_path: Path):
     cmds = uf.build_lego_commands(uf.STYLES["paper"], "AXIAL_STRESS", spec, "C:/stress.png", (2400, 1600))
     ball_cmd = next(c for c in cmds if "item create ball active on" in c)
     assert 'color-by numeric-attribute "extra" 1' in ball_cmd
-    assert "ramp rainbow" in ball_cmd
+    assert "ramp blue-white-red" in ball_cmd

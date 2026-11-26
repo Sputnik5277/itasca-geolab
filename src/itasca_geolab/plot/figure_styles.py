@@ -181,16 +181,16 @@ _CHART_ARRANGEMENTS = ("stack", "row", "grid")
 LEGO_3D_COLOR_BY: dict[str, dict[str, str]] = {
     "ball": {
         "none": "",
-        "displacement": 'color-by vector-attribute "displacement" quantity mag color-options scaled ramp rainbow minimum automatic maximum automatic',
-        "velocity": 'color-by vector-attribute "velocity" quantity mag color-options scaled ramp rainbow minimum automatic maximum automatic',
+        "displacement": 'color-by vector-attribute "displacement" quantity mag color-options scaled ramp blue-cyan-white-yellow-red minimum automatic maximum automatic',
+        "velocity": 'color-by vector-attribute "velocity" quantity mag color-options scaled ramp blue-cyan-white-yellow-red minimum automatic maximum automatic',
         "group": 'color-by text-attribute "group" Any color-options named maximum-names 1000000 name-controls true',
-        "axial_stress": 'color-by numeric-attribute "extra" 1 color-options scaled ramp rainbow minimum automatic maximum automatic',
+        "axial_stress": 'color-by numeric-attribute "extra" 1 color-options scaled ramp blue-white-red minimum automatic maximum automatic',
     },
     "contact": {
         "none": "",
-        "force": 'color-by vector-attribute "force" quantity mag color-options scaled ramp rainbow minimum automatic maximum automatic',
+        "force": 'color-by vector-attribute "force" quantity mag color-options scaled ramp blue-cyan-white-yellow-red minimum automatic maximum automatic',
         "model_name": 'color-by text-attribute "model name"',
-        "pb_state": 'color-by numeric-property "pb_state" color-options scaled ramp rainbow minimum 0 maximum 3',
+        "pb_state": 'color-by numeric-property "pb_state" color-options scaled ramp blue-cyan-white-yellow-red minimum 0 maximum 3',
     },
     "wall": {"none": ""},
     "clump": {"none": ""},

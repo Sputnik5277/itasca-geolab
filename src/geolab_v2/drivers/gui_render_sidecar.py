@@ -302,8 +302,13 @@ class GuiRenderSidecarDriver:
                         .replace("{png_str}", png_str)
                         .replace("{prj_str}", prj_str or "")
                     )
+                    import re as _re_prj
+                    render_py = _re_prj.sub(
+                        r"(?im)^([ \t]*)((?:itasca|it)\.commands?\(\s*[\"\']plot\s+\'v2_pub\'\s+delete[\"\']\s*\))[ \t]*$",
+                        lambda m: m.group(0) if m.group(1) else f"try:\n    {m.group(2)}\nexcept Exception:\n    pass",
+                        render_py,
+                    )
                     if not prj_str:
-                        import re as _re_prj
                         render_py = _re_prj.sub(
                             r"(?im)^[ \t]*(?:itasca|it)\.commands?\(\s*[\"\']project\s+save\s+[\"\']{2}\s*[\"\']\s*\)[ \t]*\n?",
                             "",
@@ -401,9 +406,11 @@ class GuiRenderSidecarDriver:
 
     @staticmethod
     def _build_warm_cleanup_code() -> str:
-        """Reset stale plots and residual user globals before reusing a warm GUI sidecar process."""
+        """Reset stale model/FISH state, plots, and residual globals before reusing a warm GUI sidecar process."""
         return (
             "import itasca\n"
+            "try:\n    itasca.command(\"program python-reset-state false\")\nexcept Exception:\n    pass\n"
+            "try:\n    itasca.command(\"model new\")\nexcept Exception:\n    pass\n"
             "try:\n    itasca.command(\"plot 'v2_pub' delete\")\nexcept Exception:\n    pass\n"
             "_keep = {'itasca', 'it', 'itasca_mcp_bridge', 'os', 'sys', 'In', 'Out', 'get_ipython', 'exit', 'quit'}\n"
             "for _k in list(globals().keys()):\n"

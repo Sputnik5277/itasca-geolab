@@ -205,6 +205,7 @@ def _check_slots(content: dict[str, Any], product: str) -> dict[str, Any]:
                 "translate": translate,
                 "legend_title": _clean_text(slot.get("legend_title", ""), f"slots[{idx}].legend_title"),
                 "legend_active": bool(slot.get("legend_active", True)),
+                **({"ramp": str(slot["ramp"])} if slot.get("ramp") in ("rainbow", "grayscale", "blue-white-red", "blue-cyan-white-yellow-red", "green-white-red") else {}),
             })
         elif kind == "chart_table" and product == "pfc3d":
             raw_series = slot.get("series")
@@ -230,6 +231,9 @@ def _check_slots(content: dict[str, Any], product: str) -> dict[str, Any]:
                     "color": _clean_color(s.get("color"), "series.color", "blue"),
                     "width": width,
                     "style": lstyle,
+                    **({"x_scale": float(s["x_scale"])} if s.get("x_scale") is not None else {}),
+                    **({"y_scale": float(s["y_scale"])} if s.get("y_scale") is not None else {}),
+                    **({"y_sign": float(s["y_sign"])} if s.get("y_sign") is not None else {}),
                 })
             pos = _clean_vec(slot.get("position", [52, 4]), 2, f"slots[{idx}].position", 0.0, 100.0)
             sz = _clean_vec(slot.get("size", [46, 92]), 2, f"slots[{idx}].size", 1.0, 100.0)

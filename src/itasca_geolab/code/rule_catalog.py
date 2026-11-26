@@ -66,6 +66,8 @@ RULE_CATALOG: tuple[dict[str, Any], ...] = (
     {"rule": "FLAC3D_ZONE_STATE_BITMASK_SWAP", "mac_alias": "FLAC3D_ZONE_STATE_BITMASK_SWAP", "severity": "CRITICAL", "category": "flac3d"},
     {"rule": "FLAC3D_ZONEARRAY_GHOST_API", "mac_alias": "FLAC3D_ZONEARRAY_GHOST_API", "severity": "CRITICAL", "category": "flac3d"},
     {"rule": "ITASCA_PYTHON_EXEC_SEMICOLON", "mac_alias": "ITASCA_PYTHON_EXEC_SEMICOLON", "severity": "CRITICAL", "category": "cli_syntax"},
+    {"rule": "FLAC3D_PYTHON_RESET_STATE_SCOPE", "mac_alias": "FLAC3D_PYTHON_RESET_STATE_SCOPE", "severity": "CRITICAL", "category": "flac3d"},
+    {"rule": "FLAC3D_ENERGY_WITHOUT_ACTIVE", "mac_alias": "FLAC3D_ENERGY_WITHOUT_ACTIVE", "severity": "CRITICAL", "category": "flac3d"},
 )
 
 

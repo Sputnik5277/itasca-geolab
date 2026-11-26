@@ -52,6 +52,31 @@ def _match_existing_png(fig: Mapping[str, Any], png_files: list[Path]) -> Path |
     return None
 
 
+def _discover_progressive_panel_paths(fig: Mapping[str, Any], png_files: list[Path]) -> list[Path]:
+    """Auto-collect >=2 condition PNGs when a figure represents a progressive/matrix panel."""
+    layer = str(fig.get("layer") or "")
+    tid = str(fig.get("template_id") or "").upper()
+    obs = f"{fig.get('observable') or ''} {fig.get('rule_id') or ''} {fig.get('title') or ''}".lower()
+    is_matrix = (
+        layer == "L2_template_suite"
+        or tid in {"PUB-01", "TPL-01", "TPL-02", "MON-01-3D"}
+        or any(tok in obs for tok in ("progressive", "gradient", "matrix", "evolution", "对比", "渐进", "演进"))
+    )
+    if not is_matrix:
+        return []
+    exclude_prefixes = ("flow-", "par-", "std-", "roadmap", "theory_")
+    pool = [p for p in png_files if not p.stem.lower().startswith(exclude_prefixes) and not p.stem.lower().endswith("_grid")]
+    if any(k in obs or tid in {"PUB-01", "MON-01-3D"} for k in ("crack", "failure", "pfc", "裂纹", "破坏")):
+        hits = [p for p in pool if any(w in p.stem.lower() for w in ("crack", "failure", "pfc"))]
+        if len(hits) >= 2:
+            return hits[:8]
+    if any(k in obs or tid in {"TPL-01", "TPL-02"} for k in ("flac", "sigma", "stress", "cutaway", "sr", "剖", "应力")):
+        hits = [p for p in pool if any(w in p.stem.lower() for w in ("flac", "sigma", "cutaway", "phase1"))]
+        if len(hits) >= 2:
+            return hits[:8]
+    return []
+
+
 def _stitch_panel_grid(
     panel_paths: list[str],
     out_png: Path,
@@ -183,6 +208,37 @@ def execute_plot_plan(
                 continue
 
         matched = _match_existing_png(fig, png_files)
+        if matched is None and not dry_run:
+            auto_panels = _discover_progressive_panel_paths(fig, png_files)
+            if len(auto_panels) >= 2:
+                import math as _math
+                pdir.mkdir(parents=True, exist_ok=True)
+                out_p = pdir / f"{fid or tid or 'matrix'}_grid.png"
+                ncols = min(4, max(2, len(auto_panels)))
+                nrows = int(_math.ceil(len(auto_panels) / ncols))
+                _stitch_panel_grid(
+                    panel_paths=[str(x) for x in auto_panels],
+                    out_png=out_p,
+                    nrows=nrows,
+                    ncols=ncols,
+                    suptitle=str(fig.get("paper_fig_id") or fig.get("title") or fid),
+                    panel_titles=[x.stem for x in auto_panels],
+                )
+                if out_p.is_file() and out_p.stat().st_size > 0:
+                    rendered_cnt += 1
+                    receipts.append({
+                        "figure_id": fid,
+                        "paper_fig_id": fig.get("paper_fig_id"),
+                        "layer": fig.get("layer"),
+                        "template_id": tid,
+                        "slot": slot,
+                        "engine": "panel_grid",
+                        "status": "rendered",
+                        "png_path": str(out_p),
+                        "size_bytes": out_p.stat().st_size,
+                        "auto_stitched_count": len(auto_panels),
+                    })
+                    continue
         if matched is not None and matched.stat().st_size > 0:
             existing_cnt += 1
             receipts.append({

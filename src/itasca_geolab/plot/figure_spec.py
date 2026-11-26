@@ -264,9 +264,10 @@ def _slot_fracture_cmds(plot: str, slot: dict[str, Any], style: FigureStyle) -> 
     elif slot["color_by"] == "dip":
         parts.append('color-by numeric-attribute "dip"')
     elif slot["color_by"] in ("age", "age_norm"):
+        ramp_kw = str(slot.get("ramp") or "blue-cyan-white-yellow-red")
         parts.append(
             f'color-by numeric-property "{slot["color_by"]}" '
-            "color-options scaled ramp rainbow minimum automatic maximum automatic"
+            f"color-options scaled ramp {ramp_kw} minimum automatic maximum automatic"
         )
     if slot["transparency"]:
         parts.append(f"transparency {slot['transparency']}")
@@ -336,6 +337,11 @@ def build_lego_commands(
                     seen_tables.add(s["table"])
                     cmds.append(f"table '{s['table']}' delete")
                     cmds.append(f"table '{s['table']}' import '{s['tab_path']}'")
+                    if s.get("x_scale") not in (None, 1, 1.0):
+                        cmds.append(f"table '{s['table']}' scale-x {float(s['x_scale']):g}")
+                    eff_y = float(s.get("y_scale") or 1.0) * float(s.get("y_sign") or 1.0)
+                    if eff_y != 1.0:
+                        cmds.append(f"table '{s['table']}' scale-y {eff_y:g}")
 
     leg_w = max(25, min(50, int(spec.get("legend_width", 25))))
     leg_h = max(20, min(80, int(spec.get("legend_height", 45))))

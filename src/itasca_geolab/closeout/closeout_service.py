@@ -295,6 +295,9 @@ def register(mcp):
 
 
 
+from .summary_aggregator import aggregate_case_summary as aggregate_case_summary
+
+
 def reconcile_plot_plan_with_disk(case_dir: str | Path) -> dict[str, Any]:
     """Reconcile outputs/plot_plan.json against actual PNGs on disk, returning missing warnings."""
     cdir = Path(case_dir)

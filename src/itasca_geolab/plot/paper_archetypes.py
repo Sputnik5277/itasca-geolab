@@ -88,7 +88,7 @@ def _trim_white_border(img, pad_px: int = 8):
     return arr[y0:y1, x0:x1]
 
 
-def _attach_paper_cbar(fig, ax, *, vmin: float, vmax: float, label: str = "", fmt: str = "{:.2f}", cmap_name: str = "jet", width: float = 0.016, pad: float = 0.008) -> None:
+def _attach_paper_cbar(fig, ax, *, vmin: float, vmax: float, label: str = "", fmt: str = "{:.2f}", cmap_name: str = "cividis", width: float = 0.016, pad: float = 0.008) -> None:
     """Attach a tall, paper-matched vertical colorbar tightly beside the grain image (top red max, bottom blue min)."""
     import matplotlib.cm as cm
     import matplotlib.colors as mcolors
@@ -160,7 +160,7 @@ def render_tpl01_time_series_grid(
                     vmax=float(cb_cfg.get("vmax", 1.0)),
                     label=str(cb_cfg.get("label", "")),
                     fmt=str(cb_cfg.get("fmt", "{:.2f}")),
-                    cmap_name=str(cb_cfg.get("cmap", "jet")),
+                    cmap_name=str(cb_cfg.get("cmap", "cividis")),
                 )
         else:
             ax.axis("off")
@@ -170,7 +170,7 @@ def render_tpl01_time_series_grid(
     fig.subplots_adjust(left=0.02, right=0.95 if cell_cbar else 0.98, top=top, bottom=bottom, wspace=0.34 if cell_cbar else 0.04, hspace=0.18 if cell_cbar else 0.14)
 
     if shared_cbar:
-        cmap = plt.get_cmap(str(shared_cbar.get("cmap", "jet")))
+        cmap = plt.get_cmap(str(shared_cbar.get("cmap", "cividis")))
         norm = mcolors.Normalize(vmin=float(shared_cbar.get("vmin", 0.0)), vmax=float(shared_cbar.get("vmax", 1.0)))
         cax = fig.add_axes([0.14, 0.058, 0.72, 0.028])
         cb = fig.colorbar(cm.ScalarMappable(norm=norm, cmap=cmap), cax=cax, orientation="horizontal")
@@ -228,7 +228,7 @@ def render_tpl02_param_row_1xN(
                 vmax=float(cb_cfg.get("vmax", 1.0)),
                 label=str(cb_cfg.get("label", "")),
                 fmt=str(cb_cfg.get("fmt", "{:.2f}")),
-                cmap_name=str(cb_cfg.get("cmap", "jet")),
+                cmap_name=str(cb_cfg.get("cmap", "cividis")),
             )
 
     top = 0.87 if title else 0.94
@@ -319,7 +319,7 @@ def render_tpl03_curve_plus_2x2_cloud(
                     vmax=float(cb_cfg.get("vmax", 70.0)),
                     label=str(cb_cfg.get("label", "")),
                     fmt=str(cb_cfg.get("fmt", "{:.0f}")),
-                    cmap_name=str(cb_cfg.get("cmap", "jet")),
+                    cmap_name=str(cb_cfg.get("cmap", "cividis")),
                 )
         else:
             ax.axis("off")

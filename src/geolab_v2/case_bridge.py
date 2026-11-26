@@ -134,10 +134,10 @@ def mirror_job_outputs_to_case(
 
 
 VALID_V2_PRESETS: dict[str, tuple[str, ...]] = {
-    "pfc3d": ("rock_mode_b", "displacement", "pfc_displacement", "velocity", "pfc_velocity", "pfc_cracks_red_blue"),
-    "pfc2d": ("rock_mode_b", "displacement", "pfc_displacement", "velocity", "pfc_velocity", "pfc_cracks_red_blue"),
-    "flac3d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure", "flac_3quarter_cutaway"),
-    "flac2d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure", "flac_3quarter_cutaway"),
+    "pfc3d": ("rock_mode_b", "displacement", "pfc_displacement", "velocity", "pfc_velocity", "pfc_cracks_red_blue", "pfc_cracks_frameless"),
+    "pfc2d": ("rock_mode_b", "displacement", "pfc_displacement", "velocity", "pfc_velocity", "pfc_cracks_red_blue", "pfc_cracks_frameless"),
+    "flac3d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure", "flac_3quarter_cutaway", "flac_s1_cutaway"),
+    "flac2d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure", "flac_3quarter_cutaway", "flac_s1_cutaway"),
     "3dec": ("rock_mode_b", "displacement", "3dec_displacement"),
 }
 
@@ -217,9 +217,25 @@ def build_v2_preset_render_code(
 
     pre_plot_py: list[str] = []
     if p_low in ("pfc3d", "pfc2d"):
-        if preset_low == "pfc_cracks_red_blue":
+        if preset_low in ("pfc_cracks_red_blue", "pfc_cracks_frameless"):
+            frameless = preset_low == "pfc_cracks_frameless"
+            if frameless:
+                cmds.extend([
+                    "plot 'v2_pub' outline active off",
+                    "plot 'v2_pub' title active false",
+                    "plot 'v2_pub' legend active false",
+                ])
             cmds.append(
-                "plot 'v2_pub' item create ball active on transparency 80 legend active off"
+                "plot 'v2_pub' item create ball active on "
+                "color-by text-attribute 'group' Any color-options named maximum-names 1000000 name-controls true "
+                "colors global off clear label 'None' active on color 'wheat' "
+                "label 'Default=rock' active on color 'wheat' label 'Default=coal' active on color 'wheat' "
+                "transparency 84 legend active off"
+            )
+            frac_leg = (
+                "legend active off"
+                if frameless
+                else f"legend active on title active true text 'Micro-Cracks (Red=Tension, Blue=Shear)' size 20 family '{font}' style bold color 'black'"
             )
             fracture_cmd = (
                 "try:\n"
@@ -230,12 +246,9 @@ def build_v2_preset_render_code(
                 "label 'Default=Tension_Crack' active on color 'red' label 'Default=Shear_Crack' active on color 'blue' "
                 "label 'tension' active on color 'red' label 'shear' active on color 'blue' "
                 "label 'Tension_Crack' active on color 'red' label 'Shear_Crack' active on color 'blue' "
-                f"legend active on title active true text 'Micro-Cracks (Red=Tension, Blue=Shear)' size 20 family '{font}' style bold color 'black'\")\n"
-                "except Exception:\n"
-                "    try:\n"
-                "        itasca.command(\"plot 'v2_pub' item create fracture active on color-by text-attribute 'dfn name' legend active on\")\n"
-                "    except Exception:\n"
-                "        pass\n"
+                f"{frac_leg}\")\n"
+                "except Exception as _frac_exc:\n"
+                "    raise RuntimeError(f'pfc_cracks_red_blue fracture render failed: {_frac_exc}') from _frac_exc\n"
             )
         elif preset_low in ("rock_mode_b", "displacement", "pfc_displacement"):
             cmds.append(
@@ -266,7 +279,7 @@ def build_v2_preset_render_code(
             cmds.append("plot 'v2_pub' item create zone active on color-by state")
         elif preset_low == "flac_pore_pressure":
             cmds.append("plot 'v2_pub' item create zone active on contour pore-pressure")
-        elif preset_low == "flac_3quarter_cutaway":
+        elif preset_low in ("flac_3quarter_cutaway", "flac_s1_cutaway"):
             if p_low == "flac3d":
                 _fish_3q = (
                     "fish define _v2_tag_3q\n"
@@ -297,10 +310,17 @@ def build_v2_preset_render_code(
                     "[_v2_tag_3q]"
                 )
                 pre_plot_py.append(f"itasca.command({_fish_3q!r})")
-                cmds.append(
-                    "plot 'v2_pub' item create zone active on contour displacement quantity mag method average "
-                    "range group 'keep_3q' slot 'v2_cutaway'"
-                )
+                if preset_low == "flac_s1_cutaway":
+                    cmds.extend(["plot 'v2_pub' outline active off", "plot 'v2_pub' title active false", "plot 'v2_pub' legend active false"])
+                    cmds.append(
+                        "plot 'v2_pub' item create zone active on contour stress quantity maximum method average "
+                        "color-options scaled ramp blue-white-red range group 'keep_3q' slot 'v2_cutaway'"
+                    )
+                else:
+                    cmds.append(
+                        "plot 'v2_pub' item create zone active on contour displacement quantity mag method average "
+                        "range group 'keep_3q' slot 'v2_cutaway'"
+                    )
             else:
                 cmds.append("plot 'v2_pub' item create zone active on contour displacement quantity mag method average")
         else:

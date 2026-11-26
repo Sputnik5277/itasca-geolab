@@ -17,9 +17,7 @@ from itasca_geolab.contracts import build_error, build_ok
 from ..case_workflow import _own_product, catalog, digest
 
 from mcp.types import ToolAnnotations
-
-
-
+from .png_sanity import assert_plot_plan_fulfilled
 import sys as _sys
 
 # --- M7 4-Tier Error Standards & Physics Self-Consistency Locks (SSOT) ---
@@ -592,6 +590,7 @@ def closeout_own_case(
     *,
     require_render_review: bool = False,
     update_global_index: bool = True,
+    require_plot_plan_complete: bool = False,
 ) -> dict:
     """P10 closeout verifier for self-developed own-library cases (e.g. S-03 DK.04)."""
     root = Path(case_dir)
@@ -674,7 +673,7 @@ def closeout_own_case(
             raise ValueError(
                 f"Visual review gate blocked closeout: stale sha256 mismatch for modified PNGs: {', '.join(stale_pngs)}"
             )
-    result: dict = {"accepted": True, "case_dir": str(root), "png_count": len(pngs), "paired_plots": paired}
+    result: dict = {"accepted": True, "case_dir": str(root), "png_count": len(pngs), "paired_plots": paired, "plot_plan_check": assert_plot_plan_fulfilled(root, strict=require_plot_plan_complete)}
     ledger_p = root / "evidence" / "timing-ledger.jsonl"
     if ledger_p.is_file():
         try:
