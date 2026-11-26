@@ -309,3 +309,18 @@ def test_non_formal_suffixes_and_3case_rsi_promoter_cycle(tmp_path: Path) -> Non
         parity_bricks_root=tmp_path / "bricks",
     )
     assert isinstance(cyc, dict)
+
+
+def test_rsi_hook_callsites_do_not_swallow_exceptions_silently() -> None:
+    import ast
+
+    sup_src = Path("src/geolab_v2/supervisor.py").read_text(encoding="utf-8")
+    tree = ast.parse(sup_src)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Try):
+            seg = ast.get_source_segment(sup_src, node) or ""
+            if "record_live_failure_to_cluster_ledger" in seg:
+                for h in node.handlers:
+                    assert not (len(h.body) == 1 and isinstance(h.body[0], ast.Pass)), (
+                        "RSI live hook callsite must log exceptions rather than bare except: pass"
+                    )

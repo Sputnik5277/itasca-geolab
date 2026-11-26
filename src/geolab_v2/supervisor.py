@@ -1,4 +1,6 @@
 from __future__ import annotations
+
+import logging
 import threading
 import time
 import uuid
@@ -345,8 +347,8 @@ class OutOfProcessSupervisor:
                             force_allow_test=bool(spec.extra.get("force_rsi_record")),
                             trigger_rsi_async=not bool(spec.extra.get("force_rsi_record")),
                         )
-                    except Exception:
-                        pass
+                    except Exception as _rsi_exc:
+                        logging.getLogger(__name__).warning("rsi_live_hook(job) failed: %s", _rsi_exc)
         except Exception as exc:
             crash_dur_ms = round(max(0.0, (time.perf_counter() - t0_mono) * 1000.0), 2)
             crash_end_ms = max(int(time.time() * 1000), start_epoch_ms + int(round(crash_dur_ms)))
