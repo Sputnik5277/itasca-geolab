@@ -285,3 +285,26 @@ def test_b8_four_new_900184_rules_red_to_green_and_instructions_sync() -> None:
     assert "70 REA-151" in V2_INSTRUCTIONS
     for st in ("theory", "assemble", "calibrate", "plot_plan", "postprocess", "plot_execute", "roadmap"):
         assert f"`{st}`" in V2_INSTRUCTIONS, f"Missing stage `{st}` in V2_INSTRUCTIONS"
+
+
+def test_b10_batch2_microfixes_coupled_e2e() -> None:
+    """Batch-2.1 microfixes: oblique 3/4 cutaway camera, O-grid aspect-ratio refinement, TNR+STIX default, calibrate engine forwarding."""
+    import inspect
+    from geolab_v2.case_bridge import build_v2_preset_render_code
+    from itasca_geolab.code.slot_compiler import compile_five_slot_script
+    from itasca_geolab.plot.paper_archetypes import render_tpl03_curve_plus_2x2_cloud
+
+    # 1) Oblique 45-deg perspective V-notch camera + polygon outline suppression
+    code_s1 = build_v2_preset_render_code("flac3d", "flac_s1_cutaway", "C:/m.sav", "C:/out.png", "S1")
+    assert "view projection perspective center" in code_s1
+    assert "item modify 1 polygons outline active off" in code_s1
+    assert "_v2_cx" in code_s1 and "_v2_dz" in code_s1
+
+    # 2) Balanced O-grid default mesh (dz=2.78mm, ds=2.80mm, dr=0.95mm)
+    res_f = compile_five_slot_script(engine="flac3d", loading_mode="ucs", s3_plugins=(), params={})
+    assert "size 20 36 14 6 fill on" in res_f["script_text"]
+
+    # 3) Fixed x_label default in render_tpl03_curve_plus_2x2_cloud (no broken newline escape)
+    sig = inspect.signature(render_tpl03_curve_plus_2x2_cloud)
+    xl = sig.parameters["x_label"].default
+    assert "\n" not in xl and "\x0b" not in xl and "varepsilon" in xl

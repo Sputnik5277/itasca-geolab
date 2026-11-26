@@ -433,6 +433,8 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                         param_bounds=p.get("param_bounds") if isinstance(p.get("param_bounds"), dict) else None,
                         max_log_step=float(p.get("max_log_step", 1.0)) if p.get("max_log_step") is not None else 1.0,
                         max_rounds=int(p.get("max_rounds", 3)) if p.get("max_rounds") is not None else 3,
+                        engine=str(p.get("engine") or "pfc3d"),
+                        require_tri_target=bool(p.get("require_tri_target", False)),
                     )
                     out_payload = {
                         "ok": bool(cal_res.get("ok", False)),

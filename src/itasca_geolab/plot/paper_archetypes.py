@@ -182,6 +182,8 @@ def render_tpl01_time_series_grid(
         cb.ax.tick_params(labelsize=9.5)
 
     out_p = Path(out_png)
+    from .pub_font_style import apply_pub_tnr_text
+    apply_pub_tnr_text(fig)
     out_p.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_p, dpi=180, facecolor="#FFFFFF")
     plt.close(fig)
@@ -234,6 +236,8 @@ def render_tpl02_param_row_1xN(
     top = 0.87 if title else 0.94
     fig.subplots_adjust(left=0.02, right=0.95, top=top, bottom=0.11, wspace=0.32 if cell_cbar else 0.05)
     out_p = Path(out_png)
+    from .pub_font_style import apply_pub_tnr_text
+    apply_pub_tnr_text(fig)
     out_p.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_p, dpi=180, facecolor="#FFFFFF")
     plt.close(fig)
@@ -245,7 +249,7 @@ def render_tpl03_curve_plus_2x2_cloud(
     curves: Sequence[dict[str, Any]],
     clouds: Sequence[dict[str, str]],
     out_png: str | Path,
-    x_label: str = r"$arepsilon$ (%)",
+    x_label: str = r"$\varepsilon$ (%)",
     y_label: str = "Stress (MPa)",
     peak_unit: str = "MPa",
     title: str = "",
@@ -287,7 +291,7 @@ def render_tpl03_curve_plus_2x2_cloud(
         txt_x = pk_x * (0.86 if idx == 0 else 0.78)
         ax_c.text(pk_x + 0.015, pk_y + 0.012 * max(y_max_all, 1.0), f"{pk_y:.1f} {peak_unit}", color=col, fontsize=9.5, fontweight="bold", ha="left", va="bottom")
 
-    ax_c.set_xlim(0.0, max(x_max_all * 1.10, 0.1))
+    ax_c.set_xlim(0.0, max(x_max_all * 1.260, 0.1))
     ax_c.set_ylim(0.0, max(y_max_all * 1.18, 1.0))
     ax_c.set_xlabel(x_label, fontsize=11.5, fontweight="bold")
     ax_c.set_ylabel(y_label, fontsize=11.5, fontweight="bold")
@@ -326,6 +330,8 @@ def render_tpl03_curve_plus_2x2_cloud(
     fig.text(0.75, 0.025, "(b)", ha="center", va="bottom", fontsize=11.5, fontweight="bold")
 
     out_p = Path(out_png)
+    from .pub_font_style import apply_pub_tnr_text
+    apply_pub_tnr_text(fig)
     out_p.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_p, dpi=180, facecolor="#FFFFFF")
     plt.close(fig)
@@ -392,6 +398,8 @@ def render_pub01_dualrow_failure_matrix(
 
     fig.subplots_adjust(left=0.068, right=0.985, top=0.885, bottom=0.065, wspace=0.06, hspace=0.08)
     out_p = Path(out_png)
+    from .pub_font_style import apply_pub_tnr_text
+    apply_pub_tnr_text(fig)
     out_p.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_p, dpi=180, facecolor="#FFFFFF")
     plt.close(fig)
@@ -480,6 +488,8 @@ def render_tpl05_evolution_zoom_bar(
 
     fig.subplots_adjust(left=0.075, right=0.98, top=0.90 if title else 0.96, bottom=0.18)
     out_p = Path(out_png)
+    from .pub_font_style import apply_pub_tnr_text
+    apply_pub_tnr_text(fig)
     out_p.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_p, dpi=180, facecolor="#FFFFFF")
     plt.close(fig)

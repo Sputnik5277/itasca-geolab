@@ -22,11 +22,15 @@ def _has_cjk(text: str) -> bool:
     return any("\u4e00" <= ch <= "\u9fff" for ch in text)
 
 
-def configure_pub_tnr_cjk_fonts() -> None:
-    """Configure Matplotlib rcParams for publication-grade CJK + STIX math typography."""
+def configure_pub_tnr_cjk_fonts(*, prefer_serif: bool = False) -> None:
+    """Configure Matplotlib rcParams for publication-grade TNR/CJK + STIX math typography."""
     import matplotlib.pyplot as plt
 
-    plt.rcParams["font.family"] = "sans-serif"
+    if prefer_serif:
+        plt.rcParams["font.family"] = "serif"
+        plt.rcParams["font.serif"] = ["Times New Roman", "SimSun", "Songti SC", *CJK_FONT_STACK, "DejaVu Serif"]
+    else:
+        plt.rcParams["font.family"] = "sans-serif"
     plt.rcParams["font.sans-serif"] = list(CJK_FONT_STACK)
     plt.rcParams["axes.unicode_minus"] = False
     plt.rcParams["mathtext.fontset"] = "stix"
@@ -51,3 +55,20 @@ def apply_tnr_ticks(target: Any, *, fontname: str = "Times New Roman") -> None:
                         lbl.set_fontname(fontname)
             except Exception:
                 continue
+
+
+def apply_pub_tnr_text(fig: Any, *, fontname: str = "Times New Roman") -> None:
+    """Apply Times New Roman to all non-CJK titles, axis labels, legends, and ticks (zero CJK glyph warnings)."""
+    apply_tnr_ticks(fig, fontname=fontname)
+    for t in getattr(fig, "texts", ()):
+        if t.get_text() and not _has_cjk(t.get_text()):
+            t.set_fontfamily(fontname)
+    for ax in getattr(fig, "get_axes", lambda: ())():
+        for t in (ax.title, ax.xaxis.label, ax.yaxis.label, *getattr(ax, "texts", ())):
+            if t is not None and t.get_text() and not _has_cjk(t.get_text()):
+                t.set_fontfamily(fontname)
+        leg = ax.get_legend()
+        if leg is not None:
+            for t in leg.get_texts():
+                if t.get_text() and not _has_cjk(t.get_text()):
+                    t.set_fontfamily(fontname)

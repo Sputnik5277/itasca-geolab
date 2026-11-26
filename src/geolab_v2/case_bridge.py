@@ -239,6 +239,7 @@ def build_v2_preset_render_code(
     ]
 
     pre_plot_py: list[str] = []
+    _is_flac_3q_oblique = False
     if p_low in ("pfc3d", "pfc2d"):
         if preset_low in ("pfc_cracks_red_blue", "pfc_cracks_frameless"):
             frameless = preset_low == "pfc_cracks_frameless"
@@ -308,22 +309,41 @@ def build_v2_preset_render_code(
                     "fish define _v2_tag_3q\n"
                     "  local _sx = 0.0\n"
                     "  local _sy = 0.0\n"
+                    "  local _sz = 0.0\n"
+                    "  local _xmin = 1.0e30\n"
+                    "  local _xmax = -1.0e30\n"
+                    "  local _zmin = 1.0e30\n"
+                    "  local _zmax = -1.0e30\n"
                     "  local _n = 0\n"
                     "  loop foreach local _z1 zone.list\n"
                     "    local _p1 = zone.pos(_z1)\n"
-                    "    _sx = _sx + comp.x(_p1)\n"
-                    "    _sy = _sy + comp.y(_p1)\n"
+                    "    local _px = comp.x(_p1)\n"
+                    "    local _py = comp.y(_p1)\n"
+                    "    local _pz = comp.z(_p1)\n"
+                    "    _sx = _sx + _px\n"
+                    "    _sy = _sy + _py\n"
+                    "    _sz = _sz + _pz\n"
+                    "    if _px < _xmin then\n      _xmin = _px\n    endif\n"
+                    "    if _px > _xmax then\n      _xmax = _px\n    endif\n"
+                    "    if _pz < _zmin then\n      _zmin = _pz\n    endif\n"
+                    "    if _pz > _zmax then\n      _zmax = _pz\n    endif\n"
                     "    _n = _n + 1\n"
                     "  endloop\n"
-                    "  local _cx = 0.0\n"
-                    "  local _cy = 0.0\n"
+                    "  global _v2_cx = 0.0\n"
+                    "  global _v2_cy = 0.0\n"
+                    "  global _v2_cz = 0.0\n"
+                    "  global _v2_dx = 0.05\n"
+                    "  global _v2_dz = 0.10\n"
                     "  if _n > 0 then\n"
-                    "    _cx = _sx / _n\n"
-                    "    _cy = _sy / _n\n"
+                    "    _v2_cx = _sx / _n\n"
+                    "    _v2_cy = _sy / _n\n"
+                    "    _v2_cz = _sz / _n\n"
+                    "    _v2_dx = math.max(1.0e-4, _xmax - _xmin)\n"
+                    "    _v2_dz = math.max(1.0e-4, _zmax - _zmin)\n"
                     "  endif\n"
                     "  loop foreach local _z2 zone.list\n"
                     "    local _p2 = zone.pos(_z2)\n"
-                    "    if comp.x(_p2) > _cx & comp.y(_p2) < _cy then\n"
+                    "    if comp.x(_p2) > _v2_cx & comp.y(_p2) < _v2_cy then\n"
                     "      zone.group(_z2, 'v2_cutaway') = 'cut_1q'\n"
                     "    else\n"
                     "      zone.group(_z2, 'v2_cutaway') = 'keep_3q'\n"
@@ -333,6 +353,7 @@ def build_v2_preset_render_code(
                     "[_v2_tag_3q]"
                 )
                 pre_plot_py.append(f"itasca.command({_fish_3q!r})")
+                _is_flac_3q_oblique = True
                 if preset_low == "flac_s1_cutaway":
                     cmds.extend(["plot 'v2_pub' outline active off", "plot 'v2_pub' title active false", "plot 'v2_pub' legend active false"])
                     cmds.append(
@@ -364,10 +385,11 @@ def build_v2_preset_render_code(
 
     if not is_frameless_portrait:
         cmds.append("plot 'v2_pub' item create axes active on")
-    if is_3d:
+    if is_3d and not _is_flac_3q_oblique:
         cmds.append("plot 'v2_pub' view projection parallel")
+    if not _is_flac_3q_oblique:
+        cmds.append("plot 'v2_pub' view reset")
     cmds.extend([
-        "plot 'v2_pub' view reset",
         "plot 'v2_pub' current",
         "plot 'v2_pub' show",
         "plot 'v2_pub' update on",
@@ -383,6 +405,15 @@ def build_v2_preset_render_code(
     ]
     for c in cmds:
         py_lines.append(f'itasca.command({c!r})')
+    if _is_flac_3q_oblique:
+        py_lines.extend([
+            "itasca.command(\"plot 'v2_pub' item modify 1 polygons outline active off\")",
+            "_cx, _cy, _cz = float(itasca.fish.get('_v2_cx')), float(itasca.fish.get('_v2_cy')), float(itasca.fish.get('_v2_cz'))",
+            "_dx, _dz = float(itasca.fish.get('_v2_dx')), float(itasca.fish.get('_v2_dz'))",
+            "_cam_r = max(_dx, _dz * 0.5) * 2.30",
+            "itasca.command(f\"plot 'v2_pub' view projection perspective center ({_cx:.6g},{_cy:.6g},{_cz:.6g}) eye ({_cx + _cam_r:.6g},{_cy - _cam_r:.6g},{_cz + 0.48 * _dz:.6g}) magnification 0.96\")",
+            "itasca.command(\"plot 'v2_pub' update on\")",
+        ])
     if fracture_cmd:
         py_lines.append(fracture_cmd.rstrip())
     if prj_str:
