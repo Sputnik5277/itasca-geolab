@@ -45,8 +45,8 @@ def _extract_declared_history_ids(lines: Sequence[str]) -> set[int]:
     ids: set[int] = set()
     for ln in lines:
         s = ln.split(";", 1)[0]
-        for m in re.finditer(r"\bhistory\s+id\s+(\d+)\b", s, re.IGNORECASE):
-            ids.add(int(m.group(1)))
+        for m in re.finditer(r"\bhistory\s+(?:id\s+(\d+)|name\s+['\"]?(\d+)['\"]?)\b", s, re.IGNORECASE):
+            ids.add(int(m.group(1) or m.group(2)))
     return ids
 
 
@@ -224,8 +224,8 @@ def check_m3_m4_script_guards(script_text: str, *, product: str = "") -> list[di
                     "remediation": "Set `history interval` in [10, 100] (dynamic wave simulations exempt).",
                 })
 
-        for m_hid in re.finditer(r"\bhistory\s+id\s+(\d+)\b", code, re.IGNORECASE):
-            hid = int(m_hid.group(1))
+        for m_hid in re.finditer(r"\bhistory\s+(?:id\s+(\d+)|name\s+['\"]?(\d+)['\"]?)\b", code, re.IGNORECASE):
+            hid = int(m_hid.group(1) or m_hid.group(2))
             if hid in seen_hids:
                 violations.append({
                     "rule_id": "M4_HISTORY_ID_COLLISION",

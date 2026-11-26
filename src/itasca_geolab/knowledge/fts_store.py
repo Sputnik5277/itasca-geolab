@@ -11,13 +11,19 @@ from typing import Any, Iterable
 
 from ..config import KNOWLEDGE_DIR, RECORDS_DIR
 from ..patterns import is_tool_probe
+from .fts_ranking import (
+    _FTS_COMMON_STOP,
+    _extract_fts_tokens,
+    _sanitize_fts_query,
+    clean_fts_snippet,
+    rerank_fts_hits,
+)
 from ..version_profiles import (
     normalize_family_filter,
     normalize_version,
     version_family as classify_version_family,
     version_key,
     version_matches,
-    version_preference_rank,
 )
 
 DEFAULT_FTS_DB_PATH = KNOWLEDGE_DIR / "knowledge_fts_v2.sqlite3"
@@ -30,7 +36,6 @@ _FILTER_COLS = (
     ("version_confidence", "TEXT"),
     ("is_probe", "INTEGER"),
 )
-_FTS_COMMON_STOP = frozenset({"the", "and", "for", "with", "on", "of", "in"})
 
 
 def resolve_fts_db_path(base_dir: Path | None = None) -> Path:
@@ -235,36 +240,6 @@ def bulk_upsert(entries: Iterable[dict[str, Any]], db_path: Path | None = None) 
     return count
 
 
-_CJK_STOP_SPLIT_RE = re.compile(r"[的了和与在中对及下上是为]|怎么|如何|什么|进行|研究|分析|模拟")
-
-
-def _extract_fts_tokens(raw: str) -> list[str]:
-    out: list[str] = []
-    for seg in re.findall(r"[a-zA-Z0-9_.+#-]+|[一-鿿]+", raw or ""):
-        if re.fullmatch(r"[一-鿿]+", seg):
-            for sub in _CJK_STOP_SPLIT_RE.split(seg):
-                if len(sub) < 2:
-                    continue
-                if len(sub) <= 3:
-                    out.append(sub)
-                    if len(sub) == 3:
-                        out.extend([sub[:2], sub[1:]])
-                else:
-                    out.extend(sub[i : i + 2] for i in range(0, len(sub) - 1, 2))
-                    out.extend(sub[i : i + 2] for i in range(1, len(sub) - 1, 2))
-        elif len(seg.strip("-")) >= 2:
-            out.append(seg)
-    return list(dict.fromkeys(out))[:24]
-
-
-def _sanitize_fts_query(raw: str, *, mode: str = "or") -> str:
-    tokens = _extract_fts_tokens(raw)
-    if not tokens:
-        return ""
-    if mode == "and":
-        return " AND ".join(f'"{t}"' for t in tokens[:6])
-    distinct = [t for t in tokens if t.lower() not in _FTS_COMMON_STOP]
-    return " OR ".join(f'"{t}"' for t in (distinct or tokens)[:20])
 
 
 def get_entry_by_id(entry_id: str, db_path: Path | None = None) -> dict[str, Any] | None:
@@ -310,6 +285,7 @@ def search_fts(
     prefer_version: str | None = None,
     exclude_udec: bool = False,
     exclude_probes: bool = False,
+    exclude_runtime_history: bool = True,
     limit: int = 10,
     db_path: Path | None = None,
 ) -> list[dict[str, Any]]:
@@ -329,6 +305,7 @@ def search_fts(
     base_sql = (
         "SELECT m.id, m.title, m.software, m.version, m.collection, m.kind, "
         "m.evidence_status, m.path, m.version_family, m.version_confidence, "
+        "snippet(entries_fts, 7, '', '', ' ... ', 32) AS snippet, "
         "bm25(entries_fts, 0.0, 5.0, 1.0, 0.5, 1.0, 1.0, 2.0, 1.0) AS rank "
         "FROM entries_fts JOIN entries_meta m ON m.id = entries_fts.id "
         "WHERE entries_fts MATCH ? "
@@ -344,6 +321,8 @@ def search_fts(
         filters += "AND lower(COALESCE(m.software, '')) != 'udec' "
     if exclude_probes:
         filters += "AND COALESCE(m.is_probe, 0) = 0 "
+    if exclude_runtime_history:
+        filters += "AND lower(COALESCE(m.collection, '')) != 'runtime-history' "
     if kind:
         filters += "AND lower(m.kind) = ? "
         f_params.append(kind.strip().lower())
@@ -365,7 +344,7 @@ def search_fts(
         filters += f"AND lower(COALESCE(m.version_confidence, '')) IN ({','.join('?' for _ in allowed)}) "
         f_params.extend(allowed)
 
-    fetch_lim = min(lim * 4, 200) if (prefer_version or (wanted_version and len(version_key(wanted_version)) >= 3)) else lim
+    fetch_lim = min(max(lim * 5, 40), 200)
     full_sql = base_sql + filters + "ORDER BY rank ASC LIMIT ?"
     and_expr = _sanitize_fts_query(query, mode="and")
     or_expr = _sanitize_fts_query(query, mode="or")
@@ -397,12 +376,10 @@ def search_fts(
             "version": ver_str, "version_family": r["version_family"] or classify_version_family(ver_str),
             "version_confidence": r["version_confidence"] or "", "collection": r["collection"],
             "kind": r["kind"], "evidence_status": r["evidence_status"], "path": r["path"],
+            "snippet": clean_fts_snippet(r["snippet"]),
             "score": round(abs(float(r["rank"] or 0.0)) + 1.0, 4), "backend": "sqlite_fts5",
         })
-    if prefer_version and out:
-        pref_norm = normalize_version(prefer_version)
-        out.sort(key=lambda item: (-version_preference_rank(item["version"], pref_norm), -item["score"]))
-    return out[:lim]
+    return rerank_fts_hits(out, prefer_version=prefer_version, limit=lim)
 
 
 def stats(db_path: Path | None = None) -> dict[str, Any]:
