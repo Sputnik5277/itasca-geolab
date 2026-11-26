@@ -363,6 +363,54 @@ def check_table2_stress_completeness(case_dir: str | Path) -> dict[str, Any]:
     return {"checked": True, "summary_path": str(p2_path), "missing_fields": missing, "warnings": warnings}
 
 
+
+def check_contour_curve_peak_consistency(
+    case_dir: str | Path,
+    *,
+    max_rel_diff_pct: float = 10.0,
+) -> dict[str, Any]:
+    """Verify native contour colorbar peaks align with curve/summary peaks (blocks silent >10% mismatch)."""
+    cdir = Path(case_dir)
+    rr_p = cdir / "evidence" / "render-review.json"
+    if not rr_p.is_file():
+        return {"checked": False, "mismatches": [], "warnings": []}
+    try:
+        rr = json.loads(rr_p.read_text(encoding="utf-8"))
+    except Exception as exc:
+        return {"checked": False, "mismatches": [], "warnings": [f"render_review_parse_error:{exc}"]}
+
+    items = rr.get("peak_checks") or rr.get("contour_vs_curve") or []
+    if not items and isinstance(rr.get("figures"), list):
+        for fig in rr["figures"]:
+            if isinstance(fig, dict) and fig.get("contour_peak") is not None and fig.get("curve_peak") is not None:
+                items.append(fig)
+
+    mismatches: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        c_val = it.get("contour_peak")
+        s_val = it.get("curve_peak")
+        if c_val is None or s_val is None:
+            continue
+        cv, sv = float(c_val), float(s_val)
+        denom = max(abs(sv), 1e-9)
+        rel_pct = abs(cv - sv) / denom * 100.0
+        if rel_pct > max_rel_diff_pct:
+            label = str(it.get("figure") or it.get("name") or it.get("metric") or "contour")
+            mismatches.append({
+                "figure": label,
+                "contour_peak": cv,
+                "curve_peak": sv,
+                "rel_diff_pct": round(rel_pct, 2),
+            })
+            warnings.append(
+                f"contour_curve_peak_mismatch:{label}: contour={cv:.4g} vs curve={sv:.4g} (diff={rel_pct:.1f}% > {max_rel_diff_pct:.1f}%)"
+            )
+    return {"checked": True, "mismatches": mismatches, "warnings": warnings}
+
+
 def run_closeout_bundle(req: CloseoutInput) -> CloseoutBundle:
     """Execute closeout assertions and emit Block 5 PASS/FAIL writeback receipts."""
     try:

@@ -186,3 +186,29 @@ def test_step3_wave_m1_4of4_ae_dthresh_and_table2_stresses(tmp_path: Path) -> No
     assert res["core_4of4_complete"]
     assert res["table2_stresses"]["ok"]
     assert res["table2_stresses"]["poisson_ratio"] is not None
+
+
+def test_step4_contour_curve_peak_consistency_gate(tmp_path: Path) -> None:
+    import json
+    from itasca_geolab.closeout.closeout_service import check_contour_curve_peak_consistency
+
+    ev_dir = tmp_path / "evidence"
+    ev_dir.mkdir(parents=True)
+    (ev_dir / "render-review.json").write_text(
+        json.dumps({"peak_checks": [{"figure": "phase1_flac3d_imb40_sigma1.png", "contour_peak": 0.655, "curve_peak": 0.833}]}),
+        encoding="utf-8",
+    )
+    red = check_contour_curve_peak_consistency(tmp_path, max_rel_diff_pct=10.0)
+    assert red["checked"]
+    assert len(red["mismatches"]) == 1
+    assert red["mismatches"][0]["rel_diff_pct"] > 20.0
+    assert any("contour_curve_peak_mismatch" in w for w in red["warnings"])
+
+    (ev_dir / "render-review.json").write_text(
+        json.dumps({"peak_checks": [{"figure": "phase1_flac3d_imb40_sigma1.png", "contour_peak": 0.810, "curve_peak": 0.833}]}),
+        encoding="utf-8",
+    )
+    green = check_contour_curve_peak_consistency(tmp_path, max_rel_diff_pct=10.0)
+    assert green["checked"]
+    assert green["mismatches"] == []
+    assert green["warnings"] == []

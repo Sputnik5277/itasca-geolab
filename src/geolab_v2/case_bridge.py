@@ -440,12 +440,26 @@ def run_v2_case_closeout(
             }
         else:
             verdict_doc = closeout_own_case(cdir, require_render_review=require_render_review, update_global_index=bool(write_back))
-            from itasca_geolab.closeout.closeout_service import reconcile_plot_plan_with_disk
+            from itasca_geolab.closeout.closeout_service import (
+                check_contour_curve_peak_consistency,
+                check_table2_stress_completeness,
+                reconcile_plot_plan_with_disk,
+            )
             pp_rec = reconcile_plot_plan_with_disk(cdir)
             if pp_rec["has_plan"]:
                 verdict_doc["plot_plan_reconciliation"] = pp_rec
                 if pp_rec["warnings"]:
                     verdict_doc.setdefault("closeout_warnings", []).extend(pp_rec["warnings"])
+            t2_chk = check_table2_stress_completeness(cdir)
+            if t2_chk.get("checked"):
+                verdict_doc["table2_stress_check"] = t2_chk
+                if t2_chk.get("warnings"):
+                    verdict_doc.setdefault("closeout_warnings", []).extend(t2_chk["warnings"])
+            pk_chk = check_contour_curve_peak_consistency(cdir)
+            if pk_chk.get("checked"):
+                verdict_doc["contour_curve_peak_check"] = pk_chk
+                if pk_chk.get("warnings"):
+                    verdict_doc.setdefault("closeout_warnings", []).extend(pk_chk["warnings"])
         verdict = "PASS" if verdict_doc.get("accepted") else "FAIL"
     except Exception as exc:
         closeout_exc = exc
