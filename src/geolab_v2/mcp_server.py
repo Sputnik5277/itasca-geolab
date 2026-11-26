@@ -480,7 +480,11 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                     }
 
                 elif stage == "postprocess":
-                    from itasca_geolab.monitor.wave_m1_runner import run_wave_m1_analysis
+                    from itasca_geolab.monitor.table2_stresses import (
+                        extract_table2_characteristic_stresses,
+                        extract_table2_from_csv,
+                    )
+                    from itasca_geolab.monitor.wave_m1_runner import CORE_WAVE_M1_MODULES, run_wave_m1_analysis
 
                     raw_ext = p.get("extract_dir")
                     if raw_ext:
@@ -511,7 +515,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                     pp_res = run_wave_m1_analysis(
                         extract_dir=eff_ext,
                         out_dir=eff_out,
-                        modules=p.get("modules"),
+                        modules=p.get("modules") or list(CORE_WAVE_M1_MODULES),
                         render_plots=bool(p.get("render_plots", True)),
                         render_review_path=p.get("render_review_path"),
                         require_native_3c=bool(p.get("require_native_3c", False)),
@@ -519,16 +523,27 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                         plane=str(p.get("plane") or "xz"),
                         young_modulus=float(p["young_modulus"]) if p.get("young_modulus") is not None else 10e9,
                         poisson_ratio=float(p["poisson_ratio"]) if p.get("poisson_ratio") is not None else 0.25,
-                        d_thresh=float(p["d_thresh"]) if p.get("d_thresh") is not None else 0.008,
+                        d_thresh=float(p["d_thresh"]) if p.get("d_thresh") is not None else 0.0025,
                         dt_thresh=(
                             float(p["dt_thresh"])
                             if p.get("dt_thresh") is not None
                             else (None if "dt_thresh" in p else 0.05)
                         ),
                     )
+                    ran_mods = set((pp_res.get("modules") or {}).keys()) if isinstance(pp_res, dict) else set()
+                    missing_core = [m for m in CORE_WAVE_M1_MODULES if m not in ran_mods]
+                    table2_res = None
+                    if isinstance(p.get("stress_strain_rows"), list):
+                        table2_res = extract_table2_characteristic_stresses(p["stress_strain_rows"])
+                    elif p.get("stress_strain_csv"):
+                        table2_res = extract_table2_from_csv(p["stress_strain_csv"])
                     out_payload = {
                         "ok": bool(pp_res.get("ok", True)),
                         "stage": stage,
+                        "core_4of4_modules": list(CORE_WAVE_M1_MODULES),
+                        "missing_core_modules": missing_core,
+                        "core_4of4_complete": len(missing_core) == 0,
+                        "table2_stresses": table2_res,
                         "case_id": cid,
                         "trace_id": eff_trace,
                         "write_outputs": bool(write_outputs),

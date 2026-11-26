@@ -110,3 +110,79 @@ def test_step2_calibrate_stage_and_micro_skeleton_guards(tmp_path: Path) -> None
     assert green["skeleton_guard"]["ok"]
     assert green["calibration"]["ok"]
     assert green["calibration"]["data"]["next_params"]["pb_ten"] > 12.0e6
+
+
+def test_step3_wave_m1_4of4_ae_dthresh_and_table2_stresses(tmp_path: Path) -> None:
+    import asyncio
+    import csv
+    import json
+    from geolab_v2.mcp_server import build_v2_server
+    from itasca_geolab.closeout.closeout_service import check_table2_stress_completeness
+    from itasca_geolab.monitor.moment_tensor_ae import invert_cracks_to_ae_events
+    from itasca_geolab.monitor.table2_stresses import extract_table2_characteristic_stresses
+
+    # 1. Real V2 cracks_Dry_0pct.csv (read-only) with d_thresh=0.0025 recovers n_events >= 500 (vs 159 collapsed)
+    real_csv = Path(r"D:\CodexSidecars\itasca-mcp\own-library\cases\CMP_V02_Ding2026_v2\outputs\sim\phase2_pfc3d\cracks_Dry_0pct.csv")
+    if real_csv.is_file():
+        with real_csv.open("r", encoding="utf-8") as fh:
+            rows = [
+                {k: (r[k] if k == "mode" else float(r[k])) for k in ("x", "y", "z", "nx", "ny", "nz", "radius", "opening", "slip", "mode", "age")}
+                for r in csv.DictReader(fh)
+            ]
+        evs = invert_cracks_to_ae_events(rows, d_thresh=0.0025, dt_thresh=None, young_modulus=10.19e9, poisson_ratio=0.22)
+        assert len(evs) >= 500, f"Expected >=500 AE events at d_thresh=2.5mm, got {len(evs)}"
+
+    # 2. Table 2 characteristic stresses (nu, sigma_ci, sigma_cd, UCS, E)
+    ss_rows = []
+    for i in range(1, 21):
+        eps = i * 0.0004
+        sig = min(60.0, 10000.0 * eps) if i <= 15 else 60.0 - (i - 15) * 3.0
+        # Lateral strain starts linear nu=0.22 then dilates after i=12 (sigma_cd)
+        lat = -(0.22 * eps if i <= 12 else 0.22 * eps + 0.65 * (eps - 12 * 0.0004))
+        crk = 0 if i < 7 else (i - 6) * 20
+        ss_rows.append({"axial_stress_mpa": sig, "axial_strain": eps, "lateral_strain": lat, "crack_total": crk})
+    t2 = extract_table2_characteristic_stresses(ss_rows)
+    assert t2["ok"]
+    assert 58.0 <= t2["ucs_mpa"] <= 62.0
+    assert 9.5 <= t2["young_gpa"] <= 10.5
+    assert t2["poisson_ratio"] is not None and 0.18 <= t2["poisson_ratio"] <= 0.26
+    assert t2["sigma_ci_mpa"] is not None and 20.0 <= t2["sigma_ci_mpa"] <= 35.0
+    assert t2["sigma_cd_mpa"] is not None and 40.0 <= t2["sigma_cd_mpa"] <= 56.0
+
+    # 3. Closeout Table 2 completeness check catches missing nu/sigma_ci/sigma_cd
+    p2_dir = tmp_path / "outputs" / "sim" / "phase2_pfc3d"
+    p2_dir.mkdir(parents=True)
+    (p2_dir / "phase2_summary.json").write_text(json.dumps({"conditions": [{"ucs_mpa": 57.3}]}), encoding="utf-8")
+    chk = check_table2_stress_completeness(tmp_path)
+    assert chk["checked"]
+    assert set(chk["missing_fields"]) == {"poisson_ratio", "sigma_ci_mpa", "sigma_cd_mpa"}
+
+    # 4. MCP stage="postprocess" defaults to CORE_WAVE_M1_MODULES 4/4 and returns table2_stresses
+    ext_dir = tmp_path / "extract"
+    ext_dir.mkdir()
+    (ext_dir / "wave_m1_manifest.json").write_text(json.dumps({"step": 1000, "n_balls": 8000, "n_balls_c0": 0}), encoding="utf-8")
+    (ext_dir / "cracks_dfn.csv").write_text(
+        "x,y,z,nx,ny,nz,radius,opening,slip,mode,age\n0.01,0.01,0.05,1,0,0,0.0015,1e-5,0,tension,0.001\n",
+        encoding="utf-8",
+    )
+    (ext_dir / "contacts.csv").write_text(
+        "nx,ny,nz,fn,fs,fx,fy,fz,pb_state\n0,0,1,100.0,10.0,10.0,0.0,100.0,3\n1,0,0,50.0,5.0,50.0,5.0,0.0,3\n0,1,0,60.0,6.0,0.0,60.0,6.0,3\n",
+        encoding="utf-8",
+    )
+    (ext_dir / "energies.json").write_text(
+        json.dumps({"boundary_energy": 20.0, "strain_energy": 18.0, "kinetic_energy": 0.02, "slip_energy": 0.8, "damp_energy": 0.3}),
+        encoding="utf-8",
+    )
+    mcp = build_v2_server()
+    pipe_fn = asyncio.run(mcp.get_tool("itasca_pipeline")).fn
+    res = pipe_fn(
+        stage="postprocess",
+        case_id="CMP_S3_TEST",
+        params={"case_dir": str(tmp_path), "extract_dir": str(ext_dir), "render_plots": False, "stress_strain_rows": ss_rows},
+        write_outputs=False,
+    )
+    assert res["ok"], res
+    assert res["core_4of4_modules"] == ["ae", "rose_3d", "sff", "energy"]
+    assert res["core_4of4_complete"]
+    assert res["table2_stresses"]["ok"]
+    assert res["table2_stresses"]["poisson_ratio"] is not None

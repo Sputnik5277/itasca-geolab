@@ -105,7 +105,7 @@ def compute_moment_tensor_from_crack(
 def cluster_cracks_union_find(
     cracks: Sequence[dict[str, Any]],
     *,
-    d_thresh: float = 0.008,
+    d_thresh: float | None = 0.008,
     dt_thresh: float = 0.02,
 ) -> list[list[int]]:
     """Deterministic spatiotemporal Union-Find clustering of micro-cracks into AE events."""
@@ -160,6 +160,19 @@ def _tangent_unit(nx: float, ny: float, nz: float) -> tuple[float, float, float]
     return (tx / mag, ty / mag, tz / mag) if mag > 1e-12 else (1.0, 0.0, 0.0)
 
 
+def resolve_effective_d_thresh(
+    cracks: Sequence[dict[str, Any]], d_thresh: float | None
+) -> float:
+    """Resolve spatial clustering radius; auto-scales to ~2x mean crack radius when None."""
+    if d_thresh is not None:
+        return float(d_thresh)
+    radii = [float(c.get("radius", 0.0)) for c in cracks if float(c.get("radius", 0.0)) > 0.0]
+    if radii:
+        mean_r = sum(radii) / len(radii)
+        return max(min(2.0 * mean_r, 0.004), 0.001)
+    return 0.0025
+
+
 def resolve_effective_dt_thresh(
     cracks: Sequence[dict[str, Any]], dt_thresh: float | None
 ) -> float:
@@ -182,8 +195,9 @@ def invert_cracks_to_ae_events(
     poisson_ratio: float = 0.25,
 ) -> list[dict[str, Any]]:
     """Cluster real cracks into AE events and sum 3x3 moment tensors per cluster."""
+    eff_d = resolve_effective_d_thresh(cracks, d_thresh)
     eff_dt = resolve_effective_dt_thresh(cracks, dt_thresh)
-    clusters = cluster_cracks_union_find(cracks, d_thresh=d_thresh, dt_thresh=eff_dt)
+    clusters = cluster_cracks_union_find(cracks, d_thresh=eff_d, dt_thresh=eff_dt)
     if not clusters:
         return []
     ages_all = [float(c.get("age", 0.0)) for c in cracks]

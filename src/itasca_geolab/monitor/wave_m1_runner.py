@@ -31,6 +31,7 @@ from .pb_classifier import classify_pb_event
 from .sff_anisotropy import analyze_sff_and_coordination, load_contacts_sff_csv
 from .telemetry import build_monitor_snapshot
 
+CORE_WAVE_M1_MODULES = ("ae", "rose_3d", "sff", "energy")
 VALID_WAVE_M1_MODULES = ("ae", "rose_3d", "sff", "energy", "kde", "stereonet", "crosshair")
 
 

@@ -337,6 +337,32 @@ def reconcile_plot_plan_with_disk(case_dir: str | Path) -> dict[str, Any]:
         "warnings": warnings,
     }
 
+
+def check_table2_stress_completeness(case_dir: str | Path) -> dict[str, Any]:
+    """Verify phase2_summary.json includes Table 2 characteristic stresses (poisson_ratio, sigma_ci, sigma_cd)."""
+    cdir = Path(case_dir)
+    cands = [
+        cdir / "outputs" / "sim" / "phase2_pfc3d" / "phase2_summary.json",
+        cdir / "outputs" / "phase2_pfc3d" / "phase2_summary.json",
+    ]
+    p2_path = next((p for p in cands if p.is_file()), None)
+    if p2_path is None:
+        return {"checked": False, "missing_fields": [], "warnings": []}
+    doc = json.loads(p2_path.read_text(encoding="utf-8"))
+    conds = doc.get("conditions") or doc.get("cases")
+    sample = conds[0] if isinstance(conds, list) and conds else (next(iter(conds.values())) if isinstance(conds, dict) and conds else {})
+    missing: list[str] = []
+    if isinstance(sample, dict):
+        if "poisson_ratio" not in sample and "nu" not in sample:
+            missing.append("poisson_ratio")
+        if "sigma_ci_mpa" not in sample and "sigma_ci" not in sample:
+            missing.append("sigma_ci_mpa")
+        if "sigma_cd_mpa" not in sample and "sigma_cd" not in sample:
+            missing.append("sigma_cd_mpa")
+    warnings = [f"table2_missing_characteristic_stress:{m}" for m in missing]
+    return {"checked": True, "summary_path": str(p2_path), "missing_fields": missing, "warnings": warnings}
+
+
 def run_closeout_bundle(req: CloseoutInput) -> CloseoutBundle:
     """Execute closeout assertions and emit Block 5 PASS/FAIL writeback receipts."""
     try:
