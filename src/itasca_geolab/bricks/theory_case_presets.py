@@ -184,6 +184,8 @@ def build_v04_theory_workbench_inputs(case_dir: str | Path) -> tuple[dict[str, A
         "schema_version": "theory_to_sim_handoff.v1",
         "case_id": "V04_Shi2024_SciRep_WaterPillar",
         "paper_id": paper_id,
+        "engine": "flac3d",
+        "loading_mode": "triaxial",
         "engines": ["flac3d"],
         "slots": {
             "S1_geometry": [{"param": "W_pillar in [26..36] m, M=7.0 m", "tier": "A", "engine_bindings": {"flac3d": "zone create brick coal pillar mesh"}}],
@@ -324,6 +326,8 @@ def build_v02_theory_workbench_inputs(case_dir: str | Path) -> tuple[dict[str, A
         "schema_version": "theory_to_sim_handoff.v1",
         "case_id": "V02_Ding2026_JRMGE_Imbibition",
         "paper_id": paper_id,
+        "engine": "flac3d",
+        "loading_mode": "ucs",
         "engines": ["flac3d", "pfc3d"],
         "slots": {
             "S1_geometry": [{"param": "D=0.05 m, H=0.10 m cylinder", "tier": "A", "engine_bindings": {"flac3d": "zone create cylinder", "pfc3d": "wall generate cylinder"}}],

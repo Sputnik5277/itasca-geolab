@@ -281,6 +281,7 @@ def _update_closeout_receipt_file(
     receipts_dicts: list[dict[str, Any]],
     pkg: dict[str, Any] | None,
     resolved_trace_id: str,
+    write_back: bool | None = None,
 ) -> bool:
     from .lineage_events import _is_blocked_pytest_live_path
     if _is_blocked_pytest_live_path(receipt_path):
@@ -296,6 +297,8 @@ def _update_closeout_receipt_file(
     updated = dict(existing)
     updated["bi_level_closeout_version"] = "2.0"
     updated["closeout_trace_id"] = updated.get("closeout_trace_id") or resolved_trace_id
+    if write_back is not None:
+        updated["write_back"] = bool(write_back)
     updated["writeback_receipts"] = receipts_dicts
     if isinstance(pkg, dict) and pkg.get("ok"):
         updated["ro_crate_path"] = pkg.get("ro_crate_path")
@@ -426,11 +429,13 @@ def run_v2_case_closeout(
         summary_data.get("paper_id") or pe_data.get("paper_id") or co_existing.get("paper_id") or ""
     ).strip() or None
     eff_db = db_path if db_path is not None else DEFAULT_WORKFLOW_DB_PATH
+    is_formal_protected = bool(_PROTECTED_CASE_PREFIX_RE.match((case_id or "").strip())) or (cdir / ".case_lock").exists()
 
-    try:
-        backfill_case_lineage_events(cdir, db_path=eff_db, trace_ids=[resolved_trace_id], canonical_only=True)
-    except Exception:
-        pass
+    if write_back or not is_formal_protected:
+        try:
+            backfill_case_lineage_events(cdir, db_path=eff_db, trace_ids=[resolved_trace_id], canonical_only=True)
+        except Exception:
+            pass
     events = read_case_lineage_events(cdir, db_path=eff_db, trace_ids=[resolved_trace_id])
     used_ids = extract_intake_used_ids(events)
 
@@ -474,32 +479,34 @@ def run_v2_case_closeout(
         return sorted(ids)
 
     pkg: dict[str, Any] | None = None
-    if write_back and cdir.is_dir():
+    if cdir.is_dir() and (write_back or not is_formal_protected):
         derived_ids = _expand_receipt_ids(receipts)
-        ef = collect_env_fingerprint(solver_product=resolved_product)
-        pkg = package_case_research_object(
-            cdir,
-            verdict=verdict,
-            env_fingerprint=ef,
-            paper_id=resolved_paper_id,
-            used_assets=used_ids,
-            derived_assets=derived_ids,
-        )
-        if pkg.get("ok"):
-            for r in receipts:
-                if r.module_id == "M7" and r.substore == "postprocess_ro_crate":
-                    r.status = "PACKAGED_RO_CRATE"
-                    r.record_id = f"ROCRATE-{cdir.name}"
-                    r.record_ids = [f"ROCRATE-{cdir.name}"]
-                    r.record_path = pkg.get("ro_crate_path")
-                    r.tier = "SILVER"
-                    r.sha256 = pkg.get("ro_crate_sha256") or pkg.get("metrics_lock_sha256")
-                    r.skip_reason = None
-            derived_ids = _expand_receipt_ids(receipts)
+        if write_back:
+            ef = collect_env_fingerprint(solver_product=resolved_product)
+            pkg = package_case_research_object(
+                cdir,
+                verdict=verdict,
+                env_fingerprint=ef,
+                paper_id=resolved_paper_id,
+                used_assets=used_ids,
+                derived_assets=derived_ids,
+            )
+            if pkg.get("ok"):
+                for r in receipts:
+                    if r.module_id == "M7" and r.substore == "postprocess_ro_crate":
+                        r.status = "PACKAGED_RO_CRATE"
+                        r.record_id = f"ROCRATE-{cdir.name}"
+                        r.record_ids = [f"ROCRATE-{cdir.name}"]
+                        r.record_path = pkg.get("ro_crate_path")
+                        r.tier = "SILVER"
+                        r.sha256 = pkg.get("ro_crate_sha256") or pkg.get("metrics_lock_sha256")
+                        r.skip_reason = None
+                derived_ids = _expand_receipt_ids(receipts)
         emit_lineage_event(
             event_type="CLOSEOUT_CONSOLIDATED",
             payload={
                 "verdict": verdict,
+                "write_back": bool(write_back),
                 "used_assets": used_ids,
                 "derived_assets": derived_ids,
                 "ro_crate_sha256": (pkg or {}).get("ro_crate_sha256"),
@@ -510,12 +517,14 @@ def run_v2_case_closeout(
             db_path=eff_db,
             event_id=f"closeout:{case_id}:{resolved_trace_id}",
         )
-        _update_closeout_receipt_file(
-            co_p,
-            receipts_dicts=[r.to_dict() if hasattr(r, 'to_dict') else dict(r.__dict__) for r in receipts],
-            pkg=pkg,
-            resolved_trace_id=resolved_trace_id,
-        )
+        if write_back or co_p.is_file():
+            _update_closeout_receipt_file(
+                co_p,
+                receipts_dicts=[r.to_dict() if hasattr(r, 'to_dict') else dict(r.__dict__) for r in receipts],
+                pkg=pkg,
+                resolved_trace_id=resolved_trace_id,
+                write_back=bool(write_back),
+            )
 
     rsi_cycle: dict[str, Any] | None = None
     if write_back:
@@ -562,7 +571,7 @@ def run_v2_case_closeout(
         }
 
     roadmap_refresh: dict[str, Any] | None = None
-    if pe_p.is_file() and pe_data:
+    if pe_p.is_file() and pe_data and (write_back or not is_formal_protected):
         eff_rm_root = roadmap_root or DEFAULT_ROADMAPS_ROOT
         rm_dir = eff_rm_root / case_id
         from itasca_geolab.core.io_guards import is_pytest_live_target_blocked

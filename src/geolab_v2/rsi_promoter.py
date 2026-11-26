@@ -255,11 +255,14 @@ def _scan_recent_case_clusters(cases_root: Path | None, db_path: Path | None = N
                 counts[sig] = counts.get(sig, 0) + 1
     if db_path and db_path.is_file():
         try:
-            con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
-            rows = con.execute(
-                "SELECT DISTINCT case_id, log_path FROM jobs WHERE status IN ('FAILED', 'CRASHED') AND log_path IS NOT NULL ORDER BY created_at DESC LIMIT 24"
-            ).fetchall()
-            con.close()
+            con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=5.0)
+            try:
+                con.execute("PRAGMA busy_timeout=5000")
+                rows = con.execute(
+                    "SELECT DISTINCT case_id, log_path FROM jobs WHERE status IN ('FAILED', 'CRASHED') AND log_path IS NOT NULL ORDER BY created_at DESC LIMIT 24"
+                ).fetchall()
+            finally:
+                con.close()
             by_case_hits: dict[str, set[str]] = {}
             for cid, lp_str in rows:
                 cid_s = str(cid or "").strip()
@@ -317,25 +320,38 @@ def run_cycle(
     rules = load_auto_rules(rp)
     by_id = {str(r["rule_id"]): r for r in rules}
 
-    # 1. Load jobs trace_id -> (status, case_id, is_admission_rejected)
+    # 1. Load jobs (trace_id, operation) -> (status, case_id, is_admission_rejected) without cross-op overwrite
     trace_job: dict[str, tuple[str, str, bool]] = {}
+    trace_job_by_op: dict[tuple[str, str], tuple[str, str, bool]] = {}
     if db_path and db_path.is_file():
         try:
-            con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
-            cols = {r[1] for r in con.execute("PRAGMA table_info(jobs)")}
-            cid_col = "case_id" if "case_id" in cols else "idempotency_key"
-            err_col = "error_json" if "error_json" in cols else "''"
-            for tr, st, cid, err_raw in con.execute(f"SELECT trace_id, status, {cid_col}, {err_col} FROM jobs WHERE trace_id != ''"):
-                is_adm_rej = False
-                if err_raw:
-                    try:
-                        ed = json.loads(str(err_raw))
-                        if isinstance(ed, dict) and str(ed.get("code") or "") == "ADMISSION_REJECTED":
-                            is_adm_rej = True
-                    except Exception:
-                        pass
-                trace_job[str(tr)] = (str(st or "").upper(), str(cid or ""), is_adm_rej)
-            con.close()
+            con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=5.0)
+            try:
+                con.execute("PRAGMA busy_timeout=5000")
+                cols = {r[1] for r in con.execute("PRAGMA table_info(jobs)")}
+                cid_col = "case_id" if "case_id" in cols else "idempotency_key"
+                err_col = "error_json" if "error_json" in cols else "''"
+                op_col = "operation" if "operation" in cols else "'solve'"
+                ord_col = "updated_at" if "updated_at" in cols else ("created_at" if "created_at" in cols else "rowid")
+                for tr, st, cid, err_raw, op_raw in con.execute(
+                    f"SELECT trace_id, status, {cid_col}, {err_col}, {op_col} FROM jobs WHERE trace_id != '' ORDER BY {ord_col} ASC"
+                ):
+                    is_adm_rej = False
+                    if err_raw:
+                        try:
+                            ed = json.loads(str(err_raw))
+                            if isinstance(ed, dict) and str(ed.get("code") or "") == "ADMISSION_REJECTED":
+                                is_adm_rej = True
+                        except Exception:
+                            pass
+                    tr_s = str(tr)
+                    op_s = str(op_raw or "solve").strip().lower() or "solve"
+                    val = (str(st or "").upper(), str(cid or ""), is_adm_rej)
+                    trace_job_by_op[(tr_s, op_s)] = val
+                    if op_s == "solve" or tr_s not in trace_job:
+                        trace_job[tr_s] = val
+            finally:
+                con.close()
         except Exception:
             pass
 
@@ -508,8 +524,10 @@ def run_cycle(
         cd_until = r.get("cooldown_until")
         in_cooldown = isinstance(cd_until, (int, float)) and now < float(cd_until)
         created_at = float(r.get("created_at") or 0.0)
+        demoted_at = float(r.get("demoted_at") or 0.0)
+        since_ts = max(created_at - 1.0, demoted_at)
 
-        hits = [dr for dr in formal_rows if dr.get("rule_id") == rid and _parse_ts_epoch(str(dr.get("ts") or "")) >= created_at - 1.0]
+        hits = [dr for dr in formal_rows if dr.get("rule_id") == rid and _parse_ts_epoch(str(dr.get("ts") or "")) >= since_ts]
         hit_traces = sorted({str(h.get("trace_id") or "") for h in hits if h.get("trace_id")})
         hit_cases = sorted({
             cid for h in hits
@@ -522,7 +540,9 @@ def run_cycle(
         outcome_cnt = 0
         for h in eval_pool:
             tr = str(h.get("trace_id") or "")
-            jst, jcid, is_adm_rej = trace_job.get(tr, ("", "", False))
+            src_s = str(h.get("source") or "").strip().lower()
+            target_op = src_s.split(":", 1)[1] if ":" in src_s else "solve"
+            jst, jcid, is_adm_rej = trace_job_by_op.get((tr, target_op)) or trace_job.get(tr, ("", "", False))
             if is_adm_rej:
                 continue
             is_close_fail = bool(closeout_case_id and closeout_verdict == "FAIL" and (tr == closeout_trace_id or (jcid and jcid == closeout_case_id)))
@@ -564,17 +584,28 @@ def run_cycle(
                 metrics["bypass_pass_streak"] = 0
                 metrics["bypass_pass_keys"] = []
 
+        def _sync_admission_state(rule_obj: dict[str, Any]) -> None:
+            cd = rule_obj.get("cooldown_until")
+            if isinstance(cd, (int, float)) and now < float(cd):
+                rule_obj["admission_state"] = "DEMOTED"
+                return
+            st_cur = str(rule_obj.get("stage") or "held").lower()
+            rule_obj["admission_state"] = {"held": "HELD", "dryrun": "HELD", "warn": "WATCH", "deny": "PROMOTED"}.get(st_cur, "HELD")
+
         # State transitions
         if st == "deny" and int(metrics.get("bypass_pass_streak") or 0) >= 2:
             r["stage"] = "warn"
+            r["demoted_at"] = now
             r["cooldown_until"] = now + 14 * 86400.0
             r["updated_at"] = now
             metrics["bypass_pass_streak"] = 0
             metrics["bypass_pass_keys"] = []
+            _sync_admission_state(r)
             demoted.append({"rule_id": rid, "from": "deny", "to": "warn", "reason": "2x_bypass_succeeded_closeout_pass"})
             continue
 
         if in_cooldown:
+            _sync_admission_state(r)
             continue
 
         if st == "held":
@@ -609,6 +640,7 @@ def run_cycle(
                     r["stage"] = "deny"
                     r["updated_at"] = now
                     promoted.append({"rule_id": rid, "from": "warn", "to": "deny"})
+        _sync_admission_state(r)
 
     saved = save_auto_rules(rules, rules_path=rp, policy_path=pp)
     return {
