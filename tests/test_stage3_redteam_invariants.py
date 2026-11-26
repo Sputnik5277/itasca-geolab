@@ -229,3 +229,10 @@ def test_b6_rsi_shared_trace_render_failure_does_not_overwrite_solve_success(tmp
 
     res = rsi_promoter.run_cycle(rules_path=rp, policy_path=pp, decision_log_path=dl, db_path=db_p, now_ts=t0 + 100)
     assert res["promoted"] == [], f"B6: failed render poisoned solve rule promotion: {res['promoted']}"
+
+
+def test_pf1_cmp_prefix_treated_as_non_formal_test_token() -> None:
+    assert rsi_promoter._is_test_token("CMP_V02_Ding2026_v2") is True
+    assert rsi_promoter._is_test_token("CMP_V01_Yu2026_v2") is True
+    assert rsi_promoter._is_test_token("cmp-check") is True
+    assert rsi_promoter._is_test_token("V05_NewPaper") is False

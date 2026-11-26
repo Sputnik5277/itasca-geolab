@@ -60,7 +60,7 @@ _CANONICAL_HOLDOUT: tuple[tuple[str, str, str], ...] = (
     ("pfc3d", "dat", "fish define dbg\n  local msg = 'plot view projection orthographic'\nend\n"),
 )
 
-_TEST_TOKENS = ("e2e", "smoke", "dryrun", "dry-run", "probe", "selftest", "test-", "test_")
+_TEST_TOKENS = ("e2e", "smoke", "cmp_", "cmp-", "dryrun", "dry-run", "probe", "selftest", "test-", "test_")
 
 
 def _is_test_token(val: str) -> bool:
