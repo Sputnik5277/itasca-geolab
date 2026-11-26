@@ -330,6 +330,10 @@ def reconcile_plot_plan_with_disk(case_dir: str | Path) -> dict[str, Any]:
         "planned": int(exec_res.get("total_planned", 0)),
         "matched": matched,
         "missing": missing,
+        "l1_planned_count": int(exec_res.get("l1_planned_count", 0)),
+        "l1_delivered_count": int(exec_res.get("l1_delivered_count", 0)),
+        "l1_missing_paper_figs": list(exec_res.get("l1_missing_paper_figs") or []),
+        "l1_1to1_coverage_pct": float(exec_res.get("l1_1to1_coverage_pct", 100.0)),
         "warnings": warnings,
     }
 

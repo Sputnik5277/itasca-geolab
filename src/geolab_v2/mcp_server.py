@@ -521,6 +521,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                         plots_dir=p.get("plots_dir"),
                         dry_run=not bool(write_outputs),
                         write_receipt=bool(write_outputs),
+                        panel_specs=p.get("panel_specs") if isinstance(p.get("panel_specs"), dict) else None,
                     )
                     out_payload = {
                         "ok": bool(exec_res.get("ok", True)),

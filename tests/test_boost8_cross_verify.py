@@ -134,10 +134,10 @@ def test_step3_plot_router_normalize_dedup_and_execute(tmp_path: Path) -> None:
     # Deduplicated PUB-04 and MON-01-3D
     pub04 = [f for f in figs if f["template_id"] == "PUB-04"]
     mon3d = [f for f in figs if f["template_id"] == "MON-01-3D"]
-    assert len(pub04) == 1, f"Expected 1 deduplicated PUB-04, got {len(pub04)}"
-    assert len(mon3d) == 1, f"Expected 1 deduplicated MON-01-3D, got {len(mon3d)}"
-    assert set(pub04[0]["merged_paper_fig_ids"]) == {"Fig. 7", "Fig. 8", "Fig. 9"}
-    assert set(mon3d[0]["merged_paper_fig_ids"]) == {"Fig. 12", "Fig. 13"}
+    assert len(pub04) == 3, f"Expected 3 distinct 1:1 paper PUB-04 figures, got {len(pub04)}"
+    assert len(mon3d) == 2, f"Expected 2 distinct 1:1 paper MON-01-3D figures, got {len(mon3d)}"
+    assert {f["paper_fig_id"] for f in pub04} == {"Fig. 7", "Fig. 8", "Fig. 9"}
+    assert {f["paper_fig_id"] for f in mon3d} == {"Fig. 12", "Fig. 13"}
 
     # Execute bridge
     case_dir = tmp_path / "TEST_CASE"
@@ -503,3 +503,47 @@ def test_adversarial_step7_v2_case_closeout_reconciles_plot_plan(tmp_path: Path)
     assert res.get("accepted") is True, res
     assert res.get("plot_plan_reconciliation", {}).get("has_plan") is True, res
     assert any("STD-01" in w for w in res.get("closeout_warnings", [])), res
+
+
+def test_l1_paper_1to1_preserves_distinct_paper_figs_and_panel_grid_stitch(tmp_path):
+    """Distinct paper_fig_ids sharing a template must stay 1:1 in L1_paper_1to1 and support built-in panel_grid stitch."""
+    from PIL import Image
+    from itasca_geolab.plot.plot_router import build_plot_plan, execute_plot_plan
+
+    pe = {
+        "figure_triage_table": [
+            {"paper_fig_id": "Fig. 13", "template_id": "PUB-04", "observable": "saturation cutaway contour"},
+            {"paper_fig_id": "Fig. 14", "template_id": "PUB-04", "observable": "stress cutaway contour"},
+            {"paper_fig_id": "Fig. 14", "template_id": "PUB-04", "observable": "duplicate entry"},
+        ]
+    }
+    plan = build_plot_plan(case_id="CMP_L1_TEST", plot_mode="reproduce", paper_extraction=pe, available_quantities=["stress_profile"])
+    l1 = [f for f in plan["figures"] if f.get("layer") == "L1_paper_1to1"]
+    assert [f["paper_fig_id"] for f in l1] == ["Fig. 13", "Fig. 14"]
+
+    sub_a = tmp_path / "p_a.png"
+    sub_b = tmp_path / "p_b.png"
+    Image.new("RGB", (400, 300), (220, 40, 40)).save(sub_a)
+    Image.new("RGB", (400, 300), (40, 80, 220)).save(sub_b)
+
+    res = execute_plot_plan(
+        tmp_path,
+        plot_plan=plan,
+        panel_specs={
+            "Fig. 14": {
+                "panel_paths": [str(sub_a), str(sub_b)],
+                "nrows": 1,
+                "ncols": 2,
+                "output_name": "fig14_stitched.png",
+                "suptitle": "Fig. 14 Stitched",
+                "panel_titles": ["sigma1", "sigma3"],
+            }
+        },
+        write_receipt=True,
+    )
+    assert res["rendered_count"] == 1
+    assert res["l1_planned_count"] == 2
+    assert res["l1_delivered_count"] == 1
+    assert res["l1_1to1_coverage_pct"] == 50.0
+    assert res["l1_missing_paper_figs"] == ["Fig. 13"]
+    assert (tmp_path / "outputs" / "plots" / "fig14_stitched.png").is_file()

@@ -272,7 +272,7 @@ def build_plot_plan(
             fig_ref = str(tr.get("paper_fig_id") or tr.get("fig_id") or f"Fig.{idx}")
             obs = str(tr.get("observable") or "")
             slot_kind, ents = _infer_slot_and_entities(tid, obs)
-            dedup_key = (tid, slot_kind)
+            dedup_key = (fig_ref.strip().lower(), tid)
             if dedup_key in seen_l1:
                 existing_item = seen_l1[dedup_key]
                 merged_ids = existing_item.setdefault("merged_paper_fig_ids", [existing_item["paper_fig_id"]])

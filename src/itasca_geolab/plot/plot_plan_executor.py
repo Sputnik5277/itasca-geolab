@@ -31,10 +31,14 @@ def normalize_figure_item(item: dict[str, Any]) -> dict[str, Any]:
 def _match_existing_png(fig: Mapping[str, Any], png_files: list[Path]) -> Path | None:
     """Match a planned figure to an existing PNG on disk using token-boundary stem matching."""
     cand_tokens: list[str] = []
-    for k in ("figure_id", "fig_id", "template_id"):
+    for k in ("figure_id", "fig_id", "paper_fig_id", "template_id"):
         v = str(fig.get(k) or "").strip()
         if v and v not in cand_tokens:
             cand_tokens.append(v)
+        if k == "paper_fig_id" and v:
+            compact = re.sub(r"[^a-z0-9]+", "", v.lower())
+            if compact and compact not in cand_tokens:
+                cand_tokens.append(compact)
     for tok in cand_tokens:
         t_low = tok.lower()
         pat = re.compile(rf"(?:^|[_\-\s.]){re.escape(t_low)}(?:$|[_\-\s.])")
@@ -48,6 +52,46 @@ def _match_existing_png(fig: Mapping[str, Any], png_files: list[Path]) -> Path |
     return None
 
 
+def _stitch_panel_grid(
+    panel_paths: list[str],
+    out_png: Path,
+    *,
+    nrows: int = 1,
+    ncols: int = 2,
+    suptitle: str = "",
+    panel_titles: list[str] | None = None,
+    dpi: int = 200,
+) -> Path:
+    """Stitch multi-condition PNG panels into a clean publication grid using PIL + _crop_nonwhite."""
+    from PIL import Image, ImageDraw
+    from .panel_grid import _crop_nonwhite
+
+    imgs = [_crop_nonwhite(Image.open(p), pad=8) for p in panel_paths if Path(p).is_file()]
+    if not imgs:
+        raise FileNotFoundError("No valid panel_paths found for panel_grid stitch")
+    cw = max(im.width for im in imgs)
+    ch = max(im.height for im in imgs)
+    hdr_h = 46 if suptitle else 12
+    cap_h = 28 if panel_titles else 8
+    pad = 14
+    W = ncols * cw + (ncols + 1) * pad
+    H = hdr_h + nrows * (ch + cap_h) + (nrows + 1) * pad
+    canvas = Image.new("RGB", (W, H), (255, 255, 255))
+    draw = ImageDraw.Draw(canvas)
+    if suptitle:
+        draw.text((pad, 12), suptitle, fill=(15, 23, 42))
+    for idx, im in enumerate(imgs[: nrows * ncols]):
+        r, c = divmod(idx, ncols)
+        x = pad + c * (cw + pad) + (cw - im.width) // 2
+        y = hdr_h + pad + r * (ch + cap_h + pad)
+        canvas.paste(im, (x, y))
+        if panel_titles and idx < len(panel_titles):
+            draw.text((pad + c * (cw + pad), y + ch + 4), str(panel_titles[idx]), fill=(30, 41, 59))
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(out_png, dpi=(dpi, dpi))
+    return out_png
+
+
 def execute_plot_plan(
     case_dir: str | Path,
     *,
@@ -56,6 +100,7 @@ def execute_plot_plan(
     dry_run: bool = False,
     write_receipt: bool = True,
     renderers: Mapping[str, Callable[[dict[str, Any], Path], str | Path | None]] | None = None,
+    panel_specs: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Read outputs/plot_plan.json (or explicit dict), execute/reconcile planned plots, and return receipts."""
     cdir = Path(case_dir)
@@ -76,6 +121,7 @@ def execute_plot_plan(
     receipts: list[dict[str, Any]] = []
     rendered_cnt = existing_cnt = missing_cnt = gui_cnt = planned_cnt = 0
     renderer_map = dict(renderers or {})
+    panel_map = dict(panel_specs or {})
 
     for raw_fig in list(plan.get("figures") or []):
         if not isinstance(raw_fig, dict):
@@ -85,6 +131,35 @@ def execute_plot_plan(
         tid = str(fig.get("template_id") or "")
         slot = fig.get("slot") or "C"
         engine = fig.get("engine") or "matplotlib"
+
+        p_spec = panel_map.get(fid) or panel_map.get(str(fig.get("paper_fig_id") or "")) or panel_map.get(tid)
+        if p_spec is not None and not dry_run:
+            pdir.mkdir(parents=True, exist_ok=True)
+            out_name = str(p_spec.get("output_name") or f"{fid or tid or 'panel'}.png")
+            out_p = Path(out_name) if Path(out_name).is_absolute() else (pdir / out_name)
+            _stitch_panel_grid(
+                panel_paths=list(p_spec.get("panel_paths") or []),
+                out_png=out_p,
+                nrows=int(p_spec.get("nrows", 1)),
+                ncols=int(p_spec.get("ncols", max(1, len(p_spec.get("panel_paths") or [])))),
+                suptitle=str(p_spec.get("suptitle") or fig.get("title") or fid),
+                panel_titles=list(p_spec.get("panel_titles") or []) or None,
+                dpi=int(p_spec.get("dpi", 200)),
+            )
+            if out_p.is_file() and out_p.stat().st_size > 0:
+                rendered_cnt += 1
+                receipts.append({
+                    "figure_id": fid,
+                    "paper_fig_id": fig.get("paper_fig_id"),
+                    "layer": fig.get("layer"),
+                    "template_id": tid,
+                    "slot": slot,
+                    "engine": "panel_grid",
+                    "status": "rendered",
+                    "png_path": str(out_p),
+                    "size_bytes": out_p.stat().st_size,
+                })
+                continue
 
         fn = renderer_map.get(fid) or renderer_map.get(tid)
         if fn is not None and not dry_run:
@@ -96,6 +171,8 @@ def execute_plot_plan(
                 rendered_cnt += 1
                 receipts.append({
                     "figure_id": fid,
+                    "paper_fig_id": fig.get("paper_fig_id"),
+                    "layer": fig.get("layer"),
                     "template_id": tid,
                     "slot": slot,
                     "engine": engine,
@@ -110,6 +187,8 @@ def execute_plot_plan(
             existing_cnt += 1
             receipts.append({
                 "figure_id": fid,
+                "paper_fig_id": fig.get("paper_fig_id"),
+                "layer": fig.get("layer"),
                 "template_id": tid,
                 "slot": slot,
                 "engine": engine,
@@ -121,6 +200,8 @@ def execute_plot_plan(
             gui_cnt += 1
             receipts.append({
                 "figure_id": fid,
+                "paper_fig_id": fig.get("paper_fig_id"),
+                "layer": fig.get("layer"),
                 "template_id": tid,
                 "slot": slot,
                 "engine": engine,
@@ -132,6 +213,8 @@ def execute_plot_plan(
             planned_cnt += 1
             receipts.append({
                 "figure_id": fid,
+                "paper_fig_id": fig.get("paper_fig_id"),
+                "layer": fig.get("layer"),
                 "template_id": tid,
                 "slot": slot,
                 "engine": engine,
@@ -142,6 +225,8 @@ def execute_plot_plan(
             missing_cnt += 1
             receipts.append({
                 "figure_id": fid,
+                "paper_fig_id": fig.get("paper_fig_id"),
+                "layer": fig.get("layer"),
                 "template_id": tid,
                 "slot": slot,
                 "engine": engine,
@@ -150,8 +235,16 @@ def execute_plot_plan(
                 "reason": f"No matching PNG in {pdir} and no custom renderer registered for {tid or fid}.",
             })
 
+    l1_recs = [r for r in receipts if r.get("layer") == "L1_paper_1to1"]
+    l1_delivered = [r for r in l1_recs if r.get("status") in ("rendered", "existing")]
+    l1_missing = [str(r.get("paper_fig_id") or r.get("figure_id") or r.get("template_id")) for r in l1_recs if r.get("status") not in ("rendered", "existing")]
+    l1_cov = round(100.0 * len(l1_delivered) / len(l1_recs), 1) if l1_recs else 100.0
     result: dict[str, Any] = {
         "ok": True,
+        "l1_planned_count": len(l1_recs),
+        "l1_delivered_count": len(l1_delivered),
+        "l1_missing_paper_figs": l1_missing,
+        "l1_1to1_coverage_pct": l1_cov,
         "schema_version": "plot_execution_receipt.v1",
         "case_id": str(plan.get("case_id") or cdir.name),
         "case_dir": str(cdir),
