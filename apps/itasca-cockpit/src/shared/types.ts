@@ -187,6 +187,30 @@ export interface TraceModelBreakdown {
   total_out: number;
 }
 
+export interface TraceNarrativeRawStep {
+  step_idx: number | null;
+  tool_name: string;
+  call_id: string;
+  summary: string;
+  duration_ms: number;
+  start_ts_ms: number;
+  end_ts_ms: number;
+  status: number | null;
+}
+
+export interface TraceNarrativeGroup {
+  group_id: string;
+  category: string;
+  base_title?: string;
+  title_zh: string;
+  badge_zh: string;
+  step_count: number;
+  start_ts_ms: number;
+  end_ts_ms: number;
+  duration_ms: number;
+  raw_steps: TraceNarrativeRawStep[];
+}
+
 export interface TraceAgentLane {
   id: string;
   short_id: string;
@@ -194,6 +218,8 @@ export interface TraceAgentLane {
   root_id: string;
   depth: number;
   is_sub: boolean;
+  is_guardian?: boolean;
+  track_role?: "main" | "guardian" | "worker";
   title: string;
   role: string;
   type_name: string;
@@ -203,6 +229,10 @@ export interface TraceAgentLane {
   current_model_label: string;
   state: "running" | "scheduled" | "idle";
   focus: string;
+  init_action_zh?: string;
+  latest_action?: string;
+  latest_action_zh?: string;
+  narrative_groups?: TraceNarrativeGroup[];
   step_count: number;
   model_switches: number;
   model_breakdown: TraceModelBreakdown[];
@@ -212,6 +242,7 @@ export interface TraceAgentLane {
 
 export interface TraceRemoteSpan {
   span_id: string;
+  job_id?: string;
   case_id?: string;
   phase: string;
   status: string;
@@ -227,6 +258,11 @@ export interface TraceRemoteSpan {
   module_stage?: string | null;
   threads?: number | null;
   trace_id?: string | null;
+  error_code?: string;
+  error_message?: string;
+  exit_code?: number | null;
+  fail_fast_elapsed_s?: number | null;
+  log_tail?: string;
 }
 
 export interface LineageMarker {
@@ -242,6 +278,12 @@ export interface LineageMarker {
   summary: string;
   job_id?: string;
   trace_id?: string;
+  error_code?: string;
+  error_message?: string;
+  exit_code?: number | null;
+  fail_fast_elapsed_s?: number | null;
+  log_tail?: string;
+  product?: string;
 }
 
 export interface TraceTimelinePayload {

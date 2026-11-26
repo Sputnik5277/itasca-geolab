@@ -157,10 +157,11 @@ class AdmissionPipeline:
 
         _has_pure_crlf_inline = ("\r\n" in script_text) and ("\n" not in script_text.replace("\r\n", ""))
         for src_name, src_text in sources:
-            self._apply_capability_rules(cap.product, driver, language, src_name, src_text, violations)
+            src_lang = "python" if src_name.lower().endswith(".py") else language
+            self._apply_capability_rules(cap.product, driver, src_lang, src_name, src_text, violations)
             lint_text = src_text.replace("\n", "\r\n") if (src_name == "<inline>" and _has_pure_crlf_inline) else src_text
-            self._apply_rea151_full_linter(cap.product, language, src_name, lint_text, violations)
-            if language == "dat":
+            self._apply_rea151_full_linter(cap.product, src_lang, src_name, lint_text, violations)
+            if src_lang == "dat":
                 from itasca_geolab.monitor.hook_probes import check_m3_m4_script_guards
                 for mv in check_m3_m4_script_guards(src_text, product=cap.product):
                     violations.append(AdmissionViolation(
@@ -381,7 +382,32 @@ class AdmissionPipeline:
             seen.add(cand)
             sub_txt = cand.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
             sources.append((str(cand), sub_txt))
-            self._expand_dat_calls(sub_txt, cand.parent, sources, violations, seen=seen, depth=depth + 1)
+            if cand.suffix.lower() != ".py":
+                self._expand_dat_calls(sub_txt, cand.parent, sources, violations, seen=seen, depth=depth + 1)
+
+        if depth == 0:
+            cases_root = Path(r"D:\CodexSidecars\itasca-mcp\own-library\cases").resolve()
+            for raw_ln in text.split("\n"):
+                ln = raw_ln.strip()
+                if not ln or ln.startswith(";"):
+                    continue
+                m_py = re.search(r"\bpython\s+exec\s*\(\s*open\s*\(\s*r?['\"]([^'\"]+\.py)['\"]", ln, re.IGNORECASE)
+                if not m_py:
+                    continue
+                py_cand = Path(m_py.group(1).strip())
+                if not py_cand.is_absolute():
+                    if base_dir is None:
+                        continue
+                    py_cand = (base_dir / py_cand).resolve()
+                else:
+                    py_cand = py_cand.resolve()
+                allowed = (base_dir is not None and py_cand.is_relative_to(base_dir.resolve())) or (
+                    cases_root.is_dir() and py_cand.is_relative_to(cases_root)
+                )
+                if allowed and py_cand.is_file() and py_cand not in seen:
+                    seen.add(py_cand)
+                    py_txt = py_cand.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+                    sources.append((str(py_cand), py_txt))
 
     def _apply_phase_plan_gate(
         self,

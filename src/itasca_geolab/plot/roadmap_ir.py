@@ -394,7 +394,7 @@ def _build_generic_ir(pe: dict[str, Any], case_id: str) -> dict[str, Any]:
             {"title": "Headless 求解监控与能量/裂纹提取", "body": "实时核验准静态指标与机械能账本"},
             {"title": "多工况误差对标与后处理统计", "body": "比对实验峰值强度、模量与破坏形态"},
         ],
-        "convergence_question": "理论对标误差 ≤ 2%–5% 且\n物理门禁全通过?",
+        "convergence_question": "帕累托对标 ≤ 30%（解析自检 ≤ 2%）且\n物理门禁全通过?",
         "feedback_label": "参数/本构\n迭代修正",
         "feedback_loops": [
             {"target_index": 2, "label": "内环：加载/阻尼调优"},

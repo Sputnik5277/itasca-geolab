@@ -5,6 +5,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -261,8 +262,9 @@ def emit_closeout_writeback(
         except Exception as exc:
             receipts.append(WritebackReceipt(substore="parity_bricks_ppc", status="ERROR", error=str(exc), module_id="M2", target_pool="parity-bricks/papers", tier="SKIPPED", skip_reason="ppc_promotion_error"))
 
-    # 3. Full M1-M7 Case Consolidation (runs for PASS and FAIL whenever case_dir is provided and isolated)
-    if req.case_dir and Path(req.case_dir).is_dir() and not _is_unisolated_pytest_feedback_target(pb_root, fts_db):
+    # 3. Full M1-M7 Case Consolidation (PASS formal cases only; FAIL/CMP_/SMOKE_ must never pollute SILVER)
+    is_cmp_smoke = bool(re.match(r"^(?:CMP|SMOKE)[_-]", str(req.case_id or ""), re.IGNORECASE))
+    if verdict == "PASS" and not is_cmp_smoke and req.case_dir and Path(req.case_dir).is_dir() and not _is_unisolated_pytest_feedback_target(pb_root, fts_db):
         receipts.extend(
             run_m1_to_m7_case_consolidation(
                 req,

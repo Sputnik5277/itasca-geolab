@@ -623,6 +623,7 @@ export function normalizeRemoteGeolabModule(sp) {
     if (validMods.has(up)) return up;
     const mapped = stageMap[s.toLowerCase()];
     if (mapped) return mapped;
+    if (/(?:flac|pfc|3dec|udec|smoke|phase\d*|trial)/i.test(s)) return "M4";
   }
   const ph = String(sp?.phase || "").toLowerCase();
   if (ph.includes("render") || ph.includes("plot")) return "M5";
@@ -659,6 +660,189 @@ export function calibrateRemoteSpans(spans, clockOffsetMs) {
       clock_calibrated: hasOffset,
     };
   });
+}
+
+export function isGuardianLane(lane) {
+  if (!lane || typeof lane !== "object") return false;
+  const roleTxt = String(lane.role || "").trim();
+  const typeTxt = String(lane.type_name || "").trim();
+  const titleTxt = String(lane.title || "").trim();
+  const guardRe = /(?:sim[_-]?verifier|guardian|verifier|patrol|督察|巡检|审查)/i;
+  if (typeTxt.toLowerCase() === "main" || lane.is_sub === false) {
+    return guardRe.test(roleTxt);
+  }
+  return guardRe.test(typeTxt) || guardRe.test(roleTxt) || guardRe.test(titleTxt);
+}
+
+export function narrateSpanZh(sp, _lane = null) {
+  const tool = String(sp?.tool_name || sp?.kind || "").trim();
+  const raw = sanitizeAgentText(sp?.summary || sp?.focus || "", 120);
+  const low = raw.toLowerCase();
+  const hasZh = (raw.match(/[\u4e00-\u9fff]/g) || []).length >= 4;
+  const looksRawEnLeak = /(?:papers_ocr|itasca-geolab-v2\s*·|patrol\s+tick|s001_[0-9a-f]{6,}|_figure_map|content_list)/i.test(raw);
+
+  if (hasZh && !looksRawEnLeak) {
+    return {
+      category: tool === "update_focus" ? "zh_focus" : "zh_custom",
+      title_zh: raw,
+      detail_zh: raw,
+      badge_zh: tool === "update_focus" ? "阶段" : "执行",
+      raw_summary: raw,
+    };
+  }
+
+  if (sp?.kind === "schedule") {
+    const isCron = low.includes("cron");
+    return {
+      category: "schedule",
+      title_zh: isCron ? "启动定时常驻督察巡航" : "挂起等待异步求解回报",
+      detail_zh: raw || "schedule",
+      badge_zh: "巡航",
+      raw_summary: raw,
+    };
+  }
+  if (tool === "send_message") {
+    return {
+      category: "collab",
+      title_zh: "向协同代理发送报验与纠偏消息",
+      detail_zh: raw || "send_message",
+      badge_zh: "协同",
+      raw_summary: raw,
+    };
+  }
+  if (tool === "call_mcp_tool") {
+    if (low.includes("itasca_job")) {
+      return { category: "patrol_poll", title_zh: "巡检模拟机作业队列与执行进度", detail_zh: raw, badge_zh: "巡检", raw_summary: raw };
+    }
+    if (low.includes("itasca_knowledge")) {
+      return { category: "kb_lookup", title_zh: "检索 Itasca 知识库与本构参数参考", detail_zh: raw, badge_zh: "知识", raw_summary: raw };
+    }
+    if (low.includes("itasca_submit")) {
+      return { category: "mcp_submit", title_zh: "提交模拟机数值求解作业", detail_zh: raw, badge_zh: "提交", raw_summary: raw };
+    }
+    if (low.includes("itasca_verify")) {
+      return { category: "mcp_verify", title_zh: "执行静态探针与物理门禁预检", detail_zh: raw, badge_zh: "预检", raw_summary: raw };
+    }
+    if (low.includes("itasca_render")) {
+      return { category: "mcp_render", title_zh: "执行原生云图与曲线渲染", detail_zh: raw, badge_zh: "渲染", raw_summary: raw };
+    }
+    if (low.includes("itasca_pipeline")) {
+      return { category: "mcp_pipeline", title_zh: "推进自动化科研流水线阶段", detail_zh: raw, badge_zh: "流水线", raw_summary: raw };
+    }
+    if (low.includes("itasca_artifact")) {
+      return { category: "mcp_artifact", title_zh: "读写或结案归档算例产物", detail_zh: raw, badge_zh: "产物", raw_summary: raw };
+    }
+  }
+  if (tool === "list_resources" || tool === "read_resource") {
+    return { category: "kb_lookup", title_zh: "检索 Itasca 知识库与能力目录资源", detail_zh: raw, badge_zh: "知识", raw_summary: raw };
+  }
+  if (/^(?:output\.txt|resource_\d+\.txt)$/i.test(raw)) {
+    return { category: "temp_read", title_zh: "查阅上一步工具输出缓存", detail_zh: raw, badge_zh: "回读", raw_summary: raw };
+  }
+  if (/(?:s001_[0-9a-f]{6,}|s001_fig|paper_imgs|figure\s+images|_figure_map|copy.*image)/i.test(raw)) {
+    return { category: "paper_figures", title_zh: "精读顶刊原文插图与图表数据", detail_zh: raw, badge_zh: "读图", raw_summary: raw };
+  }
+  if (/(?:write\s+paper_extraction)/i.test(raw)) {
+    return { category: "paper_write", title_zh: "落盘论文参数结构化提取表", detail_zh: raw, badge_zh: "落盘", raw_summary: raw };
+  }
+  if (/(?:papers_ocr|paper\s+markdown|content_list|paper_extraction|rock_properties|condition_matrix|figure_routing|citation|ocr\s+listing)/i.test(raw)) {
+    return { category: "paper_read", title_zh: "精读顶刊论文原文与参数表", detail_zh: raw, badge_zh: "文献", raw_summary: raw };
+  }
+  if (/(?:flow-01|flow-02|flow01|flow02|roadmap_ir|flow_archetypes|flow_primitives)/i.test(raw)) {
+    return { category: "roadmap_flow", title_zh: "绘制并视觉核验技术路线图（FLOW-01/02）", detail_zh: raw, badge_zh: "路线图", raw_summary: raw };
+  }
+  if (/(?:darcy|imbibition|diffusivity|robin\s*bc|mohr-coulomb|\bucs\b|analytical|wetting\s+front|bi=|table\s*\d|formulas|eq\/fig)/i.test(raw)) {
+    return { category: "theory_calc", title_zh: "校核渗流-力学理论方程并试算参数", detail_zh: raw, badge_zh: "理论", raw_summary: raw };
+  }
+  if (/(?:flac3d|pfc3d|3dec|udec|zone\s+create|python\s+sdk|embedded\s+python|write_p3dat|inspect_simulation_script|assembled|\.f3dat|\.p3dat|gridpoint|zonearray|zone\s+and\s+gridpoint)/i.test(raw)) {
+    return { category: "solver_prep", title_zh: "核验求解器语法并装配数值仿真脚本", detail_zh: raw, badge_zh: "装配", raw_summary: raw };
+  }
+  if (/(?:patrol\s+tick|latest\s+step\s+status|transcript\s+tail|job\s+list)/i.test(raw)) {
+    return { category: "patrol_poll", title_zh: "巡检模拟机作业队列与执行进度", detail_zh: raw, badge_zh: "巡检", raw_summary: raw };
+  }
+  if (/(?:l1\s+lock|baseline|zero-contamination|snapshot)/i.test(raw)) {
+    return { category: "lock_baseline", title_zh: "申请 L1 独占锁并锁定防污染基线", detail_zh: raw, badge_zh: "锁基线", raw_summary: raw };
+  }
+  if (/(?:health|mcp\s+schema|instructions|playbook|dual_host_lock|pipeline|closeout|contracts|signatures|numerical-simulation)/i.test(raw)) {
+    return { category: "health_contract", title_zh: "检查求解平台健康状态与任务契约", detail_zh: raw, badge_zh: "自检", raw_summary: raw };
+  }
+  if (tool === "write_file" || tool === "edit_file") {
+    return { category: "file_write", title_zh: raw ? `写入或更新文件（${raw}）` : "写入或更新工作文件", detail_zh: raw, badge_zh: "落盘", raw_summary: raw };
+  }
+  if (tool === "read_file") {
+    if (/\.(?:png|jpe?g|webp|svg)$/i.test(raw)) {
+      return { category: "paper_figures", title_zh: "查看渲染图像或论文原图核验质量", detail_zh: raw, badge_zh: "审图", raw_summary: raw };
+    }
+    return { category: "file_read", title_zh: raw ? `查阅参考文件（${raw}）` : "查阅参考文件", detail_zh: raw, badge_zh: "查阅", raw_summary: raw };
+  }
+  if (/(?:verify|check|inspect|audit|compare|test)/i.test(raw)) {
+    return { category: "cmd_verify", title_zh: "核验中间产物与数值计算结果", detail_zh: raw, badge_zh: "核验", raw_summary: raw };
+  }
+  if (/(?:list|dir|ls|find|locate|read|fetch|copy)/i.test(raw)) {
+    return { category: "cmd_read", title_zh: "读取目录结构与算例参考信息", detail_zh: raw, badge_zh: "读取", raw_summary: raw };
+  }
+  return {
+    category: "cmd_other",
+    title_zh: tool === "update_focus" ? "推进当前阶段科研任务" : "执行仿真辅助脚本与环境操作",
+    detail_zh: raw || tool,
+    badge_zh: "动作",
+    raw_summary: raw || tool,
+  };
+}
+
+export function clusterNarrativeSpans(spans, lane = null) {
+  const list = Array.isArray(spans) ? spans : [];
+  const prefix = lane?.short_id || "ln";
+  const absorbableInto = new Set(["paper_read", "paper_figures", "kb_lookup", "solver_prep", "health_contract", "theory_calc", "patrol_poll", "file_read", "cmd_read", "cmd_verify"]);
+  const groups = [];
+  for (const sp of list) {
+    if (!sp || sp.kind === "steps" || sp.kind === "subagent_spawn" || sp.tool_name === "manage_subagents" || sp.tool_name === "define_subagent" || sp.tool_name === "exit_plan_mode") {
+      continue;
+    }
+    const rawSum = sanitizeAgentText(sp.summary || sp.focus || "", 120);
+    if (!rawSum && sp.kind !== "schedule" && sp.tool_name !== "send_message") continue;
+    const nar = narrateSpanZh(sp, lane);
+    const rawStep = {
+      step_idx: sp.step_idx ?? null,
+      tool_name: sp.tool_name || sp.kind || "",
+      call_id: sp.call_id || sp.span_id || "",
+      summary: rawSum || nar.raw_summary || sp.tool_name || "",
+      duration_ms: Number(sp.duration_ms || 0),
+      start_ts_ms: Number(sp.start_ts_ms || 0),
+      end_ts_ms: Number(sp.end_ts_ms || sp.start_ts_ms || 0),
+      status: sp.status ?? null,
+    };
+    const prev = groups[groups.length - 1];
+    if (nar.category === "temp_read" && prev && absorbableInto.has(prev.category)) {
+      prev.raw_steps.push(rawStep);
+      prev.step_count = prev.raw_steps.length;
+      prev.end_ts_ms = Math.max(prev.end_ts_ms, rawStep.end_ts_ms);
+      prev.duration_ms += rawStep.duration_ms;
+      prev.title_zh = prev.step_count > 1 ? `${prev.base_title}（合并 ${prev.step_count} 步）` : prev.base_title;
+      continue;
+    }
+    if (prev && prev.category === nar.category && prev.base_title === nar.title_zh) {
+      prev.raw_steps.push(rawStep);
+      prev.step_count = prev.raw_steps.length;
+      prev.end_ts_ms = Math.max(prev.end_ts_ms, rawStep.end_ts_ms);
+      prev.duration_ms += rawStep.duration_ms;
+      prev.title_zh = `${prev.base_title}（合并 ${prev.step_count} 步）`;
+      continue;
+    }
+    groups.push({
+      group_id: `${prefix}:${rawStep.step_idx ?? groups.length}`,
+      category: nar.category,
+      base_title: nar.title_zh,
+      title_zh: nar.title_zh,
+      badge_zh: nar.badge_zh,
+      step_count: 1,
+      start_ts_ms: rawStep.start_ts_ms,
+      end_ts_ms: rawStep.end_ts_ms,
+      duration_ms: rawStep.duration_ms,
+      raw_steps: [rawStep],
+    });
+  }
+  return groups;
 }
 
 function summarizeModelBreakdown(turns) {
@@ -737,7 +921,7 @@ function readNodeFullDetail(agyDataDir, nodeMeta, DatabaseSyncCtor, maxTurns) {
           step_idx: idx,
           kind: pc.kind,
           tool_name: pc.toolName,
-          summary: pc.summary,
+          summary: pc.summary || (pc.kind === "focus" ? pc.focus : ""),
           status: st,
           start_ts_ms: startMs,
           end_ts_ms: endMs,
@@ -822,6 +1006,26 @@ function readNodeFullDetail(agyDataDir, nodeMeta, DatabaseSyncCtor, maxTurns) {
     if (!Number.isFinite(laneStartMs) || laneStartMs <= 0) laneStartMs = firstTsMs || 0;
     if (laneEndMs <= 0) laneEndMs = lastTsMs || laneStartMs || 0;
     const durationS = laneEndMs > laneStartMs ? Math.round(((laneEndMs - laneStartMs) / 1000) * 10) / 10 : 0;
+    let latestAction = "";
+    let latestActionZh = "";
+    let initActionZh = "";
+    for (let i = 0; i < spans.length; i++) {
+      const sp = spans[i];
+      if (sp.kind !== "steps" && sp.kind !== "subagent_spawn" && sp.summary) {
+        initActionZh = narrateSpanZh(sp, nodeMeta).title_zh;
+        break;
+      }
+    }
+    for (let i = spans.length - 1; i >= 0; i--) {
+      const sp = spans[i];
+      if (sp.kind !== "steps" && sp.summary) {
+        latestAction = sanitizeAgentText(sp.summary, 96);
+        latestActionZh = narrateSpanZh(sp, nodeMeta).title_zh;
+        if (latestAction) break;
+      }
+    }
+    const isGuardian = isGuardianLane({ type_name: nodeMeta.type_name, role: nodeMeta.role, is_sub: nodeMeta.is_sub });
+    const narrativeGroups = clusterNarrativeSpans(spans, { id: nodeMeta.id, short_id: nodeMeta.id.slice(0, 8) }).slice(-24);
 
     return {
       id: nodeMeta.id,
@@ -830,6 +1034,8 @@ function readNodeFullDetail(agyDataDir, nodeMeta, DatabaseSyncCtor, maxTurns) {
       root_id: nodeMeta.root_id || "",
       depth: nodeMeta.depth,
       is_sub: nodeMeta.is_sub,
+      is_guardian: isGuardian,
+      track_role: nodeMeta.is_sub ? (isGuardian ? "guardian" : "worker") : "main",
       title: nodeMeta.is_sub
         ? (nodeMeta.role || nodeMeta.type_name || nodeMeta.id.slice(0, 8))
         : (readAnnotationTitle(agyDataDir, nodeMeta.id) || `会话 ${nodeMeta.id.slice(0, 8)}`),
@@ -841,6 +1047,10 @@ function readNodeFullDetail(agyDataDir, nodeMeta, DatabaseSyncCtor, maxTurns) {
       current_model_label: latestTurn?.model_label || "",
       state,
       focus,
+      init_action_zh: initActionZh,
+      latest_action: latestAction,
+      latest_action_zh: latestActionZh,
+      narrative_groups: narrativeGroups,
       step_count: stepRows.length,
       start_ts_ms: laneStartMs,
       end_ts_ms: laneEndMs,
@@ -950,15 +1160,19 @@ function normalizeLineageMarker(ev, clockOffsetMs) {
     badge = cFailed ? "CLOSEOUT_FAIL" : "CLOSEOUT";
   }
   const interceptedList = Array.isArray(p.intercepted_by) ? p.intercepted_by.filter(Boolean).map(String) : [];
+  const errMsg = sanitizeAgentText(String(p.error_message || ""), 180);
+  const errCode = sanitizeAgentText(String(p.error_code || ""), 48);
+  const logTail = String(p.log_tail || "").trim().slice(0, 480);
   const summary = sanitizeAgentText(
     String(
-      p.reason ||
+      errMsg ||
+        p.reason ||
         p.error ||
         (isBackjump && interceptedList.length > 0 ? interceptedList.join(", ") : "") ||
         p.verdict ||
         (ev.job_id ? `${badge} ${ev.job_id}` : badge),
     ),
-    96,
+    160,
   );
   return {
     event_id: String(ev.event_id || ""),
@@ -973,6 +1187,12 @@ function normalizeLineageMarker(ev, clockOffsetMs) {
     summary,
     job_id: String(ev.job_id || ""),
     trace_id: String(ev.trace_id || ""),
+    ...(errCode ? { error_code: errCode } : {}),
+    ...(errMsg ? { error_message: errMsg } : {}),
+    ...(p.exit_code !== undefined && p.exit_code !== null ? { exit_code: Number(p.exit_code) } : {}),
+    ...(p.fail_fast_elapsed_s !== undefined && p.fail_fast_elapsed_s !== null ? { fail_fast_elapsed_s: Number(p.fail_fast_elapsed_s) } : {}),
+    ...(logTail ? { log_tail: logTail } : {}),
+    ...(p.product ? { product: String(p.product) } : {}),
   };
 }
 
@@ -1209,7 +1429,7 @@ export function buildTraceTimeline({
         summary: `${subName} (L${lane.depth})`,
       });
       const retSpan = [...(lane.spans || [])].reverse().find((sp) => sp.tool_name === "send_message") || null;
-      const isChildRunning = lane.state === "running";
+      const isChildRunning = lane.state === "running" || lane.state === "scheduled";
       const returnMs = isChildRunning ? 0 : (retSpan?.end_ts_ms || lane.end_ts_ms || 0);
       const childDurS = returnMs > forkMs && forkMs > 0
         ? Math.round(((returnMs - forkMs) / 1000) * 10) / 10
@@ -1223,7 +1443,11 @@ export function buildTraceTimeline({
         fork_ts_ms: forkMs,
         in_progress: isChildRunning,
         duration_s: childDurS,
-        summary: isChildRunning ? `${subName} 执行中` : `${subName} 归来 (${childDurS}s)`,
+        summary: lane.state === "scheduled"
+          ? `${subName} 常驻巡检中`
+          : isChildRunning
+            ? `${subName} 执行中`
+            : `${subName} 归来 (${childDurS}s)`,
       });
     }
   }
@@ -1359,11 +1583,36 @@ export function buildTraceTimeline({
 
   if (Buffer.byteLength(JSON.stringify(res), "utf8") > TRACE_MAX_BYTES) {
     res.budget_trimmed = true;
-    res.lanes = res.lanes.map((l) => ({
-      ...l,
-      spans: l.spans.slice(-40),
-      turns: l.turns.slice(-Math.min(40, cappedTurns)),
-    }));
+    const trimWith = (maxSpans, maxTurns, maxGroups, maxRaw, maxSumLen) => {
+      res.lanes = res.lanes.map((l) => ({
+        ...l,
+        spans: l.spans.slice(-maxSpans).map((sp) => (maxSumLen > 0 ? { ...sp, summary: String(sp.summary || "").slice(0, maxSumLen) } : sp)),
+        turns: l.turns.slice(-Math.min(maxTurns, cappedTurns)),
+        narrative_groups: Array.isArray(l.narrative_groups)
+          ? l.narrative_groups.slice(-maxGroups).map((g) => ({
+              ...g,
+              raw_steps: maxRaw > 0
+                ? (g.raw_steps || []).slice(0, maxRaw).map((rs) => ({
+                    ...rs,
+                    summary: maxSumLen > 0 ? String(rs.summary || "").slice(0, maxSumLen) : rs.summary,
+                  }))
+                : [],
+            }))
+          : [],
+      }));
+    };
+    trimWith(30, 30, 12, 6, 80);
+    if (Buffer.byteLength(JSON.stringify(res), "utf8") > TRACE_MAX_BYTES) {
+      trimWith(12, 12, 6, 2, 48);
+    }
+    if (Buffer.byteLength(JSON.stringify(res), "utf8") > TRACE_MAX_BYTES) {
+      trimWith(6, 6, 4, 0, 36);
+    }
+    if (Buffer.byteLength(JSON.stringify(res), "utf8") > TRACE_MAX_BYTES) {
+      trimWith(0, 0, 2, 0, 24);
+      res.remote_spans = res.remote_spans.slice(-16);
+      res.lineage_markers = res.lineage_markers.slice(-24);
+    }
   }
   return res;
 }
@@ -1452,7 +1701,7 @@ export function extractCaseAgentSignal(agyDataDir, DatabaseSyncCtor, caseId = ""
       const tmb = parseTrajectoryMetadataBlob(tmbRow?.data);
       if (tmb.unknownSchema) continue;
 
-      const lastRows = db.prepare("SELECT idx, step_type, status, metadata, step_payload FROM steps ORDER BY idx DESC LIMIT 24").all();
+      const lastRows = db.prepare("SELECT idx, step_type, status, metadata, step_payload FROM steps ORDER BY idx DESC LIMIT 60").all();
       if (!lastRows.length) continue;
 
       const firstRow = db.prepare("SELECT metadata FROM steps ORDER BY idx ASC LIMIT 1").get();
@@ -1465,6 +1714,7 @@ export function extractCaseAgentSignal(agyDataDir, DatabaseSyncCtor, caseId = ""
       let latestTool = null;
       let titleOrFocusMatch = false;
       let stepHintMatch = false;
+      let hasDirectItascaOwner = false;
       const title = tmb.role ? tmb.role : (readAnnotationTitle(agyDataDir, cand.cid) || `会话 ${cand.cid.slice(0, 8)}`);
       if (cidTarget && matchesCaseHint(title, cidTarget, cShort)) titleOrFocusMatch = true;
       // Reject sessions whose title explicitly names another V0x/Sxx case ID
@@ -1478,7 +1728,21 @@ export function extractCaseAgentSignal(agyDataDir, DatabaseSyncCtor, caseId = ""
         let pc = null;
         if (Number(r.step_type) === 132 && r.step_payload) {
           pc = parseToolCallStep(r.step_payload);
-          if (pc?.caseHintText && cidTarget && matchesCaseHint(pc.caseHintText, cidTarget, cShort)) stepHintMatch = true;
+          const caseMatched = Boolean(pc?.caseHintText && cidTarget && matchesCaseHint(pc.caseHintText, cidTarget, cShort));
+          if (caseMatched) {
+            stepHintMatch = true;
+            if (
+              pc?.toolName === "call_mcp_tool" &&
+              String(pc.summary || "").includes("itasca-geolab-v2")
+            ) {
+              hasDirectItascaOwner = true;
+            } else if (
+              pc?.toolName === "run_command" &&
+              /dual_host_lock\s+acquire/i.test(String(pc.caseHintText || ""))
+            ) {
+              hasDirectItascaOwner = true;
+            }
+          }
           if (pc && !focus && pc.kind === "focus" && pc.focus) focus = pc.focus;
           if (pc && !latestTool && pc.kind !== "focus" && pc.kind !== "steps") latestTool = pc;
         }
@@ -1493,6 +1757,8 @@ export function extractCaseAgentSignal(agyDataDir, DatabaseSyncCtor, caseId = ""
       const wallMs = firstTs > 0 && latestTs > firstTs ? latestTs - firstTs : null;
       matches.push({
         isSub,
+        titleOrFocusMatch,
+        hasDirectItascaOwner,
         mtimeMs: cand.mtimeMs,
         sig: {
           id: cand.cid,
@@ -1523,7 +1789,11 @@ export function extractCaseAgentSignal(agyDataDir, DatabaseSyncCtor, caseId = ""
   let best = null;
   if (matches.length > 0) {
     matches.sort((a, b) => {
-      const score = (x) => (x.sig.state === "running" ? 4 : 0) + (!x.isSub ? 2 : 0);
+      const score = (x) =>
+        (x.hasDirectItascaOwner ? 16 : 0) +
+        (x.titleOrFocusMatch ? 8 : 0) +
+        (!x.isSub ? 4 : 0) +
+        (x.sig.state === "running" ? 2 : 0);
       const sd = score(b) - score(a);
       return sd !== 0 ? sd : b.mtimeMs - a.mtimeMs;
     });

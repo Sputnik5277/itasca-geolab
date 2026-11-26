@@ -622,7 +622,8 @@ export function computeAssetLineage({
 
   const agentState = String(localAgentContext?.state || "idle");
   const inferredMod = normalizeStageId(localAgentContext?.inferred_module) || "";
-  const monitorActive = runningJobs > 0 || isLocked;
+  const hasExecArtifacts = buckets.get("code").artifact_count > 0 || buckets.get("monitor").artifact_count > 0;
+  const monitorActive = runningJobs > 0 || (isLocked && hasExecArtifacts);
 
   const modules = MODULE_ORDER.map((id) => {
     const b = buckets.get(id);
@@ -644,6 +645,9 @@ export function computeAssetLineage({
     } else if (id === "monitor" && monitorActive) {
       status = "active";
       note = runningJobs > 0 ? `${runningJobs} 个求解作业运行中` : "L1 写入锁持有中";
+    } else if (id === "monitor" && isLocked && !hasExecArtifacts && b.artifact_count === 0) {
+      status = "idle";
+      note = "L1 写锁已持有（等待进入 M3/M4 求解）";
     } else if (agentState === "running" && inferredMod === id) {
       status = "active";
       note = localAgentContext?.focus || "代理正在处理当前模块";

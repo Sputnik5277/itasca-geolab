@@ -1,4 +1,4 @@
-"""Canonical dual-end static rule catalog mapping itasca-geolab rea151_linter <-> Mac inspect_simulation_script (#1-#54)."""
+"""Canonical dual-end static rule catalog mapping itasca-geolab rea151_linter <-> Mac inspect_simulation_script (#1-#61)."""
 from __future__ import annotations
 
 from typing import Any
@@ -62,6 +62,10 @@ RULE_CATALOG: tuple[dict[str, Any], ...] = (
     {"rule": "PFC9_PLOT_VIEW_ORTHOGRAPHIC_EXTRA", "mac_alias": "PFC9_PLOT_VIEW_ORTHOGRAPHIC_EXTRA", "severity": "CRITICAL", "category": "pfc9_syntax"},
     {"rule": "PFC9_RESTORE_CHART_HISTORY_EMPTY", "mac_alias": "PFC9_RESTORE_CHART_HISTORY_EMPTY", "severity": "WARNING", "category": "visual"},
     {"rule": "PFC9_FREEZE_THAW_LIN_MODE_ONE", "mac_alias": "PFC9_FREEZE_THAW_LIN_MODE_ONE", "severity": "WARNING", "category": "physics_safety"},
+    {"rule": "FLAC3D_CYLINDER_LEFTHANDED", "mac_alias": "FLAC3D_CYLINDER_LEFTHANDED", "severity": "CRITICAL", "category": "flac3d"},
+    {"rule": "FLAC3D_ZONE_STATE_BITMASK_SWAP", "mac_alias": "FLAC3D_ZONE_STATE_BITMASK_SWAP", "severity": "CRITICAL", "category": "flac3d"},
+    {"rule": "FLAC3D_ZONEARRAY_GHOST_API", "mac_alias": "FLAC3D_ZONEARRAY_GHOST_API", "severity": "CRITICAL", "category": "flac3d"},
+    {"rule": "ITASCA_PYTHON_EXEC_SEMICOLON", "mac_alias": "ITASCA_PYTHON_EXEC_SEMICOLON", "severity": "CRITICAL", "category": "cli_syntax"},
 )
 
 

@@ -70,6 +70,7 @@ def test_rule_catalog_covers_every_emitted_rea151_rule() -> None:
         (code_dir / "rea151_linter.py").read_text(encoding="utf-8")
         + "\n"
         + (code_dir / "rea151_rsi_rules.py").read_text(encoding="utf-8")
+        + (code_dir / "rea151_flac3d_rules.py").read_text(encoding="utf-8")
     )
     # Every literal rule name in rea151_linter.py must be registered in RULE_CATALOG
     emitted = set(re.findall(r'"rule":\s*"([A-Z0-9_]+)"', linter_src))

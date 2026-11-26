@@ -251,9 +251,13 @@ def _duplicate_export(images: list[str]) -> str | None:
     return None
 
 
+from .png_sanity import assert_no_nonfinite as _assert_no_nonfinite, validate_png_visual_sanity as _validate_png_visual_sanity
+
+
 def _validate_results_summary(summary_path: Path) -> dict:
-    """Reject silent zero physics or energy-conservation violations in results_summary.json."""
+    """Reject silent zero physics, NaN/Inf, or energy-conservation violations in results_summary.json."""
     data = json.loads(summary_path.read_text(encoding='utf-8'))
+    _assert_no_nonfinite(data, "results_summary")
     peak_stress = float(data.get('peak_stress_mpa') or 0.0)
     crack_total = int(data.get('crack_total') or 0)
     is_cont = str(data.get('product') or '').strip().lower() in ('flac3d', 'flac2d', '3dec', 'udec') and 'crack_total' not in data
@@ -551,82 +555,25 @@ def _collect_summary_blockers(obj: Any, prefix: str = "") -> list[str]:
     return hits
 
 
-def _validate_png_visual_sanity(png_path: Path, *, min_width: int = 800, min_height: int = 600) -> None:
-    """Zero-dependency PNG header + pixel-diversity sanity gate (blocks 1x1, tiny, or monochrome black/purple blanks)."""
-    import struct
-    import zlib
-
-    raw = png_path.read_bytes()
-    if len(raw) < 33 or raw[:8] != b"\x89PNG\r\n\x1a\n":
-        raise ValueError(f"Visual sanity gate blocked closeout: {png_path.name} is not a valid PNG file")
-    ihdr_len = struct.unpack(">I", raw[8:12])[0]
-    if raw[12:16] != b"IHDR" or ihdr_len < 13:
-        raise ValueError(f"Visual sanity gate blocked closeout: {png_path.name} missing valid IHDR chunk")
-    width, height, bit_depth, color_type = struct.unpack(">IIBB", raw[16:26])
-    if width < min_width or height < min_height:
-        raise ValueError(
-            f"Visual sanity gate blocked closeout: {png_path.name} resolution {width}x{height} "
-            f"below minimum {min_width}x{min_height}"
-        )
-    # Collect compressed IDAT payload (capped to keep verification <5ms)
-    pos = 8
-    idat_parts: list[bytes] = []
-    idat_total = 0
-    while pos + 12 <= len(raw):
-        clen = struct.unpack(">I", raw[pos : pos + 4])[0]
-        ctype = raw[pos + 4 : pos + 8]
-        cdata = raw[pos + 8 : pos + 8 + clen]
-        pos += 12 + clen
-        if ctype == b"IDAT":
-            idat_parts.append(cdata)
-            idat_total += len(cdata)
-            if idat_total > 4_000_000:
-                break
-        elif ctype == b"IEND":
-            break
-    if not idat_parts:
-        raise ValueError(f"Visual sanity gate blocked closeout: {png_path.name} has empty IDAT payload")
-    bpp_map = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
-    bpp = bpp_map.get(color_type, 3) * max(1, bit_depth // 8)
-    stride = width * bpp + 1
-    try:
-        decomp = zlib.decompressobj().decompress(b"".join(idat_parts), min(stride * height, 4_000_000))
-    except Exception as exc:
-        raise ValueError(f"Visual sanity gate blocked closeout: {png_path.name} corrupt IDAT ({exc})") from exc
-    n_rows = min(height, len(decomp) // stride)
-    if n_rows <= 0:
-        raise ValueError(f"Visual sanity gate blocked closeout: {png_path.name} has 0 decoded scanlines")
-    # Sample rows across image; detect monochrome solid-color screen (filter type 0/1/2/3/4 uniform)
-    row_step = max(1, n_rows // 24)
-    col_step = max(1, width // 24)
-    samples: set[bytes] = set()
-    for r in range(0, n_rows, row_step):
-        off = r * stride
-        ftype = decomp[off]
-        row_bytes = decomp[off + 1 : off + stride]
-        if ftype == 0:
-            for c in range(0, width, col_step):
-                samples.add(row_bytes[c * bpp : (c + 1) * bpp])
-        else:
-            # Non-zero PNG filter: uniform solid image produces all-zero residuals after first pixel/row
-            samples.add(bytes([ftype]) + row_bytes[:bpp])
-            if any(b != 0 for b in row_bytes[bpp:]):
-                samples.add(b"NONZERO_RESIDUAL")
-        if len(samples) >= 3:
-            break
-    if len(samples) <= 1:
-        raise ValueError(
-            f"Visual sanity gate blocked closeout: {png_path.name} ({width}x{height}) appears monochrome/blank"
-        )
-
-
-def closeout_own_case(case_dir: str | Path, *, require_render_review: bool = False) -> dict:
+def closeout_own_case(
+    case_dir: str | Path,
+    *,
+    require_render_review: bool = False,
+    update_global_index: bool = True,
+) -> dict:
     """P10 closeout verifier for self-developed own-library cases (e.g. S-03 DK.04)."""
     root = Path(case_dir)
     summary_p = root / "outputs" / "results_summary.json"
     if not summary_p.is_file() or summary_p.stat().st_size == 0:
         raise ValueError(f"Missing results_summary.json in {root}")
     s_data = json.loads(summary_p.read_text(encoding="utf-8"))
+    _assert_no_nonfinite(s_data, "results_summary")
+    if isinstance(s_data, dict) and (
+        "energy_partition_final_J" in s_data
+        or "stage_timings_sec" in s_data
+        or ("peak_stress_mpa" in s_data and ("crack_total" in s_data or "product" in s_data))
+    ):
+        _validate_results_summary(summary_p)
     summary_blockers = _collect_summary_blockers(s_data)
     if summary_blockers:
         raise ValueError(f"Summary quality gate blocked closeout in results_summary.json: {', '.join(summary_blockers)}")
@@ -637,13 +584,26 @@ def closeout_own_case(case_dir: str | Path, *, require_render_review: bool = Fal
     paired = 0
     for png in pngs:
         _validate_png_visual_sanity(png)
-        if any(png.with_suffix(ext).is_file() for ext in (".p3prj", ".p2prj", ".f3prj", ".f2prj", ".3dprj", ".udprj")):
+        if any(
+            png.with_suffix(ext).is_file() and png.with_suffix(ext).stat().st_size > 0
+            for ext in (".p3prj", ".p2prj", ".f3prj", ".f2prj", ".3dprj", ".udprj")
+        ):
             paired += 1
     if paired == 0:
-        raise ValueError(f"No paired .p3prj/.p2prj/.f3prj/.f2prj/.3dprj/.udprj files found alongside PNGs in {plots_dir}")
+        raise ValueError(f"No non-empty paired .p3prj/.p2prj/.f3prj/.f2prj/.3dprj/.udprj files found alongside PNGs in {plots_dir}")
     receipt = root / "evidence" / "autoloop-closeout.json"
-    if not receipt.is_file():
+    if not receipt.is_file() or receipt.stat().st_size == 0:
         raise ValueError(f"Missing evidence/autoloop-closeout.json in {root}")
+    try:
+        co_doc = json.loads(receipt.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise ValueError(f"Invalid evidence/autoloop-closeout.json: {exc}") from exc
+    if not isinstance(co_doc, dict):
+        raise ValueError("Invalid evidence/autoloop-closeout.json: expected JSON object")
+    if co_doc.get("accepted") is False or str(co_doc.get("verdict") or co_doc.get("status") or "").strip().upper() in {
+        "FAIL", "FAILED", "REJECTED", "BLOCKED", "ERROR"
+    }:
+        raise ValueError("Closeout blocked: evidence/autoloop-closeout.json has FAIL/rejected verdict")
     review_p = root / "evidence" / "render-review.json"
     has_rich_summary = isinstance(s_data, dict) and any(
         k in s_data for k in ("peak_stress_mpa", "crack_total", "branches", "phase1", "phase2", "ae")
@@ -652,33 +612,36 @@ def closeout_own_case(case_dir: str | Path, *, require_render_review: bool = Fal
         raise ValueError(f"Missing evidence/render-review.json in {root} (visual review required)")
     if review_p.is_file():
         review_doc = json.loads(review_p.read_text(encoding="utf-8"))
-        user_figs = review_doc.get("user_figures")
-        if isinstance(user_figs, dict):
-            blocked = [
-                f"{fname}({entry.get('status')})"
-                for fname, entry in user_figs.items()
-                if isinstance(entry, dict)
-                and str(entry.get("status", "")).upper() in {"PENDING_NATIVE_READ_FILE", "BLOCKING_FAIL", "FAIL"}
-            ]
-            if blocked:
-                raise ValueError(
-                    f"Visual review gate blocked closeout in evidence/render-review.json: {', '.join(blocked)}"
-                )
-            norm_keys = {Path(k).name: v for k, v in user_figs.items() if isinstance(v, dict)}
-            missing_pngs = [p.name for p in pngs if p.name not in norm_keys]
-            if missing_pngs:
-                raise ValueError(
-                    f"Visual review gate blocked closeout: unreviewed PNGs missing from render-review.json: {', '.join(missing_pngs)}"
-                )
-            stale_pngs = []
-            for p in pngs:
-                rec_sha = str(norm_keys[p.name].get("sha256", "")).strip().lower()
-                if rec_sha and hashlib.sha256(p.read_bytes()).hexdigest().lower() != rec_sha:
-                    stale_pngs.append(p.name)
-            if stale_pngs:
-                raise ValueError(
-                    f"Visual review gate blocked closeout: stale sha256 mismatch for modified PNGs: {', '.join(stale_pngs)}"
-                )
+        user_figs = review_doc.get("user_figures") if isinstance(review_doc, dict) else None
+        if not isinstance(user_figs, dict) or not user_figs:
+            raise ValueError("Visual review gate blocked closeout: missing or empty user_figures in evidence/render-review.json")
+        blocked = [
+            f"{fname}({entry.get('status')})"
+            for fname, entry in user_figs.items()
+            if isinstance(entry, dict)
+            and str(entry.get("status", "")).upper() in {"PENDING_NATIVE_READ_FILE", "BLOCKING_FAIL", "FAIL"}
+        ]
+        if blocked:
+            raise ValueError(
+                f"Visual review gate blocked closeout in evidence/render-review.json: {', '.join(blocked)}"
+            )
+        norm_keys = {Path(k).name: v for k, v in user_figs.items() if isinstance(v, dict)}
+        missing_pngs = [p.name for p in pngs if p.name not in norm_keys]
+        if missing_pngs:
+            raise ValueError(
+                f"Visual review gate blocked closeout: unreviewed PNGs missing from render-review.json: {', '.join(missing_pngs)}"
+            )
+        stale_pngs = []
+        for p in pngs:
+            rec_sha = str(norm_keys[p.name].get("sha256", "")).strip().lower()
+            if require_render_review and not rec_sha:
+                stale_pngs.append(f"{p.name}(missing_sha256)")
+            elif rec_sha and hashlib.sha256(p.read_bytes()).hexdigest().lower() != rec_sha:
+                stale_pngs.append(p.name)
+        if stale_pngs:
+            raise ValueError(
+                f"Visual review gate blocked closeout: stale sha256 mismatch for modified PNGs: {', '.join(stale_pngs)}"
+            )
     result: dict = {"accepted": True, "case_dir": str(root), "png_count": len(pngs), "paired_plots": paired}
     ledger_p = root / "evidence" / "timing-ledger.jsonl"
     if ledger_p.is_file():
@@ -692,7 +655,7 @@ def closeout_own_case(case_dir: str | Path, *, require_render_review: bool = Fal
                 duration_ms=1.0,
                 status="SUCCEEDED",
                 artifacts=[str(summary_p)],
-                update_global_index=True,
+                update_global_index=update_global_index,
             )
             result["timing_summary"] = summarize_timing_ledger(ledger_p)
         except Exception as exc:

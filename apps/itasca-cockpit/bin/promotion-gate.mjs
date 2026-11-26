@@ -112,7 +112,7 @@ export function evaluatePromotionGate({
       const distinctSrc = new Set(
         srcCases
           .map((x) => String(x || "").trim())
-          .filter((x) => x && !/^(?:test|smoke|mock|demo|tmp|debug)/i.test(x)),
+          .filter((x) => x && !/^(?:test|smoke|cmp[_-]|mock|demo|tmp|debug)/i.test(x)),
       );
       const approvedTarget = String(ar?.approved_target || "").trim().toLowerCase();
       state = "HELD";

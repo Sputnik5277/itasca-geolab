@@ -19,13 +19,14 @@ import {
   bindPulsePollController,
   fetchHostStatus,
   patchPulseView,
+  refreshPulseTraceIfNeeded,
   renderPulseRestingCatalogBar,
 } from "./tabs/pulse";
 
 const poll = createPollController(async () => {
-  const tasks: Promise<void>[] = [fetchHostStatus(false)];
-  if (store.tab === "cases") tasks.push(fetchCases(undefined, true));
-  await Promise.allSettled(tasks);
+  await fetchHostStatus(false);
+  if (store.tab === "cases") await fetchCases(undefined, true);
+  else if (store.tab === "pulse") await refreshPulseTraceIfNeeded(false);
 });
 
 const openCaseFromOtherTab = (cid: string) => {
@@ -102,7 +103,8 @@ function switchTab(t: TabId) {
 function triggerManualRefresh() {
   if (!store.hostInFlight) poll.resetCircuitForManualRetry();
   void fetchHostStatus(true);
-  if (store.tab === "cases") void fetchCases(undefined, false);
+  if (store.tab === "pulse") void refreshPulseTraceIfNeeded(true);
+  else if (store.tab === "cases") void fetchCases(undefined, false);
   else if (store.tab === "parity") {
     clearPoolDetailCache(false);
     void fetchParityEvolution(true);
@@ -120,12 +122,12 @@ function bindShellControls() {
   document.getElementById("btn-poll")?.addEventListener("click", () => {
     if (poll.getCircuitState() === "open") {
       poll.setEnabled(true, true);
-      showToast("已重新探测并恢复 12s 自动刷新");
+      showToast("已重新探测并恢复 5s 自动刷新");
       return;
     }
     const next = !poll.isEnabled();
     poll.setEnabled(next, true);
-    showToast(next ? "已开启 12s 自动实时刷新" : "已切回手动刷新");
+    showToast(next ? "已开启 5s 自动实时刷新" : "已切回手动刷新");
   });
 
   const dlg = document.getElementById("lightbox") as HTMLDialogElement | null;
@@ -200,6 +202,7 @@ async function boot() {
   renderAttachedBar();
   void fetchHostStatus(false);
   void fetchCases(undefined, true);
+  poll.setEnabled(true, false);
 }
 
 void boot();

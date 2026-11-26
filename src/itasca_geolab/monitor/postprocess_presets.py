@@ -213,13 +213,14 @@ def render_paper_parity_3row_board(
     out_p.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_p, dpi=150)
     plt.close(fig)
+    raw_errs = [abs(s - p) / max(abs(p), 1e-12) * 100.0 for p, s in zip(p_vals, s_vals)]
     return {
         "ok": True,
         "out_png": str(out_p),
         "n_paper_figs": len(row1_paper),
         "n_sim_figs": len(row2_sim),
         "max_rel_err_pct": max(errs, default=0.0),
-        "within_pareto_tol": all(e <= pareto_tol_pct for e in errs),
+        "within_pareto_tol": bool(raw_errs) and all(e <= pareto_tol_pct for e in raw_errs),
     }
 
 
@@ -328,15 +329,22 @@ def align_and_compare_three_way(
     sy = _interp_linear([p[0] for p in s_norm], [p[1] for p in s_norm], grid)
     ey = _interp_linear([p[0] for p in e_norm], [p[1] for p in e_norm], grid) if e_norm else None
 
-    def _errs(a: list[float], b: list[float]) -> tuple[float, float, float]:
+    def _raw_domain_vals(pts: list[tuple[float, float]]) -> list[float]:
+        return [y for x, y in pts if x_lo - 1e-12 <= x <= x_hi + 1e-12]
+
+    def _errs(a: list[float], b: list[float], raw_a: list[float] | None = None, raw_b: list[float] | None = None) -> tuple[float, float, float]:
         diffs = [ai - bi for ai, bi in zip(a, b)]
         rmse = math.sqrt(sum(d * d for d in diffs) / len(diffs))
         mae = sum(abs(d) for d in diffs) / len(diffs)
-        pa, pb = max(a, key=abs), max(b, key=abs)
+        pa = max(raw_a, key=abs) if raw_a else max(a, key=abs)
+        pb = max(raw_b, key=abs) if raw_b else max(b, key=abs)
         peak_rel = (abs(pa - pb) / max(abs(pb), 1e-12)) * 100.0
         return round(rmse, 5), round(mae, 5), round(peak_rel, 3)
 
-    st_rmse, st_mae, st_peak = _errs(sy, ty)
+    t_raw_dom = _raw_domain_vals(t_norm)
+    s_raw_dom = _raw_domain_vals(s_norm)
+    e_raw_dom = _raw_domain_vals(e_norm) if e_norm is not None else None
+    st_rmse, st_mae, st_peak = _errs(sy, ty, s_raw_dom, t_raw_dom)
     res: dict[str, Any] = {
         "ok": True,
         "target_x_unit": target_x_unit,
@@ -352,8 +360,8 @@ def align_and_compare_three_way(
         "sim_vs_theory_peak_rel_err_pct": st_peak,
     }
     if ey is not None:
-        se_rmse, se_mae, se_peak = _errs(sy, ey)
-        te_rmse, te_mae, te_peak = _errs(ty, ey)
+        se_rmse, se_mae, se_peak = _errs(sy, ey, s_raw_dom, e_raw_dom)
+        te_rmse, te_mae, te_peak = _errs(ty, ey, t_raw_dom, e_raw_dom)
         res.update({
             "sim_vs_exp_rmse": se_rmse,
             "sim_vs_exp_mae": se_mae,

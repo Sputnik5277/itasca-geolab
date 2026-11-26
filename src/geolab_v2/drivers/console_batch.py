@@ -83,6 +83,7 @@ class ConsoleBatchDriver:
             nonlocal fail_fast_reason, fail_fast_code
             syntax_first_seen: float | None = None
             seen_offset = 0
+            pending_line = ""
             while not stop_mon.is_set():
                 if log_path.exists():
                     try:
@@ -91,7 +92,14 @@ class ConsoleBatchDriver:
                             chunk = fh.read()
                             seen_offset += len(chunk)
                         if chunk:
-                            txt = chunk.decode("utf-8", errors="replace")
+                            decoded = chunk.decode("utf-8", errors="replace")
+                            norm = (pending_line + decoded).replace("\r\n", "\n").replace("\r", "\n").replace("\x08", "")
+                            if "\n" in norm:
+                                last_nl = norm.rfind("\n")
+                                pending_line = norm[last_nl + 1 :][-512:]
+                            else:
+                                pending_line = norm[-512:]
+                            txt = norm
                             if _MODAL_FATAL_RE.search(txt):
                                 fail_fast_reason = "CORRUPT_SAV_MODAL_KILLED (integer bytepack / Ok(o))"
                                 fail_fast_code = CanonicalErrorCode.CORRUPT_SAV_MODAL

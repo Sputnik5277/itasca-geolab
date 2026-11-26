@@ -2158,7 +2158,7 @@ if v2_db.is_file():
                 _ik = str(_d.get("idempotency_key") or "").strip()
                 _jc = str(_d.get("case_id") or "").strip()
                 _tok_low = f"{_ik} {_jc}".lower()
-                _is_test = any(tok in _tok_low for tok in ("e2e", "smoke", "dryrun", "dry-run", "probe", "selftest", "test-", "test_"))
+                _is_test = any(tok in _tok_low for tok in ("e2e", "smoke", "cmp_", "cmp-", "dryrun", "dry-run", "probe", "selftest", "test-", "test_"))
                 _d["idempotency_key"] = _ik
                 _d["is_formal"] = bool(_ik or _jc) and not _is_test
                 _ts_v = _d.get("created_at") or _d.get("updated_at")
@@ -2586,6 +2586,24 @@ if detail is not None:
             pass
     _lineage_events = []
     _lineage_corrupt = 0
+    def _append_compact_lineage_event(_ev_id, _ev_type, _ev_ts, _ev_trace, _ev_job, _ev_pl):
+        _pl = _ev_pl if isinstance(_ev_pl, dict) else {}
+        _compact_pl = {}
+        for _pk in ("verdict", "status", "admitted", "passed", "blocked", "reason", "error", "rule_id", "signature", "tier", "stage", "ok", "operation", "exit_code", "accepted", "query"):
+            if _pk in _pl:
+                _compact_pl[_pk] = _pl[_pk] if isinstance(_pl[_pk], (bool, int, float)) else str(_pl[_pk])[:120]
+        for _ak in ("used_assets", "derived_assets", "intercepted_by", "warned_by", "fts_ids", "error_ids", "capability_rule_ids", "used_ids"):
+            if isinstance(_pl.get(_ak), list):
+                _compact_pl[_ak] = [str(x)[:72] for x in _pl[_ak][:48]]
+        _lineage_events.append({
+            "event_id": str(_ev_id or "")[:72],
+            "event_type": str(_ev_type or "")[:36],
+            "ts": _ev_ts,
+            "trace_id": str(_ev_trace or "")[:64],
+            "job_id": str(_ev_job or "")[:64],
+            "payload": _compact_pl,
+        })
+
     _le_p = cdir / "evidence" / "lineage-events.jsonl"
     if _le_p.is_file():
         try:
@@ -2597,26 +2615,49 @@ if detail is not None:
                     if not isinstance(_lev, dict) or not _lev.get("event_type"):
                         _lineage_corrupt += 1
                         continue
-                    _pl = _lev.get("payload") if isinstance(_lev.get("payload"), dict) else {}
-                    _compact_pl = {}
-                    for _pk in ("verdict", "status", "admitted", "passed", "blocked", "reason", "error", "rule_id", "signature", "tier", "stage", "ok", "operation", "exit_code", "accepted", "query"):
-                        if _pk in _pl:
-                            _compact_pl[_pk] = _pl[_pk] if isinstance(_pl[_pk], (bool, int, float)) else str(_pl[_pk])[:120]
-                    for _ak in ("used_assets", "derived_assets", "intercepted_by", "warned_by", "fts_ids", "error_ids", "capability_rule_ids", "used_ids"):
-                        if isinstance(_pl.get(_ak), list):
-                            _compact_pl[_ak] = [str(x)[:72] for x in _pl[_ak][:48]]
-                    _lineage_events.append({
-                        "event_id": str(_lev.get("event_id") or "")[:72],
-                        "event_type": str(_lev.get("event_type") or "")[:36],
-                        "ts": _lev.get("ts"),
-                        "trace_id": str(_lev.get("trace_id") or "")[:64],
-                        "job_id": str(_lev.get("job_id") or "")[:64],
-                        "payload": _compact_pl,
-                    })
+                    _append_compact_lineage_event(
+                        _lev.get("event_id"), _lev.get("event_type"), _lev.get("ts"),
+                        _lev.get("trace_id"), _lev.get("job_id"), _lev.get("payload"),
+                    )
                 except Exception:
                     _lineage_corrupt += 1
         except Exception:
             pass
+    if not _lineage_events:
+        _v2_le_db = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\v2-workflow.sqlite3")
+        if _v2_le_db.is_file():
+            _con_le = None
+            try:
+                _con_le, _ = _open_v2_db_ro(_v2_le_db)
+                if _con_le is not None:
+                    _canon_ev_set = {
+                        "INTAKE_HYDRATED", "VERIFY_GATE_HIT", "TRIAL_SUBMITTED", "TRIAL_FAILED",
+                        "FORENSIC_TRIGGERED", "RENDER_COMPLETED", "PIPELINE_STAGE_COMPLETED",
+                        "TRIAL_PROMOTED_SILVER", "CLOSEOUT_CONSOLIDATED",
+                    }
+                    for _seq, _rjid, _rtid, _ret, _rpl_raw, _rocc in _con_le.execute(
+                        "SELECT seq, job_id, trace_id, event_type, payload_json, occurred_at "
+                        "FROM job_events WHERE job_id = ? OR json_extract(payload_json, '$.case_id') = ? "
+                        "ORDER BY seq ASC LIMIT 120",
+                        (f"case:{sel_id}", sel_id),
+                    ).fetchall():
+                        _et_s = str(_ret or "").strip().upper()
+                        if _et_s not in _canon_ev_set:
+                            continue
+                        try:
+                            _pl = json.loads(_rpl_raw or "{}")
+                        except Exception:
+                            _pl = {}
+                        _ev_id = _pl.get("event_id") if isinstance(_pl, dict) else None
+                        _append_compact_lineage_event(_ev_id or f"sql:{_seq}", _et_s, _rocc, _rtid, _rjid, _pl)
+            except Exception:
+                pass
+            finally:
+                if _con_le is not None:
+                    try:
+                        _con_le.close()
+                    except Exception:
+                        pass
 
     _rc_used_ids, _rc_derived_ids, _rc_avail = [], [], False
     _rc_p = cdir / "ro-crate-metadata.json"
@@ -2890,7 +2931,7 @@ print(json.dumps(_sanitize_json({"ok": True, "ts": time.strftime("%H:%M:%S"), "c
 `;
 
 const PY_CASE_TIMING_SPANS = `
-import json
+import json, re
 from pathlib import Path
 
 cid = str(PAYLOAD.get("case_id") or "").strip()
@@ -2992,6 +3033,135 @@ if target_cid:
                         continue
             except Exception:
                 pass
+
+job_details = {}
+_wanted_jids = {str(e.get("job_id") or "").strip() for e in lineage_events if str(e.get("job_id") or "").strip() and not str(e.get("job_id") or "").startswith("case:")}
+for _sp in spans:
+    _sid = str(_sp.get("span_id") or "").strip()
+    if _sid:
+        _wanted_jids.add(_sid)
+_v2_db = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\v2-workflow.sqlite3")
+_jobs_root = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\jobs").resolve()
+_con = None
+try:
+    _con, _ = _open_v2_db_ro(_v2_db)
+    if _con is not None:
+        _rows = []
+        if target_cid:
+            _rows = _con.execute(
+                "SELECT job_id, status, exit_code, error_json, log_path, product, updated_at, trace_id FROM jobs WHERE case_id = ? ORDER BY rowid DESC LIMIT 80",
+                (target_cid,),
+            ).fetchall()
+        elif _wanted_jids:
+            _jlist = sorted(_wanted_jids)[:60]
+            _ph = ",".join(["?"] * len(_jlist))
+            _rows = _con.execute(
+                f"SELECT job_id, status, exit_code, error_json, log_path, product, updated_at, trace_id FROM jobs WHERE job_id IN ({_ph})",
+                _jlist,
+            ).fetchall()
+        _tail_budget = 16
+        for _jid, _jst, _jec, _ejson, _lpath, _jprod, _jupd, _jtrace in _rows:
+            _jid_s = str(_jid or "").strip()
+            if not _jid_s:
+                continue
+            _ecode = ""
+            _emsg = ""
+            _ff_s = None
+            if _ejson:
+                try:
+                    _ej = json.loads(_ejson) if isinstance(_ejson, str) else _ejson
+                    if isinstance(_ej, dict):
+                        _ecode = str(_ej.get("code") or "")[:48]
+                        _emsg = str(_ej.get("message") or _ej.get("decoded") or "")[:260]
+                        if _ej.get("fail_fast_elapsed_s") is not None:
+                            _ff_s = _ej.get("fail_fast_elapsed_s")
+                except Exception:
+                    pass
+            _jst_u = str(_jst or "").upper()
+            _is_fail = _jst_u in ("FAILED", "CANCELLED", "TIMEOUT", "ERROR") or bool(_emsg)
+            _ltail = ""
+            if _is_fail and _tail_budget > 0 and _lpath:
+                try:
+                    _lp = Path(str(_lpath)).resolve()
+                    if _lp.is_relative_to(_jobs_root) and _lp.is_file():
+                        _sz = _lp.stat().st_size
+                        with open(_lp, "rb") as _lf:
+                            if _sz > 4096:
+                                _lf.seek(_sz - 4096)
+                            _raw_tail = _lf.read()
+                        _txt_tail = _raw_tail.decode("utf-8", errors="replace").replace("\\r\\n", "\\n").replace("\\r", "\\n").replace("\\x08", "")
+                        _lines = [ln.strip() for ln in _txt_tail.splitlines() if ln.strip()]
+                        _err_idx = [i for i, ln in enumerate(_lines) if re.search(r"\\*\\*\\*|Error|Exception|Traceback|While processing|Bad conversion|AttributeError|SyntaxError", ln)]
+                        if _err_idx:
+                            _start_i = max(0, _err_idx[0])
+                            _picked = _lines[_start_i:_start_i + 6]
+                        else:
+                            _picked = _lines[-6:]
+                        _ltail = "\\n".join(_picked)[:480]
+                        _tail_budget -= 1
+                except Exception:
+                    pass
+            job_details[_jid_s] = {
+                "job_id": _jid_s,
+                "status": _jst_u,
+                "exit_code": _jec,
+                "error_code": _ecode,
+                "error_message": _emsg,
+                "fail_fast_elapsed_s": _ff_s,
+                "log_tail": _ltail,
+                "product": str(_jprod or "")[:24],
+                "updated_at": float(_jupd or 0),
+                "trace_id": str(_jtrace or "").strip()[:64],
+            }
+except Exception:
+    pass
+finally:
+    if _con is not None:
+        try:
+            _con.close()
+        except Exception:
+            pass
+
+for _ev in lineage_events:
+    _jd = job_details.get(str(_ev.get("job_id") or "").strip())
+    if _jd:
+        _pl = _ev["payload"]
+        if _jd.get("error_code"): _pl["error_code"] = _jd["error_code"]
+        if _jd.get("error_message"): _pl["error_message"] = _jd["error_message"]
+        if _jd.get("exit_code") is not None: _pl["exit_code"] = _jd["exit_code"]
+        if _jd.get("fail_fast_elapsed_s") is not None: _pl["fail_fast_elapsed_s"] = _jd["fail_fast_elapsed_s"]
+        if _jd.get("log_tail"): _pl["log_tail"] = _jd["log_tail"]
+        if _jd.get("product"): _pl["product"] = _jd["product"]
+
+_fail_jobs = [v for v in job_details.values() if v.get("error_message") or v.get("log_tail") or v.get("status") in ("FAILED", "CANCELLED", "TIMEOUT", "ERROR")]
+_used_fail_jids = set()
+for _sp in spans:
+    _jd = job_details.get(str(_sp.get("span_id") or "").strip())
+    if _jd:
+        _used_fail_jids.add(_jd["job_id"])
+    elif str(_sp.get("status") or "").upper() in ("FAILED", "CANCELLED", "TIMEOUT", "ERROR") and _fail_jobs:
+        _sp_end_s = float(_sp.get("end_epoch_ms") or _sp.get("start_epoch_ms") or 0) / 1000.0
+        _sp_trace = str(_sp.get("trace_id") or "").strip()
+        if _sp_end_s > 0:
+            _near = [
+                v for v in _fail_jobs
+                if v["job_id"] not in _used_fail_jids
+                and v.get("updated_at", 0) > 0
+                and abs(v["updated_at"] - _sp_end_s) <= 5.0
+                and (not _sp_trace or not v.get("trace_id") or _sp_trace == v.get("trace_id"))
+            ]
+            if _near:
+                _near.sort(key=lambda v: abs(v["updated_at"] - _sp_end_s))
+                _jd = _near[0]
+                _used_fail_jids.add(_jd["job_id"])
+    if _jd:
+        _sp["job_id"] = _jd["job_id"]
+        if _jd.get("error_code"): _sp["error_code"] = _jd["error_code"]
+        if _jd.get("error_message"): _sp["error_message"] = _jd["error_message"]
+        if _jd.get("exit_code") is not None: _sp["exit_code"] = _jd["exit_code"]
+        if _jd.get("fail_fast_elapsed_s") is not None: _sp["fail_fast_elapsed_s"] = _jd["fail_fast_elapsed_s"]
+        if _jd.get("log_tail"): _sp["log_tail"] = _jd["log_tail"]
+
 print(json.dumps({"ok": True, "case_id": target_cid, "spans": spans, "lineage_events": lineage_events}, ensure_ascii=False))
 `;
 
@@ -3414,7 +3584,7 @@ if _FSIGS:
                 if not d.is_dir() or d.name.startswith(("_", ".")):
                     continue
                 dl = d.name.lower()
-                if any(k in dl for k in ("e2e", "smoke", "dryrun", "probe", "test_")):
+                if any(k in dl for k in ("e2e", "smoke", "cmp_", "cmp-", "dryrun", "probe", "test_")):
                     continue
                 sp = d / "outputs" / "results_summary.json"
                 mt = sp.stat().st_mtime if sp.is_file() else d.stat().st_mtime
@@ -4822,7 +4992,7 @@ registerAppTool(
       let remoteSpansErr = "";
       if (!V2_HEALTH_DISABLE && targetCid) {
         try {
-          const rSp = await singleflight(`case_spans:${targetCid}`, () => runSimPython(PY_CASE_TIMING_SPANS, { case_id: targetCid }, 2500));
+          const rSp = await singleflight(`case_spans:${targetCid}`, () => runSimPython(`${PY_OPEN_V2_DB_RO}\n${PY_CASE_TIMING_SPANS}`, { case_id: targetCid }, 3500));
           if (rSp && Array.isArray(rSp.spans)) remoteSpans = rSp.spans;
           if (rSp && Array.isArray(rSp.lineage_events)) lineageEvents = rSp.lineage_events;
         } catch (re) {

@@ -1,6 +1,6 @@
 import type { CircuitState } from "./types";
 
-const BASE_INTERVAL_MS = 12_000;
+const BASE_INTERVAL_MS = 5_000;
 const MAX_BACKOFF_MS = 48_000;
 const FAILURE_THRESHOLD = 3;
 
@@ -56,13 +56,13 @@ export function createPollController(onTick: () => Promise<void>): PollControlle
     btn.classList.toggle("active", enabled && !isDegraded);
     if (!enabled) {
       btn.textContent = "实时";
-      btn.title = "切换 12s 自动实时刷新";
+      btn.title = "切换 5s 自动实时刷新";
     } else if (consecutiveFailures > 0) {
       const sec = Math.round(Math.min(MAX_BACKOFF_MS, BASE_INTERVAL_MS * Math.pow(2, consecutiveFailures)) / 1000);
       btn.textContent = `● 退避 ${sec}s`;
       btn.title = `连续失败 ${consecutiveFailures} 次，已自动拉长轮询间隔`;
     } else {
-      btn.textContent = "● 实时 12s";
+      btn.textContent = "● 实时 5s";
       btn.title = "自动实时刷新中（页面隐藏时自动暂停）";
     }
     btn.setAttribute("aria-pressed", String(enabled));
@@ -162,7 +162,7 @@ export function createPollController(onTick: () => Promise<void>): PollControlle
       if (document.hidden) {
         clearTimer();
       } else if (enabled && circuit !== "open" && !tickRunning) {
-        // Respect active backoff deadline instead of bypassing with fixed 12s
+        // Respect active backoff deadline instead of bypassing with fixed 5s
         const remaining = nextDueAt > 0 ? nextDueAt - Date.now() : 0;
         if (remaining <= 0) {
           void runTick();

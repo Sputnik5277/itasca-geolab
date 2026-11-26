@@ -235,7 +235,7 @@ def _flac_s1_cylinder(brick_id: str) -> SlotBlockSpec:
             "model large-strain on",
             "model deterministic on",
             "model random {seed}",
-            "zone create cylinder point 0 (0,0,0) point 1 ({radius},0,0) point 2 (0,0,{height}) point 3 (0,{radius},0) size {mesh_r} {mesh_z} {mesh_t}",
+            "zone create cylinder point 0 (0,0,0) point 1 (0,{radius},0) point 2 (0,0,{height}) point 3 ({radius},0,0) size {mesh_r} {mesh_z} {mesh_t}",
         ),
     )
 

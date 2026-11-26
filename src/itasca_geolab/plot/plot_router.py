@@ -152,14 +152,7 @@ def normalize_style_contract(
     }
 
 
-def _extract_triage_items(pe: dict[str, Any] | None) -> list[dict[str, Any]]:
-    if not isinstance(pe, dict):
-        return []
-    for key in ("figure_triage_table", "figure_reproduction_plan"):
-        sub = pe.get(key)
-        if isinstance(sub, dict) and isinstance(sub.get("reproducible_figures"), list):
-            return list(sub["reproducible_figures"])
-    return []
+from .plot_router_helpers import extract_triage_items as _extract_triage_items, infer_process_patterns_from_pe as _infer_process_patterns_from_pe
 
 
 def _select_four_key_indices(n: int) -> list[int]:
@@ -261,6 +254,15 @@ def build_plot_plan(
             item.setdefault("tier", "main")
             figures.append(item)
 
+    if not process_patterns and isinstance(paper_extraction, dict):
+        inf_pats, inf_cnt, inf_lbls = _infer_process_patterns_from_pe(paper_extraction)
+        if inf_pats:
+            process_patterns = inf_pats
+            if gradient_count <= 4 and inf_cnt > gradient_count:
+                gradient_count = inf_cnt
+            if not gradient_labels and inf_lbls:
+                gradient_labels = inf_lbls
+
     if plot_mode == "reproduce":
         for idx, tr in enumerate(_extract_triage_items(paper_extraction), 1):
             tid = str(tr.get("template_id") or "STD-01")
@@ -349,6 +351,8 @@ def build_plot_plan(
 
     # Enforce slot_validator + style contract across every item
     sv_errors: list[str] = []
+    if plot_mode == "reproduce" and paper_extraction is not None and not any(f.get("layer") == "L1_paper_1to1" for f in figures):
+        sv_errors.append("reproduce mode produced 0 L1_paper_1to1 figures (check figure_triage_table/figure_routing)")
     for item in figures:
         req = PlotRequest(
             slot_kind=item["slot_kind"],
@@ -405,6 +409,11 @@ def export_plot_routing_rule_asset(
     rule_id = f"PRULE-{ckey}"
     if not write_back:
         return {"ok": False, "rule_id": rule_id, "skipped": "write_back_disabled"}
+    cid_str = str(plan.get("case_id") or "")
+    if re.match(r"^(?:CMP|SMOKE)[_-]", cid_str, re.IGNORECASE):
+        return {"ok": False, "rule_id": rule_id, "skipped": "comparison_or_smoke_case_blocked"}
+    if plan.get("slot_validator_ok") is not True:
+        return {"ok": False, "rule_id": rule_id, "skipped": "invalid_plot_plan_blocked"}
     pb_root = Path(parity_bricks_root) if parity_bricks_root is not None else PARITY_BRICKS_ROOT
     rule_path = pb_root / "plot_routing_rules" / f"{rule_id}.json"
     doc = {

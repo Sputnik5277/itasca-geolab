@@ -23,6 +23,7 @@ export const store = {
   traceSummaryAutoFetched: false,
   traceZoom: 1 as 1 | 2 | 4,
   traceViewMode: "story" as "story" | "gantt",
+  traceStoryDetail: true,
   traceSelectedKey: "",
   traceRootId: "",
   traceInFlight: false,

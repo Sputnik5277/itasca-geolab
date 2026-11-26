@@ -74,14 +74,14 @@ async def render_panel_grid(
                 p_slots = [dict(XRAY_CRACK_BALL_DEFAULTS), {"kind": "fracture", "color_by": "group", "legend_active": False}]
             if not isinstance(p_slots, list) or not p_slots:
                 raise FigureError("invalid_content", f"panels[{p_idx}] requires non-empty slots or slots_template.")
-            if v_idx == 0 and cb_cfg is not None and cb_cfg.get("min") is not None and cb_cfg.get("max") is not None:
+            if cb_cfg is not None and cb_cfg.get("min") is not None and cb_cfg.get("max") is not None:
                 locked_slots: list[dict[str, Any]] = []
                 for s_item in p_slots:
                     s_copy = dict(s_item)
                     if s_copy.get("kind") in ("ball", "zone") and s_copy.get("color_by") not in (None, "none", "group"):
                         s_copy.pop("color_max_percentile", None)
-                        s_copy.setdefault("color_min", float(cb_cfg["min"]))
-                        s_copy.setdefault("color_max", float(cb_cfg["max"]))
+                        s_copy["color_min"] = float(cb_cfg["min"])
+                        s_copy["color_max"] = float(cb_cfg["max"])
                     locked_slots.append(s_copy)
                 p_slots = locked_slots
             cell_png = tmp_dir / f"cell_r{v_idx}_c{p_idx}.png"
@@ -135,7 +135,7 @@ async def render_panel_grid(
         bar_w = 340
         bar_x = max(lx + 40, W - 40 - bar_w)
         bar_y, bar_h = 74, 22
-        stops = [(0, 0, 255), (0, 255, 255), (0, 255, 0), (255, 255, 0), (255, 0, 0)]
+        stops = [(0, 34, 78), (66, 77, 107), (124, 123, 120), (188, 165, 91), (254, 232, 56)]
         for px_i in range(bar_w):
             t = px_i / max(1, bar_w - 1)
             seg = min(3, int(t * 4.0))

@@ -379,7 +379,7 @@ def run_v2_case_closeout(
                 "paired_plots": 0,
             }
         else:
-            verdict_doc = closeout_own_case(cdir, require_render_review=require_render_review)
+            verdict_doc = closeout_own_case(cdir, require_render_review=require_render_review, update_global_index=bool(write_back))
         verdict = "PASS" if verdict_doc.get("accepted") else "FAIL"
     except Exception as exc:
         closeout_exc = exc
