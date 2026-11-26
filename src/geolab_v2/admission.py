@@ -224,6 +224,34 @@ class AdmissionPipeline:
                     if _matched:
                         break
 
+        # V2.5: Micro-skeleton static guards (rocktesting3d porosity <= 0.25 & FLAC3D radial dr <= 1.05 mm)
+        if operation == "solve" and product.lower() == "pfc3d":
+            m_por = re.search(r"(?im)^\s*ball\s+distribute\b[^\n]*\bporosity\s+([0-9]+(?:\.[0-9]+)?)", text)
+            if m_por and float(m_por.group(1)) > 0.25:
+                violations.append(AdmissionViolation(
+                    rule_id="V2_PFC_POROSITY_TOO_HIGH",
+                    severity="CRITICAL",
+                    line=text[:m_por.start()].count("\n") + 1,
+                    message=f"PFC3D ball distribute porosity={float(m_por.group(1)):.3f} > 0.25 (violates rocktesting3d dense packing standard).",
+                    remediation="Use porosity in [0.15, 0.20] with matched radius range so mean coordination Z >= 9.0.",
+                ))
+        if operation == "solve" and product.lower() == "flac3d":
+            m_cyl = re.search(
+                r"(?im)^\s*zone\s+create\s+cylinder\b[^\n]*point\s+3\s*\(\s*([0-9.eE+-]+)\s*,[^)]*\)[^\n]*\bsize\s+(\d+)\s+(\d+)\s+(\d+)",
+                text,
+            )
+            if m_cyl:
+                r_m = abs(float(m_cyl.group(1)))
+                mr = int(m_cyl.group(2))
+                if r_m > 0 and mr > 0 and (r_m * 1000.0 / mr) > 1.05:
+                    violations.append(AdmissionViolation(
+                        rule_id="V2_FLAC_RADIAL_MESH_TOO_COARSE",
+                        severity="CRITICAL",
+                        line=text[:m_cyl.start()].count("\n") + 1,
+                        message=f"FLAC3D cylinder radial dr={r_m*1000.0/mr:.2f} mm > 1.0 mm (size {mr} for R={r_m*1000:.1f} mm).",
+                        remediation="Increase radial zones (e.g., mesh_r >= 25 for R=25 mm) so dr <= 1.0 mm.",
+                    ))
+
         # V3: Headless driver cannot execute plot bitmap export
         if driver == "ConsoleBatchDriver" and re.search(r"(?im)^\s*plot\s+export\b", text):
             violations.append(AdmissionViolation(

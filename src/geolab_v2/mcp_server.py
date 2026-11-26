@@ -273,7 +273,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_pipeline(
-        stage: Literal["theory", "assemble", "plot_plan", "postprocess", "plot_execute", "roadmap"],
+        stage: Literal["theory", "assemble", "calibrate", "plot_plan", "postprocess", "plot_execute", "roadmap"],
         case_id: str,
         trace_id: str | None = None,
         params: dict[str, Any] | None = None,
@@ -409,6 +409,38 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                         "script_filename": res.get("script_filename"),
                         "script_sha256": res.get("script_sha256"),
                         "written_paths": res.get("written_paths") or {},
+                    }
+
+                elif stage == "calibrate":
+                    from itasca_geolab.code.calibrate_tools import (
+                        run_calibrate_action,
+                        validate_micro_skeleton_guard,
+                    )
+
+                    sk_guard = validate_micro_skeleton_guard(p.get("skeleton") if isinstance(p.get("skeleton"), dict) else None)
+                    if not sk_guard["ok"]:
+                        return _err(
+                            CanonicalErrorCode.ADMISSION_REJECTED,
+                            "Micro-skeleton guard rejected calibration: " + "; ".join(v["message"] for v in sk_guard["violations"]),
+                        )
+                    cal_res = run_calibrate_action(
+                        action=str(p.get("action") or "propose"),
+                        targets=list(p.get("targets") or []),
+                        observed=p.get("observed") if isinstance(p.get("observed"), dict) else None,
+                        history=p.get("history") if isinstance(p.get("history"), list) else None,
+                        param_to_metric=p.get("param_to_metric") if isinstance(p.get("param_to_metric"), dict) else None,
+                        locked_params=list(p.get("locked_params") or []) or None,
+                        param_bounds=p.get("param_bounds") if isinstance(p.get("param_bounds"), dict) else None,
+                        max_log_step=float(p.get("max_log_step", 1.0)) if p.get("max_log_step") is not None else 1.0,
+                        max_rounds=int(p.get("max_rounds", 3)) if p.get("max_rounds") is not None else 3,
+                    )
+                    out_payload = {
+                        "ok": bool(cal_res.get("ok", False)),
+                        "stage": stage,
+                        "case_id": cid,
+                        "trace_id": eff_trace,
+                        "skeleton_guard": sk_guard,
+                        "calibration": cal_res,
                     }
 
                 elif stage == "plot_plan":

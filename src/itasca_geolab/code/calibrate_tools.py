@@ -28,6 +28,42 @@ def _parse_targets(raw_targets: list[dict[str, Any]]) -> list[MetricTarget]:
     return out
 
 
+def validate_micro_skeleton_guard(skeleton: dict[str, Any] | None) -> dict[str, Any]:
+    """Enforce micro-skeleton physical guards before 3-pass calibration (blocks loose/coarse fake fits)."""
+    if not isinstance(skeleton, dict) or not skeleton:
+        return {"ok": True, "violations": []}
+    violations: list[dict[str, Any]] = []
+    por = skeleton.get("porosity")
+    if por is not None and float(por) > 0.25:
+        violations.append({
+            "rule_id": "MICRO_SKELETON_POROSITY_TOO_HIGH",
+            "message": f"PFC3D packing porosity={float(por):.3f} > 0.25 (violates rocktesting3d dense standard).",
+        })
+    coord = skeleton.get("coordination_number")
+    if coord is None:
+        coord = skeleton.get("Z")
+    if coord is not None and float(coord) < 9.0:
+        violations.append({
+            "rule_id": "MICRO_SKELETON_LOW_COORDINATION",
+            "message": f"PFC3D mean coordination number Z={float(coord):.2f} < 9.0 (risks brittle crack collapse).",
+        })
+    het = skeleton.get("het_spread")
+    if het is not None and float(het) <= 0.0:
+        violations.append({
+            "rule_id": "MICRO_SKELETON_ZERO_HETEROGENEITY",
+            "message": f"PFC3D het_spread={float(het):.3f} <= 0 (requires micro-heterogeneity > 0 for realistic AE/cracking).",
+        })
+    dr_mm = skeleton.get("dr_mm")
+    if dr_mm is None and skeleton.get("radius") is not None and skeleton.get("mesh_r"):
+        dr_mm = (float(skeleton["radius"]) * 1000.0) / float(skeleton["mesh_r"])
+    if dr_mm is not None and float(dr_mm) > 1.05:
+        violations.append({
+            "rule_id": "MICRO_SKELETON_FLAC_MESH_TOO_COARSE",
+            "message": f"FLAC3D radial mesh dr={float(dr_mm):.2f} mm > 1.0 mm (too coarse for interface stress spike).",
+        })
+    return {"ok": len(violations) == 0, "violations": violations}
+
+
 def run_calibrate_action(
     *,
     action: str,
