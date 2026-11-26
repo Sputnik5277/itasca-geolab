@@ -2,20 +2,21 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 import time
 from pathlib import Path
 from typing import Any
 
-NON_FORMAL_CASE_RE = re.compile(r"^(?:cmp[_-]|smoke[_-]|pytest|test[_-]|tmp)", re.IGNORECASE)
+NON_FORMAL_CASE_RE = re.compile(r"(?:^(?:cmp[_-]|smoke[_-]|pytest|test[_-]|tmp)|(?:_test|_smoke|_probe)$)", re.IGNORECASE)
 
 
 def is_non_formal_case_id(case_id: str | None) -> bool:
     cid = (case_id or "").strip()
     if not cid:
         return True
-    return bool(NON_FORMAL_CASE_RE.match(cid))
+    return bool(NON_FORMAL_CASE_RE.search(cid))
 
 
 def record_live_failure_to_cluster_ledger(
@@ -30,6 +31,13 @@ def record_live_failure_to_cluster_ledger(
     trigger_rsi_async: bool = False,
 ) -> dict[str, Any]:
     """Append a structured failure record to failure_cluster_ledger.jsonl (auto-skips cmp_/smoke_/pytest)."""
+    if not force_allow_test and os.environ.get("PYTEST_CURRENT_TEST"):
+        try:
+            _prod_rt = (Path(__file__).resolve().parents[2] / "runtime" / "v2-supervisor").resolve()
+            if Path(runtime_dir).resolve() == _prod_rt:
+                return {"recorded": False, "skipped_reason": "pytest_prod_ledger_guard"}
+        except Exception:
+            pass
     if not force_allow_test and is_non_formal_case_id(case_id):
         return {"recorded": False, "skipped_reason": "non_formal_case_id", "case_id": case_id}
 
