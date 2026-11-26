@@ -358,12 +358,12 @@ def render_ae_3d_evolution_board(
 
     width_ratios = ([1.18] if has_orig else []) + ([1.32] if has_curve else []) + [1.0] * n_stages + [0.12]
     fig_w = max(14.5, 4.0 * (lead_cols + n_stages))
-    fig_h = 4.4 * n_rows + 1.25
+    fig_h = 4.75 * n_rows + 1.55
     fig = plt.figure(figsize=(fig_w, fig_h), dpi=dpi, facecolor="white")
     gs = fig.add_gridspec(
         n_rows, lead_cols + n_stages + 1,
-        width_ratios=width_ratios, wspace=0.18, hspace=0.28,
-        left=0.04, right=0.955, top=0.88 if n_rows > 2 else 0.83, bottom=0.06,
+        width_ratios=width_ratios, wspace=0.18, hspace=0.42,
+        left=0.04, right=0.955, top=0.88 if n_rows > 2 else 0.83, bottom=0.14 if n_rows == 1 else 0.10,
     )
     fig.suptitle(suptitle, fontsize=14.0, fontweight="bold", color="#0F172A", y=0.965)
     if subtitle:
@@ -442,7 +442,7 @@ def render_ae_3d_evolution_board(
                 )
             ft = f" | {stats['front_tag']}" if (stats["front_tag"] and c_idx == 0) else ""
             ax3d.text2D(
-                0.50, -0.055,
+                0.50, -0.22,
                 f"AE={stats['n_events']} | 裂纹={stats['n_cracks']}{ft}\nmax $M_0$={stats['max_m0']:.1f} N·m",
                 transform=ax3d.transAxes, ha="center", va="top", fontsize=7.0, fontweight="bold",
                 bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=st["color"], alpha=0.92, lw=0.9),

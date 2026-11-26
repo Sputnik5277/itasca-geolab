@@ -5,7 +5,6 @@ from typing import Annotated
 
 import importlib
 import json
-import re
 from pathlib import Path
 from typing import Any
 
@@ -232,6 +231,11 @@ def register(mcp):
             try:
                 req_rev = require_render_review is True
                 result = _co_call('closeout_own_case', closeout_own_case, cdir, require_render_review=req_rev)
+                pp_rec = reconcile_plot_plan_with_disk(cdir)
+                if pp_rec["has_plan"]:
+                    result["plot_plan_reconciliation"] = pp_rec
+                    if pp_rec["warnings"]:
+                        result.setdefault("closeout_warnings", []).extend(pp_rec["warnings"])
                 summary_p = cdir / 'outputs' / 'results_summary.json'
                 s_data = json.loads(summary_p.read_text(encoding='utf-8'))
                 if 'peak_stress_mpa' in s_data or 'crack_total' in s_data:
@@ -290,11 +294,55 @@ def register(mcp):
 
 
 
+
+def reconcile_plot_plan_with_disk(case_dir: str | Path) -> dict[str, Any]:
+    """Reconcile outputs/plot_plan.json against actual PNGs on disk, returning missing warnings."""
+    cdir = Path(case_dir)
+    plan_p = cdir / "outputs" / "plot_plan.json"
+    if not plan_p.is_file():
+        return {"has_plan": False, "planned": 0, "matched": 0, "missing": [], "warnings": []}
+    try:
+        from ..plot.plot_plan_executor import execute_plot_plan
+        exec_res = execute_plot_plan(cdir, dry_run=False, write_receipt=False)
+    except Exception as exc:
+        return {
+            "has_plan": True,
+            "planned": 0,
+            "matched": 0,
+            "missing": [],
+            "warnings": [f"plot_plan_reconcile_error:{type(exc).__name__}: {exc}"],
+        }
+    missing: list[str] = []
+    warnings: list[str] = []
+    matched = 0
+    for rec in exec_res.get("receipts") or []:
+        st = str(rec.get("status") or "")
+        if st in ("existing", "rendered"):
+            matched += 1
+        else:
+            fid = str(rec.get("figure_id") or "")
+            tid = str(rec.get("template_id") or "")
+            label = f"{fid}({tid})" if tid else fid
+            missing.append(label)
+            warnings.append(f"plot_plan_missing_figure:{label}: status={st}")
+    return {
+        "has_plan": True,
+        "planned": int(exec_res.get("total_planned", 0)),
+        "matched": matched,
+        "missing": missing,
+        "warnings": warnings,
+    }
+
 def run_closeout_bundle(req: CloseoutInput) -> CloseoutBundle:
     """Execute closeout assertions and emit Block 5 PASS/FAIL writeback receipts."""
     try:
         if req.case_dir:
             res = closeout_own_case(req.case_dir)
+            pp_rec = reconcile_plot_plan_with_disk(req.case_dir)
+            if pp_rec["has_plan"]:
+                res["plot_plan_reconciliation"] = pp_rec
+                if pp_rec["warnings"]:
+                    res.setdefault("closeout_warnings", []).extend(pp_rec["warnings"])
             ef = collect_env_fingerprint(solver_product=req.product)
             res["env_fingerprint"] = ef
             pkg = package_case_research_object(req.case_dir, verdict="PASS", env_fingerprint=ef)

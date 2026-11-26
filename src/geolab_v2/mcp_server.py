@@ -273,13 +273,13 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_pipeline(
-        stage: Literal["theory", "assemble", "plot_plan", "roadmap"],
+        stage: Literal["theory", "assemble", "plot_plan", "postprocess", "plot_execute", "roadmap"],
         case_id: str,
         trace_id: str | None = None,
         params: dict[str, Any] | None = None,
         write_outputs: bool = True,
     ) -> dict[str, Any]:
-        """Run M2 theory, M3/M4 slot assembly, M5 plot_plan, or roadmap rendering with formal-case write guard."""
+        """Run M2 theory, M3/M4 slot assembly, M5 plot_plan/plot_execute, Wave M1 postprocess, or roadmap rendering with formal-case write guard."""
         from .case_bridge import (
             DEFAULT_CASES_ROOT,
             DEFAULT_ROADMAPS_ROOT,
@@ -445,6 +445,92 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                         "plot_mode": pmode,
                         "plot_plan_path": written_p,
                         "plan": plan,
+                    }
+
+                elif stage == "postprocess":
+                    from itasca_geolab.monitor.wave_m1_runner import run_wave_m1_analysis
+
+                    raw_ext = p.get("extract_dir")
+                    if raw_ext:
+                        eff_ext = Path(str(raw_ext))
+                    else:
+                        eff_ext = next(
+                            (
+                                cand
+                                for cand in (
+                                    cdir / "outputs" / "extract",
+                                    cdir / "outputs" / "sim",
+                                    cdir / "outputs",
+                                )
+                                if cand.is_dir()
+                            ),
+                            cdir / "outputs" / "extract",
+                        )
+                    if not eff_ext.is_dir():
+                        return _err(
+                            CanonicalErrorCode.ADMISSION_REJECTED,
+                            f"stage='postprocess' requires an existing extract_dir (not found: {eff_ext}).",
+                        )
+                    eff_out = (
+                        Path(str(p["out_dir"]))
+                        if (write_outputs and p.get("out_dir"))
+                        else ((cdir / "outputs" / "postprocess") if write_outputs else (target_dir / "postprocess"))
+                    )
+                    pp_res = run_wave_m1_analysis(
+                        extract_dir=eff_ext,
+                        out_dir=eff_out,
+                        modules=p.get("modules"),
+                        render_plots=bool(p.get("render_plots", True)),
+                        render_review_path=p.get("render_review_path"),
+                        require_native_3c=bool(p.get("require_native_3c", False)),
+                        case_label=str(p.get("case_label") or cid),
+                        plane=str(p.get("plane") or "xz"),
+                        young_modulus=float(p["young_modulus"]) if p.get("young_modulus") is not None else 10e9,
+                        poisson_ratio=float(p["poisson_ratio"]) if p.get("poisson_ratio") is not None else 0.25,
+                        d_thresh=float(p["d_thresh"]) if p.get("d_thresh") is not None else 0.008,
+                        dt_thresh=(
+                            float(p["dt_thresh"])
+                            if p.get("dt_thresh") is not None
+                            else (None if "dt_thresh" in p else 0.05)
+                        ),
+                    )
+                    out_payload = {
+                        "ok": bool(pp_res.get("ok", True)),
+                        "stage": stage,
+                        "case_id": cid,
+                        "trace_id": eff_trace,
+                        "write_outputs": bool(write_outputs),
+                        "preview_only": not bool(write_outputs),
+                        "extract_dir": str(eff_ext),
+                        "out_dir": str(eff_out) if write_outputs else None,
+                        "postprocess": pp_res,
+                    }
+
+                elif stage == "plot_execute":
+                    from itasca_geolab.plot.plot_router import execute_plot_plan
+
+                    plan_override = p.get("plot_plan") if isinstance(p.get("plot_plan"), dict) else None
+                    if plan_override is None and not (cdir / "outputs" / "plot_plan.json").is_file():
+                        return _err(
+                            CanonicalErrorCode.ADMISSION_REJECTED,
+                            "stage='plot_execute' requires outputs/plot_plan.json or params.plot_plan.",
+                        )
+                    exec_res = execute_plot_plan(
+                        cdir,
+                        plot_plan=plan_override,
+                        plots_dir=p.get("plots_dir"),
+                        dry_run=not bool(write_outputs),
+                        write_receipt=bool(write_outputs),
+                    )
+                    out_payload = {
+                        "ok": bool(exec_res.get("ok", True)),
+                        "stage": stage,
+                        "case_id": cid,
+                        "trace_id": eff_trace,
+                        "write_outputs": bool(write_outputs),
+                        "preview_only": not bool(write_outputs),
+                        "execution": exec_res,
+                        "receipts": exec_res.get("receipts", []),
                     }
 
                 elif stage == "roadmap":

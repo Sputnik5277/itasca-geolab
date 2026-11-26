@@ -168,7 +168,7 @@ def resolve_effective_dt_thresh(
     span = (max(ages) - min(ages)) if ages else 0.0
     if dt_thresh is None:
         return max(span / 120.0, 1.0e-5) if span > 0.0 else 0.02
-    if len(cracks) >= 20 and 0.0 < span < float(dt_thresh):
+    if len(cracks) >= 20 and span > 0.0 and float(dt_thresh) > span / 25.0:
         return max(span / 120.0, 1.0e-5)
     return float(dt_thresh)
 

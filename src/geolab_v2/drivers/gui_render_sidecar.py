@@ -256,6 +256,20 @@ class GuiRenderSidecarDriver:
                     hwnd = get_main_window_handle(mproc.pid, expected_title_tokens=title_tokens)
                     reused_warm = True
                     on_event("SIDECAR_REUSED_WARM", {"pid": mproc.pid, "port": used_port, "hwnd": hwnd, "epoch": epoch})
+                    try:
+                        _clean_resp = acl.execute_code(
+                            self._build_warm_cleanup_code(),
+                            timeout=min(15.0, float(spec.timeout_seconds)),
+                        )
+                        on_event(
+                            "SIDECAR_WARM_CLEANED",
+                            {"ok": bool(_clean_resp.get("ok")), "pid": mproc.pid, "port": used_port},
+                        )
+                    except Exception as _clean_exc:
+                        on_event(
+                            "SIDECAR_WARM_CLEANED",
+                            {"ok": False, "pid": mproc.pid, "port": used_port, "error": str(_clean_exc)},
+                        )
                 else:
                     if self._warm_job is not None:
                         self._warm_job.terminate_and_drain(0)
@@ -386,6 +400,19 @@ class GuiRenderSidecarDriver:
                     self._arm_idle_timer(eff_idle_ttl)
 
     @staticmethod
+    def _build_warm_cleanup_code() -> str:
+        """Reset stale plots and residual user globals before reusing a warm GUI sidecar process."""
+        return (
+            "import itasca\n"
+            "try:\n    itasca.command(\"plot 'v2_pub' delete\")\nexcept Exception:\n    pass\n"
+            "_keep = {'itasca', 'it', 'itasca_mcp_bridge', 'os', 'sys', 'In', 'Out', 'get_ipython', 'exit', 'quit'}\n"
+            "for _k in list(globals().keys()):\n"
+            "    if not (_k.startswith('__') and _k.endswith('__')) and _k not in _keep:\n"
+            "        globals().pop(_k, None)\n"
+            "globals().pop('_keep', None)\n"
+        )
+
+    @staticmethod
     def _build_default_render_code(
         product: str, sav_str: str, png_str: str, title: str, *, prj_str: str | None = None
     ) -> str:
@@ -414,7 +441,7 @@ class GuiRenderSidecarDriver:
             "itasca.command(\"python-reset-state false\")\n"
             f"itasca.command(\"model restore '{sav_str}'\")\n"
             "try:\n    itasca.command(\"plot 'v2_pub' delete\")\nexcept Exception:\n    pass\n"
-            "itasca.command(\"plot create 'v2_pub'\")\n"
+            "try:\n    itasca.command(\"plot create 'v2_pub'\")\nexcept Exception:\n    itasca.command(\"plot 'v2_pub' clear\")\n"
             "itasca.command(\"plot 'v2_pub' clear\")\n"
             "itasca.command(\"plot 'v2_pub' background 'white'\")\n"
             "itasca.command(\"plot 'v2_pub' outline active on width 2 color 'black'\")\n"

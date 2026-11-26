@@ -2,14 +2,18 @@
 from __future__ import annotations
 
 import datetime
-import json
 import re
 from pathlib import Path
 from typing import Any, Literal, Sequence
 
-from ..core.io_guards import atomic_write_json, canonical_sha256, sha256_file
+from ..core.io_guards import atomic_write_json, canonical_sha256
 from ..core.paths import PARITY_BRICKS_ROOT
 from .contracts import PlotRequest
+from .plot_plan_executor import execute_plot_plan as execute_plot_plan, normalize_figure_item
+from .plot_router_helpers import (
+    extract_triage_items as _extract_triage_items,
+    infer_process_patterns_from_pe as _infer_process_patterns_from_pe,
+)
 from .slot_validator import validate_plot_request
 
 FORBIDDEN_RAINBOW_CMAPS = frozenset({
@@ -152,8 +156,6 @@ def normalize_style_contract(
     }
 
 
-from .plot_router_helpers import extract_triage_items as _extract_triage_items, infer_process_patterns_from_pe as _infer_process_patterns_from_pe
-
 
 def _select_four_key_indices(n: int) -> list[int]:
     if n <= 4:
@@ -264,15 +266,26 @@ def build_plot_plan(
                 gradient_labels = inf_lbls
 
     if plot_mode == "reproduce":
+        seen_l1: dict[tuple[str, str], dict[str, Any]] = {}
         for idx, tr in enumerate(_extract_triage_items(paper_extraction), 1):
             tid = str(tr.get("template_id") or "STD-01")
             fig_ref = str(tr.get("paper_fig_id") or tr.get("fig_id") or f"Fig.{idx}")
             obs = str(tr.get("observable") or "")
             slot_kind, ents = _infer_slot_and_entities(tid, obs)
+            dedup_key = (tid, slot_kind)
+            if dedup_key in seen_l1:
+                existing_item = seen_l1[dedup_key]
+                merged_ids = existing_item.setdefault("merged_paper_fig_ids", [existing_item["paper_fig_id"]])
+                if fig_ref not in merged_ids:
+                    merged_ids.append(fig_ref)
+                conflicts_resolved.append(
+                    f"{tid}: deduplicated L1_paper_1to1 {fig_ref} into {existing_item['fig_id']}"
+                )
+                continue
             req_cmap = cmaps.get(fig_ref) or cmaps.get(tid) or ("jet" if "contour" in obs.lower() or "cloud" in obs.lower() or "cutaway" in obs.lower() else "cividis")
             sem = "water_saturation" if any(k in obs.lower() for k in ("water", "saturation", "seepage", "sr")) else "damage_failure"
-            figures.append({
-                "fig_id": f"REPRO-L1-{idx:02d}",
+            l1_item = {
+                "fig_id": f"REPRO-L1-{len(seen_l1)+1:02d}",
                 "layer": "L1_paper_1to1",
                 "paper_fig_id": fig_ref,
                 "template_id": tid,
@@ -283,7 +296,9 @@ def build_plot_plan(
                 "rule_id": "REPRO_L1_DIRECT_TRIAGE",
                 "reason": "1:1 layout alignment with paper triage entry + unified publication style",
                 **normalize_style_contract(req_cmap, sem),
-            })
+            }
+            seen_l1[dedup_key] = l1_item
+            figures.append(l1_item)
 
         seen_l2: set[tuple[str, str]] = set()
         for pat in process_patterns:
@@ -354,6 +369,7 @@ def build_plot_plan(
     if plot_mode == "reproduce" and paper_extraction is not None and not any(f.get("layer") == "L1_paper_1to1" for f in figures):
         sv_errors.append("reproduce mode produced 0 L1_paper_1to1 figures (check figure_triage_table/figure_routing)")
     for item in figures:
+        normalize_figure_item(item)
         req = PlotRequest(
             slot_kind=item["slot_kind"],
             entities=item["entities"],

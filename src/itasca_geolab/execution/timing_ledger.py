@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import time
 import uuid
 from datetime import datetime, timezone
@@ -20,10 +19,10 @@ from typing import Any, Callable
 
 from ..config import RECORDS_DIR
 from .timing_span_helpers import (
-    VALID_GEOLAB_MODULES,
+    VALID_GEOLAB_MODULES as VALID_GEOLAB_MODULES,
     VALID_PHASES,
     normalize_geolab_module,
-    parse_log_stage_spans,
+    parse_log_stage_spans as parse_log_stage_spans,
 )
 
 SCHEMA_VERSION = "1.0"
@@ -159,6 +158,10 @@ def record_timing_span(
     if agent_id is not None:
         span["agent_id"] = str(agent_id)
     eff_module = normalize_geolab_module(geolab_module, module_stage)
+    if eff_module is None and geolab_module is None and module_stage is None:
+        eff_module = normalize_geolab_module(None, ph)
+        if eff_module is None:
+            eff_module = {"user_figure": "M5", "closeout": "M7", "calibrate": "M4", "console_batch": "M4", "gui_job": "M4"}.get(tool)
     if eff_module is not None:
         span["geolab_module"] = eff_module
     if module_stage is not None:

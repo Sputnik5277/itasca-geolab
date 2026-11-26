@@ -19,7 +19,14 @@ def assert_no_nonfinite(obj: Any, prefix: str = "root") -> None:
             assert_no_nonfinite(v, f"{prefix}[{i}]")
 
 
-def validate_png_visual_sanity(png_path: Path, *, min_width: int = 800, min_height: int = 600) -> None:
+def validate_png_visual_sanity(
+    png_path: Path,
+    *,
+    min_width: int = 800,
+    min_height: int = 600,
+    min_contrast_range: float = 12.0,
+    max_dominant_ratio: float = 0.995,
+) -> None:
     """PNG header + real decoded pixel-diversity sanity gate (blocks 1x1, tiny, or monochrome blanks across all filters)."""
     raw = png_path.read_bytes()
     if len(raw) < 33 or raw[:8] != b"\x89PNG\r\n\x1a\n":
@@ -57,7 +64,11 @@ def validate_png_visual_sanity(png_path: Path, *, min_width: int = 800, min_heig
     if n_rows <= 0:
         raise ValueError(f"Visual sanity gate blocked closeout: {png_path.name} has 0 decoded scanlines")
 
+    from collections import Counter
+
     samples: set[bytes] = set()
+    sampled_pixels: list[bytes] = []
+    lumas: list[float] = []
     used_pil = False
     try:
         from PIL import Image as _PILImage
@@ -66,11 +77,11 @@ def validate_png_visual_sanity(png_path: Path, *, min_width: int = 800, min_heig
             _pw, _ph = _rgb.size
             for _ry in range(0, _ph, max(1, _ph // 24)):
                 for _cx in range(0, _pw, max(1, _pw // 24)):
-                    samples.add(bytes(_rgb.getpixel((_cx, _ry))))
-                    if len(samples) >= 3:
-                        break
-                if len(samples) >= 3:
-                    break
+                    _px = _rgb.getpixel((_cx, _ry))
+                    _b = bytes(_px)
+                    samples.add(_b)
+                    sampled_pixels.append(_b)
+                    lumas.append(0.299 * _px[0] + 0.587 * _px[1] + 0.114 * _px[2])
         used_pil = True
     except Exception:
         used_pil = False
@@ -105,9 +116,28 @@ def validate_png_visual_sanity(png_path: Path, *, min_width: int = 800, min_heig
                 cur_row[:] = src_row
             if r % row_step == 0:
                 for cx in range(0, width, col_step):
-                    samples.add(bytes(cur_row[cx * bpp : (cx + 1) * bpp]))
-                if len(samples) >= 3:
-                    break
+                    _pxb = bytes(cur_row[cx * bpp : (cx + 1) * bpp])
+                    samples.add(_pxb)
+                    sampled_pixels.append(_pxb)
+                    if len(_pxb) >= 3:
+                        lumas.append(0.299 * _pxb[0] + 0.587 * _pxb[1] + 0.114 * _pxb[2])
+                    elif len(_pxb) >= 1:
+                        lumas.append(float(_pxb[0]))
             prev_row = cur_row
     if len(samples) <= 1:
         raise ValueError(f"Visual sanity gate blocked closeout: {png_path.name} ({width}x{height}) appears monochrome/blank")
+    if lumas:
+        luma_range = max(lumas) - min(lumas)
+        if luma_range < min_contrast_range:
+            raise ValueError(
+                f"Visual sanity gate blocked closeout: {png_path.name} ({width}x{height}) appears low-contrast/monochrome "
+                f"(luminance range {luma_range:.1f} < {min_contrast_range:.1f})"
+            )
+    if sampled_pixels:
+        top_cnt = Counter(sampled_pixels).most_common(1)[0][1]
+        dom_ratio = top_cnt / len(sampled_pixels)
+        if dom_ratio > max_dominant_ratio:
+            raise ValueError(
+                f"Visual sanity gate blocked closeout: {png_path.name} ({width}x{height}) appears monochrome/blank "
+                f"(dominant pixel ratio {dom_ratio:.4f} > {max_dominant_ratio:.4f})"
+            )

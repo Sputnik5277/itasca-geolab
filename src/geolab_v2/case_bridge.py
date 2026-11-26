@@ -8,7 +8,6 @@ import re
 import shutil
 import threading
 import time
-import uuid
 from pathlib import Path
 from typing import Any
 
@@ -135,10 +134,10 @@ def mirror_job_outputs_to_case(
 
 
 VALID_V2_PRESETS: dict[str, tuple[str, ...]] = {
-    "pfc3d": ("rock_mode_b", "displacement", "pfc_displacement", "velocity", "pfc_velocity"),
-    "pfc2d": ("rock_mode_b", "displacement", "pfc_displacement", "velocity", "pfc_velocity"),
-    "flac3d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure"),
-    "flac2d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure"),
+    "pfc3d": ("rock_mode_b", "displacement", "pfc_displacement", "velocity", "pfc_velocity", "pfc_cracks_red_blue"),
+    "pfc2d": ("rock_mode_b", "displacement", "pfc_displacement", "velocity", "pfc_velocity", "pfc_cracks_red_blue"),
+    "flac3d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure", "flac_3quarter_cutaway"),
+    "flac2d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure", "flac_3quarter_cutaway"),
     "3dec": ("rock_mode_b", "displacement", "3dec_displacement"),
 }
 
@@ -148,7 +147,8 @@ REPLAY_SCRIPT_TEMPLATE: dict[str, str] = {
         "itasca.command(\"python-reset-state false\")\n"
         "# Note: 9.00.184 3D console .sav is unsafe; replay .p3dat endstate (or use sav_origin='gui' for GUI-saved .sav)\n"
         "itasca.command(\"program call 'D:/CodexSidecars/itasca-mcp/own-library/cases/<CASE_ID>/outputs/sim/replay_endstate.p3dat'\")\n"
-        "itasca.command(\"plot create 'v2_pub'\")\n"
+        "try:\n    itasca.command(\"plot 'v2_pub' delete\")\nexcept Exception:\n    pass\n"
+        "try:\n    itasca.command(\"plot create 'v2_pub'\")\nexcept Exception:\n    itasca.command(\"plot 'v2_pub' clear\")\n"
         "itasca.command(\"plot 'v2_pub' item create ball active on color-by vector-attribute 'displacement'\")\n"
         "if '{prj_str}':\n"
         "    try:\n"
@@ -162,7 +162,8 @@ REPLAY_SCRIPT_TEMPLATE: dict[str, str] = {
         "itasca.command(\"python-reset-state false\")\n"
         "# Note: 9.00.184 3D console .sav is unsafe; replay .f3dat endstate (or use sav_origin='gui' for GUI-saved .sav)\n"
         "itasca.command(\"program call 'D:/CodexSidecars/itasca-mcp/own-library/cases/<CASE_ID>/outputs/sim/replay_endstate.f3dat'\")\n"
-        "itasca.command(\"plot create 'v2_pub'\")\n"
+        "try:\n    itasca.command(\"plot 'v2_pub' delete\")\nexcept Exception:\n    pass\n"
+        "try:\n    itasca.command(\"plot create 'v2_pub'\")\nexcept Exception:\n    itasca.command(\"plot 'v2_pub' clear\")\n"
         "itasca.command(\"plot 'v2_pub' item create zone active on contour displacement quantity mag\")\n"
         "if '{prj_str}':\n"
         "    try:\n"
@@ -207,7 +208,6 @@ def build_v2_preset_render_code(
     is_3d = p_low in ("pfc3d", "flac3d", "3dec")
 
     cmds: list[str] = [
-        "plot create 'v2_pub'",
         "plot 'v2_pub' clear",
         f"plot 'v2_pub' background '{style.background}'",
         "plot 'v2_pub' outline active on width 2 color 'black'",
@@ -215,8 +215,29 @@ def build_v2_preset_render_code(
         "plot 'v2_pub' legend active true placement left size 26,55",
     ]
 
+    pre_plot_py: list[str] = []
     if p_low in ("pfc3d", "pfc2d"):
-        if preset_low in ("rock_mode_b", "displacement", "pfc_displacement"):
+        if preset_low == "pfc_cracks_red_blue":
+            cmds.append(
+                "plot 'v2_pub' item create ball active on transparency 80 legend active off"
+            )
+            fracture_cmd = (
+                "try:\n"
+                "    itasca.command(\"plot 'v2_pub' item create fracture active on "
+                "shape fracture shrink-factor target 0.05 value 1 fill on outline active on width 1 color 'black' "
+                "color-by text-attribute 'group' Any color-options named maximum-names 1000000 name-controls true "
+                "colors global off clear label 'Default=tension' active on color 'red' label 'Default=shear' active on color 'blue' "
+                "label 'Default=Tension_Crack' active on color 'red' label 'Default=Shear_Crack' active on color 'blue' "
+                "label 'tension' active on color 'red' label 'shear' active on color 'blue' "
+                "label 'Tension_Crack' active on color 'red' label 'Shear_Crack' active on color 'blue' "
+                f"legend active on title active true text 'Micro-Cracks (Red=Tension, Blue=Shear)' size 20 family '{font}' style bold color 'black'\")\n"
+                "except Exception:\n"
+                "    try:\n"
+                "        itasca.command(\"plot 'v2_pub' item create fracture active on color-by text-attribute 'dfn name' legend active on\")\n"
+                "    except Exception:\n"
+                "        pass\n"
+            )
+        elif preset_low in ("rock_mode_b", "displacement", "pfc_displacement"):
             cmds.append(
                 "plot 'v2_pub' item create ball active on color-by vector-attribute 'displacement' "
                 f"legend active on title active true text 'Displacement |u| (m) [ISRM +Comp]' size 22 family '{font}' style bold color 'black' "
@@ -224,7 +245,7 @@ def build_v2_preset_render_code(
             )
             fracture_cmd = (
                 "try:\n"
-                "    itasca.command(\"plot 'v2_pub' item create fracture active on color-by uniform color 'crimson' legend active off\")\n"
+                "    itasca.command(\"plot 'v2_pub' item create fracture active on legend active off\")\n"
                 "except Exception:\n"
                 "    pass\n"
             )
@@ -245,6 +266,43 @@ def build_v2_preset_render_code(
             cmds.append("plot 'v2_pub' item create zone active on color-by state")
         elif preset_low == "flac_pore_pressure":
             cmds.append("plot 'v2_pub' item create zone active on contour pore-pressure")
+        elif preset_low == "flac_3quarter_cutaway":
+            if p_low == "flac3d":
+                _fish_3q = (
+                    "fish define _v2_tag_3q\n"
+                    "  local _sx = 0.0\n"
+                    "  local _sy = 0.0\n"
+                    "  local _n = 0\n"
+                    "  loop foreach local _z1 zone.list\n"
+                    "    local _p1 = zone.pos(_z1)\n"
+                    "    _sx = _sx + comp.x(_p1)\n"
+                    "    _sy = _sy + comp.y(_p1)\n"
+                    "    _n = _n + 1\n"
+                    "  endloop\n"
+                    "  local _cx = 0.0\n"
+                    "  local _cy = 0.0\n"
+                    "  if _n > 0 then\n"
+                    "    _cx = _sx / _n\n"
+                    "    _cy = _sy / _n\n"
+                    "  endif\n"
+                    "  loop foreach local _z2 zone.list\n"
+                    "    local _p2 = zone.pos(_z2)\n"
+                    "    if comp.x(_p2) > _cx & comp.y(_p2) < _cy then\n"
+                    "      zone.group(_z2, 'v2_cutaway') = 'cut_1q'\n"
+                    "    else\n"
+                    "      zone.group(_z2, 'v2_cutaway') = 'keep_3q'\n"
+                    "    endif\n"
+                    "  endloop\n"
+                    "end\n"
+                    "[_v2_tag_3q]"
+                )
+                pre_plot_py.append(f"itasca.command({_fish_3q!r})")
+                cmds.append(
+                    "plot 'v2_pub' item create zone active on contour displacement quantity mag method average "
+                    "range group 'keep_3q' slot 'v2_cutaway'"
+                )
+            else:
+                cmds.append("plot 'v2_pub' item create zone active on contour displacement quantity mag method average")
         else:
             cmds.append("plot 'v2_pub' item create zone active on contour displacement quantity mag")
         fracture_cmd = ""
@@ -263,7 +321,9 @@ def build_v2_preset_render_code(
         "import itasca",
         'itasca.command("python-reset-state false")',
         f'itasca.command("model restore \'{sav_str}\'")',
+        *pre_plot_py,
         "try:\n    itasca.command(\"plot 'v2_pub' delete\")\nexcept Exception:\n    pass",
+        "try:\n    itasca.command(\"plot create 'v2_pub'\")\nexcept Exception:\n    itasca.command(\"plot 'v2_pub' clear\")",
     ]
     for c in cmds:
         py_lines.append(f'itasca.command({c!r})')
@@ -380,6 +440,12 @@ def run_v2_case_closeout(
             }
         else:
             verdict_doc = closeout_own_case(cdir, require_render_review=require_render_review, update_global_index=bool(write_back))
+            from itasca_geolab.closeout.closeout_service import reconcile_plot_plan_with_disk
+            pp_rec = reconcile_plot_plan_with_disk(cdir)
+            if pp_rec["has_plan"]:
+                verdict_doc["plot_plan_reconciliation"] = pp_rec
+                if pp_rec["warnings"]:
+                    verdict_doc.setdefault("closeout_warnings", []).extend(pp_rec["warnings"])
         verdict = "PASS" if verdict_doc.get("accepted") else "FAIL"
     except Exception as exc:
         closeout_exc = exc
@@ -600,6 +666,8 @@ def run_v2_case_closeout(
         "case_id": case_id,
         "case_dir": str(cdir),
         "closeout": verdict_doc,
+        **({"plot_plan_reconciliation": verdict_doc["plot_plan_reconciliation"]} if "plot_plan_reconciliation" in verdict_doc else {}),
+        **({"closeout_warnings": verdict_doc["closeout_warnings"]} if "closeout_warnings" in verdict_doc else {}),
         "png_sha256": png_hashes,
         "writeback_receipts": [r.to_dict() if hasattr(r, 'to_dict') else dict(r.__dict__) for r in receipts],
         "lineage_receipt": lineage_receipt,

@@ -206,7 +206,7 @@ def run_wave_m1_analysis(
                 "aki_mle": compute_aki_mle_b(mags),
                 "lsq": compute_lsq_b(mags),
                 "rolling_precursor": compute_rolling_b_precursor(events),
-                "ra_af": compute_deterministic_ra_af(events),
+                "ra_af": {k: v for k, v in compute_deterministic_ra_af(events).items() if k != "points"},
             }
             if render_plots:
                 spec = build_ae_diagnostics_spec(events, case_label=case_label)
