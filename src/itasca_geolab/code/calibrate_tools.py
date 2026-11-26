@@ -8,7 +8,12 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from ..envelope_v2 import build_v2
-from .calibrate_3pass import MetricTarget, evaluate_multi_targets, propose_constrained_update
+from .calibrate_3pass import (
+    MetricTarget,
+    evaluate_multi_targets,
+    get_dry_benchmark_tolerance,
+    propose_constrained_update,
+)
 
 
 def _parse_targets(raw_targets: list[dict[str, Any]]) -> list[MetricTarget]:
@@ -64,6 +69,76 @@ def validate_micro_skeleton_guard(skeleton: dict[str, Any] | None) -> dict[str, 
     return {"ok": len(violations) == 0, "violations": violations}
 
 
+
+
+_TRI_TARGET_AXES: dict[str, tuple[str, ...]] = {
+    "strength": ("ucs", "sigma_c", "sigmac", "peak_stress", "compressive", "strength", "cohesion"),
+    "modulus": ("young", "modulus", "e_gpa", "emod", "stiffness", "elastic_modulus", "e_dry", "e"),
+    "lateral_or_tensile": ("poisson", "nu", "bts", "sigma_t", "sigmat", "tensile", "tension", "t_c_ratio", "crack_ratio", "dilation"),
+}
+
+
+def _classify_dry_target_axis(name: str) -> str | None:
+    low = (name or "").strip().lower()
+    if low == "e":
+        return "modulus"
+    for axis, tokens in _TRI_TARGET_AXES.items():
+        for tok in tokens:
+            if tok == "e":
+                continue
+            if tok == low or tok in low:
+                return axis
+    return None
+
+
+def validate_dry_tri_target_calibration(
+    targets: list[MetricTarget],
+    observed: dict[str, float] | None = None,
+    *,
+    engine: str = "pfc3d",
+    require_tri_target: bool = False,
+) -> dict[str, Any]:
+    """Audit dry-state tri-target joint calibration (strength + modulus + lateral/tensile) against Tier-2 bounds."""
+    tol = get_dry_benchmark_tolerance(engine)
+    covered: dict[str, list[str]] = {k: [] for k in _TRI_TARGET_AXES}
+    dry_eval: list[dict[str, Any]] = []
+    any_exceed = False
+    for t in targets:
+        if t.split != "calibration":
+            continue
+        axis = _classify_dry_target_axis(t.name)
+        if axis is not None:
+            covered[axis].append(t.name)
+        if observed is not None and t.name in observed and abs(t.target) > 1e-12:
+            obs_v = float(observed[t.name])
+            rel_err = abs(obs_v - t.target) / abs(t.target)
+            passed_t2 = rel_err <= tol
+            if not passed_t2:
+                any_exceed = True
+            dry_eval.append({
+                "name": t.name,
+                "axis": axis or "other",
+                "target": t.target,
+                "observed": obs_v,
+                "rel_err_pct": round(rel_err * 100.0, 3),
+                "tier2_tol_pct": round(tol * 100.0, 2),
+                "passed_tier2": passed_t2,
+            })
+    missing_axes = [ax for ax, names in covered.items() if not names]
+    tri_complete = len(missing_axes) == 0
+    ok = (tri_complete and not any_exceed) if require_tri_target else True
+    return {
+        "ok": ok,
+        "engine": engine,
+        "tier2_tolerance_pct": round(tol * 100.0, 2),
+        "tri_target_complete": tri_complete,
+        "covered_axes": covered,
+        "missing_axes": missing_axes,
+        "tier2_all_passed": (not any_exceed) if dry_eval else None,
+        "metrics": dry_eval,
+    }
+
+
 def run_calibrate_action(
     *,
     action: str,
@@ -75,6 +150,8 @@ def run_calibrate_action(
     param_bounds: dict[str, list[float]] | None = None,
     max_log_step: float = 1.0,
     max_rounds: int = 3,
+    engine: str = "pfc3d",
+    require_tri_target: bool = False,
 ) -> dict[str, Any]:
     tool_name = "itasca_calibrate"
     try:
@@ -83,6 +160,22 @@ def run_calibrate_action(
             if not observed:
                 raise ValueError("observed metrics dict is required for action='evaluate'")
             res = evaluate_multi_targets(observed, parsed_targets)
+            tri_audit = validate_dry_tri_target_calibration(
+                parsed_targets, observed, engine=engine, require_tri_target=require_tri_target
+            )
+            res["dry_tri_target_audit"] = tri_audit
+            if require_tri_target and not tri_audit["ok"]:
+                return build_v2(
+                    tool_name,
+                    ok=False,
+                    state="FAILED",
+                    data=res,
+                    error={
+                        "code": "dry_tri_target_incomplete",
+                        "message": f"Dry tri-target joint calibration failed (missing_axes={tri_audit['missing_axes']}, tier2_all_passed={tri_audit['tier2_all_passed']}).",
+                    },
+                    next_actions=["Provide all 3 dry targets (strength, modulus, lateral/tensile) within Tier-2 bounds"],
+                )
             return build_v2(
                 tool_name,
                 ok=True,
@@ -116,6 +209,10 @@ def run_calibrate_action(
                     if act == "FUSE_ESCALATE"
                     else ["Run next trial with returned next_params (locked_params held strictly invariant)"]
                 )
+            )
+            last_obs = history[-1].get("observed") if history and isinstance(history[-1], dict) else None
+            res["dry_tri_target_audit"] = validate_dry_tri_target_calibration(
+                parsed_targets, last_obs if isinstance(last_obs, dict) else None, engine=engine, require_tri_target=require_tri_target
             )
             return build_v2(tool_name, ok=True, state="SUCCEEDED", data=res, next_actions=next_acts)
         raise ValueError(f"Unsupported action '{action}'")

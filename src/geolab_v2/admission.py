@@ -489,7 +489,7 @@ class AdmissionPipeline:
         text: str,
         violations: list[AdmissionViolation],
     ) -> None:
-        """Bridge full 57-rule itasca_geolab rea151_linter (preserving severity stratification)."""
+        """Bridge full 70-rule itasca_geolab rea151_linter (preserving severity stratification)."""
         try:
             from itasca_geolab.code.rea151_linter import find_rea151_violations
         except ImportError as exc:

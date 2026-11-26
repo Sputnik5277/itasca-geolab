@@ -16,7 +16,7 @@ def test_step1_backbone_flac_dp_and_pfc_dense_packing() -> None:
     )
     txt_f = res_f["script_text"]
     assert "zone cmodel assign drucker-prager" in txt_f
-    assert "size 25 32 16" in txt_f
+    assert "zone create cylindrical-shell" in txt_f and "fill on" in txt_f and "size 20 20 10 5" in txt_f
     assert "r_rad >= 0.015" in txt_f
     assert "math.exp(" in txt_f
     assert "position-z 0.0 0.20" not in txt_f

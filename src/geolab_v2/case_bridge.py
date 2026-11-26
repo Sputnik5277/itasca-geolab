@@ -136,7 +136,7 @@ def mirror_job_outputs_to_case(
 VALID_V2_PRESETS: dict[str, tuple[str, ...]] = {
     "pfc3d": ("rock_mode_b", "displacement", "pfc_displacement", "velocity", "pfc_velocity", "pfc_cracks_red_blue", "pfc_cracks_frameless"),
     "pfc2d": ("rock_mode_b", "displacement", "pfc_displacement", "velocity", "pfc_velocity", "pfc_cracks_red_blue", "pfc_cracks_frameless"),
-    "flac3d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure", "flac_3quarter_cutaway", "flac_s1_cutaway", "flac_s3_cutaway"),
+    "flac3d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure", "flac_3quarter_cutaway", "flac_3quarter_frameless", "flac_s1_cutaway", "flac_s3_cutaway"),
     "flac2d": ("rock_mode_b", "displacement", "flac_displacement", "flac_stress", "flac_plastic", "flac_pore_pressure", "flac_3quarter_cutaway", "flac_s1_cutaway"),
     "3dec": ("rock_mode_b", "displacement", "3dec_displacement"),
 }
@@ -149,6 +149,7 @@ REPLAY_SCRIPT_TEMPLATE: dict[str, str] = {
         "itasca.command(\"program call 'D:/CodexSidecars/itasca-mcp/own-library/cases/<CASE_ID>/outputs/sim/replay_endstate.p3dat'\")\n"
         "try:\n    itasca.command(\"plot 'v2_pub' delete\")\nexcept Exception:\n    pass\n"
         "try:\n    itasca.command(\"plot create 'v2_pub'\")\nexcept Exception:\n    itasca.command(\"plot 'v2_pub' clear\")\n"
+        "itasca.command(\"plot 'v2_pub' title-job active false\")\n"
         "itasca.command(\"plot 'v2_pub' item create ball active on color-by vector-attribute 'displacement'\")\n"
         "if '{prj_str}':\n"
         "    try:\n"
@@ -164,6 +165,7 @@ REPLAY_SCRIPT_TEMPLATE: dict[str, str] = {
         "itasca.command(\"program call 'D:/CodexSidecars/itasca-mcp/own-library/cases/<CASE_ID>/outputs/sim/replay_endstate.f3dat'\")\n"
         "try:\n    itasca.command(\"plot 'v2_pub' delete\")\nexcept Exception:\n    pass\n"
         "try:\n    itasca.command(\"plot create 'v2_pub'\")\nexcept Exception:\n    itasca.command(\"plot 'v2_pub' clear\")\n"
+        "itasca.command(\"plot 'v2_pub' title-job active false\")\n"
         "itasca.command(\"plot 'v2_pub' item create zone active on contour displacement quantity mag\")\n"
         "if '{prj_str}':\n"
         "    try:\n"
@@ -187,6 +189,14 @@ def validate_v2_preset(product: str, preset: str | None) -> str:
     return cand
 
 
+_FRAMELESS_PORTRAIT_PRESETS: frozenset[str] = frozenset({
+    "pfc_cracks_frameless",
+    "flac_3quarter_frameless",
+    "flac_s1_cutaway",
+    "flac_s3_cutaway",
+})
+
+
 def build_v2_preset_render_code(
     product: str,
     preset: str,
@@ -195,6 +205,7 @@ def build_v2_preset_render_code(
     title: str,
     *,
     prj_str: str | None = None,
+    bitmap_size: tuple[int, int] | None = None,
 ) -> str:
     """Shaft 2: Pure-codegen Block 3 Lego preset renderer (strict preset enum, TNR+STIX + project save)."""
     from itasca_geolab.plot.figure_spec import _style
@@ -207,12 +218,24 @@ def build_v2_preset_render_code(
     font = "Times New Roman"
     is_3d = p_low in ("pfc3d", "flac3d", "3dec")
 
+    is_frameless_portrait = preset_low in _FRAMELESS_PORTRAIT_PRESETS
     cmds: list[str] = [
         "plot 'v2_pub' clear",
         f"plot 'v2_pub' background '{style.background}'",
-        "plot 'v2_pub' outline active on width 2 color 'black'",
-        f"plot 'v2_pub' title active true text '{safe_title}' size {15 if len(safe_title) > 54 else (18 if len(safe_title) > 40 else 22)} family '{font}' style bold color 'black'",
-        "plot 'v2_pub' legend active true placement left size 26,55",
+        "plot 'v2_pub' title-job active false",
+        *(
+            [
+                "plot 'v2_pub' outline active off",
+                "plot 'v2_pub' title active false",
+                "plot 'v2_pub' legend active false",
+            ]
+            if is_frameless_portrait
+            else [
+                "plot 'v2_pub' outline active on width 2 color 'black'",
+                f"plot 'v2_pub' title active true text '{safe_title}' size {15 if len(safe_title) > 54 else (18 if len(safe_title) > 40 else 22)} family '{font}' style bold color 'black'",
+                "plot 'v2_pub' legend active true placement left size 26,55",
+            ]
+        ),
     ]
 
     pre_plot_py: list[str] = []
@@ -279,7 +302,7 @@ def build_v2_preset_render_code(
             cmds.append("plot 'v2_pub' item create zone active on label state")
         elif preset_low == "flac_pore_pressure":
             cmds.append("plot 'v2_pub' item create zone active on contour pore-pressure")
-        elif preset_low in ("flac_3quarter_cutaway", "flac_s1_cutaway", "flac_s3_cutaway"):
+        elif preset_low in ("flac_3quarter_cutaway", "flac_3quarter_frameless", "flac_s1_cutaway", "flac_s3_cutaway"):
             if p_low == "flac3d":
                 _fish_3q = (
                     "fish define _v2_tag_3q\n"
@@ -322,6 +345,12 @@ def build_v2_preset_render_code(
                         "plot 'v2_pub' item create zone active on contour stress quantity minimum method average "
                         "ramp rainbow range group 'keep_3q' slot 'v2_cutaway'"
                     )
+                elif preset_low == "flac_3quarter_frameless":
+                    cmds.extend(["plot 'v2_pub' outline active off", "plot 'v2_pub' title active false", "plot 'v2_pub' legend active false"])
+                    cmds.append(
+                        "plot 'v2_pub' item create zone active on contour displacement quantity mag method average "
+                        "ramp rainbow range group 'keep_3q' slot 'v2_cutaway'"
+                    )
                 else:
                     cmds.append(
                         "plot 'v2_pub' item create zone active on contour displacement quantity mag method average "
@@ -333,7 +362,8 @@ def build_v2_preset_render_code(
             cmds.append("plot 'v2_pub' item create zone active on contour displacement quantity mag")
         fracture_cmd = ""
 
-    cmds.append("plot 'v2_pub' item create axes active on")
+    if not is_frameless_portrait:
+        cmds.append("plot 'v2_pub' item create axes active on")
     if is_3d:
         cmds.append("plot 'v2_pub' view projection parallel")
     cmds.extend([
@@ -357,7 +387,8 @@ def build_v2_preset_render_code(
         py_lines.append(fracture_cmd.rstrip())
     if prj_str:
         py_lines.append(f"try:\n    itasca.command(\"project save '{prj_str}'\")\nexcept Exception:\n    pass")
-    py_lines.append(f'itasca.command("plot \'v2_pub\' export bitmap filename \'{png_str}\' size 2400 1600")')
+    exp_w, exp_h = bitmap_size if bitmap_size is not None else ((1200, 1600) if is_frameless_portrait else (2400, 1600))
+    py_lines.append(f'itasca.command("plot \'v2_pub\' export bitmap filename \'{png_str}\' size {int(exp_w)} {int(exp_h)}")')
     return "\n".join(py_lines) + "\n"
 
 

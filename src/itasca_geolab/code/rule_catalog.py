@@ -1,4 +1,4 @@
-"""Canonical dual-end static rule catalog mapping itasca-geolab rea151_linter <-> Mac inspect_simulation_script (#1-#61)."""
+"""Canonical dual-end static rule catalog mapping itasca-geolab rea151_linter <-> Mac inspect_simulation_script (#1-#70)."""
 from __future__ import annotations
 
 from typing import Any
@@ -71,6 +71,10 @@ RULE_CATALOG: tuple[dict[str, Any], ...] = (
     {"rule": "PFC9_BALL_CREATE_KWARGS", "mac_alias": "PFC9_BALL_CREATE_KWARGS", "severity": "CRITICAL", "category": "pfc9_syntax"},
     {"rule": "ITASCA_BARE_PYTHON_BLOCK_IN_DAT", "mac_alias": "ITASCA_BARE_PYTHON_BLOCK_IN_DAT", "severity": "CRITICAL", "category": "cli_syntax"},
     {"rule": "FLAC3D_PLOT_INVALID_ZONE_SYNTAX", "mac_alias": "FLAC3D_PLOT_INVALID_ZONE_SYNTAX", "severity": "CRITICAL", "category": "flac3d"},
+    {"rule": "FLAC3D_DP_MISSING_TENSION", "mac_alias": "FLAC3D_DP_MISSING_TENSION", "severity": "CRITICAL", "category": "flac3d"},
+    {"rule": "ITASCA_FISH_SET_LARGE_ARRAY", "mac_alias": "ITASCA_FISH_SET_LARGE_ARRAY", "severity": "CRITICAL", "category": "cli_syntax"},
+    {"rule": "PFC9_STATIC_BALLARRAY_INDEX", "mac_alias": "PFC9_STATIC_BALLARRAY_INDEX", "severity": "CRITICAL", "category": "pfc9_syntax"},
+    {"rule": "PFC9_PLOT_BARE_DEFAULT", "mac_alias": "PFC9_PLOT_BARE_DEFAULT", "severity": "CRITICAL", "category": "pfc9_syntax"},
 )
 
 

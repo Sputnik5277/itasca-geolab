@@ -77,6 +77,41 @@ def _discover_progressive_panel_paths(fig: Mapping[str, Any], png_files: list[Pa
     return []
 
 
+def _load_truetype_font(size: int, *, bold: bool = False) -> Any:
+    """Resolve publication-grade TrueType font (Times New Roman / DejaVu Serif / Arial) for PIL text."""
+    from PIL import ImageFont
+
+    win_fonts = (
+        ("C:/Windows/Fonts/timesbd.ttf", "C:/Windows/Fonts/arialbd.ttf")
+        if bold
+        else ("C:/Windows/Fonts/times.ttf", "C:/Windows/Fonts/arial.ttf")
+    )
+    unix_fonts = (
+        ("/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf")
+        if bold
+        else ("/System/Library/Fonts/Supplemental/Times New Roman.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf")
+    )
+    for fp in (*win_fonts, *unix_fonts):
+        if Path(fp).is_file():
+            try:
+                return ImageFont.truetype(fp, size=size)
+            except OSError:
+                pass
+    try:
+        from matplotlib import font_manager
+
+        prop = font_manager.FontProperties(family=["Times New Roman", "DejaVu Serif", "serif"], weight="bold" if bold else "normal")
+        found = font_manager.findfont(prop, fallback_to_default=True)
+        if found and Path(found).is_file():
+            return ImageFont.truetype(found, size=size)
+    except Exception:
+        pass
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
 def _stitch_panel_grid(
     panel_paths: list[str],
     out_png: Path,
@@ -87,7 +122,7 @@ def _stitch_panel_grid(
     panel_titles: list[str] | None = None,
     dpi: int = 200,
 ) -> Path:
-    """Stitch multi-condition PNG panels into a clean publication grid using PIL + _crop_nonwhite."""
+    """Stitch multi-condition PNG panels into a clean publication grid using PIL TrueType fonts + _crop_nonwhite."""
     from PIL import Image, ImageDraw
     from .panel_grid import _crop_nonwhite
 
@@ -96,25 +131,106 @@ def _stitch_panel_grid(
         raise FileNotFoundError("No valid panel_paths found for panel_grid stitch")
     cw = max(im.width for im in imgs)
     ch = max(im.height for im in imgs)
-    hdr_h = 46 if suptitle else 12
-    cap_h = 28 if panel_titles else 8
-    pad = 14
+    title_sz = max(20, min(36, int(cw * 0.045)))
+    cap_sz = max(16, min(26, int(cw * 0.034)))
+    title_font = _load_truetype_font(title_sz, bold=True)
+    cap_font = _load_truetype_font(cap_sz, bold=False)
+    hdr_h = (title_sz + 26) if suptitle else 14
+    cap_h = (cap_sz + 18) if panel_titles else 10
+    pad = 16
     W = ncols * cw + (ncols + 1) * pad
     H = hdr_h + nrows * (ch + cap_h) + (nrows + 1) * pad
     canvas = Image.new("RGB", (W, H), (255, 255, 255))
     draw = ImageDraw.Draw(canvas)
     if suptitle:
-        draw.text((pad, 12), suptitle, fill=(15, 23, 42))
+        tb = draw.textbbox((0, 0), suptitle, font=title_font)
+        tw = tb[2] - tb[0]
+        draw.text((max(pad, (W - tw) // 2), 12), suptitle, fill=(15, 23, 42), font=title_font)
     for idx, im in enumerate(imgs[: nrows * ncols]):
         r, c = divmod(idx, ncols)
-        x = pad + c * (cw + pad) + (cw - im.width) // 2
+        cell_x = pad + c * (cw + pad)
+        x = cell_x + (cw - im.width) // 2
         y = hdr_h + pad + r * (ch + cap_h + pad)
         canvas.paste(im, (x, y))
         if panel_titles and idx < len(panel_titles):
-            draw.text((pad + c * (cw + pad), y + ch + 4), str(panel_titles[idx]), fill=(30, 41, 59))
+            lbl = str(panel_titles[idx])
+            lb = draw.textbbox((0, 0), lbl, font=cap_font)
+            lw = lb[2] - lb[0]
+            draw.text((max(cell_x, cell_x + (cw - lw) // 2), y + ch + 6), lbl, fill=(30, 41, 59), font=cap_font)
     out_png.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out_png, dpi=(dpi, dpi))
     return out_png
+
+
+def _render_via_paper_archetypes(
+    tid: str,
+    panel_paths: list[str],
+    out_png: Path,
+    *,
+    nrows: int = 1,
+    ncols: int = 2,
+    suptitle: str = "",
+    panel_titles: list[str] | None = None,
+    p_spec: Mapping[str, Any] | None = None,
+) -> tuple[Path, str]:
+    """Dispatch TPL-01/TPL-02/PUB-01 to paper_archetypes.py; fall back to TrueType _stitch_panel_grid."""
+    from . import paper_archetypes as pa
+
+    t_up = (tid or "").strip().upper()
+    valid_paths = [str(p) for p in panel_paths if Path(p).is_file()]
+    labels = [
+        str(panel_titles[i]) if (panel_titles and i < len(panel_titles)) else Path(p).stem
+        for i, p in enumerate(valid_paths)
+    ]
+    cells = [{"path": p, "label": lbl} for p, lbl in zip(valid_paths, labels)]
+    spec = p_spec or {}
+    if t_up == "PUB-01":
+        top_c = list(spec.get("top_cells") or [])
+        bot_c = list(spec.get("bottom_cells") or [])
+        if not top_c and not bot_c and len(cells) >= 4 and len(cells) % 2 == 0:
+            half = len(cells) // 2
+            top_c, bot_c = cells[:half], cells[half:]
+        if top_c and bot_c and len(top_c) == len(bot_c):
+            pa.render_pub01_dualrow_failure_matrix(
+                top_cells=top_c,
+                bottom_cells=bot_c,
+                out_png=out_png,
+                title=suptitle,
+                row_labels=tuple(spec.get("row_labels") or ("Displacement", "Microcracks")),
+                trim_whitespace=True,
+            )
+            return out_png, "paper_archetypes"
+    if t_up == "TPL-01" and cells:
+        pa.render_tpl01_time_series_grid(
+            cells=cells,
+            out_png=out_png,
+            nrows=max(1, nrows),
+            ncols=max(1, ncols),
+            title=suptitle,
+            shared_cbar=spec.get("shared_cbar"),
+            cell_cbar=spec.get("cell_cbar"),
+            trim_whitespace=True,
+        )
+        return out_png, "paper_archetypes"
+    if t_up == "TPL-02" and cells:
+        pa.render_tpl02_param_row_1xN(
+            cells=cells,
+            out_png=out_png,
+            title=suptitle,
+            cell_cbar=spec.get("cell_cbar"),
+            trim_whitespace=True,
+        )
+        return out_png, "paper_archetypes"
+    _stitch_panel_grid(
+        panel_paths=valid_paths,
+        out_png=out_png,
+        nrows=nrows,
+        ncols=ncols,
+        suptitle=suptitle,
+        panel_titles=labels if panel_titles else None,
+        dpi=int(spec.get("dpi", 200)),
+    )
+    return out_png, "panel_grid"
 
 
 def execute_plot_plan(
@@ -162,14 +278,15 @@ def execute_plot_plan(
             pdir.mkdir(parents=True, exist_ok=True)
             out_name = str(p_spec.get("output_name") or f"{fid or tid or 'panel'}.png")
             out_p = Path(out_name) if Path(out_name).is_absolute() else (pdir / out_name)
-            _stitch_panel_grid(
-                panel_paths=list(p_spec.get("panel_paths") or []),
-                out_png=out_p,
+            _, used_eng = _render_via_paper_archetypes(
+                str(p_spec.get("archetype") or tid),
+                list(p_spec.get("panel_paths") or []),
+                out_p,
                 nrows=int(p_spec.get("nrows", 1)),
                 ncols=int(p_spec.get("ncols", max(1, len(p_spec.get("panel_paths") or [])))),
                 suptitle=str(p_spec.get("suptitle") or fig.get("title") or fid),
                 panel_titles=list(p_spec.get("panel_titles") or []) or None,
-                dpi=int(p_spec.get("dpi", 200)),
+                p_spec=p_spec,
             )
             if out_p.is_file() and out_p.stat().st_size > 0:
                 rendered_cnt += 1
@@ -179,7 +296,7 @@ def execute_plot_plan(
                     "layer": fig.get("layer"),
                     "template_id": tid,
                     "slot": slot,
-                    "engine": "panel_grid",
+                    "engine": used_eng,
                     "status": "rendered",
                     "png_path": str(out_p),
                     "size_bytes": out_p.stat().st_size,
@@ -216,9 +333,10 @@ def execute_plot_plan(
                 out_p = pdir / f"{fid or tid or 'matrix'}_grid.png"
                 ncols = min(4, max(2, len(auto_panels)))
                 nrows = int(_math.ceil(len(auto_panels) / ncols))
-                _stitch_panel_grid(
-                    panel_paths=[str(x) for x in auto_panels],
-                    out_png=out_p,
+                _, used_eng = _render_via_paper_archetypes(
+                    tid,
+                    [str(x) for x in auto_panels],
+                    out_p,
                     nrows=nrows,
                     ncols=ncols,
                     suptitle=str(fig.get("paper_fig_id") or fig.get("title") or fid),
@@ -232,7 +350,7 @@ def execute_plot_plan(
                         "layer": fig.get("layer"),
                         "template_id": tid,
                         "slot": slot,
-                        "engine": "panel_grid",
+                        "engine": used_eng,
                         "status": "rendered",
                         "png_path": str(out_p),
                         "size_bytes": out_p.stat().st_size,

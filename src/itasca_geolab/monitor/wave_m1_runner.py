@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import time
 from pathlib import Path
 from typing import Any, Sequence
@@ -92,6 +93,80 @@ def _build_block4_snapshot(
     return snap.to_dict()
 
 
+
+
+def compute_wet_shell_enrichment(
+    cracks: Sequence[dict[str, Any]],
+    *,
+    r_front: float,
+    specimen_radius: float = 0.025,
+    peak_step: int | float | None = None,
+    peak_age_s: float | None = None,
+    peak_strain: float | None = None,
+) -> dict[str, Any]:
+    """Compute pre-peak and full-history area-normalized wet-shell crack enrichment ratios."""
+    rf = float(r_front)
+    rad = float(specimen_radius)
+    if rad <= 0.0 or rf <= 0.0 or rf >= rad:
+        return {"ok": False, "reason": f"invalid_geometry(r_front={rf}, specimen_radius={rad})"}
+    wet_area_frac = 1.0 - (rf / rad) ** 2
+
+    def _stats(subset: Sequence[dict[str, Any]]) -> dict[str, Any]:
+        n_tot = len(subset)
+        n_wet = 0
+        for ck in subset:
+            cx = float(ck.get("x", 0.0) or 0.0)
+            cy = float(ck.get("y", 0.0) or 0.0)
+            if math.hypot(cx, cy) >= rf:
+                n_wet += 1
+        wet_frac = (n_wet / n_tot) if n_tot > 0 else 0.0
+        enr = (wet_frac / wet_area_frac) if (n_tot > 0 and wet_area_frac > 1e-12) else 0.0
+        return {
+            "n_total": n_tot,
+            "n_wet": n_wet,
+            "n_dry": n_tot - n_wet,
+            "wet_fraction": round(wet_frac, 4),
+            "wet_area_fraction": round(wet_area_frac, 4),
+            "enrichment_ratio": round(enr, 4),
+        }
+
+    cutoff_src = "none"
+    prepeak_cracks: list[dict[str, Any]] = []
+    if peak_step is not None and any(ck.get("step") is not None for ck in cracks):
+        cutoff_src = "peak_step"
+        prepeak_cracks = [ck for ck in cracks if ck.get("step") is not None and float(ck["step"]) <= float(peak_step)]
+    elif peak_age_s is not None and any((ck.get("age_s") is not None or ck.get("age") is not None) for ck in cracks):
+        cutoff_src = "peak_age_s"
+        prepeak_cracks = [
+            ck for ck in cracks
+            if (ck.get("age_s") if ck.get("age_s") is not None else ck.get("age")) is not None
+            and float(ck.get("age_s") if ck.get("age_s") is not None else ck.get("age")) <= float(peak_age_s)
+        ]
+    elif peak_strain is not None and any(ck.get("strain") is not None for ck in cracks):
+        cutoff_src = "peak_strain"
+        prepeak_cracks = [ck for ck in cracks if ck.get("strain") is not None and float(ck["strain"]) <= float(peak_strain)]
+    elif cracks:
+        key_name = next((k for k in ("step", "age_s", "age") if all(ck.get(k) is not None for ck in cracks)), None)
+        if key_name:
+            vals = sorted(float(ck[key_name]) for ck in cracks)
+            q_val = vals[max(0, int(0.40 * (len(vals) - 1)))]
+            cutoff_src = f"fallback_40pct_{key_name}"
+            prepeak_cracks = [ck for ck in cracks if float(ck[key_name]) <= q_val]
+        else:
+            cutoff_src = "fallback_40pct_order"
+            prepeak_cracks = list(cracks[: max(1, int(math.ceil(0.40 * len(cracks))))])
+
+    return {
+        "ok": True,
+        "r_front_m": rf,
+        "specimen_radius_m": rad,
+        "wet_area_fraction": round(wet_area_frac, 4),
+        "peak_cutoff_source": cutoff_src,
+        "prepeak": _stats(prepeak_cracks),
+        "full": _stats(cracks),
+    }
+
+
 def run_wave_m1_analysis(
     extract_dir: str | Path,
     out_dir: str | Path | None = None,
@@ -106,6 +181,10 @@ def run_wave_m1_analysis(
     poisson_ratio: float = 0.25,
     d_thresh: float = 0.008,
     dt_thresh: float = 0.05,
+    r_front: float | None = None,
+    specimen_radius: float | None = None,
+    peak_step: int | float | None = None,
+    peak_age_s: float | None = None,
 ) -> dict[str, Any]:
     """Run deterministic Wave M1 monitor/plot modules + Block 4 snapshot on extract_sav outputs."""
     from ..plot.ae_diagnostics_plot import build_ae_diagnostics_spec, render_ae_diagnostics_figure
@@ -372,8 +451,22 @@ def run_wave_m1_analysis(
         for a in (monitor_snapshot.get("anomalies") or [])
         if isinstance(a, dict)
     )
+    eff_rf = r_front if r_front is not None else manifest.get("r_front")
+    eff_rad = specimen_radius if specimen_radius is not None else (manifest.get("specimen_radius") or 0.025)
+    wet_enr = None
+    if cracks and eff_rf is not None and 0.0 < float(eff_rf) < float(eff_rad):
+        wet_enr = compute_wet_shell_enrichment(
+            cracks,
+            r_front=float(eff_rf),
+            specimen_radius=float(eff_rad),
+            peak_step=peak_step if peak_step is not None else manifest.get("peak_step"),
+            peak_age_s=peak_age_s if peak_age_s is not None else manifest.get("peak_age_s"),
+        )
+        mod_results["wet_shell_enrichment"] = wet_enr
+
     summary = {
         "ok": True,
+        **({"wet_shell_enrichment": wet_enr} if wet_enr is not None else {}),
         "state": "DEGRADED" if has_ae_collapse else "SUCCEEDED",
         "has_blocking_anomaly": has_ae_collapse,
         "execution_id": exec_id,

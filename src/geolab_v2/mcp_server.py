@@ -16,11 +16,11 @@ V2_INSTRUCTIONS = """Itasca-GeoLab v2 Execution Kernel (Out-of-Process Superviso
 
 Workflow (propagate `trace_id` & `case_id` end-to-end):
 1. `itasca_knowledge`: Query capabilities, 115k+ FTS5, 4-Store errors, and 9.00.184 delta.
-2. `itasca_verify`: Preflight scripts via AdmissionPipeline (57 REA-151 + RSI 4-state HELD/WATCH/PROMOTED/DEMOTED).
-3. `itasca_pipeline`: Run `theory` | `assemble` | `plot_plan` | `roadmap` stages -> standard `outputs/` or preview.
+2. `itasca_verify`: Preflight scripts via AdmissionPipeline (70 REA-151 + RSI 4-state HELD/WATCH/PROMOTED/DEMOTED).
+3. `itasca_pipeline`: Run `theory` | `assemble` | `calibrate` | `plot_plan` | `postprocess` | `plot_execute` | `roadmap` stages -> standard `outputs/` or preview.
 4. `itasca_submit`: Submit headless solve (ConsoleBatchDriver) or UDEC ConPTY jobs (`trace_id` & `case_id`).
 5. `itasca_job`: Poll status, filter list by `case_id`/`trace_id`, read logs/events, or cancel.
-6. `itasca_render`: Render CAS `.sav` or `sav_origin="replay_script"` via GuiRenderSidecarDriver (2400x1600 PNG).
+6. `itasca_render`: Render CAS `.sav` or `sav_origin="replay_script"` via GuiRenderSidecarDriver (2400x1600 / 1200x1600 frameless PNG).
 7. `itasca_artifact`: Verify/locate CAS blobs (`.sav/.png/.json/.csv/.tab`) or run Block 6 `closeout`.
 
 Progressive Disclosure Resources (read on demand):

@@ -42,6 +42,13 @@ def derive_backbone_computed_params(engine: str, loading_mode: str, params: dict
     out.setdefault("height_plus_eps", round(h + 1e-6, 6))
     out.setdefault("radius_strip", round(r * 0.96, 6))
     out.setdefault("strip_half", round(r * 0.12, 6))
+    out.setdefault("ogrid_dim", round(r * 0.20, 6))
+    out.setdefault("mesh_core", 5)
+    out.setdefault("front_width", 0.0025)
+    lv = float(out.get("load_vel", 1e-6))
+    out.setdefault("load_vgrad", round(lv / max(h, 1e-9), 9))
+    if "dp_dilation" not in params and "dp_qphi" in out:
+        out["dp_dilation"] = round(0.25 * float(out["dp_qphi"]), 6)
     if engine == "pfc3d" and loading_mode == "triaxial" and "confining_force_n" not in params:
         conf_pa = float(out.get("confining_pa", 5.0e6))
         out["confining_force_n"] = round(-conf_pa * 3.141592653589793 * (r ** 2), 4)

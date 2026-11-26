@@ -1,33 +1,48 @@
-"""Helper extractors for plot_router (triage/figure_routing normalization and gradient inference)."""
+"""Helper extractors for plot_router (triage/figure_routing/L1_paper_1to1 normalization and gradient inference)."""
 from __future__ import annotations
 
 from typing import Any
+
+_SKIP_STATUSES = frozenset({"skip", "skipped", "excluded", "non_reproducible", "not_reproducible", "omit", "omitted"})
+
+
+def _normalize_triage_list(items: list[Any], *, default_layer: str = "L1_paper_1to1") -> list[dict[str, Any]]:
+    normalized: list[dict[str, Any]] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        st = str(item.get("status") or "").strip().lower()
+        if st and (st in _SKIP_STATUSES or (st != "reproducible" and st not in ("l1_paper_1to1", "must_reproduce", "required", "planned"))):
+            continue
+        slots = item.get("bound_slots") if isinstance(item.get("bound_slots"), list) else []
+        normalized.append({
+            "paper_fig_id": item.get("paper_fig_id") or item.get("paper_fig") or item.get("fig_id") or item.get("figure_id") or "",
+            "template_id": item.get("template_id") or (slots[0] if slots else "STD-01"),
+            "observable": item.get("observable") or item.get("description") or item.get("title") or "",
+            "reason": item.get("reason") or "",
+            "layer": str(item.get("layer") or default_layer),
+        })
+    return normalized
 
 
 def extract_triage_items(pe: dict[str, Any] | None) -> list[dict[str, Any]]:
     if not isinstance(pe, dict):
         return []
-    for key in ("figure_triage_table", "figure_reproduction_plan", "figure_routing"):
+    for key in ("L1_paper_1to1", "l1_paper_1to1", "figure_triage_table", "figure_reproduction_plan", "figure_routing"):
         sub = pe.get(key)
-        if isinstance(sub, dict) and isinstance(sub.get("reproducible_figures"), list) and sub["reproducible_figures"]:
-            return list(sub["reproducible_figures"])
+        if isinstance(sub, dict):
+            for sub_key in ("L1_paper_1to1", "l1_paper_1to1", "reproducible_figures", "figures"):
+                cand = sub.get(sub_key)
+                if isinstance(cand, list) and cand:
+                    if sub_key == "reproducible_figures":
+                        return list(cand)
+                    norm = _normalize_triage_list(cand)
+                    if norm:
+                        return norm
         if isinstance(sub, list) and sub:
-            normalized: list[dict[str, Any]] = []
-            for item in sub:
-                if not isinstance(item, dict):
-                    continue
-                st = str(item.get("status") or "").strip().lower()
-                if st and st != "reproducible":
-                    continue
-                slots = item.get("bound_slots") if isinstance(item.get("bound_slots"), list) else []
-                normalized.append({
-                    "paper_fig_id": item.get("paper_fig_id") or item.get("paper_fig") or item.get("fig_id") or "",
-                    "template_id": item.get("template_id") or (slots[0] if slots else "STD-01"),
-                    "observable": item.get("observable") or item.get("description") or "",
-                    "reason": item.get("reason") or "",
-                })
-            if normalized:
-                return normalized
+            norm = _normalize_triage_list(sub)
+            if norm:
+                return norm
     return []
 
 

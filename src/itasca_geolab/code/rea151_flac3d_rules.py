@@ -195,4 +195,112 @@ def find_flac3d_and_cli_violations(
                         "fix_action": "Use FLAC3D 9.0 syntax: 'contour ... ramp rainbow [minimum ... maximum ...] range ...' or 'label state' (omit color-options/blue-white-red/color-by/cut plane).",
                     })
 
+
+    # #68: FLAC3D Drucker-Prager assigned without explicit tension cutoff (defaults to apex k_phi/q_phi)
+    if ext in {".f3dat", ".dat", ".fis", ".py", ""}:
+        dp_line = None
+        has_tension_prop = bool(
+            re.search(
+                r"\bzone\s+property\b[^\n]*\btension\b|zone\.prop\s*\([^)]*['\"]tension['\"]|property\s+tension\b",
+                full_lower,
+                re.IGNORECASE,
+            )
+        )
+        for idx, line in code_lines:
+            if re.search(
+                r"\bzone\s+cmodel\s+assign\s+drucker-prager\b|zone\.cmodel\.assign\s*\([^)]*['\"]drucker-prager['\"]",
+                line,
+                re.IGNORECASE,
+            ):
+                dp_line = idx
+                break
+        if dp_line is not None and not has_tension_prop:
+            violations.append({
+                "rule": "FLAC3D_DP_MISSING_TENSION",
+                "severity": "CRITICAL",
+                "line": dp_line,
+                "content": code_lines[0][1].strip()[:120] if not code_lines else dict(code_lines).get(dp_line, "").strip()[:120],
+                "msg": "FLAC3D drucker-prager assigned without explicit 'tension' property (unbounded tensile apex k_phi/q_phi distorts splitting/failure).",
+                "fix_action": "Set explicit 'zone property tension <val>' (<= 0.99 * k_phi / q_phi) alongside drucker-prager parameters.",
+            })
+
+    # #69: Itasca 9.00.184 Python it.fish.set() passing large array / ndarray / *array() bulk objects
+    if ext in {".py", ""}:
+        array_vars: set[str] = set()
+        for idx, line in code_lines:
+            m_arr_assign = re.match(
+                r"^\s*([a-zA-Z_]\w*)\s*=\s*(?:np\.(?:array|zeros|ones|empty|arange|linspace)|list\s*\(|\[(?:[^\]]*\bfor\b[^\]]*)|(?:it|itasca)\.(?:ballarray|zonearray|contactarray|gridpointarray)\.\w+\s*\()",
+                line,
+            )
+            if m_arr_assign:
+                array_vars.add(m_arr_assign.group(1))
+            m_fset = re.search(r"\b(?:it|itasca)\s*\.\s*fish\s*\.\s*set\s*\(\s*['\"][^'\"]+['\"]\s*,\s*([^\)]+)\)", line)
+            if m_fset:
+                val_expr = m_fset.group(1).strip()
+                is_bulk = bool(
+                    re.search(
+                        r"\b(?:np\.(?:array|zeros|ones|empty|arange|linspace)|(?:it|itasca)\.(?:ballarray|zonearray|contactarray|gridpointarray)|list\s*\(|range\s*\()|\[[^\]]*\bfor\b",
+                        val_expr,
+                    )
+                ) or (val_expr in array_vars)
+                if is_bulk:
+                    violations.append({
+                        "rule": "ITASCA_FISH_SET_LARGE_ARRAY",
+                        "severity": "CRITICAL",
+                        "line": idx,
+                        "content": line.strip()[:120],
+                        "msg": "Passing bulk list/ndarray/*array into it.fish.set() causes severe marshal stall or crash in Itasca 9.00.184.",
+                        "fix_action": "Pass scalars via it.fish.set() and exchange bulk fields via table import, zone/ball extra, or CSV/NPZ files.",
+                    })
+
+    # #70: PFC 9.00.184 static ballarray misuse (direct subscripting ballarray[i], missing () on method ballarray.pos[i], or stale index after ball delete)
+    if ext in {".py", ""}:
+        cached_ba_vars: set[str] = set()
+        saw_ball_delete = False
+        for idx, line in sorted(code_lines, key=lambda pair: pair[0]):
+            if re.search(r"\b(?:it|itasca)\s*\.\s*ballarray\s*\[|\bballarray\s*\[", line) or re.search(
+                r"\b(?:(?:it|itasca)\s*\.\s*)?ballarray\s*\.\s*(?:pos|ids|radius|vel|disp|mass|extra)\s*\[",
+                line,
+            ):
+                violations.append({
+                    "rule": "PFC9_STATIC_BALLARRAY_INDEX",
+                    "severity": "CRITICAL",
+                    "line": idx,
+                    "content": line.strip()[:120],
+                    "msg": "Invalid static subscripting on ballarray module/method (missing () call or non-subscriptable object in PFC 9.0).",
+                    "fix_action": "Call the method first (e.g. pos = it.ballarray.pos(); x = pos[i]) and refresh after any ball delete/create.",
+                })
+                continue
+            m_ba = re.match(r"^\s*([a-zA-Z_]\w*)\s*=\s*(?:(?:it|itasca)\s*\.\s*)?ballarray\s*\.\s*\w+\s*\(", line)
+            if m_ba:
+                cached_ba_vars.add(m_ba.group(1))
+                saw_ball_delete = False
+            elif re.search(r"ball\s+delete|ball\.delete\s*\(", line, re.IGNORECASE):
+                saw_ball_delete = True
+            elif saw_ball_delete and cached_ba_vars:
+                for vn in cached_ba_vars:
+                    if re.search(rf"\b{re.escape(vn)}\s*\[", line):
+                        violations.append({
+                            "rule": "PFC9_STATIC_BALLARRAY_INDEX",
+                            "severity": "CRITICAL",
+                            "line": idx,
+                            "content": line.strip()[:120],
+                            "msg": f"Stale ballarray buffer '{vn}[...]' indexed after ball delete (ballarray order shifts when balls are deleted in PFC 9.0).",
+                            "fix_action": "Re-query it.ballarray.*() after ball delete/create or index by persistent ball.find(id).",
+                        })
+                        break
+
+    # #71: PFC/FLAC 9.00.184 plot targeting bare 'Default' view (collides with GUI default view in headless/warm sidecar)
+    if ext in {".p3dat", ".p2dat", ".f3dat", ".dat", ".py", ""}:
+        for idx, line in code_lines:
+            if re.search(r"\bplot\s+(?:create\s+)?(?:['\"]default['\"]|default\b)", line, re.IGNORECASE):
+                violations.append({
+                    "rule": "PFC9_PLOT_BARE_DEFAULT",
+                    "severity": "CRITICAL",
+                    "line": idx,
+                    "content": line.strip()[:120],
+                    "msg": "Targeting bare plot 'Default' collides with GUI default viewport in 9.00.184 GuiRenderSidecarDriver.",
+                    "fix_action": "Use an explicit named plot view such as plot create 'v2_pub' instead of 'Default'.",
+                })
+
     return violations
