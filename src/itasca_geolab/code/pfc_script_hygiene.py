@@ -49,15 +49,16 @@ def write_p3dat_crlf(path: str | Path, script_text: str) -> Path:
 
 
 def ensure_p3dat_crlf_file(path: str | Path) -> str:
-    """Mutating admission: auto-normalize LF-only .p3dat containing unpadded `program call` to CRLF."""
+    """Mutating admission: auto-normalize LF-only or mixed CRLF/LF .p3dat containing unpadded `program call` to CRLF."""
     p = Path(path)
     raw = read_script_preserve_newlines(p, encoding="utf-8", errors="replace")
-    if p.suffix.lower() == ".p3dat" and "\r\n" not in raw:
-        lines = raw.split("\n")
+    if p.suffix.lower() == ".p3dat":
+        raw_lines = raw.splitlines(keepends=True)
         needs_fix = any(
             _PROGRAM_CALL_RE.match(ln)
-            and (i + 1 < len(lines) and lines[i + 1].strip() and not lines[i + 1].strip().startswith(";"))
-            for i, ln in enumerate(lines)
+            and not ln.endswith("\r\n")
+            and (i + 1 < len(raw_lines) and raw_lines[i + 1].strip() and not raw_lines[i + 1].strip().startswith(";"))
+            for i, ln in enumerate(raw_lines)
         )
         if needs_fix:
             write_p3dat_crlf(p, raw)

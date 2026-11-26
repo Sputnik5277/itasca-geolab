@@ -47,7 +47,7 @@ def test_workflow_dag_phase_plan_gate_red_then_green() -> None:
     r_red = check_phase_plan_requirements(bad_monotonic, ["CYCLIC_LOAD", "ENERGY_ON"])
     assert r_red["ok"] is False and {m["phase"] for m in r_red["missing"]} == {"CYCLIC_LOAD", "ENERGY_ON"}
 
-    good_cyclic = "model energy mechanical on\n# Level 1 load up then unload to 5 MPa floor\nstage_peak = 0.0\n"
+    good_cyclic = "model energy mechanical on\nunload_floor = 5.0\nstage_peak = 0.0\n"
     r_green = check_phase_plan_requirements(good_cyclic, ["CYCLIC_LOAD", "ENERGY_ON"])
     assert r_green["ok"] is True and r_green["missing"] == []
 

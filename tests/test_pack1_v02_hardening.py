@@ -50,7 +50,7 @@ def test_b4_gate_check_phase_plan_red_to_green_and_figure_plan():
     old_v01 = "model new\nball generate\nwall attribute velocity-z -0.01\nmodel solve cycles 5000\n"
     viols = check_phase_plan(old_v01, ["CYCLIC_LOAD", "ENERGY_ON"], composition_id="COMP-TEST")
     assert len(viols) == 2 and all(v["code"] == "PHASE_PLAN_MISSING" for v in viols)
-    fixed_v01 = old_v01 + "model energy mechanical on\n; cyclic unload_reload stage\n"
+    fixed_v01 = old_v01 + "model energy mechanical on\nfish define cyc_unload_stage\n  local unload_floor = 5e6\nend\n"
     assert check_phase_plan(fixed_v01, ["CYCLIC_LOAD", "ENERGY_ON"], composition_id="COMP-TEST") == []
     own = Path(r"D:\CodexSidecars\itasca-mcp\own-library\parity-bricks")
     sc = json.loads((own / "schemas" / "paper_card.schema.json").read_text(encoding="utf-8"))

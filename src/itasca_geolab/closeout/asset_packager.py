@@ -131,7 +131,7 @@ def _collect_open_extract_hashes(cdir: Path, *, max_files: int = 40) -> dict[str
     for sub in (cdir / "outputs", cdir / "evidence"):
         if not sub.is_dir():
             continue
-        for pat in ("*results_summary*.json", "*wave_m1_manifest*.json", "*wave_m1_continuity_summary*.json", "*autoloop-closeout*.json", "*render-review*.json", "*lineage-events*.jsonl", "theory_spec.json", "theory_to_sim_handoff.json", "gallery_theory_manifest.json", "derivation_card.md", "plot_plan.json", "*.png"):
+        for pat in ("*results_summary*.json", "*wave_m1_manifest*.json", "*wave_m1_continuity_summary*.json", "*autoloop-closeout*.json", "*render-review*.json", "*lineage-events*.jsonl", "theory_spec.json", "theory_to_sim_handoff.json", "gallery_theory_manifest.json", "derivation_card.md", "plot_plan.json", "assembly_manifest.json", "probe_manifest.json", "*.png"):
             candidates.extend(sorted(sub.rglob(pat)))
     seen: set[Path] = set()
     for f in candidates:
@@ -147,28 +147,57 @@ def _collect_open_extract_hashes(cdir: Path, *, max_files: int = 40) -> dict[str
     return hashes
 
 
-def _load_used_assets_from_events(cdir: Path) -> list[str]:
-    ev_p = cdir / "evidence" / "lineage-events.jsonl"
-    if not ev_p.is_file():
-        return []
+def _collect_manifest_used_bricks(cdir: Path) -> list[str]:
     used: set[str] = set()
-    for ln in ev_p.read_text(encoding="utf-8", errors="replace").splitlines():
-        if not ln.strip():
-            continue
+    am_p = cdir / "outputs" / "code" / "assembly_manifest.json"
+    if am_p.is_file():
         try:
-            ev = json.loads(ln)
+            am = json.loads(am_p.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(am, dict):
+                if am.get("backbone_id"):
+                    used.add(str(am["backbone_id"]))
+                for pid in am.get("s3_plugin_ids") or []:
+                    if str(pid).strip():
+                        used.add(str(pid).strip())
+                for pr in am.get("probe_ids") or []:
+                    if str(pr).strip():
+                        used.add(str(pr).strip())
         except Exception:
-            continue
-        if not isinstance(ev, dict) or ev.get("event_type") != "INTAKE_HYDRATED":
-            continue
-        pl = ev.get("payload") or {}
-        if not isinstance(pl, dict):
-            continue
-        for key in ("fts_ids", "error_ids", "capability_rule_ids", "used_ids"):
-            for item in pl.get(key) or []:
-                s = str(item).strip()
-                if s:
-                    used.add(s)
+            pass
+    pm_p = cdir / "outputs" / "monitor" / "probe_manifest.json"
+    if pm_p.is_file():
+        try:
+            pm = json.loads(pm_p.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(pm, dict):
+                for pr in pm.get("probe_ids") or []:
+                    if str(pr).strip():
+                        used.add(str(pr).strip())
+        except Exception:
+            pass
+    return sorted(used)
+
+
+def _load_used_assets_from_events(cdir: Path) -> list[str]:
+    used: set[str] = set(_collect_manifest_used_bricks(cdir))
+    ev_p = cdir / "evidence" / "lineage-events.jsonl"
+    if ev_p.is_file():
+        for ln in ev_p.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not ln.strip():
+                continue
+            try:
+                ev = json.loads(ln)
+            except Exception:
+                continue
+            if not isinstance(ev, dict) or ev.get("event_type") != "INTAKE_HYDRATED":
+                continue
+            pl = ev.get("payload") or {}
+            if not isinstance(pl, dict):
+                continue
+            for key in ("fts_ids", "error_ids", "capability_rule_ids", "used_ids"):
+                for item in pl.get(key) or []:
+                    s = str(item).strip()
+                    if s:
+                        used.add(s)
     return sorted(used)
 
 
@@ -243,7 +272,7 @@ def package_case_research_object(
     open_hashes = _collect_open_extract_hashes(cdir)
     open_hashes["outputs/metrics_lock.json"] = _sha256_file(lock_path)
 
-    resolved_used = sorted({str(u).strip() for u in (used_assets if used_assets is not None else _load_used_assets_from_events(cdir)) if str(u).strip()})
+    resolved_used = sorted({str(u).strip() for u in ((list(used_assets) + _collect_manifest_used_bricks(cdir)) if used_assets is not None else _load_used_assets_from_events(cdir)) if str(u).strip()})
     resolved_derived = sorted({str(d).strip() for d in (derived_assets or []) if str(d).strip()})
     prov_used_nodes = [{"@id": u} for u in resolved_used]
     prov_derived_nodes = [{"@id": d} for d in resolved_derived]
@@ -310,11 +339,21 @@ def package_case_research_object(
     if crate_path.is_file():
         try:
             _old_crate = json.loads(crate_path.read_text(encoding="utf-8"))
-            _old_ds = next((n for n in (_old_crate.get("@graph") or []) if isinstance(n, dict) and n.get("@id") == "./"), None)
+            _old_graph = _old_crate.get("@graph") or []
+            _old_ds = next((n for n in _old_graph if isinstance(n, dict) and n.get("@id") == "./"), None)
+            _old_file_hashes = {
+                n.get("@id"): n.get("sha256")
+                for n in _old_graph
+                if isinstance(n, dict)
+                and isinstance(n.get("@type"), list)
+                and "File" in n["@type"]
+                and n.get("@id")
+            }
             if isinstance(_old_ds, dict) and (
                 _old_ds.get("metrics_lock_sha256") == lock_sha
                 and _old_ds.get("verdict") == verdict
                 and _old_ds.get("hasPart") == has_part
+                and _old_file_hashes == open_hashes
                 and _old_ds.get("prov:used") == prov_used_nodes
                 and _old_ds.get("prov:wasDerivedFrom") == prov_derived_nodes
             ):

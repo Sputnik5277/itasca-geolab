@@ -15,6 +15,7 @@ from ..bricks.fts_adapter import (
     upsert_plot_rule_to_fts,
     upsert_theory_bundle_to_fts,
 )
+from ..core.io_guards import atomic_write_json
 from ..code.case_feedback_ingestor import DEFAULT_FEEDBACK_DIR, ingest_case_to_parity_feedback
 from .bronze_silver import classify_case_scripts
 from .contracts import CloseoutInput, WritebackReceipt
@@ -32,20 +33,11 @@ def _sha256_file(path: Path) -> str | None:
 
 
 def _write_json_idempotent(path: Path, doc: dict[str, Any]) -> tuple[str, bool]:
-    """Write JSON atomically only if canonical content changed (0 net diff on repeated closeout)."""
-    if path.is_file():
-        try:
-            old = json.loads(path.read_text(encoding="utf-8", errors="replace"))
-            if isinstance(old, dict) and canonical_sha256(old) == canonical_sha256(doc):
-                return _sha256_bytes(path.read_bytes()), False
-        except Exception:
-            pass
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".json.tmp")
-    raw = (json.dumps(doc, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    tmp.write_bytes(raw)
-    tmp.replace(path)
-    return _sha256_bytes(raw), True
+    """Write JSON atomically with PYTEST live-target isolation and 0-diff canonical idempotency."""
+    sha, changed = atomic_write_json(path, doc, idempotent=True, guard_live=True)
+    if sha is None:
+        raise PermissionError(f"Unisolated pytest write blocked for protected live target: {path}")
+    return sha, changed
 
 
 def run_m1_to_m7_case_consolidation(
@@ -384,6 +376,12 @@ def run_m1_to_m7_case_consolidation(
                 tier="SKIPPED",
                 skip_reason="plot_rule_write_failed",
             ))
+
+    from .slot_probe_consolidator import consolidate_sim_slots_and_monitor_probes
+    out.extend(consolidate_sim_slots_and_monitor_probes(
+        cdir, pb_root=pb_root, fts_db=fts_db,
+        default_case_id=str(distilled.get('case_id') or cdir.name), now_utc=now_utc,
+    ))
 
     # M7: Post-Processing RO-Crate / PROV Asset Bundle
     crate_p = Path(str((ro_crate_info or {}).get("ro_crate_path") or (cdir / "ro-crate-metadata.json")))

@@ -1,0 +1,400 @@
+"""M4 Hook Probe Registry & 0/1-based Crack Indexing Contract (sliced from hook_probes.py <= 500L)."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+CANONICAL_PROBE_IDS: tuple[str, ...] = (
+    "probe_stress_strain",
+    "probe_energy_budget",
+    "probe_crack_dfn",
+    "probe_ae_moment_tensor",
+    "probe_force_chain_fabric",
+    "probe_seepage_pore",
+)
+
+# 0/1-based crack mode indexing contract shared between PFC3D FISH entries() and Python pb_classifier.py:
+#   - PFC3D FISH `entries(k)` is 1-based: entries(1)=contact, entries(2)=mode for linearpbond/linearcbond/smoothjoint,
+#     entries(3)=mode for flatjoint. Both normalize to mode in {1: tension, 2: shear} stored in fracture.extra(fnew, 3).
+#   - Python `pb_classifier.classify_pb_event(model, payload)` receives 0-based tuple where payload[1] == mode.
+CRACK_INDEX_ALIGNMENT: dict[str, Any] = {
+    "pfc3d_fish_linearpbond_mode_entry": 2,
+    "pfc3d_fish_flatjoint_mode_entry": 3,
+    "pfc3d_fracture_extra_mode_slot": 3,
+    "python_pb_classifier_mode_index": 1,
+    "mode_values": {"1": "tension", "2": "shear"},
+}
+
+
+class ProbeGuardError(ValueError):
+    """Raised when an M4 probe violates zero-slowdown, history-ID, or engine-flag guards."""
+
+
+@dataclass(frozen=True)
+class HookProbeSpec:
+    probe_id: str
+    engine: str  # "pfc3d" | "flac3d"
+    title: str
+    hook_cost_class: str  # "O1_SCALAR" | "POST_VECTORIZED" | "ON_SCAN"
+    provides_quantities: tuple[str, ...]
+    required_engine_flags: tuple[str, ...] = ()
+    required_phases: tuple[str, ...] = ()
+    history_ids: tuple[int, ...] = ()
+    history_interval: int | None = None
+    output_files: tuple[str, ...] = ()
+    hooks: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    tier: str = "PROMOTED"
+
+    def to_catalog_summary(self) -> dict[str, Any]:
+        return {
+            "probe_id": self.probe_id,
+            "engine": self.engine,
+            "title": self.title,
+            "hook_cost_class": self.hook_cost_class,
+            "provides_quantities": list(self.provides_quantities),
+            "required_engine_flags": list(self.required_engine_flags),
+            "history_ids": list(self.history_ids),
+            "history_interval": self.history_interval,
+            "hooks_present": [k for k in ("pre_load", "during_step", "post_stop") if self.hooks.get(k)],
+            "tier": self.tier,
+        }
+
+
+PROBE_REGISTRY: dict[tuple[str, str], HookProbeSpec] = {
+    # ------------------------------------------------------------------
+    # 1. probe_stress_strain (histories 101..109)
+    # ------------------------------------------------------------------
+    ("probe_stress_strain", "pfc3d"): HookProbeSpec(
+        probe_id="probe_stress_strain",
+        engine="pfc3d",
+        title="PFC3D ISRM Axial/Radial Stress-Strain & Core Profile Probe",
+        hook_cost_class="O1_SCALAR",
+        provides_quantities=("stress_strain", "stress_profile", "displacement_cloud", "plastic_zone_or_core"),
+        required_engine_flags=("model large-strain on",),
+        history_ids=(101, 102),
+        history_interval=50,
+        output_files=("probe_stress_strain.csv",),
+        hooks={
+            "pre_load": (
+                "history interval 50",
+                "history id 101 fish @s5_ax_force_n",
+                "history id 102 fish @s5_eps_ax",
+            ),
+            "during_step": (
+                "; @probe:probe_stress_strain quasi-static scalar history sampling at interval 50",
+            ),
+            "post_stop": (
+                "history export 101 102 file 'probe_stress_strain.csv' truncate",
+            ),
+        },
+    ),
+    ("probe_stress_strain", "flac3d"): HookProbeSpec(
+        probe_id="probe_stress_strain",
+        engine="flac3d",
+        title="FLAC3D ISRM Stress-Strain, Elastic Core & Profile Probe",
+        hook_cost_class="O1_SCALAR",
+        provides_quantities=("stress_strain", "stress_profile", "displacement_cloud", "plastic_zone_or_core"),
+        required_engine_flags=("model large-strain on",),
+        required_phases=("FLAC_LARGE_STRAIN",),
+        history_ids=(101, 102),
+        history_interval=50,
+        output_files=("probe_stress_strain.csv",),
+        hooks={
+            "pre_load": (
+                "history interval 50",
+                "fish define _m4_flac_stress_strain",
+                "  global m4_flac_eps_z = 0.0",
+                "  global m4_flac_sig_z = 0.0",
+                "end",
+                "history id 101 fish @m4_flac_sig_z",
+                "history id 102 fish @m4_flac_eps_z",
+            ),
+            "during_step": (
+                "; @probe:probe_stress_strain quasi-static scalar history sampling at interval 50",
+            ),
+            "post_stop": (
+                "history export 101 102 file 'probe_stress_strain.csv' truncate",
+            ),
+        },
+    ),
+    # ------------------------------------------------------------------
+    # 2. probe_energy_budget (histories 201..209)
+    # ------------------------------------------------------------------
+    ("probe_energy_budget", "pfc3d"): HookProbeSpec(
+        probe_id="probe_energy_budget",
+        engine="pfc3d",
+        title="PFC3D Five-Term Mechanical Energy Budget Probe",
+        hook_cost_class="O1_SCALAR",
+        provides_quantities=("mechanical_energy",),
+        required_engine_flags=("model energy mechanical on",),
+        required_phases=("ENERGY_ON",),
+        history_ids=(201, 202, 203),
+        history_interval=50,
+        output_files=("probe_energy_budget.csv",),
+        hooks={
+            "pre_load": (
+                "model energy mechanical on",
+                "history interval 50",
+                "history id 201 mechanical energy-strain",
+                "history id 202 mechanical energy-slip",
+                "history id 203 mechanical energy-kinetic",
+            ),
+            "during_step": (
+                "; @probe:probe_energy_budget native mechanical energy tracking",
+            ),
+            "post_stop": (
+                "history export 201 202 203 file 'probe_energy_budget.csv' truncate",
+            ),
+        },
+    ),
+    ("probe_energy_budget", "flac3d"): HookProbeSpec(
+        probe_id="probe_energy_budget",
+        engine="flac3d",
+        title="FLAC3D Zone Elastic/Plastic Mechanical Energy Budget Probe",
+        hook_cost_class="O1_SCALAR",
+        provides_quantities=("mechanical_energy",),
+        required_engine_flags=("model energy mechanical on",),
+        required_phases=("ENERGY_ON",),
+        history_ids=(201, 202),
+        history_interval=50,
+        output_files=("probe_energy_budget.csv",),
+        hooks={
+            "pre_load": (
+                "model energy mechanical on",
+                "history interval 50",
+                "history id 201 mechanical energy-elastic",
+                "history id 202 mechanical energy-plastic",
+            ),
+            "during_step": (
+                "; @probe:probe_energy_budget native zone energy tracking",
+            ),
+            "post_stop": (
+                "history export 201 202 file 'probe_energy_budget.csv' truncate",
+            ),
+        },
+    ),
+    # ------------------------------------------------------------------
+    # 3. probe_crack_dfn (histories 301..309, 0/1-based aligned, post-stop fragment)
+    # ------------------------------------------------------------------
+    ("probe_crack_dfn", "pfc3d"): HookProbeSpec(
+        probe_id="probe_crack_dfn",
+        engine="pfc3d",
+        title="PFC3D Zero-Intrusion Crack & DFN Probe (0/1-based Aligned)",
+        hook_cost_class="O1_SCALAR",
+        provides_quantities=("crack_cloud", "failure_cloud"),
+        history_ids=(301, 302, 303),
+        history_interval=50,
+        output_files=("probe_crack_dfn.csv",),
+        hooks={
+            "pre_load": (
+                "history interval 50",
+                "fish define _m4_crack_init",
+                "  global m4_crack_total = 0",
+                "  global m4_crack_tension = 0",
+                "  global m4_crack_shear = 0",
+                "end",
+                "[_m4_crack_init]",
+                "fish define _m4_add_crack(entries)",
+                "  ; 1-based FISH entries(2) PB/SJ vs entries(3) FJ -> mode {1:tension,2:shear} aligned with Python payload[1]",
+                "  local cp = entries(1)",
+                "  local mode = entries(2)",
+                "  if contact.model(cp) == 'flatjoint' then",
+                "    mode = entries(3)",
+                "  endif",
+                "  m4_crack_total = m4_crack_total + 1",
+                "  if mode == 1 then",
+                "    m4_crack_tension = m4_crack_tension + 1",
+                "  else if mode == 2 then",
+                "    m4_crack_shear = m4_crack_shear + 1",
+                "  endif",
+                "  local fnew = fracture.create(contact.pos(cp), contact.normal(cp), contact.gap(cp))",
+                "  fracture.extra(fnew, 3) = mode",
+                "end",
+                "fish callback add _m4_add_crack event bond_break",
+                "history id 301 fish @m4_crack_total",
+                "history id 302 fish @m4_crack_tension",
+                "history id 303 fish @m4_crack_shear",
+            ),
+            "during_step": (
+                "; @probe:probe_crack_dfn O(1) bond_break event counter only (zero fragment compute)",
+            ),
+            "post_stop": (
+                "fragment register",
+                "fragment compute",
+                "history export 301 302 303 file 'probe_crack_dfn.csv' truncate",
+            ),
+        },
+    ),
+    ("probe_crack_dfn", "flac3d"): HookProbeSpec(
+        probe_id="probe_crack_dfn",
+        engine="flac3d",
+        title="FLAC3D Tensile/Shear Failure Zone State Probe",
+        hook_cost_class="O1_SCALAR",
+        provides_quantities=("crack_cloud", "failure_cloud"),
+        history_ids=(301,),
+        history_interval=50,
+        output_files=("probe_failure_zones.csv",),
+        hooks={
+            "pre_load": (
+                "history interval 50",
+                "fish define _m4_flac_fail_init",
+                "  global m4_flac_fail_cnt = 0",
+                "end",
+                "[_m4_flac_fail_init]",
+                "history id 301 fish @m4_flac_fail_cnt",
+            ),
+            "during_step": (
+                "; @probe:probe_crack_dfn scalar fail counter",
+            ),
+            "post_stop": (
+                "history export 301 file 'probe_failure_zones.csv' truncate",
+            ),
+        },
+    ),
+    # ------------------------------------------------------------------
+    # 4. probe_ae_moment_tensor (histories 401..409)
+    # ------------------------------------------------------------------
+    ("probe_ae_moment_tensor", "pfc3d"): HookProbeSpec(
+        probe_id="probe_ae_moment_tensor",
+        engine="pfc3d",
+        title="PFC3D Acoustic Emission & Moment Tensor Precursor Probe",
+        hook_cost_class="O1_SCALAR",
+        provides_quantities=("ae_moment_tensor", "failure_cloud"),
+        history_ids=(401,),
+        history_interval=50,
+        output_files=("probe_ae_events.csv",),
+        hooks={
+            "pre_load": (
+                "history interval 50",
+                "fish define _m4_ae_init",
+                "  global m4_ae_event_count = 0",
+                "end",
+                "[_m4_ae_init]",
+                "history id 401 fish @m4_ae_event_count",
+            ),
+            "during_step": (
+                "; @probe:probe_ae_moment_tensor scalar AE rate sampling",
+            ),
+            "post_stop": (
+                "history export 401 file 'probe_ae_events.csv' truncate",
+            ),
+        },
+    ),
+    ("probe_ae_moment_tensor", "flac3d"): HookProbeSpec(
+        probe_id="probe_ae_moment_tensor",
+        engine="flac3d",
+        title="FLAC3D Plastic Dissipation AE Proxy Probe",
+        hook_cost_class="O1_SCALAR",
+        provides_quantities=("ae_moment_tensor", "failure_cloud"),
+        history_ids=(401,),
+        history_interval=50,
+        output_files=("probe_ae_events.csv",),
+        hooks={
+            "pre_load": (
+                "history interval 50",
+                "fish define _m4_flac_ae_init",
+                "  global m4_flac_ae_proxy = 0.0",
+                "end",
+                "[_m4_flac_ae_init]",
+                "history id 401 fish @m4_flac_ae_proxy",
+            ),
+            "during_step": (
+                "; @probe:probe_ae_moment_tensor scalar plastic-AE proxy",
+            ),
+            "post_stop": (
+                "history export 401 file 'probe_ae_events.csv' truncate",
+            ),
+        },
+    ),
+    # ------------------------------------------------------------------
+    # 5. probe_force_chain_fabric (post-stop vectorized array extraction, 0 hot-loop cost)
+    # ------------------------------------------------------------------
+    ("probe_force_chain_fabric", "pfc3d"): HookProbeSpec(
+        probe_id="probe_force_chain_fabric",
+        engine="pfc3d",
+        title="PFC3D Post-Stop Vectorized Contact Force-Chain Fabric Probe",
+        hook_cost_class="POST_VECTORIZED",
+        provides_quantities=("force_chain_fabric", "contact_anisotropy"),
+        output_files=("probe_force_fabric.npz",),
+        hooks={
+            "pre_load": (
+                "; @probe:probe_force_chain_fabric zero-step-overhead post-stop vectorized fabric",
+            ),
+            "post_stop": (
+                "python exec \"import numpy as _np, itasca as _it; _fn=_it.contactarray.force_normal(); _fs=_it.contactarray.force_shear(); _br=_it.contactarray.branch(); _np.savez('probe_force_fabric.npz', fn=_fn, fs=_fs, branch=_br)\"",
+            ),
+        },
+    ),
+    ("probe_force_chain_fabric", "flac3d"): HookProbeSpec(
+        probe_id="probe_force_chain_fabric",
+        engine="flac3d",
+        title="FLAC3D Post-Stop Principal Stress Tensor Fabric Probe",
+        hook_cost_class="POST_VECTORIZED",
+        provides_quantities=("force_chain_fabric", "contact_anisotropy"),
+        output_files=("probe_stress_fabric.npz",),
+        hooks={
+            "pre_load": (
+                "; @probe:probe_force_chain_fabric zero-step-overhead post-stop zonearray tensor",
+            ),
+            "post_stop": (
+                "python exec \"import numpy as _np, itasca as _it; _st=_it.zonearray.stress(); _np.savez('probe_stress_fabric.npz', stress=_st)\"",
+            ),
+        },
+    ),
+    # ------------------------------------------------------------------
+    # 6. probe_seepage_pore (histories 601..609)
+    # ------------------------------------------------------------------
+    ("probe_seepage_pore", "pfc3d"): HookProbeSpec(
+        probe_id="probe_seepage_pore",
+        engine="pfc3d",
+        title="PFC3D Saturation / Moisture Field Slice & Weakening Probe",
+        hook_cost_class="O1_SCALAR",
+        provides_quantities=("field_slice", "pore_pressure"),
+        history_ids=(601,),
+        history_interval=50,
+        output_files=("probe_seepage_pore.csv",),
+        hooks={
+            "pre_load": (
+                "history interval 50",
+                "fish define _m4_pfc_moisture_init",
+                "  global m4_sr_mean = 0.0",
+                "end",
+                "[_m4_pfc_moisture_init]",
+                "history id 601 fish @m4_sr_mean",
+            ),
+            "during_step": (
+                "; @probe:probe_seepage_pore scalar saturation tracker",
+            ),
+            "post_stop": (
+                "history export 601 file 'probe_seepage_pore.csv' truncate",
+            ),
+        },
+    ),
+    ("probe_seepage_pore", "flac3d"): HookProbeSpec(
+        probe_id="probe_seepage_pore",
+        engine="flac3d",
+        title="FLAC3D Pore-Pressure & Wetting-Front Field Slice Probe",
+        hook_cost_class="O1_SCALAR",
+        provides_quantities=("field_slice", "pore_pressure"),
+        history_ids=(601,),
+        history_interval=50,
+        output_files=("probe_seepage_pore.csv",),
+        hooks={
+            "pre_load": (
+                "history interval 50",
+                "fish define _m4_flac_pp_init",
+                "  global m4_flac_pp_mean = 0.0",
+                "end",
+                "[_m4_flac_pp_init]",
+                "history id 601 fish @m4_flac_pp_mean",
+            ),
+            "during_step": (
+                "; @probe:probe_seepage_pore scalar pore-pressure tracker",
+            ),
+            "post_stop": (
+                "history export 601 file 'probe_seepage_pore.csv' truncate",
+            ),
+        },
+    ),
+}
+

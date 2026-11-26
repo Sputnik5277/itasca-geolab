@@ -24,10 +24,17 @@ def compute_energy_budget(
     ed = abs(float(e_damp))
 
     e_break_tracked = e_break is not None
-    ebrk = max(0.0, float(e_break)) if e_break_tracked else max(0.0, abs(wb) - (es + eslip + ek + ed))
-    total_accounted = es + eslip + ebrk + ek + ed
     wb_abs = abs(wb)
-    residual = wb_abs - total_accounted if e_break_tracked else 0.0
+    accounted_wo_break = es + eslip + ek + ed
+    if e_break_tracked:
+        ebrk = max(0.0, float(e_break))
+        total_accounted = accounted_wo_break + ebrk
+        residual = wb_abs - total_accounted
+    else:
+        ebrk = max(0.0, wb_abs - accounted_wo_break)
+        total_accounted = accounted_wo_break + ebrk
+        # Preserve negative energy-excess residual instead of masking unphysical over-accounting as 0.0
+        residual = wb_abs - accounted_wo_break if accounted_wo_break > wb_abs else 0.0
     closure_err_pct = (100.0 * abs(residual) / max(wb_abs, 1e-12)) if wb_abs > 1e-12 else 0.0
     ekin_estrain_pct = (100.0 * ek / es) if es > 1e-12 else None
     qs_ok = (ekin_estrain_pct is not None and ekin_estrain_pct <= quasi_static_limit_pct)

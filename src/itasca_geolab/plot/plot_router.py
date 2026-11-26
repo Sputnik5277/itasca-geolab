@@ -183,7 +183,8 @@ def build_plot_plan(
     handoff: dict[str, Any] | None = None,
     process_patterns: Sequence[str] = (),
     emphasis_tags: Sequence[str] = (),
-    available_quantities: Sequence[str] = (),
+    available_quantities: Sequence[str] | None = None,
+    probe_manifest: dict[str, Any] | None = None,
     gradient_count: int = 4,
     gradient_labels: Sequence[str] = (),
     requested_cmaps: dict[str, str] | None = None,
@@ -193,15 +194,45 @@ def build_plot_plan(
     if plot_mode not in ("reproduce", "original"):
         raise ValueError(f"Unsupported plot_mode={plot_mode!r}; expected 'reproduce' or 'original'")
 
-    avail: set[str] = {str(q).strip() for q in available_quantities if str(q).strip()}
-    probe_ids: list[str] = []
+    planned_quants: set[str] = set()
+    planned_probe_entries: list[dict[str, Any]] = []
     if isinstance(handoff, dict):
         for pr in handoff.get("required_monitor_probes") or []:
             if isinstance(pr, dict):
-                if pr.get("probe_id"):
-                    probe_ids.append(str(pr["probe_id"]))
+                planned_probe_entries.append(pr)
                 for q in pr.get("quantities") or []:
-                    avail.add(str(q).strip())
+                    qs = str(q).strip()
+                    if qs:
+                        planned_quants.add(qs)
+
+    strict_verified = (available_quantities is not None) or (probe_manifest is not None)
+    avail: set[str] = set()
+    probe_ids: list[str] = []
+    if strict_verified:
+        if available_quantities is not None:
+            avail.update(str(q).strip() for q in available_quantities if str(q).strip())
+        if isinstance(probe_manifest, dict):
+            avail.update(str(q).strip() for q in (probe_manifest.get("available_quantities") or []) if str(q).strip())
+            for pid in probe_manifest.get("probe_ids") or []:
+                ps = str(pid).strip()
+                if ps and ps not in probe_ids:
+                    probe_ids.append(ps)
+        for pr in planned_probe_entries:
+            pid = str(pr.get("probe_id") or "").strip()
+            pquants = [str(q).strip() for q in (pr.get("quantities") or []) if str(q).strip()]
+            if pid and pquants and all(q in avail for q in pquants) and pid not in probe_ids:
+                probe_ids.append(pid)
+        quantity_source = "verified_monitor"
+    elif planned_quants:
+        avail = set(planned_quants)
+        for pr in planned_probe_entries:
+            pid = str(pr.get("probe_id") or "").strip()
+            if pid and pid not in probe_ids:
+                probe_ids.append(pid)
+        quantity_source = "planned_handoff"
+    else:
+        quantity_source = "none"
+    missing_quantities: set[str] = set()
 
     cmaps = dict(requested_cmaps or {})
     figures: list[dict[str, Any]] = []
@@ -255,7 +286,11 @@ def build_plot_plan(
         seen_l2: set[tuple[str, str]] = set()
         for pat in process_patterns:
             for rule in PROCESS_EXTENSION_RULES.get(pat, []):
-                if all(q in avail for q in rule["requires"]):
+                req_q = [str(q) for q in (rule.get("requires") or [])]
+                if not all(q in avail for q in req_q):
+                    missing_quantities.update(q for q in req_q if q not in avail)
+                    continue
+                if True:
                     key = (rule["template_id"], rule["role"])
                     if key in seen_l2:
                         continue
@@ -281,7 +316,9 @@ def build_plot_plan(
                 tid = rule["template_id"]
                 if tid in added_tpls:
                     continue
-                if rule.get("requires") and avail and not all(q in avail for q in rule["requires"]):
+                req_q = [str(q) for q in (rule.get("requires") or [])]
+                if req_q and not all(q in avail for q in req_q):
+                    missing_quantities.update(q for q in req_q if q not in avail)
                     continue
                 added_tpls.add(tid)
                 req_cmap = cmaps.get(tid, "cividis")
@@ -334,6 +371,9 @@ def build_plot_plan(
         "process_patterns": list(process_patterns),
         "emphasis_tags": list(emphasis_tags),
         "available_quantities": sorted(avail),
+        "planned_quantities": sorted(planned_quants),
+        "missing_quantities": sorted(missing_quantities),
+        "quantity_source": quantity_source,
         "probe_ids_consumed": probe_ids,
         "gradient_count": gradient_count,
         "layout_conflicts_resolved": conflicts_resolved,

@@ -60,7 +60,11 @@ class ConsoleBatchDriver:
             body = spec.script_text.rstrip()
             if not re.search(r"(?im)^\s*(?:program\s+)?quit\b", body):
                 body += "\nprogram quit\n"
-            script_path.write_text(body, encoding="utf-8")
+            if spec.product.startswith("pfc"):
+                from itasca_geolab.code.pfc_script_hygiene import write_p3dat_crlf
+                write_p3dat_crlf(script_path, body)
+            else:
+                script_path.write_text(body, encoding="utf-8")
             call_target = script_path
 
         cmd = [str(exe), "call", str(call_target)]

@@ -6,7 +6,7 @@ from typing import Any
 
 from .case_bridge import REPLAY_SCRIPT_TEMPLATE, VALID_V2_PRESETS
 
-VALID_CATALOG_DOMAINS = ("theory", "monitor", "postprocess", "plot")
+VALID_CATALOG_DOMAINS = ("theory", "code", "monitor", "postprocess", "plot")
 _PERSONAL_SRC = Path(__file__).resolve().parents[1] / "itasca_geolab"
 
 
@@ -29,7 +29,6 @@ def get_catalog_domain(domain: str) -> dict[str, Any]:
             "domain": "theory",
             "modules": mods,
             "count": len(mods),
-        "l1_entrypoints": {"plot_router": "itasca_geolab.plot.plot_router.build_plot_plan"},
             "l1_entrypoints": {
                 "theory_oracle": "itasca_geolab.bricks.theory_oracle",
                 "theory_workbench": "itasca_geolab.bricks.theory_workbench.run_theory_workbench",
@@ -39,15 +38,41 @@ def get_catalog_domain(domain: str) -> dict[str, Any]:
             },
         }
 
+    if dom == "code":
+        mods = _list_py_stems("code")
+        from itasca_geolab.code.s3_plugins import list_s3_plugins
+        from itasca_geolab.code.slot_backbone import DIRECT_SHEAR_S5_CONTRACT, list_backbones
+        return {
+            "ok": True,
+            "domain": "code",
+            "modules": mods,
+            "count": len(mods),
+            "legacy_templates_policy": "preserve_8_templates_untouched_parallel_slot_library",
+            "backbones": list_backbones(),
+            "s3_plugins": list_s3_plugins(),
+            "reserved_s5_contracts": [DIRECT_SHEAR_S5_CONTRACT],
+            "l1_entrypoints": {
+                "slot_compiler": "itasca_geolab.code.slot_compiler.compile_five_slot_script",
+                "slot_backbone": "itasca_geolab.code.slot_backbone",
+                "s3_plugins": "itasca_geolab.code.s3_plugins",
+                "pfc_script_hygiene": "itasca_geolab.code.pfc_script_hygiene.write_p3dat_crlf",
+                "rea151_linter": "itasca_geolab.code.rea151_linter.find_rea151_violations",
+            },
+        }
+
     if dom == "monitor":
         mods = _list_py_stems("monitor")
+        from itasca_geolab.monitor.hook_probes import CANONICAL_PROBE_IDS, CRACK_INDEX_ALIGNMENT, list_hook_probes
         return {
             "ok": True,
             "domain": "monitor",
             "modules": mods,
             "count": len(mods),
-        "l1_entrypoints": {"plot_router": "itasca_geolab.plot.plot_router.build_plot_plan"},
+            "canonical_probe_ids": list(CANONICAL_PROBE_IDS),
+            "hook_probes": list_hook_probes(),
+            "crack_index_alignment": CRACK_INDEX_ALIGNMENT,
             "l1_entrypoints": {
+                "hook_probes": "itasca_geolab.monitor.hook_probes",
                 "pb_classifier": "itasca_geolab.monitor.pb_classifier.classify_pb_event",
                 "energy_budget": "itasca_geolab.monitor.energy_budget",
                 "continuity_runner": "itasca_geolab.monitor.continuity_runner",

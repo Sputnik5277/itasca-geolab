@@ -810,11 +810,11 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
                     "msg": "Compound 'range position-x ... position-y ... not' only negates the second clause in FLAC3D 9.0, leaving a 1/4 sliver instead of a 3/4 cylinder.",
                     "fix_action": "Assign a FISH zone group (e.g. if (zx>0 & zy<0) -> cut_1q else keep_3q) and plot with `method average ... range group 'keep_3q'`.",
                 })
-    # #48: PFC3D 9.0 LF-only .p3dat swallows first 6 bytes of the line right after `program call`
-    if ext == ".p3dat" and "\r\n" not in script_text:
-        raw_all = script_text.split("\n")
+    # #48: PFC3D 9.0 LF-only or mixed CRLF/LF .p3dat swallows first 6 bytes right after `program call`
+    if ext == ".p3dat":
+        raw_all = script_text.splitlines(keepends=True)
         for idx, raw_line in enumerate(raw_all):
-            if re.match(r"^\s*program\s+call\b", raw_line, re.IGNORECASE):
+            if re.match(r"^\s*program\s+call\b", raw_line, re.IGNORECASE) and not raw_line.endswith("\r\n"):
                 nxt = raw_all[idx + 1].strip() if idx + 1 < len(raw_all) else ""
                 if nxt and not nxt.startswith(";"):
                     violations.append({
@@ -822,7 +822,7 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
                         "severity": "WARNING",
                         "line": idx + 1,
                         "content": raw_line.strip()[:120],
-                        "msg": "PFC3D 9.0 headless console can swallow leading bytes after `program call` in Unix LF-only .p3dat files.",
+                        "msg": "PFC3D 9.0 headless console can swallow leading bytes after `program call` in Unix LF-only or mixed-LF .p3dat files.",
                         "fix_action": "Write .p3dat via `write_p3dat_crlf()` (CRLF line endings + 2 comment padding lines after `program call`).",
                     })
                     break

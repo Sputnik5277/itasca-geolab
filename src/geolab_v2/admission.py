@@ -155,10 +155,25 @@ class AdmissionPipeline:
         if language == "dat":
             self._expand_dat_calls(text, Path(work_dir) if work_dir else None, sources, violations, seen=set())
 
+        _has_pure_crlf_inline = ("\r\n" in script_text) and ("\n" not in script_text.replace("\r\n", ""))
         for src_name, src_text in sources:
             self._apply_capability_rules(cap.product, driver, language, src_name, src_text, violations)
-            lint_text = src_text.replace("\n", "\r\n") if (src_name == "<inline>" and "\r\n" in script_text) else src_text
+            lint_text = src_text.replace("\n", "\r\n") if (src_name == "<inline>" and _has_pure_crlf_inline) else src_text
             self._apply_rea151_full_linter(cap.product, language, src_name, lint_text, violations)
+            if language == "dat":
+                from itasca_geolab.monitor.hook_probes import check_m3_m4_script_guards
+                for mv in check_m3_m4_script_guards(src_text, product=cap.product):
+                    violations.append(AdmissionViolation(
+                        rule_id=str(mv["rule_id"]),
+                        severity=str(mv["severity"]),
+                        line=int(mv["line"]),
+                        message=str(mv["message"]),
+                        remediation=str(mv["remediation"]),
+                        source_file=src_name,
+                    ))
+
+        if language == "dat":
+            self._apply_phase_plan_gate(script_text, Path(work_dir) if work_dir else None, sources, violations)
 
         # V2.5: Declarative Auto-RSI rules (rsi_rules_auto.json) across inline + expanded program-call sources
         from .rsi_promoter import load_auto_rules
@@ -367,6 +382,50 @@ class AdmissionPipeline:
             sub_txt = cand.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
             sources.append((str(cand), sub_txt))
             self._expand_dat_calls(sub_txt, cand.parent, sources, violations, seen=seen, depth=depth + 1)
+
+    def _apply_phase_plan_gate(
+        self,
+        inline_text: str,
+        work_dir: Path | None,
+        sources: list[tuple[str, str]],
+        violations: list[AdmissionViolation],
+    ) -> None:
+        from itasca_geolab.bricks.theory_oracle import check_phase_plan_requirements
+        req_phases: list[str] = []
+        for ln in inline_text.replace("\r\n", "\n").split("\n"):
+            m_ph = re.match(r"^\s*;\s*@required_phases\s*:\s*(.+)$", ln, re.IGNORECASE)
+            if m_ph:
+                for tok in m_ph.group(1).split(","):
+                    t = tok.strip().upper()
+                    if t and t not in req_phases:
+                        req_phases.append(t)
+        if work_dir is not None:
+            for cand in (
+                work_dir / "outputs" / "code" / "assembly_manifest.json",
+                work_dir / "assembly_manifest.json",
+            ):
+                if cand.is_file():
+                    try:
+                        import json as _json
+                        am = _json.loads(cand.read_text(encoding="utf-8", errors="replace"))
+                        for tok in (am.get("required_phases") or []):
+                            t = str(tok).strip().upper()
+                            if t and t not in req_phases:
+                                req_phases.append(t)
+                    except Exception:
+                        pass
+        if not req_phases:
+            return
+        combined = "\n".join(st for _, st in sources)
+        res = check_phase_plan_requirements(combined, req_phases)
+        for item in res.get("missing") or []:
+            violations.append(AdmissionViolation(
+                rule_id=f"PHASE_PLAN_MISSING_{item['phase']}",
+                severity="CRITICAL",
+                line=1,
+                message=str(item["reason"]),
+                remediation=f"Implement required phase {item['phase']} command in script before submit/verify.",
+            ))
 
     def _apply_rea151_full_linter(
         self,

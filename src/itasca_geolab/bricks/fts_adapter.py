@@ -194,6 +194,24 @@ def collect_parity_brick_entries(parity_bricks_root: Path | None = None) -> list
                     formatted.append(format_plot_rule_fts_entry(pf, pdoc))
             except Exception:
                 continue
+    ssdir = root / "sim_slots"
+    if ssdir.is_dir():
+        for sf in sorted(ssdir.glob("*.json")):
+            try:
+                sdoc = json.loads(sf.read_text(encoding="utf-8", errors="replace"))
+                if isinstance(sdoc, dict) and str(sdoc.get("tier") or "").upper() != "REJECTED":
+                    formatted.append(format_sim_slot_fts_entry(sf, sdoc))
+            except Exception:
+                continue
+    mpdir = root / "monitor_probes"
+    if mpdir.is_dir():
+        for mf in sorted(mpdir.glob("*.json")):
+            try:
+                mdoc = json.loads(mf.read_text(encoding="utf-8", errors="replace"))
+                if isinstance(mdoc, dict) and str(mdoc.get("tier") or "").upper() != "REJECTED":
+                    formatted.append(format_monitor_probe_fts_entry(mf, mdoc))
+            except Exception:
+                continue
     return formatted
 
 
@@ -413,3 +431,41 @@ def upsert_plot_rule_to_fts(card_path: str | Path, *, db_path: Path | None = Non
         return 0
     upsert_entry(format_plot_rule_fts_entry(fp, doc), db_path=db_path)
     return 1
+
+
+def format_sim_slot_fts_entry(card_path: Path, doc: dict[str, Any]) -> dict[str, Any]:
+    sid = str(doc.get("brick_id") or doc.get("id") or card_path.stem)
+    raw = " | ".join([sid, str(doc.get("case_id") or ""), str(doc.get("engine") or ""), str(doc.get("loading_mode") or ""),
+        str(doc.get("backbone_id") or ""), " ".join(str(x) for x in (doc.get("s3_plugin_ids") or [])),
+        " ".join(str(x) for x in (doc.get("eq_ids_bound") or [])), str(doc.get("tier") or "WATCH")])
+    return {"id": sid, "title": str(doc.get("title") or sid)[:180], "software": str(doc.get("engine") or "pfc3d").lower(),
+        "version": "9.0", "collection": "parity_bricks_sim_slots", "kind": "sim_slot_brick",
+        "evidence_status": str(doc.get("tier") or "WATCH").lower(), "path": str(card_path),
+        "search_text": f"{raw} {_cjk_bigram_tokens(raw)}"[:24000]}
+
+
+def format_monitor_probe_fts_entry(card_path: Path, doc: dict[str, Any]) -> dict[str, Any]:
+    pid = str(doc.get("probe_card_id") or doc.get("probe_id") or doc.get("id") or card_path.stem)
+    raw = " | ".join([pid, str(doc.get("probe_id") or ""), str(doc.get("case_id") or ""), str(doc.get("engine") or ""),
+        " ".join(str(x) for x in (doc.get("available_quantities") or doc.get("provides_quantities") or [])), str(doc.get("tier") or "WATCH")])
+    return {"id": pid, "title": str(doc.get("title") or pid)[:180], "software": str(doc.get("engine") or "pfc3d").lower(),
+        "version": "9.0", "collection": "parity_bricks_monitor_probes", "kind": "monitor_probe_brick",
+        "evidence_status": str(doc.get("tier") or "WATCH").lower(), "path": str(card_path),
+        "search_text": f"{raw} {_cjk_bigram_tokens(raw)}"[:24000]}
+
+
+def _upsert_non_rejected_brick(card_path: str | Path, formatter: Any, *, db_path: Path | None = None) -> int:
+    fp = Path(card_path)
+    doc = json.loads(fp.read_text(encoding="utf-8", errors="replace")) if fp.is_file() else None
+    if not isinstance(doc, dict) or str(doc.get("tier") or "").upper() == "REJECTED":
+        return 0
+    upsert_entry(formatter(fp, doc), db_path=db_path)
+    return 1
+
+
+def upsert_sim_slot_to_fts(card_path: str | Path, *, db_path: Path | None = None) -> int:
+    return _upsert_non_rejected_brick(card_path, format_sim_slot_fts_entry, db_path=db_path)
+
+
+def upsert_monitor_probe_to_fts(card_path: str | Path, *, db_path: Path | None = None) -> int:
+    return _upsert_non_rejected_brick(card_path, format_monitor_probe_fts_entry, db_path=db_path)

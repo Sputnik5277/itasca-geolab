@@ -1,0 +1,60 @@
+"""M3 Dual-Engine (PFC3D & FLAC3D) Orthogonal Five-Slot Rock Mechanics Backbones."""
+from __future__ import annotations
+
+from typing import Any
+
+from .slot_backbone_specs import (
+    BACKBONE_REGISTRY,
+    FIVE_BACKBONE_SLOTS,
+    HOOK_ANCHORS,
+    FiveSlotBackboneSpec,
+    SlotBlockSpec,
+)
+
+DIRECT_SHEAR_S5_CONTRACT: dict[str, Any] = {
+    "loading_mode": "direct_shear",
+    "status": "RESERVED_CONTRACT",
+    "supported_engines": ["pfc3d", "flac3d"],
+    "required_params": ["normal_stress_pa", "shear_vel", "max_cycles", "shear_plane_z"],
+    "expected_outputs": ["shear_stress_pa", "shear_disp_m", "normal_disp_m"],
+}
+
+__all__ = [
+    "BACKBONE_REGISTRY", "DIRECT_SHEAR_S5_CONTRACT", "FIVE_BACKBONE_SLOTS",
+    "FiveSlotBackboneSpec", "HOOK_ANCHORS", "SlotBlockSpec",
+    "derive_backbone_computed_params", "get_backbone", "list_backbones",
+]
+
+
+def derive_backbone_computed_params(engine: str, loading_mode: str, params: dict[str, Any]) -> dict[str, Any]:
+    """Derive geometric helpers (half_height, strip widths, boundary eps) without mutating caller params."""
+    out = dict(params)
+    r = float(out.get("radius", 0.025))
+    h = float(out.get("height", 0.10))
+    t = float(out.get("thickness", 0.025))
+    out.setdefault("half_height", round(h / 2.0, 6))
+    out.setdefault("half_height_pad", round(h / 2.0 + 0.01, 6))
+    out.setdefault("vessel_height", round(h + 0.02, 6))
+    out.setdefault("half_thick", round(t / 2.0, 6))
+    out.setdefault("half_thick_pad", round(t / 2.0 + 0.005, 6))
+    out.setdefault("vessel_thick", round(t + 0.01, 6))
+    out.setdefault("height_minus_eps", round(h - 1e-6, 6))
+    out.setdefault("height_plus_eps", round(h + 1e-6, 6))
+    out.setdefault("radius_strip", round(r * 0.96, 6))
+    out.setdefault("strip_half", round(r * 0.12, 6))
+    if engine == "pfc3d" and loading_mode == "triaxial" and "confining_force_n" not in params:
+        conf_pa = float(out.get("confining_pa", 5.0e6))
+        out["confining_force_n"] = round(-conf_pa * 3.141592653589793 * (r ** 2), 4)
+    return out
+
+
+def get_backbone(engine: str, loading_mode: str) -> FiveSlotBackboneSpec:
+    key = ((engine or "").strip().lower(), (loading_mode or "").strip().lower())
+    if key not in BACKBONE_REGISTRY:
+        avail = [f"{e}:{m}" for e, m in sorted(BACKBONE_REGISTRY)]
+        raise KeyError(f"Unsupported backbone ({key[0]!r}, {key[1]!r}); available: {avail}")
+    return BACKBONE_REGISTRY[key]
+
+
+def list_backbones() -> list[dict[str, Any]]:
+    return [BACKBONE_REGISTRY[k].to_catalog_summary() for k in sorted(BACKBONE_REGISTRY)]

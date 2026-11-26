@@ -125,9 +125,30 @@ def export_oracle_pfc9_tab(out_path: str | Path, points: Sequence[tuple[float, f
     return write_itasca_table_file(out_path, points, table_name=table_name)
 
 
+def _strip_script_comments_for_phase(script_text: str) -> str:
+    """Strip inline/full-line `;` (Itasca DAT/FISH) and `#` (Python) comments while respecting quotes."""
+    cleaned: list[str] = []
+    for raw_ln in script_text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        in_sq = False
+        in_dq = False
+        cut = len(raw_ln)
+        for idx, ch in enumerate(raw_ln):
+            if ch == "'" and not in_dq:
+                in_sq = not in_sq
+            elif ch == '"' and not in_sq:
+                in_dq = not in_dq
+            elif not in_sq and not in_dq and ch in (";", "#"):
+                cut = idx
+                break
+        part = raw_ln[:cut].strip()
+        if part:
+            cleaned.append(part)
+    return "\n".join(cleaned)
+
+
 def check_phase_plan_requirements(script_text: str, required_phases: Sequence[str]) -> dict[str, Any]:
     """Pillar-5 mechanical workflow-DAG gate: ensure scripts implement declared phases (no silent cyclic->monotonic shortcuts)."""
-    low = script_text.lower()
+    low = _strip_script_comments_for_phase(script_text).lower()
     missing: list[dict[str, str]] = []
     for phase in required_phases:
         tok = str(phase).strip().upper()
