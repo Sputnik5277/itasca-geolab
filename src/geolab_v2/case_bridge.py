@@ -460,7 +460,28 @@ def run_v2_case_closeout(
                 verdict_doc["contour_curve_peak_check"] = pk_chk
                 if pk_chk.get("warnings"):
                     verdict_doc.setdefault("closeout_warnings", []).extend(pk_chk["warnings"])
+        from .rsi_live_hook import evaluate_auditor_verdict, record_live_failure_to_cluster_ledger
+        aud_chk = evaluate_auditor_verdict(cdir)
+        if aud_chk.get("checked") or aud_chk.get("present"):
+            verdict_doc["auditor_verdict_check"] = aud_chk
+            if aud_chk.get("vetoed"):
+                verdict_doc["accepted"] = False
+                verdict_doc.setdefault("closeout_warnings", []).extend(aud_chk["reasons"])
         verdict = "PASS" if verdict_doc.get("accepted") else "FAIL"
+        _soft_warns = list(verdict_doc.get("closeout_warnings") or [])
+        if verdict == "FAIL" or _soft_warns:
+            try:
+                _rt = Path(__file__).resolve().parents[2] / "runtime" / "v2-supervisor"
+                record_live_failure_to_cluster_ledger(
+                    _rt,
+                    job_id=str(trace_id or ""),
+                    case_id=str(case_id),
+                    product=str(verdict_doc.get("product") or "geolab_v2"),
+                    error_text="; ".join(_soft_warns) if _soft_warns else f"closeout_verdict={verdict}",
+                    source="closeout_soft_failure",
+                )
+            except Exception:
+                pass
     except Exception as exc:
         closeout_exc = exc
         verdict = "FAIL"
@@ -675,7 +696,7 @@ def run_v2_case_closeout(
     pngs = sorted((cdir / "outputs" / "plots").glob("*.png")) if (cdir / "outputs" / "plots").is_dir() else []
     png_hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs}
     return {
-        "accepted": True,
+        "accepted": bool(verdict_doc.get("accepted", True)),
         "trace_id": resolved_trace_id,
         "case_id": case_id,
         "case_dir": str(cdir),

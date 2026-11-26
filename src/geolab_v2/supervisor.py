@@ -86,7 +86,7 @@ class OutOfProcessSupervisor:
         eff_trace_id = (trace_id or "").strip() or f"trc-{uuid.uuid4().hex[:12]}"
         if self._enforce_dual_host_lock:
             try:
-                from itasca_geolab.code.dual_host_lock import DualHostLockConflict, assert_host_lock_available
+                from itasca_geolab.code.dual_host_lock import assert_host_lock_available
                 assert_host_lock_available(host="simulation-v2")
             except ImportError as imp_exc:
                 return {
@@ -332,6 +332,21 @@ class OutOfProcessSupervisor:
                     cases_root=Path(cases_root_opt) if cases_root_opt else None,
                     ledger=self.ledger,
                 )
+                if final_status != "SUCCEEDED":
+                    try:
+                        from .rsi_live_hook import record_live_failure_to_cluster_ledger
+                        record_live_failure_to_cluster_ledger(
+                            self.runtime_dir,
+                            job_id=job_id,
+                            case_id=str(case_id or ""),
+                            product=spec.product,
+                            error_text=str(getattr(outcome, "error_message", "") or getattr(outcome, "stderr_tail", "") or final_status),
+                            source="supervisor_job",
+                            force_allow_test=bool(spec.extra.get("force_rsi_record")),
+                            trigger_rsi_async=not bool(spec.extra.get("force_rsi_record")),
+                        )
+                    except Exception:
+                        pass
         except Exception as exc:
             crash_dur_ms = round(max(0.0, (time.perf_counter() - t0_mono) * 1000.0), 2)
             crash_end_ms = max(int(time.time() * 1000), start_epoch_ms + int(round(crash_dur_ms)))

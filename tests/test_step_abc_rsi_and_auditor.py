@@ -1,0 +1,164 @@
+"""Tests for Step C: live RSI failure cluster hook, auditor_verdict.v1 veto, and soft-failure backflow."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+
+def test_rsi_live_hook_skips_non_formal_and_records_formal(tmp_path: Path) -> None:
+    from geolab_v2.rsi_live_hook import record_live_failure_to_cluster_ledger
+
+    skip1 = record_live_failure_to_cluster_ledger(
+        tmp_path, job_id="j1", case_id="CMP_V02_Ding2026_v2", product="pfc3d", error_text="err1"
+    )
+    assert not skip1["recorded"]
+    assert skip1["skipped_reason"] == "non_formal_case_id"
+
+    skip2 = record_live_failure_to_cluster_ledger(
+        tmp_path, job_id="j2", case_id="SMOKE_TEST", product="flac3d", error_text="err2"
+    )
+    assert not skip2["recorded"]
+
+    ok = record_live_failure_to_cluster_ledger(
+        tmp_path, job_id="j3", case_id="V05_Formal_Case", product="pfc3d", error_text="*** Syntax error\nline 10"
+    )
+    assert ok["recorded"]
+    lp = tmp_path / "failure_cluster_ledger.jsonl"
+    assert lp.is_file()
+    row = json.loads(lp.read_text(encoding="utf-8").strip())
+    assert row["case_id"] == "V05_Formal_Case"
+    assert row["headline"] == "*** Syntax error"
+
+
+def test_auditor_verdict_v1_one_vote_veto_and_pass(tmp_path: Path) -> None:
+    from geolab_v2.rsi_live_hook import evaluate_auditor_verdict
+
+    ev = tmp_path / "evidence"
+    ev.mkdir(parents=True)
+    # 1. Veto on BLOCKING_FAIL + bypassed_mcp + p0 not cleared
+    (ev / "auditor_verdict.json").write_text(
+        json.dumps({
+            "schema_version": "auditor_verdict.v1",
+            "case_id": "V05_Test",
+            "verdict": "BLOCKING_FAIL",
+            "bypassed_mcp": True,
+            "ocr_4node_checked": False,
+            "p0_falsification_cleared": False,
+            "blocking_reasons": ["missing Fig. 14"],
+        }),
+        encoding="utf-8",
+    )
+    res_bad = evaluate_auditor_verdict(tmp_path)
+    assert res_bad["checked"] and res_bad["vetoed"]
+    assert any("BLOCKING_FAIL" in r for r in res_bad["reasons"])
+    assert any("bypassed_mcp" in r for r in res_bad["reasons"])
+    assert any("p0_falsification_not_cleared" in r for r in res_bad["reasons"])
+
+    # 2. PASS when all fields clean
+    (ev / "auditor_verdict.json").write_text(
+        json.dumps({
+            "schema_version": "auditor_verdict.v1",
+            "case_id": "V05_Test",
+            "verdict": "PASS",
+            "bypassed_mcp": False,
+            "ocr_4node_checked": True,
+            "p0_falsification_cleared": True,
+            "blocking_reasons": [],
+        }),
+        encoding="utf-8",
+    )
+    res_ok = evaluate_auditor_verdict(tmp_path)
+    assert res_ok["checked"] and not res_ok["vetoed"]
+    assert res_ok["reasons"] == []
+
+
+def test_closeout_enforces_auditor_verdict_veto_and_backflow(tmp_path: Path, monkeypatch) -> None:
+    import geolab_v2.case_bridge as cb
+    import geolab_v2.rsi_live_hook as rlh
+
+    case_dir = tmp_path / "cases" / "V09_Formal_AuditTest"
+    ev = case_dir / "evidence"
+    ev.mkdir(parents=True)
+    (case_dir / "outputs").mkdir(parents=True)
+    (case_dir / "outputs" / "results_summary.json").write_text(
+        json.dumps({"case_id": "V09_Formal_AuditTest", "product": "pfc3d", "status": "ok", "peak_stress_mpa": 42.5, "crack_total": 1200, "youngs_modulus_gpa": 12.1}),
+        encoding="utf-8",
+    )
+    (ev / "verifier-audit.md").write_text("# Verifier Audit\nPASS\n", encoding="utf-8")
+    (ev / "autoloop-closeout.json").write_text(json.dumps({"accepted": True, "status": "PASS"}), encoding="utf-8")
+    plots_dir = case_dir / "outputs" / "plots"
+    plots_dir.mkdir(parents=True, exist_ok=True)
+    import struct
+    import zlib
+
+    def _chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    w, h = 800, 600
+    # Gradient RGB rows (>5 KB compressed) to satisfy visual sanity gate without matplotlib
+    raw = bytearray()
+    for y in range(h):
+        raw.append(0)
+        for x in range(w):
+            raw.extend(((x * 3 + y) % 256, (x + y * 5) % 256, ((x ^ y) * 7) % 256))
+    png_bytes = (
+        b"\x89PNG\r\n\x1a\n"
+        + _chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+        + _chunk(b"IDAT", zlib.compress(bytes(raw), level=1))
+        + _chunk(b"IEND", b"")
+    )
+    (plots_dir / "fig01_stress_strain.png").write_bytes(png_bytes)
+    (plots_dir / "fig01_stress_strain.p3prj").write_text("project_stub\n", encoding="utf-8")
+    (ev / "auditor_verdict.json").write_text(
+        json.dumps({
+            "schema_version": "auditor_verdict.v1",
+            "case_id": "V09_Formal_AuditTest",
+            "verdict": "BLOCKING_FAIL",
+            "bypassed_mcp": False,
+            "ocr_4node_checked": True,
+            "p0_falsification_cleared": False,
+            "blocking_reasons": ["P0 check not cleared"],
+        }),
+        encoding="utf-8",
+    )
+    rt = tmp_path / "runtime"
+    rt.mkdir(parents=True)
+
+    orig_record = rlh.record_live_failure_to_cluster_ledger
+    recorded_calls = []
+
+    def _spy_record(runtime_dir, **kwargs):
+        res = orig_record(rt, **kwargs)
+        recorded_calls.append(res)
+        return res
+
+    monkeypatch.setattr(rlh, "record_live_failure_to_cluster_ledger", _spy_record)
+
+    out = cb.run_v2_case_closeout(
+        "V09_Formal_AuditTest",
+        cases_root=tmp_path / "cases",
+        mode="headless_numeric",
+        write_back=False,
+        require_render_review=False,
+        db_path=tmp_path / "wf.sqlite3",
+    )
+    vdoc = out.get("verdict_doc") or out.get("closeout") or out
+    assert out.get("verdict", "FAIL" if not vdoc.get("accepted") else "PASS") == "FAIL"
+    assert out.get("accepted") is False
+    assert vdoc.get("accepted") is False
+    aud = vdoc.get("auditor_verdict_check") or out.get("auditor_verdict_check") or {}
+    assert aud.get("vetoed") is True
+    assert any("BLOCKING_FAIL" in r for r in aud.get("reasons", []))
+    assert any(c.get("recorded") for c in recorded_calls)
+    lp = rt / "failure_cluster_ledger.jsonl"
+    assert lp.is_file()
+    rows = [json.loads(line) for line in lp.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert any(r["case_id"] == "V09_Formal_AuditTest" and r["source"] == "closeout_soft_failure" for r in rows)
+
+
+def test_promote_calibration_to_ppc_is_wired_in_writeback() -> None:
+    import inspect
+    from itasca_geolab.closeout import writeback
+
+    src = inspect.getsource(writeback.emit_closeout_writeback)
+    assert "promote_calibration_to_ppc" in src
