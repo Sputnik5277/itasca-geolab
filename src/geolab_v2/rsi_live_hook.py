@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-NON_FORMAL_CASE_RE = re.compile(r"(?:^(?:cmp[_-]|smoke[_-]|pytest|test[_-]|tmp)|(?:_test|_smoke|_probe)$)", re.IGNORECASE)
+NON_FORMAL_CASE_RE = re.compile(r"(?:^(?:cmp[_-]|smoke[_-]|pytest|test[_-]|tmp|demo[_-]|sandbox[_-]|scratch[_-]|dev[_-]|v99[_-])|(?:_test|_smoke|_probe|_tmp|_demo|_sandbox)$)", re.IGNORECASE)
 
 
 def is_non_formal_case_id(case_id: str | None) -> bool:

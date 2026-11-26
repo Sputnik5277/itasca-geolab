@@ -270,3 +270,42 @@ def test_pass_with_paper_discrepancy_two_locks_veto_and_accept(tmp_path: Path, m
     assert out_ok["accepted"] is True
     assert out_ok["closeout"]["effective_auditor_verdict"] == "PASS_WITH_PAPER_DISCREPANCY"
     assert out_ok["closeout"]["paper_discrepancy_certified"] is True
+
+
+def test_non_formal_suffixes_and_3case_rsi_promoter_cycle(tmp_path: Path) -> None:
+    from geolab_v2.rsi_live_hook import is_non_formal_case_id, record_live_failure_to_cluster_ledger
+    from geolab_v2.rsi_promoter import run_cycle
+
+    for bad_cid in ("v2_reconcile_test", "demo_case", "sandbox_run", "V99_IsoCheck", "case_tmp"):
+        assert is_non_formal_case_id(bad_cid), f"expected non-formal: {bad_cid}"
+    assert not is_non_formal_case_id("V11_Formal_Rock")
+
+    # Record 3 distinct formal cases with same recurring error headline into isolated runtime_dir
+    for idx, cid in enumerate(("V11_Formal_A", "V12_Formal_B", "V13_Formal_C"), 1):
+        res = record_live_failure_to_cluster_ledger(
+            tmp_path,
+            job_id=f"job-{idx}",
+            case_id=cid,
+            product="pfc3d",
+            error_text="*** Bad keyword 'pb_deform' in contact model",
+            source="supervisor_job",
+            trigger_rsi_async=False,
+        )
+        assert res["recorded"] is True
+
+    lp = tmp_path / "failure_cluster_ledger.jsonl"
+    rows = [json.loads(ln) for ln in lp.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert len(rows) == 3
+    assert len({r["case_id"] for r in rows}) == 3
+    assert len({r["headline"] for r in rows}) == 1
+
+    # Verify rsi_promoter.run_cycle executes cleanly against isolated db & cases_root
+    cyc = run_cycle(
+        closeout_case_id="V13_Formal_C",
+        closeout_verdict="FAIL",
+        closeout_trace_id="trc-3case-rsi",
+        db_path=tmp_path / "wf.sqlite3",
+        cases_root=tmp_path / "cases",
+        parity_bricks_root=tmp_path / "bricks",
+    )
+    assert isinstance(cyc, dict)
