@@ -28,7 +28,7 @@ def test_step1_backbone_flac_dp_and_pfc_dense_packing() -> None:
         s3_plugins=["plugin_moisture_weakening"],
     )
     txt_p = res_p["script_text"]
-    assert "porosity 0.2" in txt_p
+    assert "porosity 0.15" in txt_p
     assert "_s1_trim_cylinder" in txt_p
     assert "lin_force (0,0,0) lin_mode 1" in txt_p
     assert "_s2_apply_het" in txt_p
