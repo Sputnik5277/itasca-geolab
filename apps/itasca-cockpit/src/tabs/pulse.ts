@@ -17,6 +17,9 @@ let pollCtrl: PollController | null = null;
 let onOpenCaseCb: ((caseId: string) => void) | null = null;
 let onOpenLinksCb: (() => void) | null = null;
 let onLinkUpdatedCb: (() => void) | null = null;
+let onOpenCatalogCb: (() => void) | null = null;
+let onEnsureCatalogCb: (() => void) | null = null;
+let onOpenCasesTabCb: ((caseId?: string) => void) | null = null;
 let traceReqSeq = 0;
 
 export function bindPulsePollController(ctrl: PollController) {
@@ -30,6 +33,109 @@ export function bindPulseCaseJump(onOpenCase: (caseId: string) => void) {
 export function bindPulseLinkCallbacks(cbs: { onOpenLinks: () => void; onLinkUpdated: () => void }) {
   onOpenLinksCb = cbs.onOpenLinks;
   onLinkUpdatedCb = cbs.onLinkUpdated;
+}
+
+export function bindPulseCatalogCallbacks(cbs: {
+  onOpenCatalog: () => void;
+  onEnsureCatalog: () => void;
+  onOpenCases?: (caseId?: string) => void;
+}) {
+  onOpenCatalogCb = cbs.onOpenCatalog;
+  onEnsureCatalogCb = cbs.onEnsureCatalog;
+  onOpenCasesTabCb = cbs.onOpenCases || null;
+}
+
+export function renderPulseRestingCatalogBar() {
+  const bar = document.getElementById("pulse-resting-catalog");
+  if (!bar) return;
+  const h = getResourceData(store.host);
+  const solvers: any[] = Array.isArray(h?.solvers) ? h.solvers : [];
+  if (!h || solvers.length > 0) {
+    bar.hidden = true;
+    bar.innerHTML = "";
+    return;
+  }
+  const parityData = getResourceData(store.parity);
+  const cat = parityData?.asset_catalog;
+  const casesData = getResourceData(store.cases);
+  const wbFromParity = parityData?.latest_case_whitebox || null;
+  const detailFallback = casesData?.detail;
+  const tcFallback = detailFallback?.transparent_cards;
+  const wb = wbFromParity || (detailFallback?.case_id
+    ? {
+        case_id: detailFallback.case_id,
+        cards: {
+          theory: Boolean(tcFallback?.theory?.available),
+          assembly: Boolean(tcFallback?.assembly?.available),
+          probes: Boolean(tcFallback?.probes?.available),
+          plot_plan: Boolean(tcFallback?.plot_plan?.available),
+        },
+        lit_count: [tcFallback?.theory?.available, tcFallback?.assembly?.available, tcFallback?.probes?.available, tcFallback?.plot_plan?.available].filter(Boolean).length,
+        roadmap_available: Boolean(detailFallback?.roadmap?.available),
+      }
+    : null);
+
+  bar.hidden = false;
+  if (!cat) {
+    bar.innerHTML = `
+      <div class="rsc-row">
+        <span class="pls-left">
+          <span class="dot sm ok"></span>
+          <span class="mono small truncate">静息态 · 正在聚合 7 池资产与白盒水位…</span>
+        </span>
+        <div class="rsc-actions">
+          <button type="button" class="btn-ghost-xs" id="btn-resting-cases">2·算例 →</button>
+          <button type="button" class="btn-ghost-xs" id="btn-resting-catalog">4·知识库 →</button>
+        </div>
+      </div>
+    `;
+  } else {
+    const pc = cat.promo_counts || {};
+    const delta = cat.latest_delta || {};
+    const deltaStr = delta.case_id ? `+Δ ${delta.case_id.split("_")[0]}+${delta.added_count || 0}` : "0 近期+Δ";
+    const wbCid = wb?.case_id ? String(wb.case_id) : "";
+    const wbShort = wbCid ? wbCid.split("_")[0] : "";
+    const wbCards = wb?.cards || {};
+    const wbLit = Number(wb?.lit_count || 0);
+    const cardTag = (ok: boolean, lbl: string) =>
+      `<span class="pill ${ok ? "p-ok" : "p-muted"} rsc-wb-chip">${lbl}${ok ? "✓" : "○"}</span>`;
+    const wbStrip = wbCid
+      ? `<span class="rsc-wb mono small truncate" title="${esc(wbCid)}">
+          <span class="muted">近案</span> <strong>${esc(wbShort)}</strong>
+          <span class="pill ${wbLit > 0 ? "p-accent" : "p-muted"}">白盒 ${wbLit}/4</span>
+          <span class="rsc-wb-detail inline-pills">${cardTag(Boolean(wbCards.theory), "M2")}${cardTag(Boolean(wbCards.assembly), "M3")}${cardTag(Boolean(wbCards.probes), "M4")}${cardTag(Boolean(wbCards.plot_plan), "M5")}</span>
+          <span class="pill ${wb.roadmap_available ? "p-ok" : "p-muted"}">路线图${wb.roadmap_available ? "✓" : "○"}</span>
+        </span>`
+      : `<span class="rsc-wb mono small muted truncate">静息白盒待首个算例落盘</span>`;
+
+    bar.innerHTML = `
+      <div class="rsc-row">
+        <span class="pls-left">
+          <span class="dot sm ok"></span>
+          <span class="mono small truncate"><strong>资产成长</strong> · 7 池 <strong>${cat.total_assets ?? 0}</strong></span>
+        </span>
+        <div class="inline-pills rsc-pills">
+          <span class="pill p-ok mono">P:${pc.PROMOTED ?? 0}</span>
+          <span class="pill p-warn mono">W:${pc.WATCH ?? 0}</span>
+          <span class="pill p-muted mono">H:${pc.HELD ?? 0}</span>
+          <span class="pill ${(pc.DEMOTED ?? 0) > 0 ? "p-err" : "p-muted"} mono">D:${pc.DEMOTED ?? 0}</span>
+          <span class="pill p-muted mono rsc-delta">${esc(deltaStr)}</span>
+        </div>
+      </div>
+      <div class="rsc-row">
+        ${wbStrip}
+        <div class="rsc-actions">
+          <button type="button" class="btn-ghost-xs" id="btn-resting-cases">2·算例 →</button>
+          <button type="button" class="btn-ghost-xs" id="btn-resting-catalog">4·知识库 →</button>
+        </div>
+      </div>
+    `;
+  }
+  document.getElementById("btn-resting-cases")?.addEventListener("click", () => {
+    if (onOpenCasesTabCb) onOpenCasesTabCb(wb?.case_id || undefined);
+    else if (wb?.case_id) onOpenCaseCb?.(wb.case_id);
+  });
+  document.getElementById("btn-resting-catalog")?.addEventListener("click", () => onOpenCatalogCb?.());
 }
 
 /* ==================== SVG DATA VISUALIZATIONS (100% HONEST) ==================== */
@@ -335,6 +441,7 @@ function ensurePulseShell(): boolean {
         <span class="hero-sub mono" id="h-lock-sub">--</span>
       </button>
     </div>
+    <div class="card resting-summary-card" id="pulse-resting-catalog" hidden></div>
     <button type="button" class="pulse-link-strip" id="pulse-link-strip" title="查看 5·链路 实时架构拓扑">
       <span class="pls-left">
         <span class="dot sm ok" id="pls-dot"></span>
@@ -350,10 +457,11 @@ function ensurePulseShell(): boolean {
           <div class="inline-pills">
             <span class="pill" id="p-agents-badge">--</span>
             <select class="agent-select mono small" id="p-agents-select" aria-label="选择主代理会话" hidden></select>
-            <button type="button" class="btn-ghost-xs" id="btn-toggle-trace">全链路时间线</button>
+            <button type="button" class="btn-ghost-xs" id="btn-toggle-trace">展开全量时间线</button>
           </div>
         </div>
         <div id="p-agents-body"></div>
+        <div id="p-trace-summary" class="trace-summary-strip" hidden></div>
         <div id="p-trace-timeline" class="trace-panel" hidden></div>
       </div>
 
@@ -431,10 +539,15 @@ export function patchPulseView() {
   const h = getResourceData(store.host);
   if (!h) return;
 
+  const solvers: any[] = Array.isArray(h.solvers) ? h.solvers : [];
+  if (solvers.length === 0 && store.parity.status === "idle" && !store.parityInFlight) {
+    onEnsureCatalogCb?.();
+  }
+  renderPulseRestingCatalogBar();
+
   const mp = h.mem_parts || { solver_gb: 0, mcp_gb: 0, sys_gb: 0, free_gb: h.free_mem_gb };
   const totMem = Math.max(1, Number(h.total_mem_gb || 64));
   const memUsedPct = Math.round(((totMem - h.free_mem_gb) / totMem) * 100);
-  const solvers: any[] = Array.isArray(h.solvers) ? h.solvers : [];
   const b9011 = h.bridges?.["9011"]?.up;
   const b9012 = h.bridges?.["9012"]?.up;
   const lock = h.lock || { locked: false };
@@ -660,6 +773,7 @@ function renderTraceTimeline() {
   const lanes: any[] = Array.isArray(tl.lanes) ? tl.lanes : [];
   const links: any[] = Array.isArray(tl.span_links) ? tl.span_links : [];
   const remoteSpans: any[] = Array.isArray(tl.remote_spans) ? tl.remote_spans : [];
+  const lineageMarkers: any[] = Array.isArray(tl.lineage_markers) ? tl.lineage_markers : [];
   const tMin = Number(tl.t_min_ms || 0);
   const tMax = Number(tl.t_max_ms || tMin + 1000);
   const spanWindow = Math.max(1000, tMax - tMin);
@@ -669,15 +783,26 @@ function renderTraceTimeline() {
     ? `<span class="pill p-ok" title="Mac↔Win 时钟偏移已校准">Δt ${offMs >= 0 ? "+" : ""}${offMs}ms</span>`
     : `<span class="pill p-muted" title="19080 /health 暂未提供 server_epoch_ms">时钟未校准</span>`;
 
-  const zoomBtns = ([1, 2, 4] as const)
-    .map((z) => `<button type="button" class="trace-zoom-btn${store.traceZoom === z ? " active" : ""}" data-trace-zoom="${z}">${z}×</button>`)
-    .join("");
+  const zoomBtns = store.traceViewMode === "gantt"
+    ? ([1, 2, 4] as const)
+        .map((z) => `<button type="button" class="trace-zoom-btn${store.traceZoom === z ? " active" : ""}" data-trace-zoom="${z}">${z}×</button>`)
+        .join("")
+    : "";
+  const modeBtns = `
+    <div class="trace-mode-group">
+      <button type="button" class="trace-zoom-btn${store.traceViewMode === "story" ? " active" : ""}" data-trace-mode="story">叙事图</button>
+      <button type="button" class="trace-zoom-btn${store.traceViewMode === "gantt" ? " active" : ""}" data-trace-mode="gantt">甘特图</button>
+    </div>
+  `;
 
   const canvasMinPct = store.traceZoom * 100;
   const pctLeft = (tsMs: number) => Math.max(0, Math.min(99, ((tsMs - tMin) / spanWindow) * 100));
   const pctWidth = (sMs: number, eMs: number) => Math.max(0.8, Math.min(100, ((Math.max(sMs, eMs) - sMs) / spanWindow) * 100));
+  const tMid = tMin > 0 && tMax > tMin ? Math.round((tMin + tMax) / 2) : tMin;
+  const cycleFlow: any[] = Array.isArray(tl.cycle_flow) ? tl.cycle_flow : [];
+  const loopRounds = Math.max(1, Number(tl.loop_rounds || 1));
 
-  const itemByKey = new Map<string, { kind: "turn" | "span" | "link" | "remote"; lane: any; item: any }>();
+  const itemByKey = new Map<string, { kind: "turn" | "span" | "link" | "fork" | "return" | "cycle" | "remote" | "marker"; lane: any; item: any }>();
 
   const lanesHtml = lanes.length
     ? lanes
@@ -691,8 +816,17 @@ function renderTraceTimeline() {
           const turns: any[] = Array.isArray(lane.turns) ? lane.turns : [];
           const spans: any[] = Array.isArray(lane.spans) ? lane.spans : [];
           const laneLinks = links.filter((lnk) => lnk.from_lane_id === lane.id && lnk.kind === "schedule");
+          const laneForks = links.filter((lnk) => lnk.kind === "subagent" && (lnk.from_lane_id === lane.id || lnk.to_lane_id === lane.id));
+          const laneReturns = links.filter((lnk) => lnk.kind === "subagent_return" && (lnk.from_lane_id === lane.id || lnk.to_lane_id === lane.id));
 
           const bars: string[] = [];
+          const lifeStart = Number(lane.start_ts_ms || 0);
+          const lifeEnd = Number(lane.end_ts_ms || lifeStart);
+          if (lifeStart > 0 && tMax > tMin) {
+            const ll = pctLeft(lifeStart);
+            const lw = Math.max(1.5, pctWidth(lifeStart, lifeEnd));
+            bars.push(`<div class="trace-life${depth > 0 ? " sub" : ""}" style="left:${ll.toFixed(2)}%;width:${lw.toFixed(2)}%" title="生命周期 ${formatClock(lifeStart)}→${formatClock(lifeEnd)} (${lane.duration_s || 0}s)"></div>`);
+          }
           turns.forEach((t, idx) => {
             const key = `turn:${lane.id}:${t.turn_idx ?? idx}`;
             itemByKey.set(key, { kind: "turn", lane, item: t });
@@ -723,15 +857,41 @@ function renderTraceTimeline() {
               `<button type="button" class="trace-link-dot" data-trace-key="${esc(key)}" style="left:${l.toFixed(2)}%" title="定时巡检 Span Link: ${esc(lnk.summary || "schedule")}" aria-label="定时巡检 Span Link"></button>`,
             );
           });
+          laneForks.forEach((lnk, idx) => {
+            if (!lnk.ts_ms) return;
+            const key = `fork:${lane.id}:${lnk.to_lane_id || idx}`;
+            itemByKey.set(key, { kind: "fork", lane, item: lnk });
+            const l = pctLeft(Number(lnk.ts_ms));
+            const sel = store.traceSelectedKey === key ? " selected" : "";
+            const title = `子代理叉出 ↘ ${lnk.summary || ""} · ${formatClock(lnk.ts_ms)}`;
+            bars.push(
+              `<button type="button" class="trace-fork-dot${sel}" data-trace-key="${esc(key)}" style="left:${l.toFixed(2)}%" title="${esc(title)}" aria-label="${esc(title)}">↘</button>`,
+            );
+          });
+          laneReturns.forEach((lnk, idx) => {
+            if (!lnk.ts_ms) return;
+            const key = `ret:${lane.id}:${lnk.from_lane_id || idx}`;
+            itemByKey.set(key, { kind: "return", lane, item: lnk });
+            const l = pctLeft(Number(lnk.ts_ms));
+            const sel = store.traceSelectedKey === key ? " selected" : "";
+            const title = `子代理归来 ↗ ${lnk.summary || ""} · ${formatClock(lnk.ts_ms)}`;
+            bars.push(
+              `<button type="button" class="trace-ret-dot${sel}" data-trace-key="${esc(key)}" style="left:${l.toFixed(2)}%" title="${esc(title)}" aria-label="${esc(title)}">↗</button>`,
+            );
+          });
 
           const depthTag = depth > 0 ? `<span class="pill p-muted">L${depth}</span>` : `<span class="pill p-muted">主线</span>`;
           const swTag = Number(lane.model_switches || 0) > 0 ? `<span class="pill p-warn">切模型×${lane.model_switches}</span>` : "";
+          const lifeTag = lifeStart > 0
+            ? `<span class="pill p-muted mono">${formatClock(lifeStart)}→${formatClock(lifeEnd)}${lane.duration_s ? ` (${lane.duration_s}s)` : ""}</span>`
+            : "";
           return `<div class="trace-lane">
             <div class="trace-lane-lbl" style="padding-left:${indentPx}px">
               <div class="trace-lane-title">${depth > 0 ? `<span class="muted">↳</span>` : ""}${depthTag}<span>${esc(lane.title || lane.short_id)}</span></div>
               <div class="inline-pills">
                 <span class="pill ${mCls}">${esc(mLabel)}</span>
                 <span class="mono small muted">${turns.length}轮 · ${spans.length}步</span>
+                ${lifeTag}
                 ${swTag}
               </div>
             </div>
@@ -775,7 +935,451 @@ function renderTraceTimeline() {
       })()
     : "";
 
-  const canvasBodyHtml = lanesHtml || remoteLaneHtml ? `${lanesHtml}${remoteLaneHtml}` : `<div class="small muted">当前会话暂无可展示的泳道记录</div>`;
+  const markersLaneHtml = lineageMarkers.length
+    ? (() => {
+        const mBars = lineageMarkers
+          .map((mk, idx) => {
+            const ts = Number(mk.calibrated_ts_ms || mk.ts_ms || tMin);
+            const key = `marker:${mk.event_id || idx}`;
+            itemByKey.set(key, { kind: "marker", lane: { title: "后端小循环事件流 (lineage-events)" }, item: mk });
+            const l = pctLeft(ts);
+            const sel = store.traceSelectedKey === key ? " selected" : "";
+            const cls = mk.is_backjump ? "trace-marker backjump" : "trace-marker";
+            const title = `${mk.badge} (${mk.event_type}) · ${mk.summary || ""}`;
+            return `<button type="button" class="${cls}${sel}" data-trace-key="${esc(key)}" style="left:${l.toFixed(2)}%" title="${esc(title)}">${esc(mk.badge)}</button>`;
+          })
+          .join("");
+        const backCnt = lineageMarkers.filter((m) => m.is_backjump).length;
+        return `<div class="trace-lane">
+          <div class="trace-lane-lbl">
+            <div class="trace-lane-title"><span class="pill ${backCnt > 0 ? "p-err" : "p-ok"}">Loop</span><span>小循环事件 (${lineageMarkers.length})</span></div>
+            <div class="inline-pills">
+              ${backCnt > 0 ? `<span class="pill p-err">回跳 ×${backCnt}</span>` : `<span class="pill p-ok">0 回跳</span>`}
+            </div>
+          </div>
+          <div class="trace-track" style="min-width:${canvasMinPct}%">${mBars}</div>
+        </div>`;
+      })()
+    : "";
+
+  const axisHtml = tMin > 0
+    ? `<div class="trace-axis mono small">
+        <span class="trace-axis-lbl muted">起止时间轴 · ↘ 分叉 · ↗ 归来 · ↺ 返工</span>
+        <div class="trace-axis-ticks">
+          <span>开始 ${formatClock(tMin)}</span>
+          <span class="muted">中点 ${formatClock(tMid)}</span>
+          <span>结束 ${formatClock(tMax)} (${tl.total_wall_s || 0}s)</span>
+        </div>
+      </div>`
+    : "";
+  const canvasBodyHtml = lanesHtml || remoteLaneHtml || markersLaneHtml ? `${axisHtml}${lanesHtml}${remoteLaneHtml}${markersLaneHtml}` : `<div class="small muted">当前会话暂无可展示的泳道记录</div>`;
+
+  const storyHtml = (() => {
+    const laneById = new Map<string, any>(lanes.map((l) => [l.id, l]));
+    const rootLane = lanes[0] || null;
+    const stageHuman: Record<string, string> = {
+      INTAKE: "吸收旧砖与经验",
+      "PIPE:THEORY": "流水线 · 理论推导",
+      "PIPE:ASSEMBLE": "流水线 · 脚本装配",
+      "PIPE:PLOT": "流水线 · 出图计划",
+      "PIPE:ROADMAP": "流水线 · 路线图",
+      SUBMIT: "提交模拟机求解",
+      SILVER: "试算晋升 SILVER",
+      RENDER_OK: "原生渲染完成",
+      CLOSEOUT: "M7 结案整合",
+      VERIFY_OK: "预检门禁通过",
+    };
+
+    type StoryEv = {
+      ts: number;
+      order: number;
+      kind: "start" | "turn" | "fork" | "return" | "remote" | "stage" | "loop_back" | "end";
+      col: number;
+      fromCol?: number;
+      toCol?: number;
+      laneId?: string;
+      title: string;
+      sub: string;
+      badge?: string;
+      badgeCls?: string;
+      key: string;
+      inspectKind: "turn" | "span" | "link" | "fork" | "return" | "cycle" | "remote" | "marker";
+      inspectLane: any;
+      inspectItem: any;
+    };
+
+    const rawEvs: StoryEv[] = [];
+    let seqOrd = 0;
+
+    if (rootLane) {
+      const rStart = Number(rootLane.start_ts_ms || tMin || 0);
+      const rModel = rootLane.current_model
+        ? `${rootLane.current_model}${rootLane.current_effort ? ` (${rootLane.current_effort})` : ""}`
+        : "模型待定";
+      const firstTurn = Array.isArray(rootLane.turns) && rootLane.turns.length > 0 ? rootLane.turns[0] : null;
+      const startKey = firstTurn ? `turn:${rootLane.id}:${firstTurn.turn_idx ?? 0}` : "story:start";
+      if (firstTurn) itemByKey.set(startKey, { kind: "turn", lane: rootLane, item: firstTurn });
+      else itemByKey.set(startKey, { kind: "cycle", lane: rootLane, item: { round: 1, label: "开始", detail: rootLane.title, ts_ms: rStart } });
+      rawEvs.push({
+        ts: rStart,
+        order: seqOrd++,
+        kind: "start",
+        col: 0,
+        laneId: rootLane.id,
+        title: `主代理 开始 · ${rootLane.title || rootLane.short_id}`,
+        sub: `${rModel} · 共 ${rootLane.turns?.length || 0} 轮对话 / ${rootLane.spans?.length || 0} 步操作`,
+        badge: rootLane.state === "running" ? "进行中" : "主线",
+        badgeCls: rootLane.state === "running" ? "p-ok" : "p-accent",
+        key: startKey,
+        inspectKind: firstTurn ? "turn" : "cycle",
+        inspectLane: rootLane,
+        inspectItem: firstTurn || { round: 1, label: "开始", detail: rootLane.title, ts_ms: rStart },
+      });
+
+      const rootTurns: any[] = Array.isArray(rootLane.turns) ? rootLane.turns : [];
+      let prevModel = rootTurns[0]?.model_label || rootTurns[0]?.model || "";
+      for (let ti = 1; ti < rootTurns.length; ti++) {
+        const t = rootTurns[ti];
+        const mLbl = t.model_label || t.model || "";
+        if (mLbl && prevModel && mLbl !== prevModel) {
+          const tKey = `turn:${rootLane.id}:${t.turn_idx ?? ti}`;
+          itemByKey.set(tKey, { kind: "turn", lane: rootLane, item: t });
+          rawEvs.push({
+            ts: Number(t.start_ts_ms || rStart),
+            order: seqOrd++,
+            kind: "turn",
+            col: 0,
+            laneId: rootLane.id,
+            title: `主代理切换模型 → ${mLbl}`,
+            sub: `Turn #${t.turn_idx} · 推理耗时 ${t.llm_total_s || 0}s（TTFT ${t.ttft_s || 0}s）`,
+            badge: "切模型",
+            badgeCls: "p-warn",
+            key: tKey,
+            inspectKind: "turn",
+            inspectLane: rootLane,
+            inspectItem: t,
+          });
+        }
+        if (mLbl) prevModel = mLbl;
+      }
+    }
+
+    for (let li = 0; li < links.length; li++) {
+      const lnk = links[li];
+      if (lnk.kind === "subagent") {
+        const child = laneById.get(lnk.to_lane_id);
+        const parent = laneById.get(lnk.from_lane_id);
+        const fromCol = Math.min(2, Math.max(0, Number(parent?.depth || 0)));
+        const toCol = Math.min(2, Math.max(1, Number(child?.depth || fromCol + 1)));
+        const cTitle = child?.title || lnk.summary || "子代理";
+        const cModel = child?.current_model
+          ? `${child.current_model}${child.current_effort ? ` (${child.current_effort})` : ""}`
+          : (child?.model_opt || "inherit");
+        const key = `fork:${lnk.from_lane_id}:${lnk.to_lane_id}`;
+        itemByKey.set(key, { kind: "fork", lane: parent || rootLane || { title: "主线" }, item: lnk });
+        rawEvs.push({
+          ts: Number(lnk.ts_ms || child?.start_ts_ms || tMin || 0),
+          order: seqOrd++,
+          kind: "fork",
+          col: toCol,
+          fromCol,
+          toCol,
+          laneId: lnk.to_lane_id,
+          title: `派发子代理 ↘ ${cTitle}`,
+          sub: `${cModel} · ${child?.focus || `执行 ${child?.turns?.length || 0} 轮 / ${child?.spans?.length || 0} 步`}`,
+          badge: `L${child?.depth || toCol}`,
+          badgeCls: toCol === 1 ? "p-ok" : "p-warn",
+          key,
+          inspectKind: "fork",
+          inspectLane: parent || rootLane,
+          inspectItem: lnk,
+        });
+      } else if (lnk.kind === "subagent_return") {
+        const child = laneById.get(lnk.from_lane_id);
+        const parent = laneById.get(lnk.to_lane_id);
+        const fromCol = Math.min(2, Math.max(1, Number(child?.depth || 1)));
+        const toCol = Math.min(2, Math.max(0, Number(parent?.depth || 0)));
+        const cTitle = child?.title || lnk.summary || "子代理";
+        const key = `ret:${lnk.from_lane_id}:${lnk.to_lane_id}`;
+        itemByKey.set(key, { kind: "return", lane: child || rootLane || { title: "子代理" }, item: lnk });
+        const durTxt = lnk.duration_s ? `${lnk.duration_s}s` : `${child?.duration_s || 0}s`;
+        rawEvs.push({
+          ts: Number(lnk.ts_ms || child?.end_ts_ms || tMax || 0),
+          order: seqOrd++,
+          kind: "return",
+          col: toCol,
+          fromCol,
+          toCol,
+          laneId: lnk.from_lane_id,
+          title: lnk.in_progress
+            ? `${cTitle} 仍在执行中…`
+            : `子代理归来 ↗ ${cTitle} 回到${toCol === 0 ? "主代理" : ` L${toCol}`}`,
+          sub: lnk.in_progress
+            ? (child?.focus || "正在并行处理子任务")
+            : `带回结果汇合 · 耗时 ${durTxt}（${child?.turns?.length || 0} 轮 / ${child?.spans?.length || 0} 步）`,
+          badge: lnk.in_progress ? "运行中" : `耗时 ${durTxt}`,
+          badgeCls: lnk.in_progress ? "p-accent" : "p-ok",
+          key,
+          inspectKind: "return",
+          inspectLane: child || rootLane,
+          inspectItem: lnk,
+        });
+      }
+    }
+
+    for (let ri = 0; ri < remoteSpans.length; ri++) {
+      const rsp = remoteSpans[ri];
+      const stMs = Number(rsp.calibrated_start_ms || rsp.start_epoch_ms || tMin);
+      const durS = Math.round(Number(rsp.duration_ms || 0) / 1000);
+      const key = `remote:${rsp.span_id || ri}`;
+      const modTag = String(rsp.geolab_module || "").trim();
+      itemByKey.set(key, { kind: "remote", lane: { title: "Windows 模拟机 (19080)" }, item: rsp });
+      rawEvs.push({
+        ts: stMs,
+        order: seqOrd++,
+        kind: "remote",
+        col: 0,
+        title: `⚡ 模拟机${modTag ? ` [${modTag}]` : ""} ${rsp.phase || "solve"}`,
+        sub: `${rsp.case_id ? `算例 ${rsp.case_id.split("_")[0]} · ` : ""}耗时 ${durS}s · 状态 ${rsp.status || "OK"}`,
+        badge: rsp.status || "Win",
+        badgeCls: String(rsp.status || "").toUpperCase().includes("FAIL") ? "p-err" : "p-ok",
+        key,
+        inspectKind: "remote",
+        inspectLane: { title: "Windows 模拟机" },
+        inspectItem: rsp,
+      });
+    }
+
+    for (let mi = 0; mi < lineageMarkers.length; mi++) {
+      const mk = lineageMarkers[mi];
+      const ts = Number(mk.calibrated_ts_ms || mk.ts_ms || tMin || 0);
+      const key = `marker:${mk.event_id || mi}`;
+      itemByKey.set(key, { kind: "marker", lane: { title: "内环事件" }, item: mk });
+      if (mk.is_backjump) {
+        rawEvs.push({
+          ts,
+          order: seqOrd++,
+          kind: "loop_back",
+          col: 0,
+          title: `触发返工循环 ↺ ${mk.badge || mk.event_type}`,
+          sub: `${mk.summary || "门禁拦截"} · 从 ${mk.from_stage || "-"} 打回 ${mk.to_stage || "M3"} 重做`,
+          badge: "返工 ↺",
+          badgeCls: "p-err",
+          key,
+          inspectKind: "marker",
+          inspectLane: { title: "内环事件" },
+          inspectItem: mk,
+        });
+      } else {
+        const hTitle = stageHuman[mk.badge] || mk.badge || mk.event_type;
+        rawEvs.push({
+          ts,
+          order: seqOrd++,
+          kind: "stage",
+          col: 0,
+          title: `${hTitle}`,
+          sub: `${mk.summary || mk.event_type}${mk.to_stage ? ` · 到达 ${mk.to_stage}` : ""}`,
+          badge: mk.badge || "STAGE",
+          badgeCls: "p-muted",
+          key,
+          inspectKind: "marker",
+          inspectLane: { title: "内环事件" },
+          inspectItem: mk,
+        });
+      }
+    }
+
+    rawEvs.sort((a, b) => (a.ts - b.ts) || (a.order - b.order));
+
+    const roundTotal = Math.max(1, 1 + rawEvs.filter((e) => e.kind === "loop_back").length);
+    if (rootLane) {
+      const endTs = Number(tMax || rootLane.end_ts_ms || 0);
+      const endKey = "story:end";
+      const isRun = rootLane.state === "running";
+      const endLbl = isRun ? "进行中" : "结束收口";
+      itemByKey.set(endKey, {
+        kind: "cycle",
+        lane: rootLane,
+        item: { round: roundTotal, label: endLbl, detail: `总耗时 ${tl.total_wall_s || 0}s`, ts_ms: endTs },
+      });
+      rawEvs.push({
+        ts: endTs,
+        order: seqOrd++,
+        kind: "end",
+        col: 0,
+        title: isRun
+          ? `● 正在执行中 · 已用时 ${tl.total_wall_s || 0}s`
+          : `✓ 结束收口 · 总耗时 ${tl.total_wall_s || 0}s`,
+        sub: `${lanes.length} 条线程 · ${roundTotal > 1 ? `经历 ${roundTotal - 1} 次返工循环后完成` : "一次顺畅完成（0 返工）"}`,
+        badge: isRun ? "运行中" : "已完成",
+        badgeCls: isRun ? "p-accent" : "p-ok",
+        key: endKey,
+        inspectKind: "cycle",
+        inspectLane: rootLane,
+        inspectItem: { round: roundTotal, label: endLbl, detail: `总耗时 ${tl.total_wall_s || 0}s`, ts_ms: endTs },
+      });
+    }
+
+    if (!rawEvs.length) {
+      return `<div class="small muted">当前会话暂无可展示的叙事时间线</div>`;
+    }
+
+    // Group into Rounds (loop_back closes current round and triggers next round)
+    const rounds: Array<{ roundNo: number; rows: StoryEv[]; hasLoopBack: boolean }> = [];
+    let curRoundNo = 1;
+    let curRows: StoryEv[] = [];
+    for (const ev of rawEvs) {
+      curRows.push(ev);
+      if (ev.kind === "loop_back") {
+        rounds.push({ roundNo: curRoundNo, rows: curRows, hasLoopBack: true });
+        curRoundNo += 1;
+        curRows = [];
+      }
+    }
+    if (curRows.length > 0) {
+      rounds.push({ roundNo: curRoundNo, rows: curRows, hasLoopBack: false });
+    }
+
+    const colX = (c: number) => (c <= 0 ? 10 : c === 1 ? 24 : 38);
+    const colColor = (c: number) => (c <= 0 ? "var(--accent)" : c === 1 ? "var(--ok)" : "var(--warn)");
+    const openByLane = new Map<string, number>();
+
+    const renderRailSvg = (ev: StoryEv, isLastOverall: boolean): string => {
+      const segs: string[] = [];
+      const parts: string[] = [];
+      const activeCols = new Set<number>([0]);
+      for (const c of openByLane.values()) activeCols.add(c);
+      const addSeg = (c: number, top: string, bottom: string) => {
+        segs.push(`<span class="story-rail-seg" style="left:${colX(c) - 1}px;top:${top};bottom:${bottom};background:${colColor(c)}"></span>`);
+      };
+
+      if (ev.kind === "start") {
+        addSeg(0, "50%", "0");
+        parts.push(`<circle cx="10" cy="22" r="5" fill="var(--accent)" stroke="var(--bg)" stroke-width="1.5" />`);
+      } else if (ev.kind === "end") {
+        for (const c of activeCols) addSeg(c, "0", "50%");
+        parts.push(`<circle cx="10" cy="22" r="5.5" fill="var(--ok)" stroke="var(--bg)" stroke-width="1.5" />`);
+      } else if (ev.kind === "fork") {
+        const xF = colX(ev.fromCol ?? 0);
+        const xT = colX(ev.toCol ?? 1);
+        for (const c of activeCols) addSeg(c, "0", "0");
+        addSeg(ev.toCol ?? 1, "50%", "0");
+        parts.push(`<path d="M ${xF} 22 C ${xF} 34, ${xT} 22, ${xT} 44" fill="none" stroke="${colColor(ev.toCol ?? 1)}" stroke-width="2.2" />`);
+        parts.push(`<circle cx="${xF}" cy="22" r="3.5" fill="${colColor(ev.fromCol ?? 0)}" />`);
+        parts.push(`<circle cx="${xT}" cy="33" r="4" fill="${colColor(ev.toCol ?? 1)}" stroke="var(--bg)" stroke-width="1.2" />`);
+        if (ev.laneId) openByLane.set(ev.laneId, ev.toCol ?? 1);
+      } else if (ev.kind === "return") {
+        const xF = colX(ev.fromCol ?? 1);
+        const xT = colX(ev.toCol ?? 0);
+        if (ev.laneId) openByLane.delete(ev.laneId);
+        const remainingCols = new Set<number>([0]);
+        for (const c of openByLane.values()) remainingCols.add(c);
+        for (const c of activeCols) {
+          addSeg(c, "0", remainingCols.has(c) ? "0" : "50%");
+        }
+        parts.push(`<path d="M ${xF} 0 C ${xF} 18, ${xT} 10, ${xT} 22" fill="none" stroke="${colColor(ev.fromCol ?? 1)}" stroke-width="2.2" />`);
+        parts.push(`<circle cx="${xT}" cy="22" r="4.5" fill="${colColor(ev.fromCol ?? 1)}" stroke="var(--bg)" stroke-width="1.3" />`);
+      } else {
+        for (const c of activeCols) {
+          addSeg(c, "0", isLastOverall ? "50%" : "0");
+        }
+        const xN = colX(ev.col);
+        const fillC =
+          ev.kind === "loop_back"
+            ? "var(--err)"
+            : ev.kind === "remote"
+              ? "var(--ok)"
+              : ev.kind === "turn"
+                ? "var(--warn)"
+                : "var(--accent)";
+        parts.push(`<circle cx="${xN}" cy="22" r="${ev.kind === "loop_back" ? 5.5 : 4}" fill="${fillC}" stroke="var(--bg)" stroke-width="1.3" />`);
+      }
+      return `<span class="story-rail-wrap" aria-hidden="true">${segs.join("")}<svg class="story-rail" width="46" height="44" viewBox="0 0 46 44">${parts.join("")}</svg></span>`;
+    };
+
+    const roundsHtml = rounds
+      .map((rd, rIdx) => {
+        const rowsHtml = rd.rows
+          .map((ev, eIdx) => {
+            const isLastOverall = rIdx === rounds.length - 1 && eIdx === rd.rows.length - 1;
+            const sel = store.traceSelectedKey === ev.key ? " selected" : "";
+            const rowTone = ev.kind === "loop_back" ? " tone-err" : ev.kind === "fork" || ev.kind === "return" ? " tone-branch" : "";
+            const timeStr = ev.ts > 0 ? formatClock(ev.ts) : "";
+            return `<button type="button" class="story-row${rowTone}${sel}" data-trace-key="${esc(ev.key)}">
+              ${renderRailSvg(ev, isLastOverall)}
+              <div class="story-body">
+                <div class="story-top">
+                  <span class="story-title">${esc(ev.title)}</span>
+                  <span class="inline-pills">
+                    ${ev.badge ? `<span class="pill ${ev.badgeCls || "p-muted"}">${esc(ev.badge)}</span>` : ""}
+                    ${timeStr ? `<span class="story-time mono small muted">${esc(timeStr)}</span>` : ""}
+                  </span>
+                </div>
+                <div class="story-sub small muted">${esc(ev.sub)}</div>
+              </div>
+            </button>`;
+          })
+          .join("");
+        const loopFooter = rd.hasLoopBack
+          ? `<div class="story-loop-tag small">↺ 打回重做，进入第 ${rd.roundNo + 1} 轮</div>`
+          : "";
+        return `<div class="story-round${rd.hasLoopBack ? " has-loop" : ""}">
+          <div class="story-round-hd">
+            <span class="pill ${rd.roundNo > 1 ? "p-warn" : "p-muted"} mono">第 ${rd.roundNo} 轮${rd.roundNo > 1 ? "（返工修复）" : ""}</span>
+            <span class="small muted mono">${rd.rows.length} 个关键节点</span>
+          </div>
+          <div class="story-list">${rowsHtml}</div>
+          ${loopFooter}
+        </div>`;
+      })
+      .join("");
+
+    return `<div class="story-timeline">${roundsHtml}</div>`;
+  })();
+
+  const cycleRoundHtml = cycleFlow.length
+    ? (() => {
+        const byRound = new Map<number, any[]>();
+        for (let idx = 0; idx < cycleFlow.length; idx++) {
+          const cf = cycleFlow[idx];
+          const rNo = Math.max(1, Number(cf.round || 1));
+          if (!byRound.has(rNo)) byRound.set(rNo, []);
+          const key = `cycle:${idx}`;
+          itemByKey.set(key, { kind: "cycle", lane: { title: `循环轮次 #${rNo}` }, item: cf });
+          byRound.get(rNo)!.push({ cf, key });
+        }
+        const roundsHtml = Array.from(byRound.entries())
+          .map(([rNo, items]) => {
+            const hasBack = items.some((x) => x.cf.kind === "loop_back");
+            const chips = items
+              .map(({ cf, key }) => {
+                const sel = store.traceSelectedKey === key ? " selected" : "";
+                const cls =
+                  cf.kind === "loop_back"
+                    ? "p-err"
+                    : cf.kind === "fork"
+                      ? "p-accent"
+                      : cf.kind === "return" || cf.kind === "end"
+                        ? "p-ok"
+                        : "p-muted";
+                const prefix = cf.kind === "loop_back" ? "↺ " : "";
+                return `<button type="button" class="pill ${cls} cycle-chip${sel}" data-trace-key="${esc(key)}" title="${esc(cf.detail || cf.label)} · ${cf.ts_ms ? formatClock(cf.ts_ms) : ""}">${prefix}${esc(cf.label)}</button>`;
+              })
+              .join(`<span class="muted small">→</span>`);
+            return `<div class="cycle-round">
+              <span class="pill ${hasBack ? "p-err" : "p-muted"} mono">第${rNo}轮${hasBack ? " ↺" : ""}</span>
+              <div class="cycle-chips">${chips}</div>
+            </div>`;
+          })
+          .join("");
+        return `<div class="trace-cycle-flow">
+          <div class="sec-row" style="margin-bottom:4px">
+            <span class="small"><strong>循环与子代理流转</strong>（共 ${loopRounds} 轮 · 起止→叉出↘→试算/返工↺→归来↗→收口）</span>
+          </div>
+          ${roundsHtml}
+        </div>`;
+      })()
+    : "";
 
   // Pick default selected item if none selected
   let activeKey = store.traceSelectedKey;
@@ -784,7 +1388,7 @@ function renderTraceTimeline() {
     activeKey = firstTurnKey || Array.from(itemByKey.keys())[0] || "";
   }
   const picked = activeKey ? itemByKey.get(activeKey) : null;
-  let inspectorHtml = `<div class="trace-inspector muted">点击任意瀑布色块查看逐轮 Model / Effort / TTFT + Stream / Token 细分</div>`;
+  let inspectorHtml = `<div class="trace-inspector muted">点击任意色块、↘分叉 / ↗归来节点或循环流转节点查看明细</div>`;
   if (picked?.kind === "turn") {
     const t = picked.item as TraceTurnMetric;
     const tok = t.tokens || { input_uncached: 0, input_cached: 0, output: 0, thinking: 0, total_out: 0 };
@@ -801,6 +1405,21 @@ function renderTraceTimeline() {
       <strong>${esc(picked.lane.title)} · ${esc(sp.tool_name)}</strong> [${esc(sp.call_id)}] ·
       ${sp.model_label ? `<span class="pill ${modelPillTone(sp.model_label)}">${esc(sp.model_label)}</span> · ` : ""}
       耗时 <strong>${sp.duration_ms}ms</strong> · ${esc(sp.summary || "")} · ${formatClock(sp.start_ts_ms)}–${formatClock(sp.end_ts_ms)}
+    </div>`;
+  } else if (picked?.kind === "fork") {
+    const lnk = picked.item;
+    inspectorHtml = `<div class="trace-inspector mono">
+      <strong>子代理叉出 ↘</strong> · ${esc(lnk.summary || "")} · 派发时间 ${formatClock(lnk.ts_ms || tMin)}
+    </div>`;
+  } else if (picked?.kind === "return") {
+    const lnk = picked.item;
+    inspectorHtml = `<div class="trace-inspector mono">
+      <strong>子代理归来 ↗</strong> · ${esc(lnk.summary || "")} · 耗时 <strong>${lnk.duration_s ?? 0}s</strong> · 归来时间 ${formatClock(lnk.ts_ms || tMin)}
+    </div>`;
+  } else if (picked?.kind === "cycle") {
+    const cf = picked.item;
+    inspectorHtml = `<div class="trace-inspector mono">
+      <strong>第 ${cf.round || 1} 轮 · ${esc(cf.label || "")}</strong> · ${esc(cf.detail || "")}${cf.ts_ms ? ` · ${formatClock(cf.ts_ms)}` : ""}
     </div>`;
   } else if (picked?.kind === "remote") {
     const rsp = picked.item as any;
@@ -821,28 +1440,50 @@ function renderTraceTimeline() {
     inspectorHtml = `<div class="trace-inspector mono">
       <strong>定时巡检 Span Link</strong> · ${esc(picked.lane.title)} · ${esc(lnk.call_id || "")} · ${esc(lnk.summary || "")} · ${formatClock(lnk.ts_ms || tMin)}
     </div>`;
+  } else if (picked?.kind === "marker") {
+    const mk = picked.item;
+    inspectorHtml = `<div class="trace-inspector mono">
+      <strong>${esc(mk.event_type)}</strong> [${esc(mk.from_stage || "-")}→${esc(mk.to_stage || "-")}] ·
+      ${mk.is_backjump ? `<span class="pill p-err">小循环回跳</span> · ` : ""}
+      ${esc(mk.summary || "")} ${mk.job_id ? `· job=${esc(mk.job_id)}` : ""} · ${mk.ts_ms ? formatClock(Number(mk.calibrated_ts_ms || mk.ts_ms)) : ""}
+    </div>`;
   }
 
+  const bodyContentHtml = store.traceViewMode === "story"
+    ? storyHtml
+    : `<div class="trace-scroll">
+        <div class="trace-canvas">${canvasBodyHtml}</div>
+      </div>
+      ${cycleRoundHtml}`;
+
+  const backjumpCount = lineageMarkers.filter((m) => m.is_backjump).length;
   host.innerHTML = `
     <div class="trace-toolbar">
       <div class="trace-summary-pills">
         <span class="pill p-muted">全链路 ${lanes.length} 泳道 · ${tl.total_turns || 0} 轮</span>
         <span class="pill p-muted">总墙钟 ${tl.total_wall_s || 0}s</span>
+        ${loopRounds > 1 ? `<span class="pill p-warn">循环 ${loopRounds} 轮</span>` : ""}
         ${Number(tl.total_model_switches || 0) > 0 ? `<span class="pill p-warn">模型切换 ${tl.total_model_switches} 次</span>` : ""}
+        ${backjumpCount > 0 ? `<span class="pill p-err">小循环回跳 ×${backjumpCount}</span>` : ""}
         ${calBadge}
         ${remoteSpans.length ? `<span class="pill p-ok">远端 Span ${remoteSpans.length}</span>` : ""}
       </div>
       <div class="trace-zoom-group">
+        ${modeBtns}
         ${zoomBtns}
         <button type="button" class="btn-ghost-xs" id="btn-refresh-trace">重扫</button>
       </div>
     </div>
-    <div class="trace-scroll">
-      <div class="trace-canvas">${canvasBodyHtml}</div>
-    </div>
+    ${bodyContentHtml}
     ${inspectorHtml}
   `;
 
+  host.querySelectorAll<HTMLButtonElement>("[data-trace-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      store.traceViewMode = btn.dataset.traceMode === "gantt" ? "gantt" : "story";
+      renderTraceTimeline();
+    });
+  });
   host.querySelectorAll<HTMLButtonElement>("[data-trace-zoom]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const z = Number(btn.dataset.traceZoom || 1);
@@ -899,6 +1540,8 @@ async function fetchTraceTimeline(rootId = "", manual = false, explicitCaseId = 
     if (seq === traceReqSeq) {
       store.traceInFlight = false;
       renderTraceTimeline();
+      const hAgents = getResourceData(store.host)?.agents;
+      if (hAgents) renderAgentsSection(hAgents);
     }
   }
 }
@@ -925,10 +1568,10 @@ function renderAgentsSection(agents: any) {
   const root = roots.find((r) => r.id === chosenId) || roots[0];
 
   if (toggleBtn) {
-    toggleBtn.textContent = store.traceExpanded ? "收起时间线" : "全链路时间线";
+    toggleBtn.textContent = store.traceExpanded ? "收起全量时间线" : "展开全量时间线";
     toggleBtn.onclick = () => {
       store.traceExpanded = !store.traceExpanded;
-      toggleBtn.textContent = store.traceExpanded ? "收起时间线" : "全链路时间线";
+      toggleBtn.textContent = store.traceExpanded ? "收起全量时间线" : "展开全量时间线";
       if (store.traceExpanded) {
         const curTl = getResourceData(store.traceTimeline);
         if (!curTl || store.traceRootId !== root.id) {
@@ -940,6 +1583,33 @@ function renderAgentsSection(agents: any) {
         renderTraceTimeline();
       }
     };
+  }
+
+  const sumStrip = document.getElementById("p-trace-summary");
+  if (sumStrip) {
+    const rawTl = getResourceData(store.traceTimeline);
+    const tl = rawTl && (!store.traceRootId || store.traceRootId === root.id) ? rawTl : null;
+    const subsCnt = Array.isArray(root.subagents) ? root.subagents.length : 0;
+    const mStr = root.current_model ? `${root.current_model}${root.current_effort ? ` (${root.current_effort})` : ""}` : "模型待定";
+    const mkList: any[] = Array.isArray(tl?.lineage_markers) ? tl.lineage_markers : [];
+    const backjumps = mkList.filter((m) => m.is_backjump);
+    const tlOff = tl?.clock_calibration?.clock_offset_ms;
+    const offPill = typeof tlOff === "number" && Number.isFinite(tlOff) ? `<span class="pill p-ok">Δt ${tlOff >= 0 ? "+" : ""}${tlOff}ms</span>` : "";
+    const jumpPills = backjumps.slice(0, 3).map((m) => `<span class="pill p-err">${esc(m.badge)}</span>`).join("");
+    const metricsTxt = tl
+      ? ` · ${tl.total_turns || 0} 轮 · ${tl.total_wall_s || 0}s`
+      : store.traceInFlight
+        ? " · 正在加载该会话摘要…"
+        : "";
+    sumStrip.hidden = false;
+    sumStrip.innerHTML = `
+      <span class="mono small"><strong>统一时间轴摘要</strong> · ${subsCnt + 1} 泳道 · <span class="pill ${modelPillTone(mStr)}">${esc(mStr)}</span>${metricsTxt}${tl?.remote_spans?.length ? ` · Win ${tl.remote_spans.length} span` : ""}</span>
+      <span class="inline-pills">${offPill}${jumpPills || (mkList.length ? `<span class="pill p-ok">0 回跳</span>` : "")}</span>
+    `;
+    if (!store.traceSummaryAutoFetched && store.traceTimeline.status === "idle" && !store.traceInFlight) {
+      store.traceSummaryAutoFetched = true;
+      void fetchTraceTimeline(root.id, false);
+    }
   }
 
   if (sel) {
@@ -955,8 +1625,11 @@ function renderAgentsSection(agents: any) {
       if (sel.value !== root.id) sel.value = root.id;
       sel.onchange = () => {
         store.selectedAgentRootId = sel.value;
+        store.traceSelectedKey = "";
+        store.traceRootId = "";
+        store.traceTimeline = { status: "idle" };
         renderAgentsSection(agents);
-        if (store.traceExpanded) void fetchTraceTimeline(sel.value, true);
+        void fetchTraceTimeline(sel.value, true);
       };
     } else {
       sel.hidden = true;
@@ -1049,8 +1722,12 @@ function renderAgentsSection(agents: any) {
 }
 
 export async function fetchHostStatus(manual = true) {
-  if (store.hostInFlight) return;
+  if (store.hostInFlight) {
+    if (manual) showToast("探针正在检测中，请稍候…");
+    return;
+  }
   store.hostInFlight = true;
+  onLinkUpdatedCb?.();
   if (manual) pollCtrl?.resetCircuitForManualRetry();
   store.host = toLoading(store.host);
   const rbtn = document.getElementById("btn-refresh");
@@ -1070,7 +1747,7 @@ export async function fetchHostStatus(manual = true) {
           local: {
             host_name: "Antigravity 宿主",
             mcp_name: "itasca-cockpit",
-            mcp_version: "5.3.0",
+            mcp_version: "5.4.2",
             transport: "stdio",
             tailscale: { state: "unavailable", label: "未采集" },
             ssh: { ok: true, target: "win@100.68.108.108", mux_requested: "mux", mux_effective: data._meta?.mux || "mux", attempts: 1, rtt_ms: data._meta?.probe_ms || 0 },
@@ -1123,7 +1800,6 @@ export async function fetchHostStatus(manual = true) {
       renderBluf();
       renderStatusBanner();
       patchPulseView();
-      onLinkUpdatedCb?.();
     } else {
       const msg = data?.error || "模拟机连接失败";
       if (data?.link) {
@@ -1138,7 +1814,7 @@ export async function fetchHostStatus(manual = true) {
           local: {
             host_name: "Antigravity 宿主",
             mcp_name: "itasca-cockpit",
-            mcp_version: "5.3.0",
+            mcp_version: "5.4.2",
             transport: "stdio",
             tailscale: { state: "unavailable", label: "未知" },
             ssh: { ok: false, target: "win@100.68.108.108", mux_requested: "mux", mux_effective: "direct", attempts: 1, rtt_ms: 0, error: msg },
@@ -1152,7 +1828,6 @@ export async function fetchHostStatus(manual = true) {
       renderBluf();
       renderStatusBanner();
       patchPulseView();
-      onLinkUpdatedCb?.();
       if (manual) showToast(msg);
     }
   } catch (e: any) {
@@ -1165,7 +1840,7 @@ export async function fetchHostStatus(manual = true) {
       local: {
         host_name: "Antigravity 宿主",
         mcp_name: "itasca-cockpit",
-        mcp_version: "5.3.0",
+        mcp_version: "5.4.2",
         transport: "stdio",
         tailscale: { state: "unavailable", label: "上游中断" },
         ssh: { ok: false, target: "win@100.68.108.108", error: "MCP stdio 通信中断" },
@@ -1182,6 +1857,7 @@ export async function fetchHostStatus(manual = true) {
     if (manual) showToast(`连接失败：${msg}`);
   } finally {
     store.hostInFlight = false;
+    onLinkUpdatedCb?.();
     window.setTimeout(() => rbtn?.classList.remove("spinning"), 200);
   }
 }

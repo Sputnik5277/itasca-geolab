@@ -472,7 +472,7 @@ function buildLinkTopologyPayload({ ok, sshMeta, tailscale, v2Supervisor, remote
   const local = {
     host_name: "Antigravity 宿主",
     mcp_name: "itasca-cockpit",
-    mcp_version: "5.3.0",
+    mcp_version: "5.4.2",
     pid: process.pid,
     transport: "stdio",
     tailscale,
@@ -1095,12 +1095,22 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
     if v2.is_file():
         try:
             fts_gb = round(v2.stat().st_size / (1024.0 ** 3), 2)
-            con = sqlite3.connect(f"file:{v2}?mode=ro", uri=True, timeout=3.0)
-            try:
-                fts_rows = int(con.execute("SELECT COUNT(*) FROM entries_meta").fetchone()[0])
-                fts_ok = True
-            finally:
-                con.close()
+            _fts_shm = Path(str(v2) + "-shm")
+            _fts_wal = Path(str(v2) + "-wal")
+            _fts_wal_empty = (not _fts_wal.is_file()) or _fts_wal.stat().st_size == 0
+            if _fts_shm.is_file():
+                con = sqlite3.connect(f"file:{v2.as_posix()}?mode=ro", uri=True, timeout=3.0)
+            elif _fts_wal_empty:
+                con = sqlite3.connect(f"file:{v2.as_posix()}?mode=ro&immutable=1", uri=True, timeout=3.0)
+            else:
+                con = None
+                fts_err = "存在未合并 WAL 且无活跃 -shm（只读跳过，零写入）"
+            if con is not None:
+                try:
+                    fts_rows = int(con.execute("SELECT COUNT(*) FROM entries_meta").fetchone()[0])
+                    fts_ok = True
+                finally:
+                    con.close()
         except Exception as e:
             fts_ok = False
             fts_err = str(e)[:120]
@@ -1298,22 +1308,84 @@ def _sanitize_json(obj):
 
 def _open_v2_db_ro(v2_db):
     import sqlite3 as _sq
+    import struct as _st
     if not v2_db.is_file():
         return None, "missing"
-    _shm = Path(str(v2_db) + "-shm")
     _wal = Path(str(v2_db) + "-wal")
-    _wal_empty = (not _wal.is_file()) or _wal.stat().st_size == 0
-    if _wal_empty:
-        _buf = bytearray(v2_db.read_bytes())
-        if len(_buf) >= 20 and _buf[18] == 2:
-            _buf[18] = 1
-            _buf[19] = 1
-        _con = _sq.connect(":memory:")
-        _con.deserialize(bytes(_buf))
-        return _con, ""
-    if _shm.is_file():
-        return _sq.connect(f"file:{v2_db.as_posix()}?mode=ro", uri=True, timeout=2.0), ""
-    return None, "存在未合并 WAL 且无活跃 -shm（只读模式跳过打开）"
+    _consistent = False
+    _buf = bytearray()
+    _wbytes = b""
+    for _attempt in range(3):
+        try:
+            _st1 = v2_db.stat()
+            _sig1 = (_st1.st_mtime_ns, _st1.st_size)
+            _w_sig1 = (_wal.stat().st_mtime_ns, _wal.stat().st_size) if _wal.is_file() else None
+            _buf = bytearray(v2_db.read_bytes())
+            _wbytes = _wal.read_bytes() if _wal.is_file() else b""
+            _st2 = v2_db.stat()
+            _sig2 = (_st2.st_mtime_ns, _st2.st_size)
+            _w_sig2 = (_wal.stat().st_mtime_ns, _wal.stat().st_size) if _wal.is_file() else None
+            if _sig1 == _sig2 and _w_sig1 == _w_sig2:
+                _consistent = True
+                break
+        except OSError:
+            continue
+    if len(_wbytes) >= 32 and len(_buf) >= 100:
+        try:
+            _ps = _st.unpack(">H", _buf[16:18])[0]
+            if _ps == 1:
+                _ps = 65536
+            _magic, _fmt, _wps, _ckpt, _s1, _s2, _ck1, _ck2 = _st.unpack(">8I", _wbytes[:32])
+            if _magic in (0x377F0682, 0x377F0683) and _wps == _ps and _ps >= 512:
+                _end = ">" if _magic == 0x377F0683 else "<"
+                def _wck(data, s0, s1):
+                    for off in range(0, len(data), 8):
+                        x0, x1 = _st.unpack_from(_end + "2I", data, off)
+                        s0 = (s0 + x0 + s1) & 0xFFFFFFFF
+                        s1 = (s1 + x1 + s0) & 0xFFFFFFFF
+                    return s0, s1
+                _h0, _h1 = _wck(_wbytes[:24], 0, 0)
+                if (_h0, _h1) == (_ck1, _ck2):
+                    _pos = 32
+                    _fsz = 24 + _ps
+                    _cur0, _cur1 = _h0, _h1
+                    _pend = []
+                    _comm = {}
+                    _comm_pages = None
+                    while _pos + _fsz <= len(_wbytes):
+                        _pgno, _dbp, _fs1, _fs2, _fc1, _fc2 = _st.unpack_from(">6I", _wbytes, _pos)
+                        if _fs1 != _s1 or _fs2 != _s2 or _pgno == 0:
+                            break
+                        _cur0, _cur1 = _wck(_wbytes[_pos:_pos + 8], _cur0, _cur1)
+                        _pdata = _wbytes[_pos + 24:_pos + _fsz]
+                        _cur0, _cur1 = _wck(_pdata, _cur0, _cur1)
+                        if (_cur0, _cur1) != (_fc1, _fc2):
+                            break
+                        _pend.append((_pgno, _pdata))
+                        if _dbp > 0:
+                            for _pn, _pd in _pend:
+                                _comm[_pn] = _pd
+                            _comm_pages = _dbp
+                            _pend.clear()
+                        _pos += _fsz
+                    if _comm_pages is not None and _comm_pages > 0:
+                        _need = _comm_pages * _ps
+                        if len(_buf) < _need:
+                            _buf.extend(b"\\x00" * (_need - len(_buf)))
+                        elif len(_buf) > _need:
+                            del _buf[_need:]
+                        for _pn, _pd in _comm.items():
+                            _off = (_pn - 1) * _ps
+                            if _off + _ps <= len(_buf):
+                                _buf[_off:_off + _ps] = _pd
+        except Exception:
+            pass
+    if len(_buf) >= 20 and _buf[18] == 2:
+        _buf[18] = 1
+        _buf[19] = 1
+    _con = _sq.connect(":memory:")
+    _con.deserialize(bytes(_buf))
+    return _con, ("" if _consistent else "v2_db_concurrent_checkpoint")
 
 if wanted_trace:
     import sqlite3 as _sq
@@ -1632,6 +1704,24 @@ def _verifier_blocking_veto(d, cls_p):
         return False
     return False
 
+def _read_closeout_state(cls_p):
+    if not cls_p.is_file():
+        return False, False, None
+    try:
+        d = json.loads(cls_p.read_text(encoding="utf-8", errors="replace"))
+        if not isinstance(d, dict):
+            return False, False, None
+        acc = d.get("accepted")
+        st = str(d.get("status") or d.get("verdict") or "").strip().lower()
+        if acc is False or st in ("fail", "failed", "rejected", "blocked"):
+            return False, True, d
+        if acc is True or st in ("closed", "pass", "passed") or d.get("writeback_receipts") or d.get("write_back") or d.get("writeback"):
+            return True, False, d
+        # Legacy closeout without explicit accepted flag (keep backwards compatible unless explicitly rejected)
+        return True, False, d
+    except Exception:
+        return False, False, None
+
 cases = []
 if root.is_dir():
     for d in root.iterdir():
@@ -1643,8 +1733,8 @@ if root.is_dir():
         has_sum = (d / "outputs" / "results_summary.json").is_file()
         has_ver = (d / "evidence" / "verifier-audit.md").is_file()
         cls_p = d / "evidence" / "autoloop-closeout.json"
-        has_cls = cls_p.is_file()
-        closeout_vetoed = _verifier_blocking_veto(d, cls_p)
+        has_cls, closeout_rejected, _ = _read_closeout_state(cls_p)
+        closeout_vetoed = _verifier_blocking_veto(d, cls_p) or closeout_rejected
         is_locked = lock_scope.endswith("/" + d.name) or lock_scope == d.name
         stage = "running" if is_locked else ("blocked" if closeout_vetoed else ("closed" if has_cls else ("verified" if has_ver else ("summary" if has_sum else "draft"))))
         cases.append({
@@ -1654,6 +1744,7 @@ if root.is_dir():
             "active_lock": is_locked,
             "stage": stage,
             "closeout_vetoed": closeout_vetoed,
+            "closeout_rejected": closeout_rejected,
             "has_scripts": (d / "scripts").is_dir() and any((d / "scripts").iterdir()),
             "has_summary": has_sum,
             "has_verifier": has_ver,
@@ -1673,6 +1764,7 @@ if sel_id:
     cdir = root / sel_id
     sel_meta = next((c for c in cases if c["case_id"] == sel_id), {})
     summary_kv, physics, _scale_particles, _writeback_detected = [], None, 0, False
+    _closeout_meta = {"accepted": None, "closeout_trace_id": "", "writeback_receipts": [], "prov_used": [], "prov_was_derived_from": []}
     sp = cdir / "outputs" / "results_summary.json"
     if sp.is_file():
         try:
@@ -1688,16 +1780,49 @@ if sel_id:
         except Exception as e:
             summary_kv.append({"k": "parse_error", "v": str(e)[:100]})
     _cls_f = cdir / "evidence" / "autoloop-closeout.json"
-    if _cls_f.is_file():
-        try:
-            _clsd = json.loads(_cls_f.read_text(encoding="utf-8", errors="replace"))
-            if isinstance(_clsd, dict):
-                if _clsd.get("write_back") or _clsd.get("writeback") or _clsd.get("parity_writeback") or str(_clsd.get("status") or "").lower() in ("closed", "pass", "passed"):
-                    _writeback_detected = True
-        except Exception:
-            pass
+    _cls_acc, _cls_rej, _clsd = _read_closeout_state(_cls_f)
+    if isinstance(_clsd, dict):
+        _rcpts = []
+        for _rc in (_clsd.get("writeback_receipts") or [])[:24]:
+            if not isinstance(_rc, dict):
+                continue
+            _rids = [str(x)[:64] for x in (_rc.get("record_ids") or [])[:8]] if isinstance(_rc.get("record_ids"), list) else []
+            _rcpts.append({
+                "module_id": str(_rc.get("module_id") or "")[:16],
+                "substore": str(_rc.get("substore") or "")[:32],
+                "target_pool": str(_rc.get("target_pool") or "")[:48],
+                "status": str(_rc.get("status") or "")[:32],
+                "tier": str(_rc.get("tier") or "")[:24],
+                "record_id": str(_rc.get("record_id") or "")[:72],
+                "record_ids": _rids,
+                "sha256": str(_rc.get("sha256") or "")[:64],
+                "fts_synced": _rc.get("fts_synced"),
+                "skip_reason": str(_rc.get("skip_reason") or "")[:64] if _rc.get("skip_reason") else None,
+            })
+        _substantive_rcpts = [
+            _r for _r in _rcpts
+            if str(_r.get("status") or "").strip().upper()
+            and not any(tok in str(_r.get("status") or "").strip().upper() for tok in ("SKIP", "ERROR", "FAIL", "REJECT", "DRY_RUN", "NOOP"))
+            and str(_r.get("substore") or "").strip().lower() not in ("none", "isolated_test", "ephemeral_smoke_blocked")
+        ]
+        if (
+            _clsd.get("write_back") is True
+            or _clsd.get("writeback") is True
+            or _clsd.get("parity_writeback") is True
+            or len(_substantive_rcpts) > 0
+        ):
+            _writeback_detected = True
+        _closeout_meta = {
+            "accepted": _clsd.get("accepted"),
+            "rejected": _cls_rej,
+            "closeout_trace_id": str(_clsd.get("closeout_trace_id") or "")[:64],
+            "writeback_receipts": _rcpts,
+            "prov_used": [str(x)[:72] for x in (_clsd.get("prov_used") or [])[:48]] if isinstance(_clsd.get("prov_used"), list) else [],
+            "prov_was_derived_from": [str(x)[:72] for x in (_clsd.get("prov_was_derived_from") or [])[:48]] if isinstance(_clsd.get("prov_was_derived_from"), list) else [],
+        }
 
     logs, seen_logs = [], set()
+    log_source = "case"
     for pat in ("outputs/sim/trials*/**/*.log", "outputs/**/*.log", "logs/**/*.log", "*.log"):
         for lp in cdir.glob(pat):
             try:
@@ -1705,14 +1830,58 @@ if sel_id:
                     rp = str(lp.resolve())
                     if rp not in seen_logs:
                         seen_logs.add(rp)
-                        logs.append((lp.stat().st_mtime, lp))
+                        logs.append((lp.stat().st_mtime, lp, lp.relative_to(cdir).as_posix()))
             except OSError:
                 continue
+    if not logs:
+        _v2_jids = []
+        _v2m_p = cdir / "outputs" / "v2_manifest.json"
+        if _v2m_p.is_file():
+            try:
+                _v2md = json.loads(_v2m_p.read_text(encoding="utf-8", errors="replace"))
+                for _rn in (_v2md.get("runs") or []) if isinstance(_v2md, dict) else []:
+                    if isinstance(_rn, dict) and _rn.get("job_id"):
+                        _v2_jids.append(str(_rn["job_id"]))
+            except Exception:
+                pass
+        _v2_db_p = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\v2-workflow.sqlite3")
+        if _v2_db_p.is_file():
+            _con_j = None
+            try:
+                _con_j, _ = _open_v2_db_ro(_v2_db_p)
+                if _con_j is not None:
+                    for (_jid_row,) in _con_j.execute("SELECT job_id FROM jobs WHERE case_id = ? ORDER BY updated_at DESC LIMIT 8", (sel_id,)).fetchall():
+                        if _jid_row and str(_jid_row) not in _v2_jids:
+                            _v2_jids.append(str(_jid_row))
+            except Exception:
+                pass
+            finally:
+                if _con_j is not None:
+                    try:
+                        _con_j.close()
+                    except Exception:
+                        pass
+        _v2_jobs_root = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\jobs")
+        for _jid in _v2_jids[:8]:
+            _jd = _v2_jobs_root / str(_jid)
+            if not _jd.is_dir():
+                continue
+            for lp in _jd.glob("*.log"):
+                try:
+                    if lp.is_file():
+                        rp = str(lp.resolve())
+                        if rp not in seen_logs:
+                            seen_logs.add(rp)
+                            _pri_mt = lp.stat().st_mtime + (1e9 if "boot" not in lp.name.lower() else 0.0)
+                            logs.append((_pri_mt, lp, f"v2/{str(_jid)[:8]}/{lp.name}"))
+                except OSError:
+                    continue
+        if logs:
+            log_source = "v2_job"
     log_name, log_lines, err_count, locked_log = "", [], 0, None
     if logs:
         logs.sort(key=lambda x: -x[0])
-        for _mt, lp in logs:
-            rel_l = lp.relative_to(cdir).as_posix()
+        for _mt, lp, rel_l in logs:
             try:
                 fsize = lp.stat().st_size
                 read_n = min(fsize, 65536)
@@ -1846,15 +2015,20 @@ if sel_id:
                 _low_s = _rel_s.lower()
                 _is_prio = (
                     _depth == 0
+                    or _low_s == "ro-crate-metadata.json"
                     or _low_s.startswith("evidence/")
                     or _low_s.startswith("scripts/")
+                    or _low_s.startswith("outputs/theory/")
+                    or _low_s.startswith("outputs/code/")
+                    or _low_s.startswith("outputs/monitor/")
                     or _low_s.startswith("outputs/plots/")
                     or _low_s.startswith("outputs/plots_")
                     or _low_s.startswith("outputs/paper_extract")
+                    or _low_s == "outputs/plot_plan.json"
                     or _low_s == "outputs/results_summary.json"
                 )
                 if _is_prio:
-                    if len(_prio_files) < 260:
+                    if len(_prio_files) < 420:
                         _prio_files.append(_rec)
                     else:
                         _files_truncated = True
@@ -1862,9 +2036,9 @@ if sel_id:
                     _other_files.append(_rec)
     except Exception:
         pass
-    if len(_other_files) > 220:
+    if len(_other_files) > 320:
         _other_files.sort(key=lambda x: -x["_mt"])
-        _other_files = _other_files[:220]
+        _other_files = _other_files[:320]
         _files_truncated = True
     _all_walk_files = _prio_files + _other_files
 
@@ -1883,6 +2057,7 @@ if sel_id:
         "physics": physics,
         "summary_kv": summary_kv,
         "log_name": log_name,
+        "log_source": log_source,
         "locked_log": locked_log,
         "log_lines": log_lines,
         "err_count": err_count,
@@ -1931,24 +2106,12 @@ v2_jobs = []
 v2_jobs_err = ""
 v2_db = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\v2-workflow.sqlite3")
 if v2_db.is_file():
-    _shm = Path(str(v2_db) + "-shm")
-    _wal = Path(str(v2_db) + "-wal")
     _con = None
     try:
         import sqlite3 as _sq
-        _wal_empty = (not _wal.is_file()) or _wal.stat().st_size == 0
-        if _wal_empty:
-            # Pure 0-write in-memory deserialize (<1ms, zero locks, never creates -shm on disk!)
-            _buf = bytearray(v2_db.read_bytes())
-            if len(_buf) >= 20 and _buf[18] == 2:
-                _buf[18] = 1
-                _buf[19] = 1
-            _con = _sq.connect(":memory:")
-            _con.deserialize(bytes(_buf))
-        elif _shm.is_file():
-            _con = _sq.connect(f"file:{v2_db.as_posix()}?mode=ro", uri=True, timeout=2.0)
-        else:
-            v2_jobs_err = "存在未合并 WAL 且无活跃 -shm（只读模式跳过打开）"
+        _con, _v2_err = _open_v2_db_ro(v2_db)
+        if _v2_err and _v2_err != "missing":
+            v2_jobs_err = _v2_err
         if _con is not None:
             _con.row_factory = _sq.Row
             _today = datetime.now().strftime("%m-%d")
@@ -2244,6 +2407,8 @@ if detail is not None:
     _norm_core_s = 0.0
     _case_threads = None
     _mod_span_ms = {}
+    _mod_span_ok = {}
+    _mod_span_fail = {}
     _mod_norm_map = {
         "m1": "prompt", "prompt": "prompt", "prompts": "prompt",
         "m2": "theory", "theory": "theory",
@@ -2302,8 +2467,15 @@ if detail is not None:
                     _sp_start_ms = max(0, int(_sp_end_ms - _dm))
                 if _sp_start_ms > 0 and _sp_end_ms > _sp_start_ms:
                     _intervals_ms.append((_sp_start_ms, _sp_end_ms))
-                if _sp_mod and _sp_end_ms > _mod_span_ms.get(_sp_mod, 0):
-                    _mod_span_ms[_sp_mod] = _sp_end_ms
+                _sp_status_low = str(_sp.get("status") or "ok").strip().lower()
+                _sp_is_fail = _sp_status_low in ("fail", "failed", "error", "crashed", "timeout", "aborted")
+                if _sp_mod:
+                    if _sp_is_fail:
+                        _mod_span_fail[_sp_mod] = _mod_span_fail.get(_sp_mod, 0) + 1
+                    else:
+                        _mod_span_ok[_sp_mod] = _mod_span_ok.get(_sp_mod, 0) + 1
+                        if _sp_end_ms > _mod_span_ms.get(_sp_mod, 0):
+                            _mod_span_ms[_sp_mod] = _sp_end_ms
             except Exception:
                 continue
             _span_cnt += 1
@@ -2412,16 +2584,226 @@ if detail is not None:
                     })
         except Exception:
             pass
+    _lineage_events = []
+    _lineage_corrupt = 0
+    _le_p = cdir / "evidence" / "lineage-events.jsonl"
+    if _le_p.is_file():
+        try:
+            for _le_ln in _le_p.read_text(encoding="utf-8", errors="replace").splitlines()[-160:]:
+                if not _le_ln.strip():
+                    continue
+                try:
+                    _lev = json.loads(_le_ln)
+                    if not isinstance(_lev, dict) or not _lev.get("event_type"):
+                        _lineage_corrupt += 1
+                        continue
+                    _pl = _lev.get("payload") if isinstance(_lev.get("payload"), dict) else {}
+                    _compact_pl = {}
+                    for _pk in ("verdict", "status", "admitted", "passed", "blocked", "reason", "error", "rule_id", "signature", "tier", "stage", "ok", "operation", "exit_code", "accepted", "query"):
+                        if _pk in _pl:
+                            _compact_pl[_pk] = _pl[_pk] if isinstance(_pl[_pk], (bool, int, float)) else str(_pl[_pk])[:120]
+                    for _ak in ("used_assets", "derived_assets", "intercepted_by", "warned_by", "fts_ids", "error_ids", "capability_rule_ids", "used_ids"):
+                        if isinstance(_pl.get(_ak), list):
+                            _compact_pl[_ak] = [str(x)[:72] for x in _pl[_ak][:48]]
+                    _lineage_events.append({
+                        "event_id": str(_lev.get("event_id") or "")[:72],
+                        "event_type": str(_lev.get("event_type") or "")[:36],
+                        "ts": _lev.get("ts"),
+                        "trace_id": str(_lev.get("trace_id") or "")[:64],
+                        "job_id": str(_lev.get("job_id") or "")[:64],
+                        "payload": _compact_pl,
+                    })
+                except Exception:
+                    _lineage_corrupt += 1
+        except Exception:
+            pass
+
+    _rc_used_ids, _rc_derived_ids, _rc_avail = [], [], False
+    _rc_p = cdir / "ro-crate-metadata.json"
+    if _rc_p.is_file():
+        _rc_avail = True
+        try:
+            _rcd = json.loads(_rc_p.read_text(encoding="utf-8", errors="replace"))
+            _graph = _rcd.get("@graph") if isinstance(_rcd, dict) and isinstance(_rcd.get("@graph"), list) else []
+            _u_seen, _d_seen = set(), set()
+            for _node in _graph:
+                if not isinstance(_node, dict) or _node.get("@id") not in ("./", "#activity-closeout"):
+                    continue
+                for _u_item in (_node.get("prov:used") or []) if isinstance(_node.get("prov:used"), list) else []:
+                    _uid = str(_u_item.get("@id") if isinstance(_u_item, dict) else _u_item or "").strip()
+                    if _uid and _uid not in _u_seen and len(_rc_used_ids) < 64:
+                        _u_seen.add(_uid)
+                        _rc_used_ids.append(_uid[:80])
+                for _d_item in (_node.get("prov:wasDerivedFrom") or []) if isinstance(_node.get("prov:wasDerivedFrom"), list) else []:
+                    _did = str(_d_item.get("@id") if isinstance(_d_item, dict) else _d_item or "").strip()
+                    if _did and _did not in _d_seen and len(_rc_derived_ids) < 64:
+                        _d_seen.add(_did)
+                        _rc_derived_ids.append(_did[:80])
+        except Exception:
+            pass
+    detail["ro_crate_prov"] = {
+        "available": _rc_avail,
+        "used_ids": _rc_used_ids,
+        "derived_ids": _rc_derived_ids,
+    }
+
+    # Baton 2/3 Transparent Cards (M2 theory suite, M3/M4 assembly+probe manifests, M5 plot_plan)
+    def _read_json_safe(jp):
+        if not jp.is_file():
+            return None
+        try:
+            d = json.loads(jp.read_text(encoding="utf-8", errors="replace"))
+            return d if isinstance(d, dict) else None
+        except Exception:
+            return None
+
+    _th_dir = cdir / "outputs" / "theory"
+    _th_card_p = _th_dir / "derivation_card.md"
+    _th_spec = _read_json_safe(_th_dir / "theory_spec.json")
+    _th_handoff = _read_json_safe(_th_dir / "theory_to_sim_handoff.json")
+    _th_gallery = _read_json_safe(_th_dir / "gallery_theory_manifest.json")
+    _th_plots = []
+    _th_plots_dir = _th_dir / "plots"
+    if _th_plots_dir.is_dir():
+        for _tp in sorted([p for p in _th_plots_dir.iterdir() if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg")], key=lambda p: p.name)[:12]:
+            try:
+                _tst = _tp.stat()
+                _th_plots.append({
+                    "name": _tp.name,
+                    "kb": round(_tst.st_size / 1024.0, 1),
+                    "ver": f"{_tst.st_mtime_ns}:{_tst.st_size}",
+                    "source": "theory",
+                })
+            except Exception:
+                pass
+    _th_avail = bool(_th_card_p.is_file() or _th_spec or _th_handoff or _th_gallery or _th_plots)
+    _th_card_txt = ""
+    if _th_card_p.is_file():
+        try:
+            _th_card_txt = _th_card_p.read_text(encoding="utf-8", errors="replace")[:1800]
+        except Exception:
+            _th_card_txt = ""
+    _th_handoff_slots = []
+    if _th_handoff:
+        for _sk in ("slot_bindings", "s3_slots", "param_bindings", "theory_tab_refs", "pending_c_tier_calibration"):
+            _sv = _th_handoff.get(_sk)
+            if isinstance(_sv, list):
+                for _it in _sv[:12]:
+                    _th_handoff_slots.append(str(_it.get("slot") or _it.get("eq_id") or _it.get("name") or _it) if isinstance(_it, dict) else str(_it)[:64])
+            elif isinstance(_sv, dict):
+                for _dk, _dv in list(_sv.items())[:12]:
+                    _th_handoff_slots.append(f"{_dk}={str(_dv)[:48]}")
+    _th_req_probes = []
+    if _th_handoff and isinstance(_th_handoff.get("required_monitor_probes"), list):
+        for _rp in _th_handoff["required_monitor_probes"][:16]:
+            _th_req_probes.append(str(_rp.get("probe_id") or _rp) if isinstance(_rp, dict) else str(_rp)[:48])
+    _theory_card = {
+        "available": _th_avail,
+        "title": str((_th_spec or {}).get("title") or (_th_gallery or {}).get("title") or "")[:80],
+        "paper_id": str((_th_spec or {}).get("paper_id") or (_th_handoff or {}).get("paper_id") or "")[:64],
+        "derivation_summary": _th_card_txt,
+        "eq_ids": [str(x)[:32] for x in ((_th_spec or {}).get("eq_ids") or [])[:16]] if isinstance((_th_spec or {}).get("eq_ids"), list) else [],
+        "errata_ids": [str(x.get("errata_id") if isinstance(x, dict) else x)[:40] for x in ((_th_spec or {}).get("errata_links") or [])[:12]] if isinstance((_th_spec or {}).get("errata_links"), list) else [],
+        "handoff_slots": _th_handoff_slots[:16],
+        "required_monitor_probes": _th_req_probes,
+        "pending_c_tier": [str(x.get("slot") if isinstance(x, dict) else x)[:48] for x in ((_th_handoff or {}).get("pending_c_tier_calibration") or [])[:12]] if isinstance((_th_handoff or {}).get("pending_c_tier_calibration"), list) else [],
+        "theory_plots": _th_plots,
+    }
+
+    _asm_doc = _read_json_safe(cdir / "outputs" / "code" / "assembly_manifest.json")
+    _asm_spans = []
+    if _asm_doc and isinstance(_asm_doc.get("spans"), list):
+        for _sp in _asm_doc["spans"][:24]:
+            if not isinstance(_sp, dict):
+                continue
+            _asm_spans.append({
+                "slot": str(_sp.get("slot") or "")[:24],
+                "brick_id": str(_sp.get("brick_id") or "")[:56],
+                "line_start": int(_sp.get("line_start") or 0),
+                "line_end": int(_sp.get("line_end") or 0),
+                "eq_ids": [str(e)[:24] for e in (_sp.get("eq_ids") or [])[:6]] if isinstance(_sp.get("eq_ids"), list) else [],
+                "selection_reason": str(_sp.get("selection_reason") or "")[:72],
+            })
+    _assembly_card = {
+        "available": bool(_asm_doc),
+        "engine": str((_asm_doc or {}).get("engine") or "")[:24],
+        "loading_mode": str((_asm_doc or {}).get("loading_mode") or "")[:36],
+        "backbone_id": str((_asm_doc or {}).get("backbone_id") or "")[:56],
+        "s3_plugin_ids": [str(x)[:48] for x in ((_asm_doc or {}).get("s3_plugin_ids") or [])[:12]] if isinstance((_asm_doc or {}).get("s3_plugin_ids"), list) else [],
+        "eq_ids_bound": [str(x)[:24] for x in ((_asm_doc or {}).get("eq_ids_bound") or [])[:12]] if isinstance((_asm_doc or {}).get("eq_ids_bound"), list) else [],
+        "gate_passed": (_asm_doc or {}).get("gate_passed"),
+        "script_filename": str((_asm_doc or {}).get("script_filename") or "")[:64],
+        "sha256": str((_asm_doc or {}).get("content_sha256") or (_asm_doc or {}).get("script_sha256") or "")[:16],
+        "spans": _asm_spans,
+    }
+
+    _prb_doc = _read_json_safe(cdir / "outputs" / "monitor" / "probe_manifest.json")
+    _probes_card = {
+        "available": bool(_prb_doc),
+        "engine": str((_prb_doc or {}).get("engine") or "")[:24],
+        "probe_ids": [str(x)[:48] for x in ((_prb_doc or {}).get("probe_ids") or [])[:32]] if isinstance((_prb_doc or {}).get("probe_ids"), list) else [],
+        "available_quantities": [str(x)[:48] for x in ((_prb_doc or {}).get("available_quantities") or [])[:48]] if isinstance((_prb_doc or {}).get("available_quantities"), list) else [],
+        "requested_quantities": [str(x)[:48] for x in ((_prb_doc or {}).get("requested_quantities") or [])[:32]] if isinstance((_prb_doc or {}).get("requested_quantities"), list) else [],
+        "unfulfilled_quantities": [str(x)[:48] for x in ((_prb_doc or {}).get("unfulfilled_quantities") or [])[:16]] if isinstance((_prb_doc or {}).get("unfulfilled_quantities"), list) else [],
+        "auto_injected_flags": [str(x)[:48] for x in ((_prb_doc or {}).get("auto_injected_flags") or [])[:16]] if isinstance((_prb_doc or {}).get("auto_injected_flags"), list) else [],
+        "reserved_history_ids": [str(x)[:24] for x in ((_prb_doc or {}).get("reserved_history_ids") or [])[:24]] if isinstance((_prb_doc or {}).get("reserved_history_ids"), list) else [],
+        "gate_passed": (_prb_doc or {}).get("gate_passed"),
+    }
+
+    _pp_doc = _read_json_safe(cdir / "outputs" / "plot_plan.json")
+    _pp_figs = []
+    if _pp_doc and isinstance(_pp_doc.get("figures"), list):
+        for _fg in _pp_doc["figures"][:16]:
+            if not isinstance(_fg, dict):
+                continue
+            _pp_figs.append({
+                "fig_id": str(_fg.get("fig_id") or "")[:36],
+                "paper_fig_id": str(_fg.get("paper_fig_id") or "")[:36],
+                "plot_mode": str(_fg.get("plot_mode") or (_pp_doc or {}).get("plot_mode") or "")[:20],
+                "observable": str(_fg.get("observable") or "")[:36],
+                "layer": str(_fg.get("layer") or "")[:24],
+                "colormap": str(_fg.get("colormap") or "")[:24],
+            })
+    _plot_plan_card = {
+        "available": bool(_pp_doc),
+        "plot_mode": str((_pp_doc or {}).get("plot_mode") or "")[:24],
+        "process_patterns": [str(x)[:36] for x in ((_pp_doc or {}).get("process_patterns") or [])[:8]] if isinstance((_pp_doc or {}).get("process_patterns"), list) else [],
+        "emphasis_tags": [str(x)[:36] for x in ((_pp_doc or {}).get("emphasis_tags") or [])[:8]] if isinstance((_pp_doc or {}).get("emphasis_tags"), list) else [],
+        "missing_quantities": [str(x)[:40] for x in ((_pp_doc or {}).get("missing_quantities") or [])[:12]] if isinstance((_pp_doc or {}).get("missing_quantities"), list) else [],
+        "slot_validator_ok": (_pp_doc or {}).get("slot_validator_ok"),
+        "figures": _pp_figs,
+    }
+    detail["transparent_cards"] = {
+        "theory": _theory_card,
+        "assembly": _assembly_card,
+        "probes": _probes_card,
+        "plot_plan": _plot_plan_card,
+    }
+
+    _mod_span_struct = {}
+    for _mk in set(_mod_span_ms.keys()) | set(_mod_span_ok.keys()) | set(_mod_span_fail.keys()):
+        _mod_span_struct[_mk] = {
+            "mtime_ms": _mod_span_ms.get(_mk, 0),
+            "ok_count": _mod_span_ok.get(_mk, 0),
+            "failed_count": _mod_span_fail.get(_mk, 0),
+        }
+
     detail["lineage_facts"] = {
         "is_locked": is_case_locked,
         "running_jobs": len(running_case_jobs),
         "failed_jobs": _failed_jobs,
         "unrecovered_failed_jobs": _unrecovered_failed,
         "verifier_blocking_fail": _va_blocking,
+        "closeout_rejected": bool(sel_meta.get("closeout_rejected")),
         "writeback_detected": _writeback_detected,
         "files_truncated": _files_truncated,
-        "module_span_mtime_ms": _mod_span_ms,
+        "module_span_mtime_ms": _mod_span_struct,
+        "failed_span_modules": _mod_span_fail,
         "rsi_case_events": _rsi_case_events[-8:],
+        "lineage_events": _lineage_events[-120:],
+        "lineage_corrupt_lines": _lineage_corrupt,
+        "ro_crate_prov": detail["ro_crate_prov"],
+        "closeout_meta": _closeout_meta,
         "files": _lin_files,
     }
 
@@ -2539,11 +2921,21 @@ else:
                     target_cid = p.parent.parent.name
         except Exception:
             continue
+    if not target_cid and cases_root.is_dir():
+        _le_best_mt = -1.0
+        for _lep in cases_root.glob("*/evidence/lineage-events.jsonl"):
+            try:
+                _lmt = _lep.stat().st_mtime
+                if _lmt > _le_best_mt:
+                    _le_best_mt = _lmt
+                    target_cid = _lep.parent.parent.name
+            except Exception:
+                continue
 
 spans = []
 if tl_p is not None and tl_p.is_file():
     try:
-        lines = tl_p.read_text(encoding="utf-8", errors="replace").splitlines()[-24:]
+        lines = tl_p.read_text(encoding="utf-8", errors="replace").splitlines()[-200:]
         for ln in lines:
             if not ln.strip():
                 continue
@@ -2570,7 +2962,37 @@ if tl_p is not None and tl_p.is_file():
                 continue
     except Exception:
         pass
-print(json.dumps({"ok": True, "case_id": target_cid, "spans": spans}, ensure_ascii=False))
+lineage_events = []
+if target_cid:
+    _le_cdir = (cases_root / target_cid).resolve()
+    if _le_cdir.is_relative_to(cases_root):
+        _le_file = _le_cdir / "evidence" / "lineage-events.jsonl"
+        if _le_file.is_file():
+            try:
+                for _ln in _le_file.read_text(encoding="utf-8", errors="replace").splitlines()[-160:]:
+                    if not _ln.strip():
+                        continue
+                    try:
+                        _ev = json.loads(_ln)
+                        if isinstance(_ev, dict) and _ev.get("event_type"):
+                            _pl = _ev.get("payload") if isinstance(_ev.get("payload"), dict) else {}
+                            _cpl = {k: (_pl[k] if isinstance(_pl[k], (bool, int, float)) else str(_pl[k])[:120]) for k in ("verdict", "status", "admitted", "passed", "blocked", "reason", "error", "rule_id", "signature", "tier", "stage", "ok", "operation", "exit_code", "accepted", "query") if k in _pl}
+                            for _ak in ("used_assets", "derived_assets", "intercepted_by", "warned_by", "fts_ids", "error_ids", "capability_rule_ids", "used_ids"):
+                                if isinstance(_pl.get(_ak), list):
+                                    _cpl[_ak] = [str(x)[:72] for x in _pl[_ak][:48]]
+                            lineage_events.append({
+                                "event_id": str(_ev.get("event_id") or "")[:72],
+                                "event_type": str(_ev.get("event_type") or "")[:36],
+                                "ts": _ev.get("ts"),
+                                "trace_id": str(_ev.get("trace_id") or "")[:64],
+                                "job_id": str(_ev.get("job_id") or "")[:64],
+                                "payload": _cpl,
+                            })
+                    except Exception:
+                        continue
+            except Exception:
+                pass
+print(json.dumps({"ok": True, "case_id": target_cid, "spans": spans, "lineage_events": lineage_events}, ensure_ascii=False))
 `;
 
 const PY_GET_PLOT = `
@@ -2590,6 +3012,16 @@ if src_kind == "roadmap":
     plots_root = (roadmaps_root / cid).resolve()
     if not plots_root.is_relative_to(roadmaps_root):
         print(json.dumps({"ok": False, "error": "Blocked unsafe roadmap root"}))
+        sys.exit(0)
+elif src_kind == "theory":
+    _c_base = cases_root / cid
+    for _seg in (_c_base, _c_base / "outputs", _c_base / "outputs" / "theory", _c_base / "outputs" / "theory" / "plots"):
+        if _seg.is_symlink():
+            print(json.dumps({"ok": False, "error": f"Blocked symlink directory: {_seg.name}"}))
+            sys.exit(0)
+    plots_root = (_c_base / "outputs" / "theory" / "plots").resolve()
+    if not plots_root.is_relative_to(cases_root):
+        print(json.dumps({"ok": False, "error": "Blocked unsafe theory root"}))
         sys.exit(0)
 else:
     plots_root = (cases_root / cid / "outputs" / "plots").resolve()
@@ -2697,11 +3129,18 @@ def _f_san(o):
 print(json.dumps(_f_san({"ok": True, "query": q, "elapsed_ms": ms, "count": len(hits), "sw_dist": sw_dist, "hits": hits}), ensure_ascii=False, allow_nan=False))
 `;
 
+const PY_OPEN_V2_DB_RO = PY_LIST_CASES.slice(
+  PY_LIST_CASES.indexOf("def _open_v2_db_ro("),
+  PY_LIST_CASES.indexOf("\nif wanted_trace:"),
+);
+
 const PY_PARITY_EVOLUTION = `
 import json, re, time
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
+
+${PY_OPEN_V2_DB_RO}
 
 base = Path(r"D:\\CodexSidecars\\itasca-mcp")
 cases_root = base / "own-library" / "cases"
@@ -2987,8 +3426,27 @@ if _FSIGS:
     older = [d for _, d in real_dirs[3:12]]
     cluster_audit["recent3_ids"] = [d.name for d in recent3]
     recent_unreadable = 0
+    recent_truncated = 0
     _NEG_LINE_RE = re.compile(r"(?:\\b(?:no|none|zero|without)\\b|未出现|未发现|无异常|未发生|\\b0\\s+(?:degraded|ae|error|fail))", re.IGNORECASE)
     rec_hits = {}
+    _v2_jobs_dir = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\jobs")
+    _v2_case_jobs = {}
+    _v2_db_audit = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\v2-workflow.sqlite3")
+    if _v2_db_audit.is_file():
+        _cona = None
+        try:
+            _cona, _ = _open_v2_db_ro(_v2_db_audit)
+            if _cona is not None:
+                for _jcid, _jjid in _cona.execute("SELECT case_id, job_id FROM jobs WHERE case_id != '' ORDER BY updated_at DESC LIMIT 160").fetchall():
+                    _v2_case_jobs.setdefault(str(_jcid), []).append(str(_jjid))
+        except Exception:
+            pass
+        finally:
+            if _cona is not None:
+                try:
+                    _cona.close()
+                except Exception:
+                    pass
     def _scan_case_dir(cdir, counter, hit_map=None):
         sources = []
         had_unreadable = False
@@ -3017,6 +3475,30 @@ if _FSIGS:
                         logs.append((lp.stat().st_mtime, lp))
                 except OSError:
                     continue
+        if not logs:
+            _jids = list(_v2_case_jobs.get(cdir.name, []))
+            _v2mp = cdir / "outputs" / "v2_manifest.json"
+            if _v2mp.is_file():
+                try:
+                    _v2md = json.loads(_v2mp.read_text(encoding="utf-8", errors="replace"))
+                    for _rn in (_v2md.get("runs") or []) if isinstance(_v2md, dict) else []:
+                        if isinstance(_rn, dict) and _rn.get("job_id") and str(_rn["job_id"]) not in _jids:
+                            _jids.append(str(_rn["job_id"]))
+                except Exception:
+                    pass
+            for _jid in _jids[:8]:
+                _jd = _v2_jobs_dir / _jid
+                if not _jd.is_dir():
+                    continue
+                for lp in _jd.glob("*.log"):
+                    try:
+                        if lp.is_file():
+                            lk = str(lp.resolve()).lower()
+                            if lk not in seen_logs:
+                                seen_logs.add(lk)
+                                logs.append((lp.stat().st_mtime, lp))
+                    except OSError:
+                        continue
         if logs:
             logs.sort(key=lambda x: -x[0])
             _MAX_LOGS = 12
@@ -3050,13 +3532,17 @@ if _FSIGS:
                     counter[sig_name] += 1
                     if hit_map is not None:
                         hit_map.setdefault(sig_name, []).append(matched_ev)
-        return had_unreadable or had_truncated
+        return had_unreadable, had_truncated
     for d in older:
         _scan_case_dir(d, hist_c)
     for d in recent3:
-        if _scan_case_dir(d, rec_c, rec_hits):
+        _hu, _ht = _scan_case_dir(d, rec_c, rec_hits)
+        if _hu:
             recent_unreadable += 1
+        if _ht:
+            recent_truncated += 1
     cluster_audit["recent_unreadable"] = recent_unreadable
+    cluster_audit["recent_truncated"] = recent_truncated
     items = []
     for sig_name, _, fix_hint in _FSIGS:
         hc, rc = int(hist_c.get(sig_name, 0)), int(rec_c.get(sig_name, 0))
@@ -3153,6 +3639,25 @@ if _dlog_p.is_file():
     admission_summary["recent_decisions"] = list(reversed(_rec_dec[-6:]))
 
 _auto_rules_p = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\rsi_rules_auto.json")
+_rsi_policy_p = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\v2-supervisor\\rsi_policy.json")
+_approved_held_map = {}
+if _rsi_policy_p.is_file():
+    try:
+        _rpol = json.loads(_rsi_policy_p.read_text(encoding="utf-8", errors="replace"))
+        if isinstance(_rpol, dict):
+            _ah = _rpol.get("approved_held")
+            if isinstance(_ah, dict):
+                for _rk, _rv in _ah.items():
+                    _lv = str(_rv or "").strip().lower()
+                    if _lv in ("dryrun", "warn"):
+                        _approved_held_map[str(_rk)] = _lv
+            for _rk, _rv in _rpol.items():
+                if _rk != "approved_held" and isinstance(_rv, str):
+                    _lv = _rv.strip().lower()
+                    if _lv in ("dryrun", "warn"):
+                        _approved_held_map.setdefault(str(_rk), _lv)
+    except Exception:
+        pass
 _auto_out = []
 if _auto_rules_p.is_file():
     try:
@@ -3167,10 +3672,15 @@ if _auto_rules_p.is_file():
                 _sh = _m.get("submit_hits")
                 _fe = _m.get("formal_evals")
                 _fr = _m.get("fail_ratio")
+                _rid = str(_ar.get("rule_id") or "")[:64]
+                _src_cases = [str(x)[:48] for x in (_ar.get("source_cases") or [])[:8]] if isinstance(_ar.get("source_cases"), list) else []
                 _auto_out.append({
-                    "rule_id": str(_ar.get("rule_id") or "")[:64],
+                    "rule_id": _rid,
                     "cluster_sig": str(_ar.get("cluster_sig") or "")[:48],
                     "stage": str(_ar.get("stage") or "dryrun").lower(),
+                    "admission_state": str(_ar.get("admission_state") or "").upper(),
+                    "source_cases": _src_cases,
+                    "approved_target": _approved_held_map.get(_rid, ""),
                     "submit_hits": int(_sh) if _p_num(_sh) else 0,
                     "formal_evals": int(_fe) if _p_num(_fe) else 0,
                     "fail_ratio": float(_fr) if _p_num(_fr) else 0.0,
@@ -3185,24 +3695,261 @@ admission_summary["auto_rules"] = _auto_out[:12]
 _ppc_dir = base / "own-library" / "parity-bricks" / "papers"
 ppc_cards = []
 if _ppc_dir.is_dir():
-    for _pp in sorted(_ppc_dir.glob("PPC-*.json"), key=lambda p: -p.stat().st_mtime)[:24]:
+    for _pp in sorted(_ppc_dir.glob("PPC-*.json"), key=lambda p: -p.stat().st_mtime)[:40]:
         try:
             _pd = json.loads(_pp.read_text(encoding="utf-8", errors="replace"))
             if not isinstance(_pd, dict):
                 continue
             _params = _pd.get("parameters") if isinstance(_pd.get("parameters"), dict) else {}
-            _gc = _params.get("grade_C_calibrated") if isinstance(_params.get("grade_C_calibrated"), list) else []
-            _gc_cal = sum(1 for _sl in _gc if isinstance(_sl, dict) and str(_sl.get("status") or "").lower() in ("calibrated", "provisional_calibrated"))
+            _lp = _pd.get("last_promotion") if isinstance(_pd.get("last_promotion"), dict) else {}
+            _raw_gc = _params.get("grade_C_missing_calibrate")
+            if not isinstance(_raw_gc, list):
+                _raw_gc = _params.get("grade_C_calibrated") if isinstance(_params.get("grade_C_calibrated"), list) else []
+            _gc_cal = sum(1 for _sl in _raw_gc if isinstance(_sl, dict) and str(_sl.get("status") or "").lower() in ("calibrated", "provisional_calibrated"))
+            _raw_cid = str(_pd.get("case_id") or _lp.get("case_pid") or "").strip()
+            if _raw_cid.lower().startswith("urn:itasca:case:"):
+                _raw_cid = _raw_cid[16:]
+            elif _raw_cid.lower().startswith("urn:itasca:work:"):
+                _raw_cid = _raw_cid[16:]
             ppc_cards.append({
                 "card_id": str(_pd.get("card_id") or _pd.get("paper_id") or _pp.stem)[:64],
                 "title": str(_pd.get("title") or _pp.stem)[:72],
-                "case_id": str(_pd.get("case_id") or "")[:64],
+                "case_id": _raw_cid[:64],
+                "parent_case_id": str(_pd.get("parent_case_id") or _pd.get("base_case_id") or "")[:64],
+                "derived_from": str(_pd.get("derived_from") or "")[:64],
+                "last_promotion": {"case_pid": str(_lp.get("case_pid") or "")[:64]} if _lp else None,
                 "evidence_status": str(_pd.get("evidence_status") or "extracted_unverified")[:40],
-                "grade_c_total": len(_gc),
+                "grade_c_total": len(_raw_gc),
                 "grade_c_calibrated": _gc_cal,
             })
         except Exception:
             continue
+
+# 6-Pool Remote Asset Catalog & ERRATA / PRESET / CONTRAST items for Promotion Gate
+_req_pool = str(PAYLOAD.get("pool") or "").strip().upper()
+_pb_root = base / "own-library" / "parity-bricks"
+_prov_used_hits = Counter()
+_m7_items = []
+_latest_delta = {"case_id": "", "ts_ms": 0, "added_count": 0, "items": []}
+if cases_root.is_dir():
+    for _cd in sorted(cases_root.iterdir(), key=lambda p: -p.stat().st_mtime):
+        if not _cd.is_dir() or _cd.name.startswith(("_", ".")):
+            continue
+        _rc_p = _cd / "ro-crate-metadata.json"
+        _cls_p = _cd / "evidence" / "autoloop-closeout.json"
+        _used_n, _der_n = 0, 0
+        if _rc_p.is_file():
+            try:
+                _rcg = json.loads(_rc_p.read_text(encoding="utf-8", errors="replace")).get("@graph") or []
+                for _nd in _rcg:
+                    if not isinstance(_nd, dict) or _nd.get("@id") not in ("./", "#activity-closeout"):
+                        continue
+                    for _u in (_nd.get("prov:used") or []) if isinstance(_nd.get("prov:used"), list) else []:
+                        _uid = str(_u.get("@id") if isinstance(_u, dict) else _u or "").strip()
+                        if _uid:
+                            _prov_used_hits[_uid] += 1
+                            _used_n += 1
+                    for _dv in (_nd.get("prov:wasDerivedFrom") or []) if isinstance(_nd.get("prov:wasDerivedFrom"), list) else []:
+                        if _dv:
+                            _der_n += 1
+            except Exception:
+                pass
+        _cls_acc = False
+        if _cls_p.is_file():
+            try:
+                _cdj = json.loads(_cls_p.read_text(encoding="utf-8", errors="replace"))
+                if isinstance(_cdj, dict):
+                    _cls_acc = bool(_cdj.get("accepted") is True or str(_cdj.get("status") or "").lower() in ("closed", "pass", "passed"))
+                    _cls_mt = int(_cls_p.stat().st_mtime * 1000)
+                    _rcpts = [r for r in (_cdj.get("writeback_receipts") or []) if isinstance(r, dict) and r.get("record_id") and str(r.get("status") or "").upper() != "SKIPPED"]
+                    if _cls_acc and _rcpts and _cls_mt > _latest_delta["ts_ms"]:
+                        _latest_delta = {
+                            "case_id": _cd.name,
+                            "ts_ms": _cls_mt,
+                            "added_count": len(_rcpts),
+                            "items": [str(r.get("record_id"))[:56] for r in _rcpts[:6]],
+                        }
+            except Exception:
+                pass
+        if _rc_p.is_file() or _cls_p.is_file():
+            _mt_m7 = int((_cls_p if _cls_p.is_file() else _rc_p).stat().st_mtime * 1000)
+            _m7_items.append({
+                "id": f"ROCRATE-{_cd.name}"[:64],
+                "subpool": "ro-crate",
+                "title": f"{_cd.name} (used={_used_n}, derived={_der_n})",
+                "tier": "PROMOTED" if _cls_acc else "HELD",
+                "evidence_tier": "closeout_verified" if _cls_acc else "legacy_crate",
+                "case_id": _cd.name[:48],
+                "hits": _prov_used_hits.get(f"ROCRATE-{_cd.name}", 0),
+                "mtime_ms": _mt_m7,
+            })
+
+def _norm_promo_state(raw_stage, raw_tier=""):
+    s = str(raw_stage or "").strip().upper()
+    t = str(raw_tier or "").strip().upper()
+    if s in ("DEMOTED", "REJECTED", "REVOKED") or t == "DEMOTED":
+        return "DEMOTED"
+    if s in ("PROMOTED", "SILVER", "GOLD", "VERIFIED", "ACCEPTED", "VERIFIED_ON_CASE") or t in ("SILVER", "GOLD", "PROMOTED"):
+        return "PROMOTED"
+    if s in ("WATCH", "PROVISIONAL", "SINGLE_CASE_PROVISIONAL", "WARN") or t == "WATCH":
+        return "WATCH"
+    return "HELD"
+
+def _scan_pb_dir(sub_dir, subpool_name):
+    out = []
+    if not sub_dir.is_dir():
+        return out
+    for _fp in sorted(sub_dir.glob("*.json"), key=lambda p: -p.stat().st_mtime):
+        if _fp.name.lower() in ("index.json", "manifest.json", "catalog.json"):
+            continue
+        try:
+            _jd = json.loads(_fp.read_text(encoding="utf-8", errors="replace"))
+            if not isinstance(_jd, dict):
+                continue
+            _iid = str(_jd.get("errata_id") or _jd.get("preset_id") or _jd.get("contrast_id") or _jd.get("prior_id") or _jd.get("bundle_id") or _jd.get("probe_id") or _jd.get("card_id") or _jd.get("paper_id") or _jd.get("brick_id") or _jd.get("id") or _fp.stem)[:64]
+            _lp = _jd.get("last_promotion") if isinstance(_jd.get("last_promotion"), dict) else {}
+            _cid = str(_jd.get("case_id") or _jd.get("source_case_id") or _lp.get("case_pid") or "").strip()
+            if _cid.lower().startswith("urn:itasca:case:") or _cid.lower().startswith("urn:itasca:work:"):
+                _cid = _cid[16:]
+            _ev_tier = str(_jd.get("evidence_tier") or _jd.get("tier") or _jd.get("evidence_status") or _jd.get("admission_stage") or "unknown")[:32]
+            _adm = str(_jd.get("admission_stage") or _jd.get("evidence_status") or _jd.get("tier") or "")[:32]
+            out.append({
+                "id": _iid,
+                "subpool": subpool_name,
+                "title": str(_jd.get("title") or _jd.get("study_preset") or _cid or _fp.stem)[:72],
+                "tier": _norm_promo_state(_adm, _ev_tier),
+                "evidence_tier": _ev_tier,
+                "severity": str(_jd.get("severity") or "")[:36],
+                "admission_stage": _adm,
+                "case_id": _cid[:48],
+                "parent_case_id": str(_jd.get("parent_case_id") or _jd.get("base_case_id") or "")[:48],
+                "derived_from": str(_jd.get("derived_from") or "")[:48],
+                "hits": int(_prov_used_hits.get(_iid, 0)),
+                "mtime_ms": int(_fp.stat().st_mtime * 1000),
+            })
+        except Exception:
+            continue
+    return out
+
+_errata_items = _scan_pb_dir(_pb_root / "errata", "errata")
+_preset_items = _scan_pb_dir(_pb_root / "presets", "presets")
+_contrast_items = _scan_pb_dir(_pb_root / "contrast", "contrast")
+
+_m2_items = (
+    _scan_pb_dir(_pb_root / "theory", "theory")
+    + _errata_items
+    + _scan_pb_dir(_pb_root / "theory_bundles", "theory_bundles")
+    + _scan_pb_dir(_pb_root / "papers", "papers")
+)
+_m3_items = (
+    _scan_pb_dir(_pb_root / "cases_feedback", "cases_feedback")
+    + _scan_pb_dir(_pb_root / "sim", "sim")
+    + _scan_pb_dir(_pb_root / "sim_slots", "sim_slots")
+)
+_m4_items = (
+    _scan_pb_dir(_pb_root / "monitor_priors", "monitor_priors")
+    + _scan_pb_dir(_pb_root / "monitor_probes", "monitor_probes")
+)
+_m6_rsi_items = [
+    {
+        "id": ar["rule_id"],
+        "subpool": "rsi_rules_auto",
+        "title": f"{ar['rule_id']} ({ar['cluster_sig']})" if ar.get("cluster_sig") else ar["rule_id"],
+        "tier": "DEMOTED" if ar.get("in_cooldown") else ("PROMOTED" if ar.get("stage") == "deny" else ("WATCH" if ar.get("stage") == "warn" else "HELD")),
+        "evidence_tier": f"rsi_{ar.get('stage', 'dryrun')}",
+        "case_id": "",
+        "hits": int(ar.get("submit_hits") or 0),
+        "mtime_ms": int(time.time() * 1000),
+    }
+    for ar in _auto_out
+]
+_m6_evo_items = [
+    {
+        "id": str(inc.get("id") or "")[:48],
+        "subpool": "evolution_ledger",
+        "title": str(inc.get("problem") or inc.get("trigger") or inc.get("id") or "")[:72],
+        "tier": _norm_promo_state(inc.get("status")),
+        "evidence_tier": str(inc.get("status") or "UNKNOWN")[:24],
+        "case_id": str(inc.get("case_id") or "")[:48],
+        "hits": 0,
+        "mtime_ms": 0,
+    }
+    for inc in incidents[:30]
+]
+_m6_items = _contrast_items + _m6_rsi_items + _m6_evo_items
+
+def _summarize_pool(pid, label, items):
+    sub_cnt = Counter(it["subpool"] for it in items)
+    promo_cnt = Counter(it["tier"] for it in items)
+    sorted_it = sorted(items, key=lambda x: (-x.get("hits", 0), -x.get("mtime_ms", 0)))
+    return {
+        "id": pid,
+        "label": label,
+        "host": "win",
+        "count": len(items),
+        "subpools": dict(sub_cnt),
+        "promo_counts": {k: int(promo_cnt.get(k, 0)) for k in ("PROMOTED", "WATCH", "HELD", "DEMOTED")},
+        "intake_hits": sum(int(x.get("hits", 0)) for x in items),
+        "latest_mtime_ms": max([int(x.get("mtime_ms", 0)) for x in items] or [0]),
+        "top_items": sorted_it[:5],
+    }
+
+_remote_pools = {
+    "M1": ("指令母版", _preset_items),
+    "M2": ("理论与勘误", _m2_items),
+    "M3": ("脚本与槽位", _m3_items),
+    "M4": ("监控与探针", _m4_items),
+    "M6": ("经验与对照", _m6_items),
+    "M7": ("结案归档", _m7_items),
+}
+_remote_pool_summaries = [_summarize_pool(k, lbl, its) for k, (lbl, its) in _remote_pools.items()]
+_pool_offset = max(0, int(PAYLOAD.get("pool_offset") or 0))
+_pool_limit = max(10, min(500, int(PAYLOAD.get("pool_limit") or 120)))
+_pool_detail = None
+if _req_pool in _remote_pools:
+    _lbl, _its = _remote_pools[_req_pool]
+    _sorted_all = sorted(_its, key=lambda x: (-x.get("hits", 0), -x.get("mtime_ms", 0)))
+    _slice = _sorted_all[_pool_offset : _pool_offset + _pool_limit]
+    _pool_detail = {
+        "pool_id": _req_pool,
+        "label": _lbl,
+        "host": "win",
+        "total": len(_sorted_all),
+        "offset": _pool_offset,
+        "limit": _pool_limit,
+        "has_more": (_pool_offset + len(_slice)) < len(_sorted_all),
+        "items": _slice,
+    }
+
+_latest_case_whitebox = None
+if cases_root.is_dir():
+    try:
+        _wb_dirs = [
+            _cd for _cd in cases_root.iterdir()
+            if _cd.is_dir() and not _cd.name.startswith(("_", "."))
+        ]
+        _wb_dirs.sort(key=lambda p: -p.stat().st_mtime)
+        if _wb_dirs:
+            _lcd = _wb_dirs[0]
+            _lcid = _lcd.name
+            _wb_th = (_lcd / "outputs" / "theory" / "theory_spec.json").is_file() or (_lcd / "outputs" / "theory" / "derivation_card.md").is_file()
+            _wb_as = (_lcd / "outputs" / "code" / "assembly_manifest.json").is_file() or (_lcd / "outputs" / "assembly_manifest.json").is_file()
+            _wb_pr = (_lcd / "outputs" / "monitor" / "probe_manifest.json").is_file() or (_lcd / "outputs" / "probes_manifest.json").is_file() or (_lcd / "outputs" / "monitor_probes.json").is_file()
+            _wb_pp = (_lcd / "outputs" / "plot_plan.json").is_file()
+            _rm_man = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\roadmaps") / _lcid / "manifest.json"
+            _has_flow = (_lcd / "outputs" / "plots").is_dir() and any(
+                "flow" in p.name.lower() for p in (_lcd / "outputs" / "plots").iterdir() if p.is_file()
+            )
+            _wb_cards = {"theory": _wb_th, "assembly": _wb_as, "probes": _wb_pr, "plot_plan": _wb_pp}
+            _latest_case_whitebox = {
+                "case_id": _lcid[:64],
+                "updated": time.strftime("%m-%d %H:%M", time.localtime(_lcd.stat().st_mtime)),
+                "cards": _wb_cards,
+                "lit_count": sum(1 for _v in _wb_cards.values() if _v),
+                "roadmap_available": bool(_rm_man.is_file() or _has_flow),
+            }
+    except Exception:
+        pass
 
 print(json.dumps(_p_sanitize({
     "ok": True,
@@ -3215,6 +3962,14 @@ print(json.dumps(_p_sanitize({
     "cfc_total": len(cfc_files),
     "recent_cfcs": recent_cfcs,
     "ppc_cards": ppc_cards,
+    "errata_items": _errata_items[:36],
+    "preset_items": _preset_items[:24],
+    "contrast_items": _contrast_items[:24],
+    "remote_pools": _remote_pool_summaries,
+    "prov_used_hits": dict(_prov_used_hits),
+    "latest_delta": _latest_delta,
+    "latest_case_whitebox": _latest_case_whitebox,
+    "pool_detail": _pool_detail,
     "ledger_exists": ledger_exists,
     "incident_total": len(incidents),
     "status_counts": dict(status_counts),
@@ -3534,7 +4289,34 @@ function enforceToolPayloadBudget(data) {
     const det = { ...trimmed.detail };
     if (Array.isArray(det.log_lines) && det.log_lines.length > 40) det.log_lines = det.log_lines.slice(-40);
     if (Array.isArray(det.plots) && det.plots.length > 24) det.plots = det.plots.slice(0, 24);
+    if (det.transparent_cards && typeof det.transparent_cards === "object") {
+      const tc = { ...det.transparent_cards };
+      if (tc.theory && typeof tc.theory === "object") {
+        tc.theory = { ...tc.theory, derivation_summary: String(tc.theory.derivation_summary || "").slice(0, 600) };
+      }
+      if (tc.assembly && Array.isArray(tc.assembly.spans) && tc.assembly.spans.length > 10) {
+        tc.assembly = { ...tc.assembly, spans: tc.assembly.spans.slice(0, 10) };
+      }
+      det.transparent_cards = tc;
+    }
+    if (det.asset_lineage?.causal_chain) {
+      const cc = { ...det.asset_lineage.causal_chain };
+      if (Array.isArray(cc.loop_events) && cc.loop_events.length > 20) cc.loop_events = cc.loop_events.slice(-20);
+      det.asset_lineage = { ...det.asset_lineage, causal_chain: cc };
+    }
     trimmed.detail = det;
+  }
+  if (Buffer.byteLength(JSON.stringify(trimmed), "utf8") > MAX_STRUCTURED_BYTES && trimmed.pool_detail?.items) {
+    trimmed.pool_detail = { ...trimmed.pool_detail, items: trimmed.pool_detail.items.slice(0, 40) };
+  }
+  if (Buffer.byteLength(JSON.stringify(trimmed), "utf8") > MAX_STRUCTURED_BYTES && Array.isArray(trimmed.asset_catalog?.pools)) {
+    trimmed.asset_catalog = {
+      ...trimmed.asset_catalog,
+      pools: trimmed.asset_catalog.pools.map((p) => ({ ...p, top_items: Array.isArray(p.top_items) ? p.top_items.slice(0, 2) : [] })),
+    };
+  }
+  if (Buffer.byteLength(JSON.stringify(trimmed), "utf8") > MAX_STRUCTURED_BYTES && Array.isArray(trimmed.lineage_markers)) {
+    trimmed.lineage_markers = trimmed.lineage_markers.slice(-30);
   }
   if (Buffer.byteLength(JSON.stringify(trimmed), "utf8") > MAX_STRUCTURED_BYTES && Array.isArray(trimmed.cases) && trimmed.cases.length > 16) {
     trimmed.cases = trimmed.cases.slice(0, 16);
@@ -3562,7 +4344,7 @@ function enforceToolPayloadBudget(data) {
 
 const server = new McpServer({
   name: "Itasca Cockpit",
-  version: "5.3.0",
+  version: "5.4.2",
 });
 
 registerAppResource(
@@ -3614,7 +4396,7 @@ registerAppTool(
       content: [
         {
           type: "text",
-          text: `Itasca 驾驶舱 v5.3.0 已打开（目标模拟机 ${SSH_TARGET}，默认 Tab=${initPayload.initialTab}，所有实时探针走 0-Token app-only 只读通道）。`,
+          text: `Itasca 驾驶舱 v5.4.2 已打开（目标模拟机 ${SSH_TARGET}，默认 Tab=${initPayload.initialTab}，所有实时探针走 0-Token app-only 只读通道）。`,
         },
       ],
       structuredContent: initPayload,
@@ -3694,6 +4476,9 @@ registerAppTool(
     }
     const cid = case_id || "";
     try {
+      if (!V2_HEALTH_DISABLE && (!lastClockCalibration.calibrated_at || Date.now() - lastClockCalibration.calibrated_at > 30_000)) {
+        await probeV2SupervisorHealth();
+      }
       const data = await singleflight(`list_cases:${cid}:${tid}`, async () => {
         const resData = await runSimPython(PY_LIST_CASES, { case_id: cid, trace_id: tid }, 14000);
         if (resData && resData.ok !== false && resData.detail && typeof resData.detail === "object") {
@@ -3704,6 +4489,7 @@ registerAppTool(
             caseId: resData.detail.case_id || cid,
             facts,
             localAgentContext: agentSig,
+            lineageEvents: facts.lineage_events,
             clockOffsetMs: lastClockCalibration.clock_offset_ms,
           });
           try {
@@ -3714,6 +4500,9 @@ registerAppTool(
             const groupsN = Array.isArray(phy.groups) ? phy.groups.length : 0;
             const pCount = Number(resData.detail.scale_particles || 0);
             const doneMods = (al?.modules || []).filter((m) => m.status === "done" || m.status === "active").length;
+            const clsTrace = String(facts?.closeout_meta?.closeout_trace_id || "").trim();
+            const baseTrace = clsTrace || ((tr.trace_ids && tr.trace_ids[0]) ? String(tr.trace_ids[0]) : `${detCaseId}_baseline`);
+            const runId = baseTrace;
             const sigObj = {
               am: al?.active_module,
               rc: al?.rework_count,
@@ -3725,38 +4514,46 @@ registerAppTool(
               th: tr.threads ?? null,
               eff: tr.effective_solve_pct ?? null,
               tr: tr.trace_ids || [],
+              ttft: agentSig?.avg_ttft_s ?? null,
+              tok: agentSig?.avg_tokens_per_turn ?? null,
+              cls: Boolean(facts?.closeout_meta?.accepted),
               ms: (al?.modules || []).map((m) => `${m.id}:${m.status}:${m.latest_mtime_ms}`),
             };
             const sigHash = computeContentSig(sigObj);
             const sigStr = `${detCaseId}:${sigHash}`;
-            const baseTrace = (tr.trace_ids && tr.trace_ids[0]) ? String(tr.trace_ids[0]) : `${detCaseId}_snap`;
-            const runId = baseTrace;
             const modSamples = agentSig && agentSig.current_model && al?.active_module
               ? [{
                   module: al.active_module,
                   model: agentSig.current_model,
                   effort: agentSig.current_effort || "-",
-                  wall_ms: null,
+                  ttft_s: agentSig.avg_ttft_s ?? null,
+                  llm_total_s: agentSig.avg_llm_total_s ?? null,
+                  tokens: agentSig.avg_tokens_per_turn ?? null,
+                  wall_ms: agentSig.wall_ms ?? (Number(tr.wall_union_sec) > 0 ? Math.round(Number(tr.wall_union_sec) * 1000) : null),
                   first_pass: Number(al?.rework_count || 0) === 0,
                   reworked: Number(al?.rework_count || 0) > 0,
                 }]
               : [];
-            recordRunSnapshot(defaultProvenanceDir(), {
-              case_id: detCaseId,
-              run_id: runId,
-              content_sig: sigStr,
-              recorded_at_ms: Date.now(),
-              complexity: classifyComplexityTier({ particles: pCount, groups: groupsN }),
-              particles_or_zones: pCount,
-              groups_count: groupsN,
-              threads: tr.threads ?? null,
-              solve_sec: tr.total_sec ?? null,
-              wall_union_ms: Math.round(Number(tr.wall_union_sec ?? tr.total_sec ?? 0) * 1000),
-              first_pass_rate: Number(al?.rework_count || 0) === 0 && doneMods >= 4 ? 1.0 : (doneMods >= 4 ? 0.5 : null),
-              rework_count: Number(al?.rework_count || 0),
-              effective_solve_pct: tr.effective_solve_pct ?? null,
-              module_samples: modSamples,
-            });
+            if (detCaseId && (doneMods > 0 || Number(tr.span_count || 0) > 0 || Boolean(agentSig?.current_model))) {
+              recordRunSnapshot(defaultProvenanceDir(), {
+                case_id: detCaseId,
+                run_id: runId,
+                content_sig: sigStr,
+                recorded_at_ms: Date.now(),
+                complexity: classifyComplexityTier({ particles: pCount, groups: groupsN }),
+                particles_or_zones: pCount,
+                groups_count: groupsN,
+                threads: tr.threads ?? null,
+                solve_sec: tr.total_sec ?? null,
+                wall_union_ms: Math.round(Number(tr.wall_union_sec ?? tr.total_sec ?? 0) * 1000),
+                first_pass_rate: Number(al?.rework_count || 0) === 0 && doneMods >= 4 ? 1.0 : (doneMods >= 4 ? 0.5 : null),
+                rework_count: Number(al?.rework_count || 0),
+                effective_solve_pct: tr.effective_solve_pct ?? null,
+                avg_ttft_s: agentSig?.avg_ttft_s ?? null,
+                avg_tokens_per_turn: agentSig?.avg_tokens_per_turn ?? null,
+                module_samples: modSamples,
+              });
+            }
           } catch {}
         }
         return resData;
@@ -3783,12 +4580,12 @@ registerAppTool(
       filename: z.string(),
       max_width: z.number().int().min(200).max(1600).optional(),
       ver: z.string().max(80).optional(),
-      source: z.enum(["case", "roadmap"]).optional(),
+      source: z.enum(["case", "roadmap", "theory"]).optional(),
     }),
     _meta: { ui: { visibility: ["app"] } },
   },
   async ({ case_id, filename, max_width, ver, source }) => {
-    const srcKind = source === "roadmap" ? "roadmap" : "case";
+    const srcKind = source === "roadmap" ? "roadmap" : source === "theory" ? "theory" : "case";
     if (!isSafeCaseId(case_id) || !isSafeImageName(filename, srcKind)) {
       return { isError: true, content: [{ type: "text", text: "Blocked unsafe case_id or filename" }] };
     }
@@ -3832,36 +4629,145 @@ registerAppTool(
   },
 );
 
+function readMacVisualGalleryPool(provUsedHits = {}) {
+  const regPath = process.env.ITASCA_GALLERY_REGISTRY || path.join(os.homedir(), "Documents", "itasca-visual-gallery", "registry.json");
+  let raw = [];
+  let mtimeMs = 0;
+  try {
+    const st = fsSync.statSync(regPath);
+    mtimeMs = Math.round(st.mtimeMs);
+    const parsed = JSON.parse(fsSync.readFileSync(regPath, "utf8"));
+    if (Array.isArray(parsed)) raw = parsed;
+  } catch {}
+  const items = raw.map((it) => {
+    const id = String(it?.id || "").slice(0, 48);
+    const tierRaw = String(it?.tier || "");
+    const promo = tierRaw.startsWith("S") || tierRaw.startsWith("A") ? "PROMOTED" : tierRaw.startsWith("B") ? "WATCH" : "HELD";
+    const cpid = String(it?.case_pid || "").replace(/^urn:itasca:(?:case|work):/i, "");
+    const addedTs = it?.added_at ? Date.parse(String(it.added_at).replace(" ", "T")) : NaN;
+    return {
+      id,
+      subpool: "visual-gallery",
+      title: String(it?.title || id).slice(0, 72),
+      tier: promo,
+      evidence_tier: tierRaw.slice(0, 32) || "gallery",
+      badge: String(it?.badge || "").slice(0, 28),
+      paper_ref: String(it?.paper_ref || "").slice(0, 32),
+      case_id: cpid.slice(0, 48),
+      asset_file: String(it?.asset_file || "").slice(0, 64),
+      hits: Number(provUsedHits?.[id] || 0),
+      mtime_ms: Number.isFinite(addedTs) ? addedTs : mtimeMs,
+    };
+  });
+  const promoCounts = { PROMOTED: 0, WATCH: 0, HELD: 0, DEMOTED: 0 };
+  const subCounts = {};
+  for (const it of items) {
+    if (promoCounts[it.tier] !== undefined) promoCounts[it.tier] += 1;
+    const sk = it.evidence_tier || "gallery";
+    subCounts[sk] = (subCounts[sk] || 0) + 1;
+  }
+  const sorted = [...items].sort((a, b) => (b.hits - a.hits) || (b.mtime_ms - a.mtime_ms));
+  return {
+    summary: {
+      id: "M5",
+      label: "永久视觉画廊",
+      host: "mac",
+      count: items.length,
+      subpools: subCounts,
+      promo_counts: promoCounts,
+      intake_hits: items.reduce((acc, x) => acc + (x.hits || 0), 0),
+      latest_mtime_ms: sorted[0]?.mtime_ms || mtimeMs,
+      top_items: sorted.slice(0, 5),
+    },
+    allItems: sorted,
+  };
+}
+
 registerAppTool(
   server,
   "cockpit_parity_evolution",
   {
-    description: "Read-only cross-case parity matrix (all cases results_summary.json) + evolution_ledger & CFC feedback radar.",
-    inputSchema: z.object({}),
+    description: "Read-only cross-case parity matrix + 7-Pool Asset Catalog (Win 6 pools + Mac visual gallery) + evolution_ledger & Promotion Gate.",
+    inputSchema: z.object({
+      pool: z.enum(["M1", "M2", "M3", "M4", "M5", "M6", "M7"]).optional().describe("Optional pool ID to drill down into full pool items."),
+      pool_offset: z.number().int().min(0).max(5000).optional().describe("Optional item offset for pool pagination."),
+      pool_limit: z.number().int().min(10).max(500).optional().describe("Optional page size for pool pagination."),
+    }),
     _meta: { ui: { visibility: ["app"] } },
   },
-  async () => {
+  async ({ pool, pool_offset, pool_limit } = {}) => {
+    const reqPool = typeof pool === "string" ? pool.trim().toUpperCase() : "";
+    const reqOffset = Number.isFinite(pool_offset) ? Math.max(0, Math.trunc(pool_offset)) : 0;
+    const reqLimit = Number.isFinite(pool_limit) ? Math.max(10, Math.min(500, Math.trunc(pool_limit))) : 120;
     try {
-      const data = await singleflight("parity_evolution", () => runSimPython(PY_PARITY_EVOLUTION, {}, 12000));
-      if (data && data.ok !== false) {
-        const closeoutVetoes = Array.isArray(data.vetoed_case_ids)
-          ? data.vetoed_case_ids
-          : (Array.isArray(data.matrix) ? data.matrix : [])
-              .filter((r) => r.closeout_vetoed)
-              .map((r) => r.case_id);
-        data.promotion_gate = evaluatePromotionGate({
-          incidents: data.recent_incidents || [],
-          autoRules: data.admission_summary?.auto_rules || [],
-          ppcCards: data.ppc_cards || [],
-          clusterAudit: data.cluster_audit || null,
-          closeoutVetoes,
-        });
-        try {
-          data.provenance_summary = buildProvenanceSummary(defaultProvenanceDir());
-        } catch {}
-      }
-      const safeData = enforceToolPayloadBudget(data);
-      return { content: [{ type: "text", text: `${safeData.matrix?.length || 0} cases, ${safeData.cfc_total || 0} CFCs` }], structuredContent: safeData };
+      const safeData = await singleflight(`parity_evolution:${reqPool}:${reqOffset}:${reqLimit}`, async () => {
+        const raw = await runSimPython(
+          PY_PARITY_EVOLUTION,
+          { pool: reqPool, pool_offset: reqOffset, pool_limit: reqLimit },
+          12000,
+        );
+        const data = raw && typeof raw === "object" ? { ...raw } : { ok: false };
+        if (data.ok !== false) {
+          const closeoutVetoes = Array.isArray(data.vetoed_case_ids)
+            ? data.vetoed_case_ids
+            : (Array.isArray(data.matrix) ? data.matrix : [])
+                .filter((r) => r.closeout_vetoed)
+                .map((r) => r.case_id);
+          data.promotion_gate = evaluatePromotionGate({
+            incidents: data.recent_incidents || [],
+            autoRules: data.admission_summary?.auto_rules || [],
+            ppcCards: data.ppc_cards || [],
+            errataItems: data.errata_items || [],
+            presetItems: data.preset_items || [],
+            contrastItems: data.contrast_items || [],
+            clusterAudit: data.cluster_audit || null,
+            closeoutVetoes,
+          });
+          try {
+            data.provenance_summary = buildProvenanceSummary(defaultProvenanceDir());
+          } catch {}
+          const macM5 = readMacVisualGalleryPool(data.prov_used_hits || {});
+          const remotePools = Array.isArray(data.remote_pools) ? data.remote_pools : [];
+          const poolMap = new Map(remotePools.map((p) => [p.id, p]));
+          poolMap.set("M5", macM5.summary);
+          const orderedPools = ["M1", "M2", "M3", "M4", "M5", "M6", "M7"].map((pid) => poolMap.get(pid)).filter(Boolean);
+          const totalAssets = orderedPools.reduce((acc, p) => acc + Number(p.count || 0), 0);
+          const totalIntakeHits = orderedPools.reduce((acc, p) => acc + Number(p.intake_hits || 0), 0);
+          const aggPromo = { PROMOTED: 0, WATCH: 0, HELD: 0, DEMOTED: 0 };
+          for (const p of orderedPools) {
+            for (const k of ["PROMOTED", "WATCH", "HELD", "DEMOTED"]) {
+              aggPromo[k] += Number(p.promo_counts?.[k] || 0);
+            }
+          }
+          data.asset_catalog = {
+            total_assets: totalAssets,
+            total_intake_hits: totalIntakeHits,
+            promo_counts: aggPromo,
+            latest_delta: data.latest_delta || { case_id: "", ts_ms: 0, added_count: 0, items: [] },
+            pools: orderedPools,
+          };
+          if (reqPool === "M5") {
+            const m5Slice = macM5.allItems.slice(reqOffset, reqOffset + reqLimit);
+            data.pool_detail = {
+              pool_id: "M5",
+              label: "永久视觉画廊",
+              host: "mac",
+              total: macM5.allItems.length,
+              offset: reqOffset,
+              limit: reqLimit,
+              has_more: reqOffset + m5Slice.length < macM5.allItems.length,
+              items: m5Slice,
+            };
+          }
+          delete data.remote_pools;
+          delete data.prov_used_hits;
+          delete data.errata_items;
+          delete data.preset_items;
+          delete data.contrast_items;
+        }
+        return enforceToolPayloadBudget(data);
+      });
+      return { content: [{ type: "text", text: `${safeData.matrix?.length || 0} cases, ${safeData.asset_catalog?.total_assets || 0} assets` }], structuredContent: safeData };
     } catch (e) {
       const em = String(e?.message || e).slice(0, 2000);
       return { isError: true, content: [{ type: "text", text: em }], structuredContent: { ok: false, error: em } };
@@ -3902,33 +4808,38 @@ registerAppTool(
         clockOffsetMs: lastClockCalibration.clock_offset_ms,
         clockMeta: lastClockCalibration,
         remoteSpans: [],
+        lineageEvents: [],
       });
       let targetCid = cid;
       if (!targetCid && localData?.ok !== false && Array.isArray(localData?.lanes) && localData.lanes.length > 0) {
         const hintSrc = `${localData.lanes[0]?.title || ""} ${localData.lanes[0]?.focus || ""}`;
-        const mCid = hintSrc.match(/\b((?:V\d{2}[a-z]?|S\d{2})(?:_[A-Za-z0-9_]+)?)\b/);
+        const mCid = hintSrc.match(/\b((?:V\d{2}[a-z]?|S\d{2}|CMP|SMOKE)_[A-Za-z0-9_.-]+|(?:V\d{2}[a-z]?|S\d{2}))\b/i);
         if (mCid && isSafeCaseId(mCid[1])) targetCid = mCid[1];
       }
+      const pinnedRootId = rid || (localData?.ok !== false ? String(localData?.root_id || "") : "");
       let remoteSpans = [];
+      let lineageEvents = [];
       let remoteSpansErr = "";
       if (!V2_HEALTH_DISABLE && targetCid) {
         try {
           const rSp = await singleflight(`case_spans:${targetCid}`, () => runSimPython(PY_CASE_TIMING_SPANS, { case_id: targetCid }, 2500));
           if (rSp && Array.isArray(rSp.spans)) remoteSpans = rSp.spans;
+          if (rSp && Array.isArray(rSp.lineage_events)) lineageEvents = rSp.lineage_events;
         } catch (re) {
           remoteSpansErr = String(re?.message || re).slice(0, 120);
         }
       }
-      const data = remoteSpans.length > 0
+      const data = (remoteSpans.length > 0 || lineageEvents.length > 0)
         ? buildTraceTimeline({
             agyDataDir: AGY_DATA_DIR,
             DatabaseSyncCtor: _DatabaseSync,
-            rootId: rid,
+            rootId: pinnedRootId,
             caseId: targetCid,
             maxTurns: max_turns || 60,
             clockOffsetMs: lastClockCalibration.clock_offset_ms,
             clockMeta: lastClockCalibration,
             remoteSpans,
+            lineageEvents,
           })
         : localData;
       if (remoteSpansErr) data.remote_spans_err = remoteSpansErr;

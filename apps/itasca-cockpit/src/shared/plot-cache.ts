@@ -77,6 +77,14 @@ let casesFetchActive = false;
 const comparePriorityTokens = new Set<number>();
 const thumbQueue: Array<{ caseId: string; filename: string; slotKey: string; ver: string; source: string; epoch: number }> = [];
 
+export type PlotSourceKind = "case" | "roadmap" | "theory";
+
+function normalizeSourceKind(source?: string): PlotSourceKind {
+  if (source === "roadmap") return "roadmap";
+  if (source === "theory") return "theory";
+  return "case";
+}
+
 export function plotCacheKey(caseId: string, filename: string, maxWidth: number, ver = "", source = "case"): string {
   return `${source || "case"}:${caseId}/${filename}@${maxWidth}#${ver}`;
 }
@@ -87,9 +95,9 @@ export async function loadPlotImage(
   filename: string,
   maxWidth = 640,
   ver = "",
-  source: "case" | "roadmap" = "case",
+  source: PlotSourceKind = "case",
 ): Promise<any> {
-  const srcKind = source === "roadmap" ? "roadmap" : "case";
+  const srcKind = normalizeSourceKind(source);
   const prefix = `${srcKind}:${caseId}/${filename}@${maxWidth}#`;
   const key = `${prefix}${ver}`;
   const cached = plotCache.get(key);
@@ -162,8 +170,8 @@ export function clearComparePriority() {
   drainThumbQueue();
 }
 
-export function enqueueThumb(caseId: string, filename: string, ver = "", source: "case" | "roadmap" = "case") {
-  const srcKind = source === "roadmap" ? "roadmap" : "case";
+export function enqueueThumb(caseId: string, filename: string, ver = "", source: PlotSourceKind = "case") {
+  const srcKind = normalizeSourceKind(source);
   const slotKey = `${caseId}/${filename}`;
   const cacheKey = plotCacheKey(caseId, filename, 480, ver, srcKind);
   const cached = plotCache.get(cacheKey);
@@ -183,7 +191,7 @@ function drainThumbQueue() {
   // Respect Antigravity 4-in-flight cap: keep thumbnails at <= 2 concurrent
   while (activeThumbLoads < 2 && thumbQueue.length > 0) {
     const job = thumbQueue.shift()!;
-    const srcKind = job.source === "roadmap" ? "roadmap" : "case";
+    const srcKind = normalizeSourceKind(job.source);
     const cacheKey = plotCacheKey(job.caseId, job.filename, 480, job.ver, srcKind);
     if (job.epoch !== thumbEpoch) {
       pendingThumbs.delete(cacheKey);
@@ -257,7 +265,7 @@ export function observeVisibleThumbs(root: HTMLElement) {
         const el = e.target as HTMLElement;
         const slotKey = el.dataset.slot || "";
         const ver = el.dataset.ver || "";
-        const source = el.dataset.source === "roadmap" ? "roadmap" : "case";
+        const source = normalizeSourceKind(el.dataset.source);
         const slash = slotKey.indexOf("/");
         if (slash > 0) {
           const cid = slotKey.slice(0, slash);

@@ -20,7 +20,9 @@ export const store = {
   selectedAgentRootId: "",
   traceTimeline: { status: "idle" } as ResourceState<any>,
   traceExpanded: false,
+  traceSummaryAutoFetched: false,
   traceZoom: 1 as 1 | 2 | 4,
+  traceViewMode: "story" as "story" | "gantt",
   traceSelectedKey: "",
   traceRootId: "",
   traceInFlight: false,
@@ -31,6 +33,8 @@ export const store = {
   subTab: "overview" as DetailSubTab,
   userPickedSubTab: false,
   caseListCollapsed: false,
+  lineageDrawerOpen: false,
+  cardsDrawerOpen: false,
   v2JobsFilter: "formal" as "formal" | "all",
   casesInFlight: false,
   queuedCase: null as { caseId: string; silent: boolean; explicit: boolean } | null,
@@ -47,7 +51,7 @@ export const store = {
   paritySortKey: "mtime" as ParitySortKey,
   paritySortAsc: false,
 
-  // Tab 4: FTS
+  // Tab 4: FTS & 7-Pool Resting Catalog
   fts: { status: "idle" } as ResourceState<any>,
   ftsInFlight: false,
   ftsQuery: "",
@@ -55,6 +59,9 @@ export const store = {
   ftsVf: "",
   queuedFts: false,
   ftsReqSeq: 0,
+  selectedAssetPool: "",
+  poolDetailCache: {} as Record<string, any>,
+  poolDetailInFlight: false,
 
   // Tab 5: Links Topology (survives SSH failure & independent of Pulse fatal_error)
   link: null as any,

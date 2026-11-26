@@ -328,7 +328,8 @@ function renderAssetLineagePipeline(pipeEl: HTMLElement, det: any) {
   const mods = al.modules as ModuleLineageNode[];
   if (selectedLineageMod && !mods.some((m) => m.id === selectedLineageMod)) selectedLineageMod = "";
 
-  const lHash = `${det.case_id || ""}|${al.active_module}|${al.rework_count}|${al.has_stale}|${selectedLineageMod}|${mods.map((m) => `${m.id}:${m.status}:${m.artifact_count}:${m.latest_mtime_ms}`).join(",")}|${al.active_agent?.state || ""}:${al.active_agent?.model_label || ""}`;
+  const cc = al.causal_chain;
+  const lHash = `${det.case_id || ""}|${al.active_module}|${al.rework_count}|${al.has_stale}|${al.lineage_source || ""}|${store.lineageDrawerOpen}|${selectedLineageMod}|${cc?.prov_used?.length || 0}:${cc?.loop_events?.length || 0}:${cc?.writeback_receipts?.length || 0}:${cc?.prov_was_derived_from?.length || 0}|${mods.map((m) => `${m.id}:${m.status}:${m.artifact_count}:${m.latest_mtime_ms}`).join(",")}|${al.active_agent?.state || ""}:${al.active_agent?.model_label || ""}`;
   if (pipeEl.dataset.lineageHash === lHash) {
     return;
   }
@@ -431,16 +432,80 @@ function renderAssetLineagePipeline(pipeEl: HTMLElement, det: any) {
       </div>`
     : "";
 
+  const srcBadge = al.lineage_source === "v2_events"
+    ? `<span class="pill p-ok" title="基于 evidence/lineage-events.jsonl 7 类事件确定性回放">v2 事件流确定性回放</span>`
+    : `<span class="pill p-muted" title="缺少 lineage-events.jsonl，仅基于文件 mtime 近似推断，不代表 0 返工">${esc(al.lineage_source_label || "v1 mtime 近似·待回填")}</span>`;
+  const usedList = Array.isArray(cc?.prov_used) ? cc.prov_used : [];
+  const loopList = Array.isArray(cc?.loop_events) ? cc.loop_events : [];
+  const backjumpList = loopList.filter((ev) => ev.is_backjump);
+  const rcptList = Array.isArray(cc?.writeback_receipts) ? cc.writeback_receipts : [];
+  const derivedList = Array.isArray(cc?.prov_was_derived_from) ? cc.prov_was_derived_from : [];
+  const causalBtnLabel = store.lineageDrawerOpen
+    ? "▾ 收起三段因果血缘与回执"
+    : `▸ 展开三段因果血缘（吸收 ${usedList.length} 砖 → ${backjumpList.length} 次回跳 → ${rcptList.length} 行回执 / ${derivedList.length} 衍生）`;
+
+  const causalDrawerHtml = store.lineageDrawerOpen
+    ? `<div class="tri-causal-grid" id="case-causal-drawer">
+        <div class="tri-causal-box">
+          <div class="small" style="font-weight:600;margin-bottom:4px">左端 · prov:used 吸收旧砖 (${usedList.length})</div>
+          <div class="inline-pills">${usedList.length ? usedList.slice(0, 16).map((u) => `<span class="pill p-accent">${esc(u)}</span>`).join("") : `<span class="small muted">无前置旧砖输入（独立起盘）</span>`}</div>
+        </div>
+        <div class="tri-causal-box">
+          <div class="small" style="font-weight:600;margin-bottom:4px">中段 · 代理/模型/小循环回跳 (${loopList.length} 事件 · ${backjumpList.length} 回跳)</div>
+          ${agentChip ? `<div style="margin-bottom:4px">${agentChip}</div>` : ""}
+          <div class="causal-ev-list">${loopList.length
+            ? loopList.slice(-12).map((ev) => `<div class="small mono ${ev.is_backjump ? "c-err" : "muted"}">${ev.is_backjump ? "↺ " : "• "}${esc(ev.event_type)} [${esc(ev.from || "-")}→${esc(ev.to || "-")}] ${esc(ev.summary || "")}</div>`).join("")
+            : `<div class="small muted">${al.lineage_source === "v2_events" ? "无事件回跳记录" : "v1 mtime 近似·待回填（无事件流）"}</div>`
+          }</div>
+        </div>
+        <div class="tri-causal-box">
+          <div class="small" style="font-weight:600;margin-bottom:4px">右端 · 离散 prov:wasDerivedFrom (${derivedList.length})</div>
+          <div class="inline-pills">${derivedList.length ? derivedList.slice(0, 18).map((d) => `<span class="pill p-ok">${esc(d)}</span>`).join("") : `<span class="small muted">待结案生成衍生品</span>`}</div>
+        </div>
+        <div class="tri-causal-box tri-causal-wide">
+          <div class="small" style="font-weight:600;margin-bottom:4px">M1–M7 WritebackReceipt 写回回执 (${rcptList.length} 行)</div>
+          <div class="rcpt-list">${rcptList.length
+            ? rcptList.map((r) => {
+                const stUp = String(r.status || "").toUpperCase();
+                const stCls = stUp.includes("SKIP") ? "p-muted" : stUp.includes("FAIL") || stUp.includes("ERR") ? "p-err" : stUp.includes("HELD") || stUp.includes("WATCH") ? "p-warn" : "p-ok";
+                const recTxt = r.record_id || (Array.isArray(r.record_ids) && r.record_ids.length ? r.record_ids.join(",") : "-");
+                const shaShort = r.sha256 ? String(r.sha256).slice(0, 8) : "-";
+                const ftsTxt = r.fts_synced === true ? "FTS✓" : r.fts_synced === false ? "FTS×" : "FTS·-";
+                return `<div class="rcpt-row mono small">
+                  <span><strong>${esc(r.module_id || "-")}</strong> · ${esc(r.target_pool || r.substore || "-")}</span>
+                  <span class="inline-pills">
+                    <span class="pill ${stCls}">${esc(r.status || "-")}</span>
+                    <span class="pill p-muted">${esc(shaShort)}</span>
+                    <span class="pill ${r.fts_synced === true ? "p-ok" : "p-muted"}">${ftsTxt}</span>
+                    ${r.skip_reason ? `<span class="pill p-muted">${esc(r.skip_reason)}</span>` : ""}
+                  </span>
+                  <span class="muted truncate" title="${esc(recTxt)}">${esc(recTxt)}</span>
+                </div>`;
+              }).join("")
+            : `<div class="small muted">暂无 autoloop-closeout.json 写回回执</div>`
+          }</div>
+        </div>
+      </div>`
+    : "";
+
   pipeEl.innerHTML = `
     <div class="lineage-head">
       <span class="mono small muted">GeoLab M1–M7 闭环链 · 当前：<strong>${esc(al.active_module_label || "M1 指令")}</strong></span>
-      <span class="inline-pills">${agentChip}</span>
+      <span class="inline-pills">${srcBadge}${agentChip}</span>
     </div>
     <div class="lineage-grid">${gridHtml}</div>
     ${loopsHtml}
     ${reworkBanner}
+    <button type="button" class="drawer-toggle-btn" id="btn-toggle-causal-drawer">${esc(causalBtnLabel)}</button>
+    ${causalDrawerHtml}
     ${detailHtml}
   `;
+
+  document.getElementById("btn-toggle-causal-drawer")?.addEventListener("click", () => {
+    store.lineageDrawerOpen = !store.lineageDrawerOpen;
+    pipeEl.dataset.lineageHash = "";
+    renderAssetLineagePipeline(pipeEl, det);
+  });
 
   pipeEl.querySelectorAll<HTMLButtonElement>("[data-lineage-mod]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1021,6 +1086,103 @@ function renderPhysicsOverview(det: any): string {
         ? `<div class="empty-soft">计算尚未生成物性汇总，可切「实时日志」跟踪进度</div>`
         : "";
 
+  const renderTransparentCardsHtml = (): string => {
+    const tc = det.transparent_cards;
+    if (!tc || typeof tc !== "object") return "";
+    const th = tc.theory || { available: false };
+    const asm = tc.assembly || { available: false };
+    const prb = tc.probes || { available: false };
+    const pp = tc.plot_plan || { available: false };
+    const anyAvail = Boolean(th.available || asm.available || prb.available || pp.available);
+    if (!anyAvail) {
+      return `<div class="sub-card" id="case-transparent-cards">
+        <div class="sec-row">
+          <span class="sec-title">第 2/3 棒透明卡片（M2 理论四件套 · M3/M4 乐高配方 · M5 路由）</span>
+          <span class="pill p-muted">待按 v2 契约物化（0/4 就绪）</span>
+        </div>
+        <div class="small muted" style="margin-top:4px">当前算例尚未产出 <code>outputs/theory/</code>、<code>assembly_manifest.json</code>、<code>probe_manifest.json</code> 或 <code>plot_plan.json</code>，物化后自动点亮。</div>
+      </div>`;
+    }
+
+    const thPlots: any[] = Array.isArray(th.theory_plots) ? th.theory_plots : [];
+    const thPlotsHtml = thPlots.length
+      ? `<div class="roadmap-grid" style="margin-top:6px">${thPlots.map((tp, idx) => {
+          const slotKey = `${det.case_id}/${tp.name}`;
+          const ver = String(tp.ver || "");
+          const ck = plotCacheKey(det.case_id, tp.name, 480, ver, "theory");
+          const cached = plotCache.get(ck);
+          const failed = plotFailed.has(ck);
+          const inner = cached?.ok && cached.data_uri
+            ? `<img class="thumb-img loaded" src="${safeImgDataUri(cached.data_uri)}" alt="${esc(tp.name)}"/>`
+            : failed
+              ? `<span class="thumb-err">加载失败 · 点此重试</span>`
+              : `<div class="skel skel-fill"></div>`;
+          return `<div class="roadmap-item">
+            <button type="button" class="theory-thumb-btn" data-theory-plot="${esc(tp.name)}" data-ver="${esc(ver)}" data-th-idx="${idx}">
+              <div class="plot-thumb sm" data-slot="${esc(slotKey)}" data-ver="${esc(ver)}" data-source="theory">${inner}</div>
+            </button>
+            <div class="roadmap-item-cap">
+              <div class="roadmap-item-title truncate">${esc(tp.name)}</div>
+              <div class="small muted mono">${tp.kb ? `${tp.kb} KB` : "理论图"}</div>
+            </div>
+          </div>`;
+        }).join("")}</div>`
+      : "";
+
+    const ppMode = String(pp.plot_mode || "").toLowerCase();
+    const ppBadge = pp.available
+      ? `<span class="pill ${ppMode === "reproduce" ? "p-accent" : "p-ok"}">${ppMode === "reproduce" ? "reproduce · 顶刊复现双轨" : ppMode === "original" ? "original · 原创制图轨" : esc(pp.plot_mode || "已路由")}</span>`
+      : `<span class="pill p-muted">plot_plan 未物化</span>`;
+
+    return `<div class="sub-card" id="case-transparent-cards">
+      <div class="sec-row" style="margin-bottom:6px">
+        <span class="sec-title">第 2/3 棒透明卡片（理论四件套 · 乐高装配 · 探针 · 路由）</span>
+        <span class="inline-pills">
+          <span class="pill ${th.available ? "p-ok" : "p-muted"}">M2 理论${th.available ? "✓" : "·待物化"}</span>
+          <span class="pill ${asm.available ? "p-ok" : "p-muted"}">M3 乐高${asm.available ? "✓" : "·待物化"}</span>
+          <span class="pill ${prb.available ? "p-ok" : "p-muted"}">M4 探针${prb.available ? "✓" : "·待物化"}</span>
+          ${ppBadge}
+        </span>
+      </div>
+      <div class="tc-grid">
+        <div class="tc-box">
+          <div class="small" style="font-weight:600;margin-bottom:4px">M2 理论推导与交接 (${th.available ? esc(th.paper_id || th.title || "就绪") : "未产出"})</div>
+          ${th.available ? `
+            <div class="inline-pills" style="margin-bottom:4px">
+              ${(th.eq_ids || []).slice(0, 6).map((e: string) => `<span class="pill p-accent">${esc(e)}</span>`).join("")}
+              ${(th.errata_ids || []).slice(0, 4).map((e: string) => `<span class="pill p-warn">${esc(e)}</span>`).join("")}
+              ${(th.pending_c_tier || []).slice(0, 4).map((c: string) => `<span class="pill p-muted">C:${esc(c)}</span>`).join("")}
+            </div>
+            ${(th.handoff_slots || []).length ? `<div class="mono small muted">槽位映射：${th.handoff_slots.slice(0, 6).map((s: string) => esc(s)).join(" · ")}</div>` : ""}
+            ${(th.required_monitor_probes || []).length ? `<div class="mono small muted">所需探针：${th.required_monitor_probes.slice(0, 6).map((p: string) => esc(p)).join(", ")}</div>` : ""}
+            ${th.derivation_summary ? `<pre class="tc-pre small muted">${esc(th.derivation_summary.slice(0, 500))}</pre>` : ""}
+            ${thPlotsHtml}
+          ` : `<div class="small muted">待产出 outputs/theory/{derivation_card.md, theory_spec.json, theory_to_sim_handoff.json}</div>`}
+        </div>
+        <div class="tc-box">
+          <div class="small" style="font-weight:600;margin-bottom:4px">M3/M4 乐高装配与三钩子探针配方</div>
+          ${asm.available ? `
+            <div class="mono small">骨架：<strong>${esc(asm.backbone_id || "-")}</strong> · ${esc(asm.engine || "")} · ${esc(asm.loading_mode || "")} ${asm.gate_passed ? `<span class="pill p-ok">门禁✓</span>` : ""}</div>
+            <div class="inline-pills" style="margin:4px 0">${(asm.s3_plugin_ids || []).map((p: string) => `<span class="pill p-accent">[S3] ${esc(p)}</span>`).join("") || `<span class="small muted">无 [S3] 插件</span>`}</div>
+            ${(asm.spans || []).length ? `<div class="tc-spans mono small">${asm.spans.slice(0, 8).map((sp: any) => `<div>[${esc(sp.slot)}] ${esc(sp.brick_id)} · L${sp.line_start}–${sp.line_end}</div>`).join("")}</div>` : ""}
+          ` : `<div class="small muted">M3 assembly_manifest.json 待物化</div>`}
+          ${prb.available ? `
+            <div class="mono small" style="margin-top:6px">探针 (${(prb.probe_ids || []).length}) · 实采量 (${(prb.available_quantities || []).length}) ${prb.gate_passed ? `<span class="pill p-ok">守卫✓</span>` : ""}</div>
+            <div class="inline-pills" style="margin-top:3px">${(prb.probe_ids || []).slice(0, 8).map((p: string) => `<span class="pill p-ok">${esc(p)}</span>`).join("")}</div>
+            ${(prb.available_quantities || []).length ? `<div class="mono small muted" style="margin-top:3px">实采变量：${prb.available_quantities.slice(0, 10).map((q: string) => esc(q)).join(", ")}</div>` : ""}
+            ${(prb.unfulfilled_quantities || []).length ? `<div class="mono small c-warn">缺失量：${prb.unfulfilled_quantities.join(", ")}</div>` : ""}
+          ` : `<div class="small muted" style="margin-top:4px">M4 probe_manifest.json 待物化</div>`}
+          ${pp.available && Array.isArray(pp.figures) && pp.figures.length ? `
+            <div class="mono small" style="margin-top:6px">M5 路由规划 (${pp.figures.length} 图 · ${ppMode || "auto"})</div>
+            <div class="inline-pills" style="margin-top:3px">${pp.figures.slice(0, 6).map((fg: any) => `<span class="pill ${fg.plot_mode === "reproduce" ? "p-accent" : "p-ok"}">${esc(fg.fig_id)}:${esc(fg.plot_mode || ppMode)}</span>`).join("")}</div>
+          ` : ""}
+        </div>
+      </div>
+    </div>`;
+  };
+
+  const transparentCardsHtml = renderTransparentCardsHtml();
+
   return `
     ${liveGroupsBoard}
     ${renderTimingRollupCard(det)}
@@ -1028,6 +1190,7 @@ function renderPhysicsOverview(det: any): string {
     ${kpiHtml}
     ${crackHtml || energyHtml ? `<div class="two-col">${crackHtml}${energyHtml}</div>` : ""}
     ${groupHtml}
+    ${transparentCardsHtml}
     ${roadmapHtml}
     ${renderPairsStrip(det)}
     ${stripHtml}
@@ -1145,7 +1308,7 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
     store.subTab === "plots"
       ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}`
       : store.subTab === "overview"
-        ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}:${det.log_name || ""}:${det.log_lines?.length || 0}:${det.log_lines?.length ? `${det.log_lines[det.log_lines.length - 1].n}:${det.log_lines[det.log_lines.length - 1].t}` : ""}:${det.locked_log?.name || ""}:${det.locked_log?.kb || 0}:${det.locked_log?.updated || ""}:${JSON.stringify({ pp: det.pipeline, al: det.asset_lineage ? { am: det.asset_lineage.active_module, rc: det.asset_lineage.rework_count, hs: det.asset_lineage.has_stale, ms: det.asset_lineage.modules?.map((m: any) => `${m.id}:${m.status}:${m.latest_mtime_ms}`) } : null, rm: det.roadmap?.available ? { png: det.roadmap.png, ver: det.roadmap.ver || det.roadmap.ir_hash, tpl: det.roadmap.template || det.roadmap.archetype || "", nodes: det.roadmap.nodes || 0, edges: det.roadmap.edges || 0, be: det.roadmap.back_edges || 0, cr: det.roadmap.crossings || 0, ov: det.roadmap.overlaps || 0, ga: det.roadmap.generated_at || "", items: (det.roadmap.items || []).map((it: any) => `${it.kind}:${it.png}:${it.ver}:${it.crossings ?? 0}:${it.overlaps ?? 0}`) } : "", phy: det.physics, lg: det.live_groups, kv: det.summary_kv, tr: det.timing_rollup })}`
+        ? `${viewKey}:${pinSig}:${store.brushedGroup}:${pairSig}:${allPlotsSig}:${det.log_name || ""}:${det.log_lines?.length || 0}:${det.log_lines?.length ? `${det.log_lines[det.log_lines.length - 1].n}:${det.log_lines[det.log_lines.length - 1].t}` : ""}:${det.locked_log?.name || ""}:${det.locked_log?.kb || 0}:${det.locked_log?.updated || ""}:${JSON.stringify({ pp: det.pipeline, al: det.asset_lineage ? { am: det.asset_lineage.active_module, rc: det.asset_lineage.rework_count, hs: det.asset_lineage.has_stale, ls: det.asset_lineage.lineage_source, ms: det.asset_lineage.modules?.map((m: any) => `${m.id}:${m.status}:${m.latest_mtime_ms}`) } : null, tc: det.transparent_cards ? { th: det.transparent_cards.theory?.available, asm: det.transparent_cards.assembly?.available, prb: det.transparent_cards.probes?.available, pp: det.transparent_cards.plot_plan?.available, tp: (det.transparent_cards.theory?.theory_plots || []).map((x: any) => `${x.name}:${x.ver}`) } : null, rm: det.roadmap?.available ? { png: det.roadmap.png, ver: det.roadmap.ver || det.roadmap.ir_hash, tpl: det.roadmap.template || det.roadmap.archetype || "", nodes: det.roadmap.nodes || 0, edges: det.roadmap.edges || 0, be: det.roadmap.back_edges || 0, cr: det.roadmap.crossings || 0, ov: det.roadmap.overlaps || 0, ga: det.roadmap.generated_at || "", items: (det.roadmap.items || []).map((it: any) => `${it.kind}:${it.png}:${it.ver}:${it.crossings ?? 0}:${it.overlaps ?? 0}`) } : "", phy: det.physics, lg: det.live_groups, kv: det.summary_kv, tr: det.timing_rollup })}`
         : "";
   if (!animateEntrance && !forceRebuild && contentHash && subBody.dataset.contentHash === contentHash) {
     return;
@@ -1200,11 +1363,17 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
              .map((ln: string) => `<div class="prerun-ln">${esc(ln)}</div>`)
              .join("")}</div>`
         : `<div class="small muted" style="margin-top:8px">尚无 verifier-audit.md，待督察或求解开始后自动显示。</div>`;
+      const casesRes = getResourceData(store.cases);
+      const curCase = Array.isArray(casesRes?.cases) ? casesRes.cases.find((c: any) => c.case_id === det.case_id) : null;
+      const isClosedOrV2 = curCase?.stage === "closed" || Boolean(det.pipeline?.closeout) || Boolean(det.pipeline?.summary && Array.isArray(casesRes?.v2_jobs) && casesRes.v2_jobs.length > 0);
+      const preRunMsg = isClosedOrV2
+        ? `该算例已由 <code>geolab_v2</code> 闭环执行（本地无旧版 <code>.log</code>），以下展示最新落盘产物与 <code>sim_verifier</code> 督察实况`
+        : `求解器尚未产出 <code>.log</code>，以下展示算例目录最新落盘产物与 <code>sim_verifier</code> 督察实况（开跑后自动切换实时求解日志）`;
       subBody.innerHTML = `
         <div class="prerun-wrap">
           <div class="prerun-banner small">
-            <span class="dot warn sm"></span>
-            <span>求解器尚未产出 <code>.log</code>，以下展示算例目录最新落盘产物与 <code>sim_verifier</code> 督察实况（开跑后自动切换实时求解日志）</span>
+            <span class="dot ${isClosedOrV2 ? "ok" : "warn"} sm"></span>
+            <span>${preRunMsg}</span>
           </div>
           ${filesHtml}
           ${verLinesHtml}
@@ -1214,6 +1383,7 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
         store.canContext && det.log_lines.length
           ? `<button type="button" class="btn-action" id="btn-attach-log" title="把这段日志附加到下一条对话让 AI 诊断">↗ 交给对话分析</button>`
           : "";
+      const v2LogPill = det.log_source === "v2_job" ? `<span class="pill p-accent">geolab_v2 作业日志</span>` : "";
       const lockedBanner = det.locked_log
         ? `<div class="locked-log-banner mono small">
             <span class="dot live pulse sm"></span>
@@ -1223,7 +1393,10 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
       subBody.innerHTML = `
         ${lockedBanner}
         <div class="sec-row">
-          <span class="mono muted small truncate" title="${esc(det.log_name)}">${esc(det.log_name || (det.locked_log ? `${det.locked_log.name}（独占写入中）` : "暂无日志文件"))}</span>
+          <span class="inline-pills" style="min-width:0">
+            ${v2LogPill}
+            <span class="mono muted small truncate" title="${esc(det.log_name)}">${esc(det.log_name || (det.locked_log ? `${det.locked_log.name}（独占写入中）` : "暂无日志文件"))}</span>
+          </span>
           ${ctxBtn}
         </div>
         <div class="log-box mono">${
@@ -1407,6 +1580,36 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
         updated: it.updated,
       }));
       const clickedIdx = Math.max(0, Number(btn.dataset.rmIdx || 0));
+      void openSingleViewer(cid, plotList, Math.min(clickedIdx, plotList.length - 1), btn, undefined, []);
+    });
+  });
+
+  // Bind M2 Theory plots preview click / retry (source="theory")
+  subBody.querySelectorAll<HTMLButtonElement>(".theory-thumb-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const fname = btn.dataset.theoryPlot || "";
+      const ver = btn.dataset.ver || "";
+      const curDet = getResourceData(store.cases)?.detail;
+      const cid = curDet?.case_id || "";
+      if (!fname || !cid) return;
+      const thumbSlot = btn.querySelector<HTMLElement>(".plot-thumb");
+      const thumbKey = plotCacheKey(cid, fname, 480, ver, "theory");
+      if (plotFailed.has(thumbKey) && thumbSlot) {
+        plotFailed.delete(thumbKey);
+        thumbSlot.innerHTML = `<div class="skel skel-fill"></div>`;
+        enqueueThumb(cid, fname, ver, "theory");
+        return;
+      }
+      const thPlots: any[] = Array.isArray(curDet?.transparent_cards?.theory?.theory_plots)
+        ? curDet.transparent_cards.theory.theory_plots
+        : [{ name: fname, ver, source: "theory" }];
+      const plotList = thPlots.map((it) => ({
+        name: String(it.name || fname),
+        ver: String(it.ver || ""),
+        source: "theory" as const,
+        kb: it.kb,
+      }));
+      const clickedIdx = Math.max(0, Number(btn.dataset.thIdx || 0));
       void openSingleViewer(cid, plotList, Math.min(clickedIdx, plotList.length - 1), btn, undefined, []);
     });
   });

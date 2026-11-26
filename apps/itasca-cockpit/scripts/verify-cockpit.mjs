@@ -255,11 +255,11 @@ function makeDeterministicFixtures() {
       local: {
         host_name: "Antigravity 宿主",
         mcp_name: "itasca-cockpit",
-        mcp_version: "5.3.0",
+        mcp_version: "5.4.2",
         pid: 4242,
         transport: "stdio",
         tailscale: { state: "direct", label: "直连 P2P", cur_addr: "192.168.50.239:41641", relay: "hkg", peer_name: "SIMULATION-PC", self_ip: "100.119.77.36", online: true, active: true, probe_ms: 28, cache_age_s: 0, error: "" },
-        v2_supervisor: { ok: true, status: "online", url: "http://100.68.108.108:19080/health", ms: 9, http_status: 200, service: "itasca-geolab-v2-supervisor", transport: "streamable_http_v2", pid: 31596, session_id: 1, tools_count: 6, active_kid: "v2-offline-mock", error: "" },
+        v2_supervisor: { ok: true, status: "online", url: "http://100.68.108.108:19080/health", ms: 9, http_status: 200, service: "itasca-geolab-v2-supervisor", transport: "streamable_http_v2", pid: 31596, session_id: 1, tools_count: 7, active_kid: "v2-offline-mock", error: "" },
         ssh: { ok: true, target: "win@100.68.108.108", key_name: "id_ed25519_win", mux_requested: "mux", mux_effective: "mux", attempts: 1, rtt_ms: 368, error: "" },
       },
       remote: {
@@ -361,13 +361,36 @@ function makeDeterministicFixtures() {
         active_module: "code",
         active_module_label: "M3 脚本",
         active_agent: { role: "主代理", state: "running", model: "Gemini 4 Neon", effort: "High", model_label: "Gemini 4 Neon (High)", inferred_module: "code" },
-        rework_count: 1,
+        rework_count: 2,
         has_stale: true,
+        lineage_source: "v2_events",
+        lineage_source_label: "v2 事件流确定性回放",
         rework_edges: [{ from: "monitor", to: "code", reason: "返工重调脚本", at_ms: 1795605100000 }],
         closed_loops: [
           { id: "D1->M6->M3", label: "RSI 失败聚类反哺", status: "active", count: 1, detail: "正在反哺脚本修正" },
-          { id: "M7->M2", label: "论文↔Theory 回写", status: "idle", count: 0, detail: "待结案回写" },
+          { id: "M7->M2", label: "论文↔Theory 回写", status: "done", count: 8, detail: "已回写 8 项结案指标" },
         ],
+        causal_chain: {
+          lineage_source: "v2_events",
+          lineage_source_label: "v2 事件流确定性回放",
+          prov_used: ["PPC-2025-Zhu-WaterBTS", "SB-CON-WDPB-FISH-01", "PRIOR-V03A"],
+          loop_events: [
+            { event_id: "ev1", event_type: "INTAKE_HYDRATED", ts_ms: 1795604000000, from: "M1", to: "M2", is_backjump: false, summary: "吸收 3 块旧砖" },
+            { event_id: "ev2", event_type: "TRIAL_FAILED", ts_ms: 1795604900000, from: "M4", to: "M3", is_backjump: true, summary: "试算失败 ratio>1e-4", job_id: "j-fail-1" },
+            { event_id: "ev3", event_type: "FORENSIC_TRIGGERED", ts_ms: 1795605000000, from: "M6", to: "M3", is_backjump: true, summary: "法医聚类触发修正" },
+          ],
+          writeback_receipts: [
+            { module_id: "M1", substore: "prompt_presets", target_pool: "parity-bricks/presets", status: "HELD_CANDIDATE", tier: "HELD", record_id: "PRESET-BTS-WATER", sha256: "e4b90d06", fts_synced: null, skip_reason: null },
+            { module_id: "M2", substore: "standoff_errata", target_pool: "parity-bricks/errata", status: "WATCH_ERRATA", tier: "WATCH", record_id: "ERRATA-V03A-TYPO-01", sha256: "91a82f11", fts_synced: true, skip_reason: null },
+            { module_id: "M3", substore: "cases_feedback", target_pool: "parity-bricks/cases_feedback", status: "PASS_CASE_FEEDBACK", tier: "SILVER", record_id: "CFC-V03A_ZHU2025_WATER_BTS", sha256: "72cc041a", fts_synced: true, skip_reason: null },
+            { module_id: "M3", substore: "contrastive_insights", target_pool: "parity-bricks/contrast", status: "HELD_CONTRAST", tier: "HELD", record_id: "CONTRAST-V03A-DRY", sha256: "31bb1004", fts_synced: true, skip_reason: null },
+            { module_id: "M4", substore: "monitor_priors", target_pool: "parity-bricks/monitor_priors", status: "CONSOLIDATED", tier: "SILVER", record_id: "PRIOR-V03A", sha256: "44bd8891", fts_synced: null, skip_reason: null },
+            { module_id: "M5", substore: "plot_gallery_assets", target_pool: "visual-gallery/registry", status: "VERIFIED_PLOTS", tier: "SILVER", record_id: "PLOTS-V03A", sha256: "bd117c22", fts_synced: null, skip_reason: null },
+            { module_id: "M6", substore: "patterns", target_pool: "local-overlay/patterns", status: "PASS_PATTERN", tier: "SILVER", record_id: "sim-pattern:pfc3d:v03a", sha256: "ac723b5d", fts_synced: true, skip_reason: null },
+            { module_id: "M7", substore: "postprocess_ro_crate", target_pool: "ro-crate-metadata.json", status: "PACKAGED_RO_CRATE", tier: "SILVER", record_id: "ROCRATE-V03A", sha256: "118fa902", fts_synced: null, skip_reason: null },
+          ],
+          prov_was_derived_from: ["CFC-V03A_ZHU2025_WATER_BTS", "ERRATA-V03A-TYPO-01", "PRIOR-V03A", "PLOTS-V03A", "ROCRATE-V03A"],
+        },
         modules: [
           { id: "prompt", geolab_module: "M1", label: "指令", status: "done", is_rework: false, latest_mtime_ms: 1795604000000, updated_hms: "18:53:20", artifact_count: 1, artifacts: [], stale_by: "", stale_reason: "", note: "", agent_role: "", agent_model: "", agent_effort: "" },
           { id: "theory", geolab_module: "M2", label: "理论", status: "done", is_rework: false, latest_mtime_ms: 1795604100000, updated_hms: "18:55:00", artifact_count: 2, artifacts: [{ path: "outputs/paper_extraction.json", mtime_ms: 1795604100000, kb: 27.4 }], stale_by: "", stale_reason: "", note: "", agent_role: "", agent_model: "", agent_effort: "" },
@@ -404,6 +427,59 @@ function makeDeterministicFixtures() {
         { name: "v03a_mon04_aperture.png", kb: 132.1, updated: "11-24 19:42" },
         { name: "v03a_mon01_3d_ae.png", kb: 158.0, updated: "11-24 19:42" },
       ],
+      transparent_cards: {
+        theory: {
+          available: true,
+          title: "Zhu2025 煤岩水化拉强软化理论推导",
+          paper_id: "PPC-2025-Zhu-WaterBTS",
+          derivation_summary: "## Eq-1 有效平行黏结抗拉折减\nsigma_t(w) = sigma_t0 * exp(-alpha * w)",
+          eq_ids: ["EQ-WDPB-01", "EQ-BTS-02"],
+          errata_ids: ["ERRATA-V03A-TYPO-01"],
+          handoff_slots: ["S3_pb_ten=sigma_t(w)", "S4_probe=PRB-CRACK-MODE"],
+          required_monitor_probes: ["PRB-ENERGY-BALANCE", "PRB-CRACK-MODE"],
+          pending_c_tier: ["pb_ten_wet_scale"],
+          theory_plots: [
+            { name: "fig2_theory_softening_band.png", kb: 94.2, ver: "1795616000001:94", source: "theory" },
+          ],
+        },
+        assembly: {
+          available: true,
+          engine: "pfc3d",
+          loading_mode: "brazilian_bts",
+          backbone_id: "BB-PFC3D-FIVE-SLOT-V1",
+          s3_plugin_ids: ["SB-CON-WDPB-FISH-01", "SB-BC-PLATEN-VEL-01"],
+          eq_ids_bound: ["EQ-WDPB-01", "EQ-BTS-02"],
+          gate_passed: true,
+          script_filename: "compiled_v03a_bts.py",
+          sha256: "9b33e288aa112233",
+          spans: [
+            { slot: "S1_INIT", brick_id: "BB-INIT-01", line_start: 1, line_end: 28, eq_ids: [] },
+            { slot: "S3_CONSTITUTIVE", brick_id: "SB-CON-WDPB-FISH-01", line_start: 65, line_end: 132, eq_ids: ["EQ-WDPB-01"] },
+          ],
+        },
+        probes: {
+          available: true,
+          engine: "pfc3d",
+          probe_ids: ["PRB-ENERGY-BALANCE", "PRB-CRACK-MODE", "PRB-FORCE-DISP"],
+          available_quantities: ["peak_bts_mpa", "ek_eb_pct", "crack_tension", "crack_shear"],
+          requested_quantities: ["peak_bts_mpa", "ek_eb_pct"],
+          unfulfilled_quantities: [],
+          auto_injected_flags: ["CRACK_INDEX_ALIGNMENT"],
+          reserved_history_ids: ["h_bts_force", "h_ek", "h_eb"],
+          gate_passed: true,
+        },
+        plot_plan: {
+          available: true,
+          plot_mode: "reproduce",
+          process_patterns: ["monotonic_degradation", "tensile_split"],
+          emphasis_tags: ["isrm_sign", "neutral_mid"],
+          missing_quantities: [],
+          slot_validator_ok: true,
+          figures: [
+            { fig_id: "par01", paper_fig_id: "Fig.6", plot_mode: "reproduce", observable: "peak_bts_mpa", layer: "L2", colormap: "cividis" },
+          ],
+        },
+      },
       roadmap: {
         available: true,
         ir_hash: "1a2b3c4d5e6f7890abcdef1234567890",
@@ -455,8 +531,31 @@ function makeDeterministicFixtures() {
         { id: "AUTO_DENY_1", source: "rsi", title: "AUTO_DENY_1 (SIG_A)", state: "PROMOTED", reason: "正式拦截规则生效", gap: "", case_id: "" },
         { id: "AUTO_COOL_2", source: "rsi", title: "AUTO_COOL_2 (SIG_B)", state: "DEMOTED", reason: "2 次绕过降级冷却", gap: "待冷却结束", case_id: "" },
         { id: "PPC-2022-Han", source: "bricks", title: "Han2022 BTS", state: "WATCH", reason: "single_case_provisional", gap: "缺 holdout 验证", case_id: "V03b" },
+        { id: "ERRATA-V03A-TYPO-01", source: "errata", evidence_tier: "paper_self_contradiction", title: "Zhu2025 Table 2 typo", state: "WATCH", reason: "勘误证据层级=paper_self_contradiction", gap: "待跨算例验证", case_id: "V03a" },
         { id: "inc-4", source: "ledger", title: "Unresolved probe", state: "HELD", reason: "缺少闭环证据", gap: "待补充定位", case_id: "V01" },
       ],
+    },
+    asset_catalog: {
+      total_assets: 289,
+      total_intake_hits: 14,
+      promo_counts: { PROMOTED: 119, WATCH: 19, HELD: 151, DEMOTED: 0 },
+      latest_delta: { case_id: "V03a_Zhu2025_Water_BTS", ts_ms: 1795631800000, added_count: 8, items: ["CFC-V03A", "PRIOR-V03A"] },
+      pools: [
+        { id: "M1", label: "指令母版", host: "win", count: 1, subpools: { presets: 1 }, promo_counts: { PROMOTED: 0, WATCH: 0, HELD: 1, DEMOTED: 0 }, intake_hits: 2, latest_mtime_ms: 1795631800000, top_items: [{ id: "PRESET-PILLAR", subpool: "presets", title: "Water pillar preset", tier: "HELD", hits: 2 }] },
+        { id: "M2", label: "理论与勘误", host: "win", count: 88, subpools: { theory: 35, errata: 19, papers: 34 }, promo_counts: { PROMOTED: 3, WATCH: 19, HELD: 66, DEMOTED: 0 }, intake_hits: 5, latest_mtime_ms: 1795631800000, top_items: [{ id: "ERRATA-V03A-TYPO-01", subpool: "errata", title: "Zhu2025 typo", tier: "WATCH", evidence_tier: "paper_self_contradiction", hits: 3 }] },
+        { id: "M3", label: "脚本与槽位", host: "win", count: 54, subpools: { cases_feedback: 40, sim: 14 }, promo_counts: { PROMOTED: 40, WATCH: 0, HELD: 14, DEMOTED: 0 }, intake_hits: 4, latest_mtime_ms: 1795631800000, top_items: [{ id: "SB-CON-WDPB-FISH-01", subpool: "sim", title: "Water weakening FISH", tier: "PROMOTED", hits: 4 }] },
+        { id: "M4", label: "监控与探针", host: "win", count: 5, subpools: { monitor_priors: 5 }, promo_counts: { PROMOTED: 5, WATCH: 0, HELD: 0, DEMOTED: 0 }, intake_hits: 3, latest_mtime_ms: 1795631800000, top_items: [{ id: "PRIOR-V03A", subpool: "monitor_priors", title: "V03a timing prior", tier: "PROMOTED", hits: 3 }] },
+        { id: "M5", label: "永久视觉画廊", host: "mac", count: 92, subpools: { "S-工程标准": 12, "A-精品": 80 }, promo_counts: { PROMOTED: 66, WATCH: 0, HELD: 26, DEMOTED: 0 }, intake_hits: 0, latest_mtime_ms: 1795631800000, top_items: [{ id: "STD-01", subpool: "visual-gallery", title: "原生 GUI 3c+2curve", tier: "PROMOTED", hits: 0 }] },
+        { id: "M6", label: "经验与对照", host: "win", count: 28, subpools: { contrast: 3, evolution_ledger: 25 }, promo_counts: { PROMOTED: 0, WATCH: 0, HELD: 28, DEMOTED: 0 }, intake_hits: 0, latest_mtime_ms: 1795631800000, top_items: [{ id: "CONTRAST-V04-DRY", subpool: "contrast", title: "Dry 30M contrast", tier: "HELD", hits: 0 }] },
+        { id: "M7", label: "结案归档", host: "win", count: 21, subpools: { "ro-crate": 21 }, promo_counts: { PROMOTED: 5, WATCH: 0, HELD: 16, DEMOTED: 0 }, intake_hits: 0, latest_mtime_ms: 1795631800000, top_items: [{ id: "ROCRATE-V03A", subpool: "ro-crate", title: "V03a crate", tier: "PROMOTED", hits: 0 }] },
+      ],
+    },
+    latest_case_whitebox: {
+      case_id: "V03a_Zhu2025_Water_BTS",
+      updated: "11-24 19:42",
+      cards: { theory: true, assembly: true, probes: true, plot_plan: true },
+      lit_count: 4,
+      roadmap_available: true,
     },
     provenance_summary: {
       total_runs: 3,
@@ -592,14 +691,14 @@ window.addEventListener("message", (ev) => {
       if (name === "cockpit_host_status") {
         if (window.__hostMode === "fail") {
           const baseLocal = structuredClone(REAL_HOST.link?.local || {
-            host_name: "Antigravity 宿主", mcp_name: "itasca-cockpit", mcp_version: "5.3.0", pid: 4242, transport: "stdio",
+            host_name: "Antigravity 宿主", mcp_name: "itasca-cockpit", mcp_version: "5.4.2", pid: 4242, transport: "stdio",
             tailscale: { state: "direct", label: "直连 P2P", cur_addr: "192.168.50.239:41641", relay: "hkg", peer_name: "SIMULATION-PC", online: true, active: true, probe_ms: 28, cache_age_s: 2 },
-            v2_supervisor: { ok: true, status: "online", url: "http://100.68.108.108:19080/health", ms: 9, http_status: 200, service: "itasca-geolab-v2-supervisor", transport: "streamable_http_v2", pid: 31596, session_id: 1, tools_count: 6, error: "" },
+            v2_supervisor: { ok: true, status: "online", url: "http://100.68.108.108:19080/health", ms: 9, http_status: 200, service: "itasca-geolab-v2-supervisor", transport: "streamable_http_v2", pid: 31596, session_id: 1, tools_count: 7, error: "" },
             ssh: { ok: false, target: "win@100.68.108.108", key_name: "id_ed25519_win", mux_requested: "mux", mux_effective: "fallback_direct", attempts: 2, rtt_ms: 5012, error: "SSH probe failed: simulated outage" },
           });
           baseLocal.ssh = { ...(baseLocal.ssh || {}), ok: false, error: "SSH probe failed: simulated outage", attempts: 2, rtt_ms: 5012 };
           if (!baseLocal.v2_supervisor) {
-            baseLocal.v2_supervisor = { ok: true, status: "online", url: "http://100.68.108.108:19080/health", ms: 9, http_status: 200, service: "itasca-geolab-v2-supervisor", transport: "streamable_http_v2", pid: 31596, session_id: 1, tools_count: 6, error: "" };
+            baseLocal.v2_supervisor = { ok: true, status: "online", url: "http://100.68.108.108:19080/health", ms: 9, http_status: 200, service: "itasca-geolab-v2-supervisor", transport: "streamable_http_v2", pid: 31596, session_id: 1, tools_count: 7, error: "" };
           }
           finish({
             ok: false,
@@ -694,7 +793,10 @@ window.addEventListener("message", (ev) => {
         else finish(REAL_CASES);
       } else if (name === "cockpit_parity_evolution") {
         if (window.__parityMode === "fail") finish({ ok: false, error: "SSH probe failed: parity timeout" }, true);
-        else finish(REAL_PARITY);
+        else if (args && args.pool) {
+          const p = (REAL_PARITY.asset_catalog?.pools || []).find((x) => x.id === args.pool);
+          finish({ ...REAL_PARITY, pool_detail: { pool_id: args.pool, label: p?.label || args.pool, host: p?.host || "win", total: p?.count || 0, items: p?.top_items || [] } });
+        } else finish(REAL_PARITY);
       } else if (name === "cockpit_search_fts") {
         finish(REAL_FTS);
       } else if (name === "cockpit_get_plot_image") {
@@ -734,6 +836,9 @@ window.addEventListener("message", (ev) => {
               state: "running",
               focus: "统筹 V04 仿真验证",
               step_count: 14,
+              start_ts_ms: nowMs - 88000,
+              end_ts_ms: nowMs - 42500,
+              duration_s: 45.5,
               model_switches: 1,
               model_breakdown: [],
               turns: [
@@ -775,6 +880,9 @@ window.addEventListener("message", (ev) => {
               state: "running",
               focus: "校验 F6/F8/F9",
               step_count: 6,
+              start_ts_ms: nowMs - 55000,
+              end_ts_ms: nowMs - 52500,
+              duration_s: 2.5,
               model_switches: 0,
               model_breakdown: [],
               turns: [
@@ -804,6 +912,9 @@ window.addEventListener("message", (ev) => {
               state: "idle",
               focus: "定位脚本行号",
               step_count: 3,
+              start_ts_ms: nowMs - 51000,
+              end_ts_ms: nowMs - 49000,
+              duration_s: 2.0,
               model_switches: 0,
               model_breakdown: [],
               turns: [],
@@ -817,6 +928,17 @@ window.addEventListener("message", (ev) => {
           ],
           span_links: [
             { kind: "schedule", from_lane_id: "11111111-1111-4111-8111-111111111111", call_id: "call_sched_1", step_idx: 2, ts_ms: nowMs - 58000, summary: "cron */5 * * * *" },
+            { kind: "subagent", from_lane_id: "11111111-1111-4111-8111-111111111111", to_lane_id: "22222222-2222-4222-8222-222222222222", ts_ms: nowMs - 56000, summary: "物理验收子代理 (L1)" },
+            { kind: "subagent", from_lane_id: "22222222-2222-4222-8222-222222222222", to_lane_id: "33333333-3333-4333-8333-333333333333", ts_ms: nowMs - 52000, summary: "只读索引扫描 (L2)" },
+            { kind: "subagent_return", from_lane_id: "33333333-3333-4333-8333-333333333333", to_lane_id: "22222222-2222-4222-8222-222222222222", ts_ms: nowMs - 49000, duration_s: 3.0, summary: "只读索引扫描 归来 (3s)" },
+          ],
+          loop_rounds: 2,
+          cycle_flow: [
+            { kind: "start", round: 1, ts_ms: nowMs - 88000, label: "开始", detail: "V04 仿真主控会话" },
+            { kind: "fork", round: 1, ts_ms: nowMs - 56000, label: "叉出 ↘", detail: "物理验收子代理 (L1)" },
+            { kind: "return", round: 1, ts_ms: nowMs - 49000, label: "归来 ↗", detail: "只读索引扫描 归来 (3s)" },
+            { kind: "loop_back", round: 2, ts_ms: nowMs - 46000, label: "FAIL→M3", detail: "ratio > 1e-4" },
+            { kind: "end", round: 2, ts_ms: nowMs - 42500, label: "结束", detail: "V04 仿真主控会话 收口" },
           ],
           remote_spans: [
             {
@@ -833,6 +955,19 @@ window.addEventListener("message", (ev) => {
               geolab_module: "M4",
               parent_span_id: "call_l1_1",
               agent_id: "agent-win-m4",
+            },
+          ],
+          lineage_markers: [
+            {
+              event_id: "mk-1",
+              event_type: "TRIAL_FAILED",
+              ts_ms: nowMs - 45000,
+              calibrated_ts_ms: nowMs - 45000,
+              is_backjump: true,
+              from_stage: "M4",
+              to_stage: "M3",
+              badge: "FAIL→M3",
+              summary: "ratio > 1e-4",
             },
           ],
         });
@@ -1014,20 +1149,23 @@ window.addEventListener("message", (ev) => {
       const d = document.getElementById("f").contentDocument;
       const agentsCard = d.getElementById("p-agents-card");
       const agentsTxt = d.getElementById("p-agents-body")?.textContent || "";
+      const restingCard = d.getElementById("pulse-resting-catalog");
+      const restingTag = restingCard?.tagName || "";
+      const restingVisible = Boolean(restingCard && !restingCard.hidden);
+      const restingHasBtns = Boolean(d.getElementById("btn-resting-cases") && d.getElementById("btn-resting-catalog"));
+      const restingText = restingCard?.textContent || "";
       const pollActive = Boolean(d.getElementById("btn-poll")?.classList.contains("active"));
       d.getElementById("btn-toggle-trace")?.click();
       await new Promise(r => setTimeout(r, 120));
       const tlHost = d.getElementById("p-trace-timeline");
       const tlVisible = Boolean(tlHost && !tlHost.hidden);
-      const tlLanes = d.querySelectorAll("#p-trace-timeline .trace-lane").length;
+      const tlHasStory = Boolean(d.querySelector("#p-trace-timeline .story-timeline"));
+      const tlStoryRounds = d.querySelectorAll("#p-trace-timeline .story-round").length;
+      const tlStoryPaths = d.querySelectorAll("#p-trace-timeline .story-rail path").length;
       const tlTxt = tlHost?.textContent || "";
-      const tlZoomBtn = d.querySelector('#p-trace-timeline [data-trace-zoom="2"]');
-      tlZoomBtn?.click();
-      await new Promise(r => setTimeout(r, 40));
-      const tlOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
-      d.getElementById("btn-toggle-trace")?.click();
+      const storyOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
       return {
-        overflowX: (d.documentElement.scrollWidth > d.documentElement.clientWidth) || tlOverflow,
+        storyOverflow,
         heroCount: d.querySelectorAll("#pane-pulse .hero-card").length,
         bluf: d.getElementById("bluf-text")?.textContent,
         agentsVisible: Boolean(agentsCard && !agentsCard.hidden),
@@ -1035,26 +1173,82 @@ window.addEventListener("message", (ev) => {
         hasStepsFrac: new RegExp("[0-9]+(?:/[0-9]+)? *步").test(agentsTxt),
         pollActive,
         tlVisible,
-        tlLanes,
+        tlHasStory,
+        tlStoryRounds,
+        tlStoryPaths,
+        restingTag,
+        restingVisible,
+        restingHasBtns,
+        restingHasAssets: new RegExp("[0-9]+").test(restingText),
         tlHasOffset: tlTxt.includes("Δt +2000ms"),
         tlHasL2: tlTxt.includes("L2"),
-        tlHasWinM4: tlTxt.includes("模拟机求解") && tlTxt.includes("M4"),
+        tlHasWinM4: tlTxt.includes("模拟机") && tlTxt.includes("M4"),
+        tlHasLoopMarker: tlTxt.includes("FAIL→M3"),
       };
     })()`);
+    await shot("trace_timeline_wide.png", 1120, 760);
+    const ganttToggleCheck = await evalJS(`(async () => {
+      const d = document.getElementById("f").contentDocument;
+      d.querySelector('#p-trace-timeline [data-trace-mode="gantt"]')?.click();
+      await new Promise(r => setTimeout(r, 50));
+      const tlLanes = d.querySelectorAll("#p-trace-timeline .trace-lane").length;
+      const tlHasAxis = Boolean(d.querySelector("#p-trace-timeline .trace-axis"));
+      const tlHasLife = d.querySelectorAll("#p-trace-timeline .trace-life").length >= 2;
+      const tlHasCycle = Boolean(d.querySelector("#p-trace-timeline .trace-cycle-flow"));
+      d.querySelector('#p-trace-timeline [data-trace-zoom="2"]')?.click();
+      await new Promise(r => setTimeout(r, 40));
+      const tlOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      d.querySelector('#p-trace-timeline [data-trace-mode="story"]')?.click();
+      await new Promise(r => setTimeout(r, 40));
+      d.getElementById("btn-toggle-trace")?.click();
+      return { tlLanes, tlHasAxis, tlHasLife, tlHasCycle, tlOverflow };
+    })()`);
+    const expectedPollActive = Boolean(
+      (fixtures.host?.solvers || []).length > 0 ||
+      fixtures.host?.lock?.locked ||
+      Number(fixtures.host?.agents?.active_count || 0) > 0,
+    );
     assert(
-      !darkPulse.overflowX &&
+      !darkPulse.storyOverflow &&
+        !ganttToggleCheck.tlOverflow &&
         darkPulse.heroCount === 4 &&
+        darkPulse.restingTag === "DIV" &&
+        darkPulse.restingVisible &&
+        darkPulse.restingHasBtns &&
+        darkPulse.restingHasAssets &&
         darkPulse.agentsVisible &&
         darkPulse.hasMainBadge &&
         darkPulse.hasStepsFrac &&
-        darkPulse.pollActive &&
+        darkPulse.pollActive === expectedPollActive &&
         darkPulse.tlVisible &&
-        darkPulse.tlLanes === 4 &&
+        darkPulse.tlHasStory &&
+        darkPulse.tlStoryRounds >= 2 &&
+        darkPulse.tlStoryPaths >= 2 &&
+        ganttToggleCheck.tlLanes >= 4 &&
+        ganttToggleCheck.tlHasAxis &&
+        ganttToggleCheck.tlHasLife &&
+        ganttToggleCheck.tlHasCycle &&
+        darkPulse.tlHasLoopMarker &&
         darkPulse.tlHasOffset &&
         darkPulse.tlHasL2 &&
         darkPulse.tlHasWinM4,
-      `Dark 1120x760 Pulse/Agents/Timeline check failed: ${JSON.stringify(darkPulse)}`,
+      `Dark 1120x760 Pulse/Agents/Timeline check failed: ${JSON.stringify({ darkPulse, ganttToggleCheck })}`,
     );
+
+    await shot("pulse_300_resting.png", 300, 780);
+    const pulse300Rest = await evalJS(`(() => {
+      const d = document.getElementById("f").contentDocument;
+      const rc = d.getElementById("pulse-resting-catalog");
+      return {
+        overflowX: d.documentElement.scrollWidth > d.documentElement.clientWidth,
+        restingVisible: Boolean(rc && !rc.hidden),
+        hasBtns: Boolean(d.getElementById("btn-resting-cases") && d.getElementById("btn-resting-catalog")),
+      };
+    })()`);
+    assert(!pulse300Rest.overflowX && pulse300Rest.restingVisible && pulse300Rest.hasBtns, `300px Pulse resting summary check failed: ${JSON.stringify(pulse300Rest)}`);
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 1120, height: 760, deviceScaleFactor: 2, mobile: false });
+    await evalJS(`(() => { const f = document.getElementById("f"); f.style.width = "1120px"; f.style.height = "760px"; })()`);
+    await sleep(60);
 
     const darkInteract = await evalJS(`(async () => {
       const w = document.getElementById("f").contentWindow;
@@ -1113,10 +1307,37 @@ window.addEventListener("message", (ev) => {
           await new Promise(r => setTimeout(r, 100));
         }
       }
-      return { casesOverflow, lineageSteps, hasLineageRework, lineageDetailOpened, hasRoadmapCard, roadmapThumbCount, roadmapThumbLoaded, bulletCount, sparkCount, brushActive, brushCleared, lbOpen, lbSingleWidth, lbClosed };
+      let causalDrawerOpened = false;
+      const causalBtn = d.getElementById("btn-toggle-causal-drawer");
+      if (causalBtn) {
+        causalBtn.click();
+        await new Promise(r => setTimeout(r, 50));
+        causalDrawerOpened = Boolean(d.getElementById("case-causal-drawer"));
+        d.getElementById("btn-toggle-causal-drawer")?.click();
+      }
+      const hasTransparentCards = Boolean(d.getElementById("case-transparent-cards"));
+      let theoryThumbLoaded = true;
+      const thCard = d.querySelector(".theory-thumb-btn .plot-thumb");
+      if (thCard) {
+        theoryThumbLoaded = false;
+        thCard.scrollIntoView({ block: "center" });
+        for (let t = 0; t < 20; t++) {
+          const img = thCard.querySelector("img.thumb-img");
+          if (img && img.classList.contains("loaded") && img.complete && img.naturalWidth > 0) {
+            theoryThumbLoaded = true;
+            break;
+          }
+          await new Promise(r => setTimeout(r, 100));
+        }
+      }
+      const wave4CasesOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      return { casesOverflow: casesOverflow || wave4CasesOverflow, lineageSteps, hasLineageRework, lineageDetailOpened, causalDrawerOpened, hasTransparentCards, theoryThumbLoaded, hasRoadmapCard, roadmapThumbCount, roadmapThumbLoaded, bulletCount, sparkCount, brushActive, brushCleared, lbOpen, lbSingleWidth, lbClosed };
     })()`);
     assert(!darkInteract.casesOverflow, "Dark 1120x760 Cases overflowX=true");
-    assert((darkInteract.lineageSteps === 7 || darkInteract.lineageSteps === 5) && darkInteract.hasLineageRework && darkInteract.lineageDetailOpened, `Cases 7-module lineage check failed: ${JSON.stringify(darkInteract)}`);
+    assert((darkInteract.lineageSteps === 7 || darkInteract.lineageSteps === 5) && darkInteract.hasLineageRework && darkInteract.lineageDetailOpened && darkInteract.causalDrawerOpened, `Cases 7-module lineage / causal drawer check failed: ${JSON.stringify(darkInteract)}`);
+    if (fixtures.cases?.detail?.transparent_cards?.theory?.available) {
+      assert(darkInteract.hasTransparentCards && darkInteract.theoryThumbLoaded, `Cases Baton 2/3 transparent_cards / source=theory check failed: ${JSON.stringify(darkInteract)}`);
+    }
     if (fixtures.cases?.detail?.roadmap?.available) {
       assert(darkInteract.hasRoadmapCard && darkInteract.roadmapThumbCount > 0 && darkInteract.roadmapThumbLoaded, `Cases roadmap real image check failed (S3): ${JSON.stringify(darkInteract)}`);
     }
@@ -1251,7 +1472,19 @@ window.addEventListener("message", (ev) => {
       const w = document.getElementById("f").contentWindow;
       const d = document.getElementById("f").contentDocument;
       w.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true }));
-      await new Promise(r => setTimeout(r, 80));
+      await new Promise(r => setTimeout(r, 140));
+      const poolCardsCount = d.querySelectorAll("#fts-asset-catalog .pool-card").length;
+      let poolDetailOpened = false;
+      let poolDetailInline = false;
+      const firstPool = d.querySelector('#fts-asset-catalog [data-pool-id="M2"]');
+      if (firstPool) {
+        firstPool.click();
+        await new Promise(r => setTimeout(r, 120));
+        const box = d.getElementById("pool-detail-box");
+        poolDetailOpened = Boolean(box);
+        const selCard = d.querySelector('#fts-asset-catalog .pool-card.selected');
+        poolDetailInline = Boolean(selCard && selCard.nextElementSibling === box);
+      }
       // Test Spotlight quick-query starter pill triggers search directly
       const quickChip = d.querySelector("[data-quick-q]");
       const hasQuickChips = d.querySelectorAll("[data-quick-q]").length >= 3;
@@ -1269,9 +1502,18 @@ window.addEventListener("message", (ev) => {
       await new Promise(r => setTimeout(r, 140));
       const ftsOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
       const ftsHits = d.querySelectorAll(".fts-item").length;
-      return { hasQuickChips, ftsSubmitNotDisabled, ftsOverflow, ftsHits };
+      // Clear search -> smoothly restores 7-pool resting catalog with quick chips preserved
+      d.getElementById("fts-clear")?.click();
+      await new Promise(r => setTimeout(r, 80));
+      const restoredCatalog = Boolean(d.getElementById("fts-asset-catalog"));
+      const restoredQuickChips = d.querySelectorAll("[data-quick-q]").length >= 3;
+      const restoredOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      return { hasQuickChips, poolCardsCount, poolDetailOpened, poolDetailInline, ftsSubmitNotDisabled, ftsOverflow: ftsOverflow || restoredOverflow, ftsHits, restoredCatalog, restoredQuickChips };
     })()`);
-    assert(darkFts.hasQuickChips && darkFts.ftsSubmitNotDisabled && !darkFts.ftsOverflow && darkFts.ftsHits > 0, `Dark 1120x760 FTS check failed: ${JSON.stringify(darkFts)}`);
+    assert(darkFts.hasQuickChips && darkFts.restoredQuickChips && darkFts.ftsSubmitNotDisabled && !darkFts.ftsOverflow && darkFts.ftsHits > 0 && darkFts.restoredCatalog, `Dark 1120x760 FTS / 7-pool catalog check failed: ${JSON.stringify(darkFts)}`);
+    if (fixtures.parity?.asset_catalog) {
+      assert(darkFts.poolCardsCount === 7 && darkFts.poolDetailOpened && darkFts.poolDetailInline, `7-pool catalog inline accordion failed: ${JSON.stringify(darkFts)}`);
+    }
     const sFtsWide = await shot("dark_1120_fts.png", 1120, 760);
     if (sFtsWide) screenshots.push(sFtsWide);
 
@@ -1586,9 +1828,8 @@ window.addEventListener("message", (ev) => {
     await cdp("Emulation.setDeviceMetricsOverride", { width: 300, height: 780, deviceScaleFactor: 2, mobile: false });
     await evalJS(`(() => { const f = document.getElementById("f"); f.style.width = "300px"; f.style.height = "780px"; })()`);
     await sleep(100);
-    const ultraNarrowCheck = await evalJS(`(async () => {
+    const pulse300Pre = await evalJS(`(async () => {
       const d = document.getElementById("f").contentDocument;
-      const tabCount = d.querySelectorAll("#top-tabs .tab-btn").length;
       const linksOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
       d.querySelector('.tab-btn[data-tab="pulse"]')?.click();
       await new Promise(r => setTimeout(r, 70));
@@ -1597,7 +1838,26 @@ window.addEventListener("message", (ev) => {
       const pulseOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
       const pulseAgentsVisible = Boolean(d.getElementById("p-agents-card") && !d.getElementById("p-agents-card").hidden);
       const pulseTimelineVisible = Boolean(d.getElementById("p-trace-timeline") && !d.getElementById("p-trace-timeline").hidden);
+      const pulseTimelineHasStory = Boolean(d.querySelector("#p-trace-timeline .story-timeline") && d.querySelector("#p-trace-timeline .story-round"));
+      return { linksOverflow, pulseOverflow, pulseAgentsVisible, pulseTimelineVisible, pulseTimelineHasStory };
+    })()`);
+    assert(
+      !pulse300Pre.linksOverflow &&
+        !pulse300Pre.pulseOverflow &&
+        pulse300Pre.pulseAgentsVisible &&
+        pulse300Pre.pulseTimelineVisible &&
+        pulse300Pre.pulseTimelineHasStory,
+      `300px trace timeline check failed: ${JSON.stringify(pulse300Pre)}`,
+    );
+    await shot("trace_timeline_300.png", 300, 780);
+    const ultraNarrowCheck = await evalJS(`(async () => {
+      const d = document.getElementById("f").contentDocument;
+      const tabCount = d.querySelectorAll("#top-tabs .tab-btn").length;
+      const pulseOverflow = ${pulse300Pre.pulseOverflow};
+      const pulseAgentsVisible = ${pulse300Pre.pulseAgentsVisible};
+      const pulseTimelineVisible = ${pulse300Pre.pulseTimelineVisible};
       d.getElementById("btn-toggle-trace")?.click();
+      const linksOverflow = ${pulse300Pre.linksOverflow};
       window.__casesMode = "prerun";
       window.__casesPreVer = "v1";
       d.querySelector('.tab-btn[data-tab="cases"]')?.click();
@@ -1617,10 +1877,23 @@ window.addEventListener("message", (ev) => {
       d.querySelector('.tab-btn[data-tab="parity"]')?.click();
       await new Promise(r => setTimeout(r, 90));
       const parityNarrowOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      d.querySelector('.tab-btn[data-tab="fts"]')?.click();
+      await new Promise(r => setTimeout(r, 90));
+      const ftsNarrowOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
       window.__casesMode = "normal";
+      d.querySelector('.tab-btn[data-tab="cases"]')?.click();
+      await new Promise(r => setTimeout(r, 80));
+      d.getElementById("btn-refresh")?.click();
+      await new Promise(r => setTimeout(r, 140));
+      d.querySelector('.seg-btn[data-sub="overview"]')?.click();
+      await new Promise(r => setTimeout(r, 60));
+      d.getElementById("btn-toggle-causal-drawer")?.click();
+      await new Promise(r => setTimeout(r, 50));
+      const casesDrawerNarrowOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+      d.getElementById("btn-toggle-causal-drawer")?.click();
       return {
         tabCount,
-        overflowX: linksOverflow || pulseOverflow || preRunOverflow || parityNarrowOverflow,
+        overflowX: linksOverflow || pulseOverflow || preRunOverflow || parityNarrowOverflow || ftsNarrowOverflow || casesDrawerNarrowOverflow,
         pulseAgentsVisible,
         pulseTimelineVisible,
         preRun1Ok: preRun1.includes("Audit revision: v1"),
@@ -1858,8 +2131,10 @@ async function runVerification(opts) {
       const buildUiTxt = fs.readFileSync(path.join(PLUGIN_ROOT, "src", "build-ui.mjs"), "utf8");
       const cssMatch = buildUiTxt.match(/const css = `([\s\S]*?)`;/);
       assert(cssMatch, "Failed to extract CSS block from src/build-ui.mjs");
+      const htmlStyles = Array.from(htmlTxt.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)).map((m) => m[1]).join("\n");
+      const combinedCss = `${cssMatch[1]}\n${htmlStyles}`;
       const badTransitions = [];
-      for (const m of cssMatch[1].matchAll(/transition(-property)?\s*:\s*([^;}{]+);/gi)) {
+      for (const m of combinedCss.matchAll(/transition(-property)?\s*:\s*([^;}{]+);/gi)) {
         const isLonghand = Boolean(m[1]);
         const decl = m[2].replace(/!important/gi, "").trim();
         for (const seg of splitTopLevelCommas(decl)) {
@@ -1926,6 +2201,10 @@ async function runVerification(opts) {
         assert(!badRoot.msg.error && badRoot.msg.result?.isError === true, "Invalid root_id in cockpit_trace_timeline was not blocked");
         const badRmSvg = await rpc("tools/call", { name: "cockpit_get_plot_image", arguments: { case_id: "V04_x", filename: "roadmap.svg", source: "roadmap" } });
         assert(!badRmSvg.msg.error && badRmSvg.msg.result?.isError === true, "roadmap.svg preview was not blocked");
+        const badTheoryTrav = await rpc("tools/call", { name: "cockpit_get_plot_image", arguments: { case_id: "V04_x", filename: "../etc.png", source: "theory" } });
+        assert(!badTheoryTrav.msg.error && badTheoryTrav.msg.result?.isError === true, "theory path traversal ../etc.png was not blocked");
+        const badTheorySvg = await rpc("tools/call", { name: "cockpit_get_plot_image", arguments: { case_id: "V04_x", filename: "bad.svg", source: "theory" } });
+        assert(!badTheorySvg.msg.error && badTheorySvg.msg.result?.isError === true, "theory .svg extension was not blocked");
         return { toolCount: tools.length, openMs: openCall.ms, resourceHtml: item.text };
       });
 
@@ -2208,6 +2487,12 @@ async function runSelfTest() {
         expectFailGate: "G3_G5",
         expectErrorRe: /Illegal CSP violation|Unexpected eval CSP/,
       },
+      {
+        name: "apple_gpu_transition_mutation",
+        mutate: (h) => h.replace("</head>", `<style>body{transition:width 0.2s ease;}</style></head>`),
+        expectFailGate: "G1",
+        expectErrorRe: /Non-allowlisted CSS transition/,
+      },
     ];
 
     for (const c of mutations) {
@@ -2240,7 +2525,7 @@ async function runSelfTest() {
     if (!fs.existsSync(mutDir)) tempDirsToClean.delete(mutDir);
   }
 
-  const allCaught = baselineOk && results.length === 4 && results.every((r) => r.caughtRed);
+  const allCaught = baselineOk && results.length === 5 && results.every((r) => r.caughtRed);
   console.log(JSON.stringify({ selfTestOk: allCaught, baselineOk, mutations: results }, null, 2));
   process.exit(allCaught ? 0 : 1);
 }

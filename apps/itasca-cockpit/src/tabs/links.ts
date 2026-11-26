@@ -116,7 +116,7 @@ function buildTopoModel(link: any): {
     step: "②",
     stage: "mac",
     title: `${local.mcp_name || "itasca-cockpit"} MCP`,
-    subtitle: `v${local.mcp_version || "5.3.0"} · ${local.transport || "stdio"}`,
+    subtitle: `v${local.mcp_version || "5.4.2"} · ${local.transport || "stdio"}`,
     metric: local.pid ? `PID ${local.pid}` : "本地桥接",
     ioIn: "stdio JSON-RPC",
     ioOut: "singleflight 分发",
@@ -178,20 +178,21 @@ function buildTopoModel(link: any): {
         : v2St === "offline"
           ? "离线"
           : "未启用";
+  const v2Tools = Number(v2.tools_count || 7);
   const v2Node: TopoNodeInfo = {
     id: "v2_supervisor",
     step: "④A",
     stage: "transport",
     title: "19080 Streamable HTTP",
     subtitle: v2St === "online"
-      ? `Session ${v2.session_id ?? 1} · PID ${v2.pid ?? "?"} · ${v2.tools_count ?? 6} 原语`
+      ? `Session ${v2.session_id ?? 1} · PID ${v2.pid ?? "?"} · ${v2Tools} 原语`
       : v2St === "auth_required"
         ? "HTTP 401/403 · 需鉴权（身份未校验）"
         : v2St === "offline"
           ? "geolab_v2 主控不可达"
           : "未配置 19080 探针",
     metric: typeof v2.ms === "number" && v2.ms > 0 ? `${v2.ms}ms · SSE/HTTP v2` : v2Badge,
-    ioIn: "HTTP /mcp (6原语)",
+    ioIn: `HTTP /mcp (${v2Tools}原语)`,
     ioOut: v2St === "online" ? `Job/CAS · ${v2.ms}ms` : "等待恢复",
     tone: v2Tone,
     badge: v2Badge,
@@ -462,6 +463,7 @@ function buildTopoModel(link: any): {
     },
     tsEdgeLabel: ts.cur_addr ? "LAN P2P" : ts.relay && tsState === "derp" ? `DERP ${ts.relay}` : ts.label || "路由",
     v2EdgeLabel: v2St === "online" ? `HTTP ${v2.ms}ms` : v2Badge,
+    v2ToolsCount: v2Tools,
     sshEdgeLabel: sshOk ? `${sshBadge} · ${ssh.rtt_ms || 0}ms` : mcpFailed ? "上游中断" : "SSH 断开",
   };
 }
@@ -669,7 +671,7 @@ export function renderLinksView() {
       <div class="topo-sum-right">
         <span class="${pillCls}" id="topo-fresh-pill">${esc(freshTxt)}</span>
         <span class="mono muted small">${store.linkUpdatedAt ? esc(formatClock(store.linkUpdatedAt)) : "--:--:--"}</span>
-        <button type="button" class="btn-primary" id="btn-links-recheck">立即复检</button>
+        <button type="button" class="btn-primary" id="btn-links-recheck" aria-busy="${store.hostInFlight}">${store.hostInFlight ? "检测中…" : "立即复检"}</button>
       </div>
     </div>
 
@@ -711,7 +713,7 @@ export function renderLinksView() {
           <div class="topo-col-hd mono small muted">③–④ 跨机传输面（双轨）</div>
           <div class="topo-stack">
             ${renderNodeCard(trNodes[0], selId, activeSet, liveStage.liveIds)}
-            ${renderVerticalPipe(m.edges.v2ToWin, "HTTP /mcp (6原语)", m.v2EdgeLabel, v2Dim)}
+            ${renderVerticalPipe(m.edges.v2ToWin, `HTTP /mcp (${m.v2ToolsCount}原语)`, m.v2EdgeLabel, v2Dim)}
             ${renderNodeCard(trNodes[1], selId, activeSet, liveStage.liveIds)}
             ${renderVerticalPipe(m.edges.sshToWin, "SSH python -B", m.sshEdgeLabel, sshDim)}
             ${renderNodeCard(trNodes[2], selId, activeSet, liveStage.liveIds)}

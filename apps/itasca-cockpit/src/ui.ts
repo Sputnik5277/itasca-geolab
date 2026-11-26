@@ -9,15 +9,17 @@ import { store } from "./shared/store";
 import { ALL_TABS, type TabId } from "./shared/types";
 import { closeLightbox, fetchCases, onCasesTabActivated, syncCaseListCollapse } from "./tabs/cases";
 import { isLightboxOpen } from "./shared/compare-viewer";
-import { mountFtsShellOnce } from "./tabs/fts";
+import { bindFtsCatalogCallbacks, clearPoolDetailCache, mountFtsShellOnce, renderFtsCatalogIfIdle } from "./tabs/fts";
 import { bindLinksCallbacks, onLinksTabActivated, renderLinksView } from "./tabs/links";
 import { bindParityNavigation, fetchParityEvolution, onParityTabActivated } from "./tabs/parity";
 import {
   bindPulseCaseJump,
+  bindPulseCatalogCallbacks,
   bindPulseLinkCallbacks,
   bindPulsePollController,
   fetchHostStatus,
   patchPulseView,
+  renderPulseRestingCatalogBar,
 } from "./tabs/pulse";
 
 const poll = createPollController(async () => {
@@ -39,7 +41,22 @@ bindPulseLinkCallbacks({
   onOpenLinks: () => switchTab("links"),
   onLinkUpdated: () => renderLinksView(),
 });
-bindParityNavigation(openCaseFromOtherTab);
+bindPulseCatalogCallbacks({
+  onOpenCatalog: () => switchTab("fts"),
+  onEnsureCatalog: () => void fetchParityEvolution(false),
+  onOpenCases: (cid?: string) => (cid ? openCaseFromOtherTab(cid) : switchTab("cases")),
+});
+bindFtsCatalogCallbacks({
+  onEnsureCatalog: () => {
+    clearPoolDetailCache(true);
+    void fetchParityEvolution(true);
+  },
+  onOpenCase: openCaseFromOtherTab,
+});
+bindParityNavigation(openCaseFromOtherTab, () => {
+  renderFtsCatalogIfIdle();
+  renderPulseRestingCatalogBar();
+});
 bindLinksCallbacks({
   onRefresh: triggerManualRefresh,
   onSwitchTab: switchTab,
@@ -72,6 +89,11 @@ function switchTab(t: TabId) {
     onParityTabActivated();
   } else if (t === "fts") {
     mountFtsShellOnce();
+    if (!store.ftsQuery.trim() && store.parity.status === "idle" && !store.parityInFlight) {
+      void fetchParityEvolution(false);
+    } else {
+      renderFtsCatalogIfIdle();
+    }
   } else if (t === "links") {
     onLinksTabActivated();
   }
@@ -81,7 +103,13 @@ function triggerManualRefresh() {
   if (!store.hostInFlight) poll.resetCircuitForManualRetry();
   void fetchHostStatus(true);
   if (store.tab === "cases") void fetchCases(undefined, false);
-  else if (store.tab === "parity") void fetchParityEvolution(true);
+  else if (store.tab === "parity") {
+    clearPoolDetailCache(false);
+    void fetchParityEvolution(true);
+  } else if (store.tab === "fts") {
+    clearPoolDetailCache(true);
+    void fetchParityEvolution(true);
+  }
 }
 
 function bindShellControls() {

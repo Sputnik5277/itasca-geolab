@@ -229,6 +229,21 @@ export interface TraceRemoteSpan {
   trace_id?: string | null;
 }
 
+export interface LineageMarker {
+  event_id: string;
+  event_type: string;
+  ts_ms: number;
+  calibrated_ts_ms: number;
+  calibrated?: boolean;
+  is_backjump: boolean;
+  from_stage: string;
+  to_stage: string;
+  badge: string;
+  summary: string;
+  job_id?: string;
+  trace_id?: string;
+}
+
 export interface TraceTimelinePayload {
   ok: boolean;
   observed_at: number;
@@ -250,6 +265,7 @@ export interface TraceTimelinePayload {
   lanes: TraceAgentLane[];
   span_links: TraceSpanLink[];
   remote_spans?: TraceRemoteSpan[];
+  lineage_markers?: LineageMarker[];
   remote_spans_err?: string;
   error?: string;
 }
@@ -304,6 +320,19 @@ export interface ClosedLoopStatus {
   detail: string;
 }
 
+export interface WritebackReceipt {
+  module_id: string;
+  substore?: string;
+  target_pool?: string;
+  status: string;
+  tier?: string;
+  record_id?: string;
+  record_ids?: string[];
+  sha256?: string;
+  fts_synced?: boolean | null;
+  skip_reason?: string | null;
+}
+
 export interface AssetLineagePayload {
   case_id: string;
   active_module: ModuleStageId;
@@ -319,16 +348,73 @@ export interface AssetLineagePayload {
   rework_count: number;
   has_stale: boolean;
   files_truncated?: boolean;
+  lineage_source?: "v2_events" | "v1_mtime_approx" | string;
+  lineage_source_label?: string;
+  lineage_corrupt_lines?: number;
   rework_edges: ReworkEdge[];
   closed_loops?: ClosedLoopStatus[];
+  causal_chain?: {
+    lineage_source?: string;
+    lineage_source_label?: string;
+    prov_used: string[];
+    loop_events: Array<{
+      event_id?: string;
+      event_type: string;
+      ts_ms: number;
+      from: string;
+      to: string;
+      is_backjump?: boolean;
+      summary: string;
+      job_id?: string;
+      trace_id?: string;
+    }>;
+    writeback_receipts: WritebackReceipt[];
+    prov_was_derived_from: string[];
+  };
   modules: ModuleLineageNode[];
+}
+
+export interface AssetPoolSummary {
+  id: "M1" | "M2" | "M3" | "M4" | "M5" | "M6" | "M7" | string;
+  label: string;
+  host: "win" | "mac" | string;
+  count: number;
+  subpools: Record<string, number>;
+  promo_counts: Record<PromotionGateState, number>;
+  intake_hits: number;
+  latest_mtime_ms: number;
+  top_items: Array<{
+    id: string;
+    subpool: string;
+    title: string;
+    tier: string;
+    evidence_tier?: string;
+    case_id?: string;
+    hits?: number;
+    mtime_ms?: number;
+  }>;
+}
+
+export interface AssetCatalogSummary {
+  total_assets: number;
+  total_intake_hits: number;
+  promo_counts: Record<PromotionGateState, number>;
+  latest_delta: {
+    case_id: string;
+    ts_ms: number;
+    added_count: number;
+    items: string[];
+  };
+  pools: AssetPoolSummary[];
 }
 
 export type PromotionGateState = "PROMOTED" | "HELD" | "WATCH" | "DEMOTED";
 
 export interface PromotionGateItem {
   id: string;
-  source: "rsi" | "bricks" | "ledger";
+  source: "rsi" | "bricks" | "ledger" | "errata" | "presets" | "contrast" | string;
+  evidence_tier?: string;
+  severity?: string;
   title: string;
   state: PromotionGateState;
   reason: string;

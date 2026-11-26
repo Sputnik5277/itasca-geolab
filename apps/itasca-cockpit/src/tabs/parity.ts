@@ -21,6 +21,7 @@ import {
 } from "../shared/types";
 
 let onOpenCaseCb: ((caseId: string) => void) | null = null;
+let onParityUpdatedCb: (() => void) | null = null;
 let showAllParityRows = false;
 let showAllTrigs = false;
 let showAllIncs = false;
@@ -28,13 +29,19 @@ let showAllCfcs = false;
 let showAllPromoItems = false;
 let selectedDiffCaseId = "";
 let promoFilterState: "ALL" | PromotionGateState = "ALL";
+let expandedAuditSig = "";
+let expandedInterceptKey = "";
 
-export function bindParityNavigation(onOpenCase: (caseId: string) => void) {
+export function bindParityNavigation(onOpenCase: (caseId: string) => void, onUpdated?: () => void) {
   onOpenCaseCb = onOpenCase;
+  if (onUpdated) onParityUpdatedCb = onUpdated;
 }
 
 export async function fetchParityEvolution(manual = false) {
-  if (store.parityInFlight) return;
+  if (store.parityInFlight) {
+    if (manual) showToast("对标数据正在刷新中…");
+    return;
+  }
   store.parityInFlight = true;
   store.parity = toLoading(store.parity);
   if (!getResourceData(store.parity)) renderParityView();
@@ -54,6 +61,7 @@ export async function fetchParityEvolution(manual = false) {
   } finally {
     store.parityInFlight = false;
     renderParityView();
+    onParityUpdatedCb?.();
   }
 }
 
@@ -225,13 +233,21 @@ export function renderParityView() {
                   const pillTxt = isRec ? "仍在复发" : isUnv ? "近3案未读全" : "近3案归零";
                   const hitList: string[] = Array.isArray(it.hits) ? it.hits : [];
                   const tip = hitList.length ? `${hitList.join(" | ")}\n建议：${it.hint || ""}` : String(it.hint || "");
-                  return `<div class="cluster-audit-row" title="${esc(tip)}">
+                  const isOpen = expandedAuditSig === String(it.sig || "");
+                  const inlineDetail = isOpen
+                    ? `<div class="audit-inline-detail small">
+                        <div><strong>修复建议：</strong>${esc(it.hint || "查看近 3 案日志核验")}</div>
+                        ${hitList.length ? `<div class="mono muted" style="margin-top:3px">命中：${hitList.map((h) => esc(h)).join(" · ")}</div>` : `<div class="muted" style="margin-top:3px">近 3 案未命中该故障签名 (${esc(pillTxt)})</div>`}
+                      </div>`
+                    : "";
+                  return `<button type="button" class="cluster-audit-row clickable-row${isOpen ? " open" : ""}" data-audit-sig="${esc(it.sig)}" aria-expanded="${isOpen}" title="${esc(tip)}">
                     <span class="mono small truncate"><strong>${esc(it.sig)}</strong></span>
                     <span class="inline-pills">
                       <span class="mono small muted">历史 ${it.hist} → 近3案 ${it.recent3}</span>
                       <span class="pill ${pillCls}">${pillTxt}</span>
+                      <span class="muted small">${isOpen ? "▾" : "▸"}</span>
                     </span>
-                  </div>`;
+                  </button>${inlineDetail}`;
                 })
                 .join("")}</div>`
             : "";
@@ -243,10 +259,21 @@ export function renderParityView() {
                       .map((it: any) => {
                         const vd = String(it.verdict || "").toUpperCase();
                         const pCls = vd === "DENY" ? "p-err" : vd === "DRYRUN" ? "p-muted" : "p-warn";
-                        return `<div class="cluster-audit-row">
+                        const ikey = `${it.rule_id}:${vd}`;
+                        const isOpen = expandedInterceptKey === ikey;
+                        const detailBox = isOpen
+                          ? `<div class="audit-inline-detail small">
+                              <div><strong>规则：</strong><span class="mono">${esc(it.rule_id)}</span> · 裁决 <strong>${esc(vd)}</strong>（累计 ${esc(it.count)} 次）</div>
+                              ${it.sig ? `<div class="muted" style="margin-top:2px">归因分类：${esc(it.sig)}</div>` : ""}
+                            </div>`
+                          : "";
+                        return `<button type="button" class="cluster-audit-row clickable-row${isOpen ? " open" : ""}" data-intercept-key="${esc(ikey)}" aria-expanded="${isOpen}">
                           <span class="mono small truncate"><strong>${esc(it.rule_id)}</strong>${it.sig ? ` <span class="muted">(${esc(it.sig)})</span>` : ""}</span>
-                          <span class="inline-pills"><span class="pill ${pCls}">${esc(vd)} ×${esc(it.count)}</span></span>
-                        </div>`;
+                          <span class="inline-pills">
+                            <span class="pill ${pCls}">${esc(vd)} ×${esc(it.count)}</span>
+                            <span class="muted small">${isOpen ? "▾" : "▸"}</span>
+                          </span>
+                        </button>${detailBox}`;
                       })
                       .join("")}</div>`
                   : `<div class="small muted" style="margin-top:4px">${adm.log_exists ? "暂无拦截/灰度命中记录" : "尚无 decision_logs.jsonl（首次 V2 准入后自动生成）"}</div>`;
@@ -257,9 +284,25 @@ export function renderParityView() {
                         const st = String(ar.stage || "dryrun").toLowerCase();
                         const cd = Boolean(ar.in_cooldown);
                         const hits = Number(ar.submit_hits || 0);
+                        const srcCases = Array.isArray(ar.source_cases) ? ar.source_cases : [];
+                        const appr = String(ar.approved_target || "").trim();
                         const badgeCls = cd ? "p-warn" : st === "deny" ? "p-ok" : st === "warn" ? "p-warn" : "p-muted";
-                        const badgeTxt = cd ? "COOLDOWN" : st === "deny" ? "AUTO-DENY ✓" : st === "warn" ? `WARN ${hits}/5` : `DRYRUN ${hits}/3`;
-                        const pct = st === "deny" ? 100 : st === "warn" ? Math.min(100, Math.round((hits / 5) * 100)) : Math.min(100, Math.round((hits / 3) * 100));
+                        const badgeTxt = cd
+                          ? "COOLDOWN"
+                          : st === "deny"
+                            ? "AUTO-DENY ✓"
+                            : st === "warn"
+                              ? `WARN ${hits}/5`
+                              : st === "held"
+                                ? (appr ? `策略→${appr}` : `HELD ${srcCases.length}/2`)
+                                : `DRYRUN ${hits}/3`;
+                        const pct = st === "deny"
+                          ? 100
+                          : st === "warn"
+                            ? Math.min(100, Math.round((hits / 5) * 100))
+                            : st === "held"
+                              ? Math.min(100, Math.round((srcCases.length / 2) * 100))
+                              : Math.min(100, Math.round((hits / 3) * 100));
                         return `<div class="cluster-audit-row" title="Cluster ${esc(ar.cluster_sig || "")} · 正式评估 ${esc(ar.formal_evals || 0)} · 失败关联 ${(Number(ar.fail_ratio || 0) * 100).toFixed(0)}%">
                           <span class="mono small truncate"><strong>${esc(ar.rule_id)}</strong></span>
                           <span class="inline-pills" style="min-width:130px;gap:6px">
@@ -394,13 +437,13 @@ export function renderParityView() {
         const hidPromo = shownPg.length - shownPromoRows.length;
         return `<div class="card span-12" id="parity-promo-card">
           <div class="sec-row" style="margin-bottom:7px">
-            <span class="sec-title">统一晋升门禁四态（RSI · PPC积木 · 进化账本）</span>
+            <span class="sec-title">统一晋升门禁四态（RSI · PPC · 勘误 · 母版 · 进化账本）</span>
             <span class="inline-pills">${filterBtns}</span>
           </div>
           <div class="promo-grid">
             ${shownPromoRows.map((it: any) => `<div class="promo-row">
               <div class="sec-row">
-                <span class="mono small truncate"><strong>${esc(it.id)}</strong> <span class="pill p-muted">${esc(it.source)}</span></span>
+                <span class="mono small truncate"><strong>${esc(it.id)}</strong> <span class="pill p-muted">${esc(it.source)}</span>${it.evidence_tier ? ` <span class="pill p-muted" title="证据层级">${esc(it.evidence_tier)}</span>` : ""}</span>
                 <span class="pill ${stateCls(it.state)}">${esc(stateZh(it.state))}</span>
               </div>
               <div class="small muted truncate" title="${esc(it.title)}">${esc(it.title)}</div>
@@ -522,6 +565,20 @@ export function renderParityView() {
       const cid = String(btn.dataset.diffCase || "");
       selectedDiffCaseId = cid;
       rerenderPreservingFocus(`[data-diff-case="${CSS.escape(cid)}"]`);
+    });
+  });
+  pane.querySelectorAll<HTMLButtonElement>("[data-audit-sig]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const sig = String(btn.dataset.auditSig || "");
+      expandedAuditSig = expandedAuditSig === sig ? "" : sig;
+      rerenderPreservingFocus(`[data-audit-sig="${CSS.escape(sig)}"]`);
+    });
+  });
+  pane.querySelectorAll<HTMLButtonElement>("[data-intercept-key]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const ikey = String(btn.dataset.interceptKey || "");
+      expandedInterceptKey = expandedInterceptKey === ikey ? "" : ikey;
+      rerenderPreservingFocus(`[data-intercept-key="${CSS.escape(ikey)}"]`);
     });
   });
   pane.querySelectorAll<HTMLElement>(".sort-th").forEach((el) => {

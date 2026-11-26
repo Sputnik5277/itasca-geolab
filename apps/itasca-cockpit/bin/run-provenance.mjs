@@ -129,9 +129,59 @@ const INDEX_MAX_LINES = 5000;
 const INDEX_KEEP_LINES = 2000;
 const indexCache = new Map();
 
+function normalizeRunIdForKey(runId) {
+  const s = String(runId || "").trim();
+  const m = s.match(/^(trc-[a-z0-9]+)_(?:[A-Za-z0-9]{6}|[0-9a-f]{8})$/);
+  return m ? m[1] : s;
+}
+
+function dedupeByCaseRun(records = []) {
+  const byKey = new Map();
+  for (const r of records) {
+    if (!r || typeof r !== "object" || !r.case_id || !r.run_id) continue;
+    const normRunId = normalizeRunIdForKey(r.run_id);
+    const k = `${r.case_id}::${normRunId}`;
+    const prev = byKey.get(k);
+    const normalized = normRunId === r.run_id ? r : { ...r, run_id: normRunId };
+    if (!prev) {
+      byKey.set(k, normalized);
+    } else {
+      const prevTs = Number(prev.recorded_at_ms || 0);
+      const curTs = Number(normalized.recorded_at_ms || 0);
+      const prevRich = prev.avg_ttft_s != null || prev.avg_tokens_per_turn != null ? 1 : 0;
+      const curRich = normalized.avg_ttft_s != null || normalized.avg_tokens_per_turn != null ? 1 : 0;
+      if (curRich > prevRich || (curRich === prevRich && curTs >= prevTs)) {
+        byKey.set(k, normalized);
+      }
+    }
+  }
+  return Array.from(byKey.values());
+}
+
+function rewriteIndexAtomic(idxPath, records) {
+  const clean = dedupeByCaseRun(records).slice(-INDEX_KEEP_LINES);
+  fsSync.mkdirSync(path.dirname(idxPath), { recursive: true });
+  const tmpPath = `${idxPath}.tmp.${process.pid}.${Date.now()}`;
+  fsSync.writeFileSync(tmpPath, clean.map((r) => JSON.stringify(r)).join("\n") + (clean.length ? "\n" : ""), { encoding: "utf8" });
+  fsSync.renameSync(tmpPath, idxPath);
+  const st = fsSync.statSync(idxPath);
+  const sigsByCase = new Map();
+  const byCaseRun = new Map();
+  for (const obj of clean) {
+    byCaseRun.set(`${obj.case_id}::${obj.run_id}`, obj);
+    if (obj.content_sig) {
+      if (!sigsByCase.has(obj.case_id)) sigsByCase.set(obj.case_id, new Set());
+      sigsByCase.get(obj.case_id).add(String(obj.content_sig));
+    }
+  }
+  const entry = { mtimeMs: st.mtimeMs, size: st.size, sigsByCase, byCaseRun, lines: clean.length, records: clean };
+  indexCache.set(idxPath, entry);
+  return entry;
+}
+
 function loadIndexCache(idxPath) {
   if (!fsSync.existsSync(idxPath)) {
-    const empty = { mtimeMs: 0, size: 0, sigsByCase: new Map(), lines: 0, records: [] };
+    const empty = { mtimeMs: 0, size: 0, sigsByCase: new Map(), byCaseRun: new Map(), lines: 0, records: [] };
     indexCache.set(idxPath, empty);
     return empty;
   }
@@ -141,56 +191,30 @@ function loadIndexCache(idxPath) {
     return prev;
   }
   const rawLines = fsSync.readFileSync(idxPath, "utf8").split("\n").filter((l) => l.trim());
-  const sigsByCase = new Map();
-  const records = [];
+  const rawRecords = [];
   for (const ln of rawLines) {
     try {
       const obj = JSON.parse(ln);
       if (!obj || typeof obj !== "object" || !obj.case_id || !obj.run_id) continue;
-      records.push(obj);
-      if (obj.content_sig) {
-        if (!sigsByCase.has(obj.case_id)) sigsByCase.set(obj.case_id, new Set());
-        sigsByCase.get(obj.case_id).add(String(obj.content_sig));
-      }
+      rawRecords.push(obj);
     } catch {}
   }
-  const entry = { mtimeMs: st.mtimeMs, size: st.size, sigsByCase, lines: rawLines.length, records };
-  indexCache.set(idxPath, entry);
-  return entry;
-}
-
-function compactIndexIfNeeded(idxPath, records) {
-  let merged = Array.isArray(records) ? [...records] : [];
-  try {
-    if (fsSync.existsSync(idxPath)) {
-      const seen = new Set(merged.map((r) => `${r.case_id}::${r.run_id}::${r.content_sig || ""}`));
-      for (const ln of fsSync.readFileSync(idxPath, "utf8").split("\n")) {
-        if (!ln.trim()) continue;
-        try {
-          const obj = JSON.parse(ln);
-          if (!obj || typeof obj !== "object" || !obj.case_id || !obj.run_id) continue;
-          const k = `${obj.case_id}::${obj.run_id}::${obj.content_sig || ""}`;
-          if (!seen.has(k)) {
-            seen.add(k);
-            merged.push(obj);
-          }
-        } catch {}
-      }
-    }
-  } catch {}
-  const kept = merged.slice(-INDEX_KEEP_LINES);
-  const tmpPath = `${idxPath}.tmp.${process.pid}.${Date.now()}`;
-  fsSync.writeFileSync(tmpPath, kept.map((r) => JSON.stringify(r)).join("\n") + (kept.length ? "\n" : ""), { encoding: "utf8" });
-  fsSync.renameSync(tmpPath, idxPath);
-  const st = fsSync.statSync(idxPath);
+  const records = dedupeByCaseRun(rawRecords);
+  if (records.length < rawRecords.length) {
+    return rewriteIndexAtomic(idxPath, records);
+  }
   const sigsByCase = new Map();
-  for (const obj of kept) {
+  const byCaseRun = new Map();
+  for (const obj of records) {
+    byCaseRun.set(`${obj.case_id}::${obj.run_id}`, obj);
     if (obj.content_sig) {
       if (!sigsByCase.has(obj.case_id)) sigsByCase.set(obj.case_id, new Set());
       sigsByCase.get(obj.case_id).add(String(obj.content_sig));
     }
   }
-  indexCache.set(idxPath, { mtimeMs: st.mtimeMs, size: st.size, sigsByCase, lines: kept.length, records: kept });
+  const entry = { mtimeMs: st.mtimeMs, size: st.size, sigsByCase, byCaseRun, lines: rawLines.length, records };
+  indexCache.set(idxPath, entry);
+  return entry;
 }
 
 export function loadAllRunSnapshots(dataDir = defaultProvenanceDir(), { limit = 120, perCaseMin = 8 } = {}) {
@@ -219,22 +243,32 @@ export function recordRunSnapshot(dataDir = defaultProvenanceDir(), snapshot = {
   if (!snapshot || !snapshot.case_id || !snapshot.run_id) {
     return { written: false, reason: "missing_ids" };
   }
-  const caseId = safeToken(snapshot.case_id);
-  const runId = safeToken(snapshot.run_id);
+  const rawCaseId = String(snapshot.case_id);
+  const rawRunId = normalizeRunIdForKey(snapshot.run_id);
+  const caseId = safeToken(rawCaseId);
+  const runId = safeToken(rawRunId);
   const sig = String(snapshot.content_sig || "");
   const idxPath = path.join(dataDir, "run_provenance_index.jsonl");
+  const caseRunKey = `${rawCaseId}::${rawRunId}`;
+  let existingCache = null;
+  let existingRow = null;
   try {
-    const cached = loadIndexCache(idxPath);
-    const caseSigs = cached.sigsByCase.get(String(snapshot.case_id));
-    if (sig && caseSigs && caseSigs.has(sig)) {
+    existingCache = loadIndexCache(idxPath);
+    existingRow = existingCache.byCaseRun?.get(caseRunKey) || null;
+    if (existingRow && sig && existingRow.content_sig === sig) {
+      return { written: false, reason: "duplicate_sig" };
+    }
+    const caseSigs = existingCache.sigsByCase.get(rawCaseId);
+    if (!existingRow && sig && caseSigs && caseSigs.has(sig)) {
       return { written: false, reason: "duplicate_sig" };
     }
   } catch {}
 
+  const finiteOrNull = (v) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
   const record = {
     schema_version: "1.0",
-    case_id: String(snapshot.case_id),
-    run_id: String(snapshot.run_id),
+    case_id: rawCaseId,
+    run_id: rawRunId,
     content_sig: sig,
     recorded_at_ms: Number(snapshot.recorded_at_ms || Date.now()),
     complexity: snapshot.complexity || classifyComplexityTier({
@@ -243,27 +277,35 @@ export function recordRunSnapshot(dataDir = defaultProvenanceDir(), snapshot = {
     }),
     particles_or_zones: Number(snapshot.particles_or_zones || 0),
     groups_count: Number(snapshot.groups_count || 0),
-    threads: snapshot.threads != null ? Number(snapshot.threads) : null,
-    solve_sec: snapshot.solve_sec != null ? Number(snapshot.solve_sec) : null,
-    wall_union_ms: snapshot.wall_union_ms != null ? Number(snapshot.wall_union_ms) : 0,
-    first_pass_rate: snapshot.first_pass_rate != null ? Number(snapshot.first_pass_rate) : null,
+    threads: finiteOrNull(snapshot.threads),
+    solve_sec: finiteOrNull(snapshot.solve_sec),
+    wall_union_ms: finiteOrNull(snapshot.wall_union_ms) ?? 0,
+    first_pass_rate: finiteOrNull(snapshot.first_pass_rate),
     rework_count: Number(snapshot.rework_count || 0),
-    effective_solve_pct: snapshot.effective_solve_pct != null ? Number(snapshot.effective_solve_pct) : null,
-    lint_intercept_rate: snapshot.lint_intercept_rate != null ? Number(snapshot.lint_intercept_rate) : null,
-    avg_ttft_s: snapshot.avg_ttft_s != null ? Number(snapshot.avg_ttft_s) : null,
-    avg_tokens_per_turn: snapshot.avg_tokens_per_turn != null ? Number(snapshot.avg_tokens_per_turn) : null,
+    effective_solve_pct: finiteOrNull(snapshot.effective_solve_pct),
+    lint_intercept_rate: finiteOrNull(snapshot.lint_intercept_rate),
+    avg_ttft_s: finiteOrNull(snapshot.avg_ttft_s),
+    avg_tokens_per_turn: finiteOrNull(snapshot.avg_tokens_per_turn),
     module_samples: Array.isArray(snapshot.module_samples) ? snapshot.module_samples.slice(0, 14) : [],
   };
 
   try {
     const runFile = path.join(dataDir, "runs", caseId, `${runId}.json`);
     atomicWriteJson(runFile, record);
+    if (existingRow && existingCache) {
+      // C1 idempotent in-place upsert for same (case_id, run_id) — prevents polling pollution!
+      const nextRecords = existingCache.records.filter((r) => `${r.case_id}::${normalizeRunIdForKey(r.run_id)}` !== caseRunKey);
+      nextRecords.push(record);
+      rewriteIndexAtomic(idxPath, nextRecords);
+      return { written: true, upserted: true, path: runFile };
+    }
     fsSync.mkdirSync(path.dirname(idxPath), { recursive: true });
     fsSync.appendFileSync(idxPath, JSON.stringify(record) + "\n", { encoding: "utf8" });
     const prev = indexCache.get(idxPath);
     if (prev) {
       prev.records.push(record);
       prev.lines += 1;
+      prev.byCaseRun?.set(caseRunKey, record);
       if (sig) {
         if (!prev.sigsByCase.has(record.case_id)) prev.sigsByCase.set(record.case_id, new Set());
         prev.sigsByCase.get(record.case_id).add(sig);
@@ -272,10 +314,10 @@ export function recordRunSnapshot(dataDir = defaultProvenanceDir(), snapshot = {
       prev.mtimeMs = st.mtimeMs;
       prev.size = st.size;
       if (prev.lines > INDEX_MAX_LINES) {
-        compactIndexIfNeeded(idxPath, prev.records);
+        rewriteIndexAtomic(idxPath, prev.records);
       }
     }
-    return { written: true, path: runFile };
+    return { written: true, upserted: false, path: runFile };
   } catch (e) {
     return { written: false, reason: String(e?.message || e).slice(0, 80) };
   }
@@ -415,12 +457,13 @@ export function buildStratifiedModelMatrix(runs = []) {
       const b = buckets.get(bKey);
       b.cases.add(cid);
       b.samples += 1;
-      if (Number.isFinite(Number(s.ttft_s))) { b.ttft_sum += Number(s.ttft_s); b.ttft_n += 1; }
-      if (Number.isFinite(Number(s.llm_total_s))) { b.llm_sum += Number(s.llm_total_s); b.llm_n += 1; }
-      if (Number.isFinite(Number(s.tokens))) { b.tok_sum += Number(s.tokens); b.tok_n += 1; }
-      if (Number.isFinite(Number(s.start_ms)) && Number.isFinite(Number(s.end_ms)) && Number(s.end_ms) > Number(s.start_ms)) {
+      const isFiniteVal = (v) => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v));
+      if (isFiniteVal(s.ttft_s)) { b.ttft_sum += Number(s.ttft_s); b.ttft_n += 1; }
+      if (isFiniteVal(s.llm_total_s)) { b.llm_sum += Number(s.llm_total_s); b.llm_n += 1; }
+      if (isFiniteVal(s.tokens)) { b.tok_sum += Number(s.tokens); b.tok_n += 1; }
+      if (isFiniteVal(s.start_ms) && isFiniteVal(s.end_ms) && Number(s.end_ms) > Number(s.start_ms)) {
         b.wall_intervals.push([Number(s.start_ms), Number(s.end_ms)]);
-      } else if (Number.isFinite(Number(s.wall_ms))) {
+      } else if (isFiniteVal(s.wall_ms)) {
         b.wall_sum += Number(s.wall_ms);
       }
       if (s.first_pass) b.first_pass_hits += 1;

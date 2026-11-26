@@ -2,7 +2,7 @@ import { App } from "@modelcontextprotocol/ext-apps";
 import { esc, showToast } from "./dom";
 import { store } from "./store";
 
-export const app = new App({ name: "Itasca Cockpit", version: "5.3.0" }, {});
+export const app = new App({ name: "Itasca Cockpit", version: "5.4.2" }, {});
 
 // Global 4-slot priority semaphore enforcing Antigravity's max 4 in-flight tools/call cap
 const MAX_IN_FLIGHT_RPC = 4;

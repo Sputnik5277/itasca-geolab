@@ -510,14 +510,49 @@ export function hasTable(db, tableName) {
 export function readDbGenSummary(db) {
   if (!db || !hasTable(db, "gen_metadata")) return null;
   try {
-    const row = db.prepare("SELECT idx, data FROM gen_metadata ORDER BY idx DESC LIMIT 1").get();
-    if (!row?.data) return null;
-    const g = decodeGenMetadataRow(row.idx, row.data);
-    if (!g) return null;
+    const rows = db.prepare("SELECT idx, data FROM gen_metadata ORDER BY idx ASC LIMIT 240").all();
+    if (!rows.length) return null;
+    let latest = null;
+    let ttftSum = 0;
+    let ttftN = 0;
+    let llmSum = 0;
+    let llmN = 0;
+    let tokSum = 0;
+    let tokN = 0;
+    let decodedCount = 0;
+    for (const row of rows) {
+      if (!row?.data) continue;
+      const g = decodeGenMetadataRow(row.idx, row.data);
+      if (!g) continue;
+      latest = g;
+      decodedCount += 1;
+      if (Number.isFinite(g.ttft_s) && g.ttft_s > 0) {
+        ttftSum += g.ttft_s;
+        ttftN += 1;
+      }
+      if (Number.isFinite(g.llm_total_s) && g.llm_total_s > 0) {
+        llmSum += g.llm_total_s;
+        llmN += 1;
+      }
+      const turnTokens =
+        (Number(g.tokens?.input_uncached) || 0) +
+        (Number(g.tokens?.input_cached) || 0) +
+        (Number(g.tokens?.total_out) || 0);
+      if (turnTokens > 0) {
+        tokSum += turnTokens;
+        tokN += 1;
+      }
+    }
+    if (!latest) return null;
     return {
-      current_model: g.model,
-      current_effort: g.effort,
-      current_model_label: g.model_label,
+      current_model: latest.model,
+      current_effort: latest.effort,
+      current_model_label: latest.model_label,
+      turn_count: decodedCount,
+      avg_ttft_s: ttftN > 0 ? Math.round((ttftSum / ttftN) * 100) / 100 : null,
+      avg_llm_total_s: llmN > 0 ? Math.round((llmSum / llmN) * 100) / 100 : null,
+      avg_tokens_per_turn: tokN > 0 ? Math.round(tokSum / tokN) : null,
+      total_tokens: tokSum,
     };
   } catch {
     return null;
@@ -677,6 +712,7 @@ function readNodeFullDetail(agyDataDir, nodeMeta, DatabaseSyncCtor, maxTurns) {
     const spans = [];
     const spanLinks = [];
     let focus = "";
+    let firstTsMs = 0;
     let lastTsMs = 0;
 
     for (const row of stepRows) {
@@ -686,6 +722,7 @@ function readNodeFullDetail(agyDataDir, nodeMeta, DatabaseSyncCtor, maxTurns) {
       const ts = parseStepTimestamps(row.metadata);
       const startMs = ts.start_ts_ms || lastTsMs || nodeMeta.mtimeMs;
       const endMs = ts.end_ts_ms >= startMs ? ts.end_ts_ms : startMs;
+      if (startMs > 0 && (!firstTsMs || startMs < firstTsMs)) firstTsMs = startMs;
       if (endMs > lastTsMs) lastTsMs = endMs;
       stepByIdx.set(idx, { idx, step_type: stepType, status: st, start_ts_ms: startMs, end_ts_ms: endMs });
 
@@ -772,6 +809,20 @@ function readNodeFullDetail(agyDataDir, nodeMeta, DatabaseSyncCtor, maxTurns) {
     const hasCron = spans.some((sp) => sp.kind === "schedule" && sp.status === 2);
     const state = hasActiveTail ? "running" : hasCron ? "scheduled" : "idle";
 
+    let laneStartMs = Infinity;
+    let laneEndMs = 0;
+    for (const t of turns) {
+      if (t.start_ts_ms > 0 && t.start_ts_ms < laneStartMs) laneStartMs = t.start_ts_ms;
+      if (t.end_ts_ms > laneEndMs) laneEndMs = t.end_ts_ms;
+    }
+    for (const sp of spans) {
+      if (sp.start_ts_ms > 0 && sp.start_ts_ms < laneStartMs) laneStartMs = sp.start_ts_ms;
+      if (sp.end_ts_ms > laneEndMs) laneEndMs = sp.end_ts_ms;
+    }
+    if (!Number.isFinite(laneStartMs) || laneStartMs <= 0) laneStartMs = firstTsMs || 0;
+    if (laneEndMs <= 0) laneEndMs = lastTsMs || laneStartMs || 0;
+    const durationS = laneEndMs > laneStartMs ? Math.round(((laneEndMs - laneStartMs) / 1000) * 10) / 10 : 0;
+
     return {
       id: nodeMeta.id,
       short_id: nodeMeta.id.slice(0, 8),
@@ -791,6 +842,9 @@ function readNodeFullDetail(agyDataDir, nodeMeta, DatabaseSyncCtor, maxTurns) {
       state,
       focus,
       step_count: stepRows.length,
+      start_ts_ms: laneStartMs,
+      end_ts_ms: laneEndMs,
+      duration_s: durationS,
       model_switches,
       model_breakdown,
       turns,
@@ -804,6 +858,124 @@ function readNodeFullDetail(agyDataDir, nodeMeta, DatabaseSyncCtor, maxTurns) {
   }
 }
 
+function normalizeLineageMarker(ev, clockOffsetMs) {
+  if (!ev || typeof ev !== "object") return null;
+  const et = String(ev.event_type || "").trim().toUpperCase();
+  if (!et) return null;
+  const rawTs = Number(ev.ts_ms ?? ev.ts ?? 0);
+  const tsMs = Number.isFinite(rawTs) && rawTs > 0 ? (rawTs < 1e12 ? Math.round(rawTs * 1000) : Math.round(rawTs)) : 0;
+  const hasOffset = clockOffsetMs !== null && clockOffsetMs !== undefined && Number.isFinite(Number(clockOffsetMs));
+  const calMs = tsMs > 0 && hasOffset ? Math.round(tsMs - Number(clockOffsetMs)) : tsMs;
+  const p = ev.payload && typeof ev.payload === "object" ? ev.payload : {};
+  let fromStage = "";
+  let toStage = "";
+  let isBackjump = false;
+  let badge = et;
+  if (et === "INTAKE_HYDRATED") {
+    fromStage = "M1";
+    toStage = "M2";
+    badge = "INTAKE";
+  } else if (et === "VERIFY_GATE_HIT") {
+    const verdictLow = String(p.verdict || p.status || "").toLowerCase();
+    const intercepted = Array.isArray(p.intercepted_by) ? p.intercepted_by.filter(Boolean).map(String) : [];
+    isBackjump =
+      p.admitted === false ||
+      p.passed === false ||
+      p.blocked === true ||
+      intercepted.length > 0 ||
+      /fail|block|deny|reject/.test(verdictLow);
+    fromStage = "M3";
+    toStage = "M3";
+    badge = isBackjump ? "VERIFY_FAIL" : "VERIFY_OK";
+  } else if (et === "TRIAL_SUBMITTED") {
+    fromStage = "M3";
+    toStage = "M4";
+    badge = "SUBMIT";
+  } else if (et === "TRIAL_FAILED") {
+    fromStage = "M4";
+    toStage = "M3";
+    isBackjump = true;
+    badge = "FAIL→M3";
+  } else if (et === "FORENSIC_TRIGGERED") {
+    fromStage = "M6";
+    toStage = "M3";
+    isBackjump = true;
+    badge = "FORENSIC→M3";
+  } else if (et === "TRIAL_PROMOTED_SILVER") {
+    fromStage = "M4";
+    toStage = "M7";
+    badge = "SILVER";
+  } else if (et === "PIPELINE_STAGE_COMPLETED") {
+    const pipeStage = String(p.stage || "").trim().toLowerCase();
+    const pipeOk = p.ok !== false;
+    isBackjump = !pipeOk;
+    if (pipeStage === "theory") {
+      fromStage = "M2";
+      toStage = "M2";
+      badge = pipeOk ? "PIPE:THEORY" : "PIPE:THEORY!";
+    } else if (pipeStage === "assemble") {
+      fromStage = "M3";
+      toStage = "M4";
+      badge = pipeOk ? "PIPE:ASSEMBLE" : "PIPE:ASSEMBLE!";
+    } else if (pipeStage === "plot_plan") {
+      fromStage = "M5";
+      toStage = "M5";
+      badge = pipeOk ? "PIPE:PLOT" : "PIPE:PLOT!";
+    } else if (pipeStage === "roadmap") {
+      fromStage = "M5";
+      toStage = "M5";
+      badge = pipeOk ? "PIPE:ROADMAP" : "PIPE:ROADMAP!";
+    } else {
+      fromStage = "M3";
+      toStage = "M3";
+      badge = pipeOk ? "PIPE" : "PIPE!";
+    }
+  } else if (et === "RENDER_COMPLETED") {
+    fromStage = "M5";
+    toStage = "M5";
+    const rSt = String(p.status || "SUCCEEDED").trim().toUpperCase();
+    const rFailed = p.ok === false || p.passed === false || /(?:FAIL|CRASH|ERROR|TIMEOUT|ABORT|REJECT)/.test(rSt);
+    isBackjump = rFailed;
+    badge = rFailed ? "RENDER_FAIL" : "RENDER_OK";
+  } else if (et === "CLOSEOUT_CONSOLIDATED") {
+    fromStage = "M7";
+    toStage = "M7";
+    const vUp = String(p.verdict || "").trim().toUpperCase();
+    const sUp = String(p.status || "").trim().toUpperCase();
+    const cFailed =
+      p.accepted === false ||
+      /^(?:FAIL|FAILED|REJECTED|ERROR|BLOCKED)$/.test(vUp) ||
+      /^(?:FAIL|FAILED|REJECTED|ERROR|BLOCKED)$/.test(sUp);
+    isBackjump = cFailed;
+    badge = cFailed ? "CLOSEOUT_FAIL" : "CLOSEOUT";
+  }
+  const interceptedList = Array.isArray(p.intercepted_by) ? p.intercepted_by.filter(Boolean).map(String) : [];
+  const summary = sanitizeAgentText(
+    String(
+      p.reason ||
+        p.error ||
+        (isBackjump && interceptedList.length > 0 ? interceptedList.join(", ") : "") ||
+        p.verdict ||
+        (ev.job_id ? `${badge} ${ev.job_id}` : badge),
+    ),
+    96,
+  );
+  return {
+    event_id: String(ev.event_id || ""),
+    event_type: et,
+    ts_ms: tsMs,
+    calibrated_ts_ms: calMs,
+    calibrated: hasOffset,
+    is_backjump: isBackjump,
+    from_stage: fromStage,
+    to_stage: toStage,
+    badge,
+    summary,
+    job_id: String(ev.job_id || ""),
+    trace_id: String(ev.trace_id || ""),
+  };
+}
+
 export function buildTraceTimeline({
   agyDataDir,
   DatabaseSyncCtor,
@@ -813,9 +985,14 @@ export function buildTraceTimeline({
   clockOffsetMs = null,
   clockMeta = null,
   remoteSpans = [],
+  lineageEvents = [],
 }) {
   const t0 = performance.now();
   const cappedTurns = Math.min(200, Math.max(1, Number(maxTurns) || 60));
+  const rawMarkers = (Array.isArray(lineageEvents) ? lineageEvents : [])
+    .map((ev) => normalizeLineageMarker(ev, clockOffsetMs))
+    .filter(Boolean)
+    .sort((a, b) => a.calibrated_ts_ms - b.calibrated_ts_ms);
   if (!DatabaseSyncCtor) {
     return { ok: false, observed_at: Date.now(), probe_ms: 0, error: "node:sqlite unavailable" };
   }
@@ -831,6 +1008,7 @@ export function buildTraceTimeline({
       lanes: [],
       span_links: [],
       remote_spans: calibrateRemoteSpans(remoteSpans, clockOffsetMs),
+      lineage_markers: rawMarkers,
       clock_calibration: clockMeta || { clock_offset_ms: clockOffsetMs },
       t_min_ms: 0,
       t_max_ms: 0,
@@ -1019,14 +1197,33 @@ export function buildTraceTimeline({
     for (const lnk of lane.span_links) allLinks.push(lnk);
     if (lane.parent_id) {
       const parentLane = orderedNodes.find((x) => x.id === lane.parent_id);
-      const spawnSpan = parentLane?.spans?.find((sp) => sp.kind === "subagent_spawn" && sp.summary.includes(lane.role || lane.type_name)) || null;
+      const subName = lane.role || lane.type_name || lane.title || lane.short_id;
+      const spawnSpan = parentLane?.spans?.find((sp) => sp.kind === "subagent_spawn" && sp.summary.includes(subName)) || null;
+      const forkMs = spawnSpan?.start_ts_ms || lane.start_ts_ms || lane.turns[0]?.start_ts_ms || lane.spans[0]?.start_ts_ms || 0;
       allLinks.push({
         kind: "subagent",
         from_lane_id: lane.parent_id,
         to_lane_id: lane.id,
         call_id: spawnSpan?.call_id || "",
-        ts_ms: spawnSpan?.start_ts_ms || lane.turns[0]?.start_ts_ms || lane.spans[0]?.start_ts_ms || 0,
-        summary: `${lane.role || lane.type_name} (L${lane.depth})`,
+        ts_ms: forkMs,
+        summary: `${subName} (L${lane.depth})`,
+      });
+      const retSpan = [...(lane.spans || [])].reverse().find((sp) => sp.tool_name === "send_message") || null;
+      const isChildRunning = lane.state === "running";
+      const returnMs = isChildRunning ? 0 : (retSpan?.end_ts_ms || lane.end_ts_ms || 0);
+      const childDurS = returnMs > forkMs && forkMs > 0
+        ? Math.round(((returnMs - forkMs) / 1000) * 10) / 10
+        : (lane.duration_s || 0);
+      allLinks.push({
+        kind: "subagent_return",
+        from_lane_id: lane.id,
+        to_lane_id: lane.parent_id,
+        call_id: retSpan?.call_id || "",
+        ts_ms: returnMs,
+        fork_ts_ms: forkMs,
+        in_progress: isChildRunning,
+        duration_s: childDurS,
+        summary: isChildRunning ? `${subName} 执行中` : `${subName} 归来 (${childDurS}s)`,
       });
     }
   }
@@ -1058,13 +1255,85 @@ export function buildTraceTimeline({
     return true;
   });
 
+  const calMarkers = rawMarkers.filter((mk) => {
+    if (!hasLocalWindow) return true;
+    const ts = Number(mk.calibrated_ts_ms || 0);
+    if (ts <= 0) return true;
+    return ts >= localMin - winPadMs && ts <= localMax + winPadMs;
+  });
+
   let tMin = localMin;
   let tMax = localMax;
   for (const rsp of calRemote) {
     if (rsp.calibrated_start_ms && rsp.calibrated_start_ms < tMin) tMin = rsp.calibrated_start_ms;
     if (rsp.calibrated_end_ms && rsp.calibrated_end_ms > tMax) tMax = rsp.calibrated_end_ms;
   }
+  for (const mk of calMarkers) {
+    if (mk.calibrated_ts_ms && mk.calibrated_ts_ms < tMin) tMin = mk.calibrated_ts_ms;
+    if (mk.calibrated_ts_ms && mk.calibrated_ts_ms > tMax) tMax = mk.calibrated_ts_ms;
+  }
   if (!Number.isFinite(tMin)) tMin = 0;
+
+  const effMarkers = calMarkers.length > 0 ? calMarkers : rawMarkers;
+  const cycleRaw = [];
+  const rootLane = orderedNodes[0] || null;
+  if (tMin > 0 || rootLane) {
+    cycleRaw.push({
+      kind: "start",
+      ts_ms: tMin || rootLane?.start_ts_ms || 0,
+      label: "开始",
+      lane_id: rootLane?.id || targetRootId,
+      detail: rootLane?.title || "主代理启动",
+    });
+  }
+  for (const lnk of allLinks) {
+    if (lnk.kind === "subagent" && lnk.ts_ms > 0) {
+      cycleRaw.push({
+        kind: "fork",
+        ts_ms: lnk.ts_ms,
+        label: "叉出 ↘",
+        lane_id: lnk.to_lane_id,
+        detail: lnk.summary || "派发子代理",
+      });
+    } else if (lnk.kind === "subagent_return" && lnk.ts_ms > 0) {
+      cycleRaw.push({
+        kind: "return",
+        ts_ms: lnk.ts_ms,
+        label: "归来 ↗",
+        lane_id: lnk.from_lane_id,
+        detail: lnk.summary || "子代理归来",
+      });
+    }
+  }
+  for (const mk of effMarkers) {
+    cycleRaw.push({
+      kind: mk.is_backjump ? "loop_back" : "stage",
+      ts_ms: Number(mk.calibrated_ts_ms || mk.ts_ms || 0),
+      label: mk.badge || mk.event_type,
+      is_backjump: Boolean(mk.is_backjump),
+      from_stage: mk.from_stage || "",
+      to_stage: mk.to_stage || "",
+      detail: mk.summary || mk.event_type,
+    });
+  }
+  cycleRaw.sort((a, b) => (a.ts_ms || 0) - (b.ts_ms || 0));
+  let curRound = 1;
+  const cycleFlow = [];
+  for (const item of cycleRaw) {
+    if (item.kind === "loop_back") curRound += 1;
+    cycleFlow.push({ ...item, round: curRound });
+  }
+  if (rootLane && rootLane.state !== "running" && (tMax > 0 || rootLane.end_ts_ms > 0)) {
+    cycleFlow.push({
+      kind: "end",
+      round: curRound,
+      ts_ms: tMax || rootLane.end_ts_ms || 0,
+      label: "结束",
+      lane_id: rootLane.id,
+      detail: `${rootLane.title || "主代理"} 收口 (${tMax > tMin ? `${Math.round((tMax - tMin) / 1000)}s` : `${rootLane.duration_s || 0}s`})`,
+    });
+  }
+  const loopRounds = Math.max(1, curRound);
 
   const lanesOut = orderedNodes.map(({ span_links, ...lane }) => lane);
   const res = {
@@ -1083,6 +1352,9 @@ export function buildTraceTimeline({
     lanes: lanesOut,
     span_links: allLinks,
     remote_spans: calRemote,
+    lineage_markers: effMarkers,
+    cycle_flow: cycleFlow.slice(0, 40),
+    loop_rounds: loopRounds,
   };
 
   if (Buffer.byteLength(JSON.stringify(res), "utf8") > TRACE_MAX_BYTES) {
@@ -1218,6 +1490,7 @@ export function extractCaseAgentSignal(agyDataDir, DatabaseSyncCtor, caseId = ""
 
       const gen = readDbGenSummary(db);
       const state = hasActiveTail ? "running" : "idle";
+      const wallMs = firstTs > 0 && latestTs > firstTs ? latestTs - firstTs : null;
       matches.push({
         isSub,
         mtimeMs: cand.mtimeMs,
@@ -1227,10 +1500,16 @@ export function extractCaseAgentSignal(agyDataDir, DatabaseSyncCtor, caseId = ""
           state,
           prompt_ts_ms: firstTs || latestTs,
           latest_ts_ms: latestTs,
+          wall_ms: wallMs,
           focus,
           current_model: gen?.current_model || "",
           current_effort: gen?.current_effort || "",
           current_model_label: gen?.current_model_label || "",
+          turn_count: gen?.turn_count || 0,
+          avg_ttft_s: gen?.avg_ttft_s ?? null,
+          avg_llm_total_s: gen?.avg_llm_total_s ?? null,
+          avg_tokens_per_turn: gen?.avg_tokens_per_turn ?? null,
+          total_tokens: gen?.total_tokens ?? 0,
           inferred_module: inferModuleFromToolAndFocus(latestTool, focus),
         },
       });
