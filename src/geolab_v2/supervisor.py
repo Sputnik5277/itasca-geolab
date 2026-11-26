@@ -306,15 +306,32 @@ class OutOfProcessSupervisor:
                 output_cas_sha=out_sha, result=outcome.result, error=outcome.error,
             )
             from .lineage_events import emit_lineage_event
-            emit_lineage_event(
-                event_type="TRIAL_PROMOTED_SILVER" if final_status == "SUCCEEDED" else "TRIAL_FAILED",
-                payload={"status": final_status, "operation": spec.operation, "exit_code": outcome.exit_code},
-                trace_id=trace_id_val,
-                case_id=str(case_id or ""),
-                job_id=job_id,
-                cases_root=Path(cases_root_opt) if cases_root_opt else None,
-                ledger=self.ledger,
-            )
+            if spec.operation == "render":
+                emit_lineage_event(
+                    event_type="RENDER_COMPLETED",
+                    payload={
+                        "status": final_status,
+                        "operation": spec.operation,
+                        "exit_code": outcome.exit_code,
+                        "cas_hashes": dict(cas_hashes),
+                    },
+                    trace_id=trace_id_val,
+                    case_id=str(case_id or ""),
+                    job_id=job_id,
+                    cases_root=Path(cases_root_opt) if cases_root_opt else None,
+                    ledger=self.ledger,
+                    event_id=f"render:{job_id}:{final_status.lower()}",
+                )
+            else:
+                emit_lineage_event(
+                    event_type="TRIAL_PROMOTED_SILVER" if final_status == "SUCCEEDED" else "TRIAL_FAILED",
+                    payload={"status": final_status, "operation": spec.operation, "exit_code": outcome.exit_code},
+                    trace_id=trace_id_val,
+                    case_id=str(case_id or ""),
+                    job_id=job_id,
+                    cases_root=Path(cases_root_opt) if cases_root_opt else None,
+                    ledger=self.ledger,
+                )
         except Exception as exc:
             crash_dur_ms = round(max(0.0, (time.perf_counter() - t0_mono) * 1000.0), 2)
             crash_end_ms = max(int(time.time() * 1000), start_epoch_ms + int(round(crash_dur_ms)))
@@ -333,6 +350,24 @@ class OutOfProcessSupervisor:
                 job_id, status="CRASHED", fence_token=fence,
                 error={"code": CanonicalErrorCode.SUPERVISOR_INTERNAL, "message": f"{type(exc).__name__}: {exc}"},
             )
+            try:
+                from .lineage_events import emit_lineage_event
+                emit_lineage_event(
+                    event_type="RENDER_COMPLETED" if spec.operation == "render" else "TRIAL_FAILED",
+                    payload={
+                        "status": "CRASHED",
+                        "operation": spec.operation,
+                        "error": f"{type(exc).__name__}: {exc}",
+                    },
+                    trace_id=str(spec.extra.get("trace_id") or ""),
+                    case_id=str(spec.extra.get("case_id") or ""),
+                    job_id=job_id,
+                    cases_root=Path(spec.extra["cases_root"]) if spec.extra.get("cases_root") else None,
+                    ledger=self.ledger,
+                    event_id=f"render:{job_id}:crashed" if spec.operation == "render" else None,
+                )
+            except Exception:
+                pass
         finally:
             stop_hb.set()
             hb.join(timeout=1.0)

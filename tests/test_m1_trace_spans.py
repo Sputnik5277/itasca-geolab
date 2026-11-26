@@ -76,7 +76,7 @@ def test_m1_health_exposes_server_epoch_ms(tmp_path: Path) -> None:
         after_ms = int(time.time() * 1000) + 2000
         assert status_code == 200
         assert body["status"] == "ok"
-        assert body["tools_count"] == 6
+        assert body["tools_count"] == 7
         assert isinstance(body.get("server_epoch_ms"), int)
         assert before_ms <= body["server_epoch_ms"] <= after_ms
     finally:
@@ -252,7 +252,7 @@ def test_m1_supervisor_and_mcp_server_propagate_optional_trace_fields(tmp_path: 
         # Verify 6-primitive signature backward compatibility
         mcp = build_v2_server(sup)
         tools = {t.name: t for t in asyncio.run(mcp.list_tools())}
-        assert len(tools) == 6
+        assert len(tools) == 7
         for tname in ("itasca_submit", "itasca_render"):
             params = inspect.signature(tools[tname].fn).parameters
             for opt in ("parent_span_id", "agent_id", "geolab_module"):

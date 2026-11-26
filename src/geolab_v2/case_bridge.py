@@ -14,7 +14,24 @@ from typing import Any
 
 SAFE_CASE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,95}$")
 DEFAULT_CASES_ROOT = Path(r"D:\CodexSidecars\itasca-mcp\own-library\cases")
+DEFAULT_PARITY_BRICKS_ROOT = Path(r"D:\CodexSidecars\itasca-mcp\own-library\parity-bricks")
+DEFAULT_ROADMAPS_ROOT = Path(r"D:\CodexSidecars\itasca-geolab\runtime\roadmaps")
+_PROTECTED_CASE_PREFIX_RE = re.compile(r"^(?:V0[1-4]|S(?:0[2-9]|1[0-7]))(?:_|$)", re.IGNORECASE)
 _MANIFEST_LOCK = threading.Lock()
+
+
+def is_protected_formal_case(case_id: str, case_dir: Path | None = None) -> tuple[bool, str]:
+    """Guard formal benchmark/published cases (V01..V04, S02..S17, closeout verdicts, or .case_lock) against overwrite."""
+    cid = (case_id or "").strip()
+    if _PROTECTED_CASE_PREFIX_RE.match(cid):
+        return True, f"protected_formal_case_id:{cid}"
+    if case_dir is not None:
+        cdir = Path(case_dir)
+        if (cdir / ".case_lock").exists():
+            return True, "case_lock_present"
+        if (cdir / "evidence" / "autoloop-closeout.json").is_file() or (cdir / "evidence" / "closeout_verdict.json").is_file():
+            return True, "closeout_verdict_present"
+    return False, ""
 
 
 def validate_case_id(case_id: str) -> str:
@@ -108,6 +125,11 @@ def mirror_job_outputs_to_case(
             encoding="utf-8",
         )
         os.replace(tmp_p, manifest_p)
+    try:
+        from .lineage_events import backfill_case_lineage_events
+        backfill_case_lineage_events(cdir, trace_ids=[trace_id] if trace_id else None, canonical_only=True)
+    except Exception:
+        pass
     return {"case_dir": str(cdir), "mirrored": mirrored, "manifest_path": str(manifest_p)}
 
 
@@ -302,6 +324,7 @@ def run_v2_case_closeout(
     db_path: Path | None = None,
     parity_bricks_root: Path | None = None,
     fts_db_path: Path | None = None,
+    roadmap_root: Path | None = None,
 ) -> dict[str, Any]:
     """Shaft 3: Bridge geolab_v2 itasca_artifact(action='closeout') to Block 6 bi-level closeout & RSI cycle."""
     from itasca_geolab.closeout.assertions import _collect_summary_blockers, _validate_results_summary, closeout_own_case
@@ -311,6 +334,7 @@ def run_v2_case_closeout(
     from itasca_geolab.code.env_fingerprint import collect_env_fingerprint
     from .lineage_events import (
         DEFAULT_WORKFLOW_DB_PATH,
+        backfill_case_lineage_events,
         emit_lineage_event,
         extract_intake_used_ids,
         read_case_lineage_events,
@@ -403,6 +427,10 @@ def run_v2_case_closeout(
     ).strip() or None
     eff_db = db_path if db_path is not None else DEFAULT_WORKFLOW_DB_PATH
 
+    try:
+        backfill_case_lineage_events(cdir, db_path=eff_db, trace_ids=[resolved_trace_id], canonical_only=True)
+    except Exception:
+        pass
     events = read_case_lineage_events(cdir, db_path=eff_db, trace_ids=[resolved_trace_id])
     used_ids = extract_intake_used_ids(events)
 
@@ -500,7 +528,7 @@ def run_v2_case_closeout(
                     closeout_trace_id=resolved_trace_id,
                     db_path=eff_db,
                     cases_root=cases_root or DEFAULT_CASES_ROOT,
-                    parity_bricks_root=parity_bricks_root,
+                    parity_bricks_root=parity_bricks_root or DEFAULT_PARITY_BRICKS_ROOT,
                 )
             except Exception as _rce:
                 rsi_cycle = {"error": f"{type(_rce).__name__}: {_rce}"}
@@ -533,6 +561,28 @@ def run_v2_case_closeout(
             "lineage_receipt": lineage_receipt,
         }
 
+    roadmap_refresh: dict[str, Any] | None = None
+    if pe_p.is_file() and pe_data:
+        eff_rm_root = roadmap_root or DEFAULT_ROADMAPS_ROOT
+        rm_dir = eff_rm_root / case_id
+        from itasca_geolab.core.io_guards import is_pytest_live_target_blocked
+        if is_pytest_live_target_blocked(rm_dir, protected_roots=(DEFAULT_ROADMAPS_ROOT,)):
+            roadmap_refresh = {"ok": False, "skipped_pytest_isolation": True}
+        else:
+            try:
+                from itasca_geolab.plot.roadmap_ir import build_ir_from_paper_extraction
+                from itasca_geolab.plot.roadmap_render import render_roadmap
+                rm_ir = build_ir_from_paper_extraction(pe_data, case_id)
+                rm_res = render_roadmap(rm_ir, rm_dir)
+                roadmap_refresh = {
+                    "ok": bool(rm_res.get("ok", True)),
+                    "png_path": str(rm_dir / str(rm_res.get("png") or "")),
+                    "svg_path": str(rm_dir / str(rm_res.get("svg") or "")),
+                    "ir_hash": rm_res.get("ir_hash"),
+                }
+            except Exception as _rme:
+                roadmap_refresh = {"ok": False, "error": f"{type(_rme).__name__}: {_rme}"}
+
     pngs = sorted((cdir / "outputs" / "plots").glob("*.png")) if (cdir / "outputs" / "plots").is_dir() else []
     png_hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in pngs}
     return {
@@ -544,5 +594,6 @@ def run_v2_case_closeout(
         "png_sha256": png_hashes,
         "writeback_receipts": [r.to_dict() if hasattr(r, 'to_dict') else dict(r.__dict__) for r in receipts],
         "lineage_receipt": lineage_receipt,
+        **({"roadmap_refresh": roadmap_refresh} if roadmap_refresh is not None else {}),
         **({"ro_crate": pkg} if pkg else {}),
     }

@@ -39,7 +39,7 @@ def test_wave3_fish_string_literal_clears_both_55_and_invalid_plot_keyword() -> 
 
 
 def test_wave3_catalog_domains_and_mcp_server_contract(tmp_path: Path) -> None:
-    """Verify 6 tools preserved, V2_INSTRUCTIONS <= 2048B, and itasca://catalog/{domain} exposes 7-module L0/L1."""
+    """Verify 7 tools preserved, V2_INSTRUCTIONS <= 2048B, and itasca://catalog/{domain} exposes 7-module L0/L1."""
     assert len(V2_INSTRUCTIONS.encode("utf-8")) <= 2048
     assert "itasca://catalog/{domain}" in V2_INSTRUCTIONS
     assert "itasca_geolab.plot" in V2_INSTRUCTIONS
@@ -56,7 +56,7 @@ def test_wave3_catalog_domains_and_mcp_server_contract(tmp_path: Path) -> None:
 
     async def _check():
         tools = await mcp.list_tools()
-        assert len(tools) == 6
+        assert len(tools) == 7
         res_list = await mcp.read_resource("itasca://catalog/plot")
         items = getattr(res_list, "contents", res_list)
         doc = json.loads(items[0].content)

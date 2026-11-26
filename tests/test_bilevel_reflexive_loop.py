@@ -327,7 +327,7 @@ def test_mainline_dark_mines_rsi_db_path_headless_gate_incident_guard_and_6tools
     # 4. Strict 6-tool contract & <= 2 KB instructions
     sup = OutOfProcessSupervisor(tmp_path / "sup_rt", enforce_dual_host_lock=False)
     mcp = build_v2_server(sup)
-    assert len(asyncio.run(mcp.list_tools())) == 6
+    assert len(asyncio.run(mcp.list_tools())) == 7
     assert len(V2_INSTRUCTIONS.encode("utf-8")) <= 2048
 def test_write_back_false_early_block_and_legacy_monkeypatch_zero_live_leak(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

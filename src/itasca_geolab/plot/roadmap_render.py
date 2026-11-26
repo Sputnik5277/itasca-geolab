@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+import os
 import textwrap
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -18,6 +20,8 @@ from .flow_archetypes import (
 from .pub_font_style import configure_pub_tnr_cjk_fonts
 from .roadmap_ir import ir_hash, validate_ir
 from .roadmap_layout import count_segment_crossings, layout_roadmap
+
+_RENDER_LOCK = threading.Lock()
 
 _EDGE_COLORS: dict[str, tuple[str, str]] = {
     "flow": ("#1E293B", "-"),
@@ -220,6 +224,18 @@ def render_roadmap(
     dpi: int = 200,
     max_retries: int = 3,
 ) -> dict[str, Any]:
+    with _RENDER_LOCK:
+        return _render_roadmap_unlocked(ir, out_dir, title=title, dpi=dpi, max_retries=max_retries)
+
+
+def _render_roadmap_unlocked(
+    ir: dict[str, Any],
+    out_dir: str | Path,
+    *,
+    title: str | None = None,
+    dpi: int = 200,
+    max_retries: int = 3,
+) -> dict[str, Any]:
     import matplotlib.pyplot as plt
 
     eff_ir = dict(ir)
@@ -236,12 +252,13 @@ def render_roadmap(
     png_name = f"roadmap_{short_h}.png"
     svg_name = f"roadmap_{short_h}.svg"
 
-    for old_f in out_p.glob("roadmap_*"):
-        if old_f.suffix.lower() in (".png", ".svg") and old_f.name not in (png_name, svg_name):
-            try:
-                old_f.unlink()
-            except OSError:
-                pass
+    os.environ.setdefault("MPLBACKEND", "Agg")
+    try:
+        import matplotlib
+        if matplotlib.get_backend().lower() != "agg":
+            matplotlib.use("Agg", force=False)
+    except Exception:
+        pass
 
     png_path = out_p / png_name
     svg_path = out_p / svg_name
@@ -328,4 +345,11 @@ def render_roadmap(
         "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
     (out_p / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    if png_path.is_file() and png_path.stat().st_size > 0:
+        for old_f in out_p.glob("roadmap_*"):
+            if old_f.suffix.lower() in (".png", ".svg") and old_f.name not in (png_name, svg_name):
+                try:
+                    old_f.unlink()
+                except OSError:
+                    pass
     return manifest

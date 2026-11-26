@@ -74,7 +74,7 @@ async def test_v2_asgi_host_403_bearer_401_health_and_mcp_initialize(tmp_path: P
                 assert r_h.status_code == 200
                 body_h = r_h.json()
                 assert body_h["status"] == "ok"
-                assert body_h["tools_count"] == 6
+                assert body_h["tools_count"] == 7
 
                 # 2. DNS-rebinding Host header rejected with 403
                 r_403 = await client.get("/health", headers={"Host": "evil.attacker.com:19080"})
@@ -132,6 +132,7 @@ async def test_v2_asgi_host_403_bearer_401_health_and_mcp_initialize(tmp_path: P
                     "itasca_artifact",
                     "itasca_job",
                     "itasca_knowledge",
+                    "itasca_pipeline",
                     "itasca_render",
                     "itasca_submit",
                     "itasca_verify",

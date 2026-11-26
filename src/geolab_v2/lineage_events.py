@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -17,9 +18,13 @@ CANONICAL_LINEAGE_EVENTS = frozenset({
     "TRIAL_SUBMITTED",
     "TRIAL_FAILED",
     "FORENSIC_TRIGGERED",
+    "RENDER_COMPLETED",
+    "PIPELINE_STAGE_COMPLETED",
     "TRIAL_PROMOTED_SILVER",
     "CLOSEOUT_CONSOLIDATED",
 })
+
+_JSONL_LOCK = threading.Lock()
 
 _DEFAULT_RUNTIME_DIR = Path(os.environ.get("GEOLAB_V2_RUNTIME", r"D:\CodexSidecars\itasca-geolab\runtime\v2-supervisor"))
 DEFAULT_WORKFLOW_DB_PATH = _DEFAULT_RUNTIME_DIR / "v2-workflow.sqlite3"
@@ -87,16 +92,17 @@ def _append_jsonl_fsync(path: Path, event: dict[str, Any]) -> bool:
     if _is_blocked_pytest_live_path(path):
         return False
     ev_id = str(event.get("event_id") or "")
-    if _event_id_present(path, ev_id):
-        return False
-    path.parent.mkdir(parents=True, exist_ok=True)
-    raw = (json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8")
-    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
-    try:
-        os.write(fd, raw)
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    with _JSONL_LOCK:
+        if _event_id_present(path, ev_id):
+            return False
+        path.parent.mkdir(parents=True, exist_ok=True)
+        raw = (json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8")
+        fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+        try:
+            os.write(fd, raw)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
     return True
 
 
@@ -164,11 +170,111 @@ def emit_lineage_event(
     }
 
 
+def _query_ledger_case_events(
+    *,
+    case_id: str,
+    db_path: Path,
+    trace_ids: Iterable[str] | None = None,
+    canonical_only: bool = False,
+) -> list[dict[str, Any]]:
+    if not db_path.is_file():
+        return []
+    tr_set = {str(t).strip() for t in (trace_ids or ()) if str(t).strip()}
+    out: list[dict[str, Any]] = []
+    try:
+        led = DurableLedger(db_path)
+        con = led._connect(readonly=True)
+        try:
+            if tr_set:
+                placeholders = ",".join("?" for _ in tr_set)
+                rows = con.execute(
+                    "SELECT seq, job_id, trace_id, event_type, payload_json, occurred_at "
+                    f"FROM job_events WHERE (job_id = ? OR json_extract(payload_json, '$.case_id') = ? OR trace_id IN ({placeholders})) "
+                    "ORDER BY seq ASC LIMIT 500",
+                    [f"case:{case_id}", case_id, *sorted(tr_set)],
+                ).fetchall()
+            else:
+                rows = con.execute(
+                    "SELECT seq, job_id, trace_id, event_type, payload_json, occurred_at "
+                    "FROM job_events WHERE (job_id = ? OR json_extract(payload_json, '$.case_id') = ?) "
+                    "ORDER BY seq ASC LIMIT 500",
+                    (f"case:{case_id}", case_id),
+                ).fetchall()
+            for r in rows:
+                ev_type = str(r["event_type"] or "")
+                if canonical_only and ev_type not in CANONICAL_LINEAGE_EVENTS:
+                    continue
+                try:
+                    pl = json.loads(r["payload_json"] or "{}")
+                except Exception:
+                    pl = {}
+                if not isinstance(pl, dict):
+                    pl = {}
+                pl_cid = str(pl.get("case_id") or "").strip()
+                r_jid = str(r["job_id"] or "").strip()
+                if pl_cid:
+                    if pl_cid != case_id:
+                        continue
+                elif r_jid.startswith("case:") and r_jid != f"case:{case_id}":
+                    continue
+                elif not pl_cid and not r_jid.startswith("case:"):
+                    # Keep trace-matched rows only if they actually belong to this case when case_id is absent
+                    pass
+                eid = str(pl.get("event_id") or f"sql:{r['seq']}")
+                out.append({
+                    "schema_version": "1.0",
+                    "event_id": eid,
+                    "ts": float(r["occurred_at"] or 0.0),
+                    "case_id": str(pl.get("case_id") or case_id),
+                    "trace_id": str(r["trace_id"] or ""),
+                    "job_id": str(r["job_id"] or ""),
+                    "event_type": ev_type,
+                    "payload": pl,
+                })
+        finally:
+            con.close()
+    except Exception:
+        return []
+    return out
+
+
+def backfill_case_lineage_events(
+    case_dir: str | Path,
+    *,
+    db_path: Path | None = None,
+    trace_ids: Iterable[str] | None = None,
+    canonical_only: bool = True,
+) -> dict[str, Any]:
+    """Backfill early canonical lineage events from DurableLedger into existing case evidence/lineage-events.jsonl."""
+    cdir = Path(case_dir)
+    if not cdir.is_dir():
+        return {"backfilled_count": 0, "total_canonical": 0, "jsonl_path": None, "skipped_missing_dir": True}
+    ev_path = cdir / "evidence" / "lineage-events.jsonl"
+    eff_db = Path(db_path) if db_path is not None else DEFAULT_WORKFLOW_DB_PATH
+    rows = _query_ledger_case_events(
+        case_id=cdir.name,
+        db_path=eff_db,
+        trace_ids=trace_ids,
+        canonical_only=canonical_only,
+    )
+    added = 0
+    for ev in rows:
+        if _append_jsonl_fsync(ev_path, ev):
+            added += 1
+    return {
+        "backfilled_count": added,
+        "total_canonical": len(rows),
+        "jsonl_path": str(ev_path),
+        "skipped_missing_dir": False,
+    }
+
+
 def read_case_lineage_events(
     case_dir: str | Path,
     *,
     db_path: Path | None = None,
     trace_ids: Iterable[str] | None = None,
+    canonical_only: bool = False,
 ) -> list[dict[str, Any]]:
     """Read and deduplicate inner-loop events from JSONL and optional DurableLedger SQLite."""
     cdir = Path(case_dir)
@@ -187,6 +293,8 @@ def read_case_lineage_events(
                 continue
             if not isinstance(obj, dict):
                 continue
+            if canonical_only and str(obj.get("event_type") or "") not in CANONICAL_LINEAGE_EVENTS:
+                continue
             eid = str(obj.get("event_id") or f"jsonl:{len(merged)}")
             if eid in seen:
                 continue
@@ -194,58 +302,12 @@ def read_case_lineage_events(
             merged.append(obj)
 
     eff_db = Path(db_path) if db_path is not None else DEFAULT_WORKFLOW_DB_PATH
-    tr_set = {str(t).strip() for t in (trace_ids or ()) if str(t).strip()}
-    if eff_db.is_file():
-        try:
-            led = DurableLedger(eff_db)
-            con = led._connect(readonly=True)
-            try:
-                if tr_set:
-                    placeholders = ",".join("?" for _ in tr_set)
-                    rows = con.execute(
-                        f"SELECT seq, job_id, trace_id, event_type, payload_json, occurred_at "
-                        f"FROM job_events WHERE trace_id IN ({placeholders}) ORDER BY seq ASC LIMIT 500",
-                        sorted(tr_set),
-                    ).fetchall()
-                else:
-                    rows = con.execute(
-                        "SELECT seq, job_id, trace_id, event_type, payload_json, occurred_at "
-                        "FROM job_events WHERE (job_id = ? OR json_extract(payload_json, '$.case_id') = ?) "
-                        "ORDER BY seq ASC LIMIT 500",
-                        (f"case:{cid}", cid),
-                    ).fetchall()
-                for r in rows:
-                    try:
-                        pl = json.loads(r["payload_json"] or "{}")
-                    except Exception:
-                        pl = {}
-                    if not isinstance(pl, dict):
-                        pl = {}
-                    pl_cid = str(pl.get("case_id") or "").strip()
-                    r_jid = str(r["job_id"] or "").strip()
-                    if pl_cid:
-                        if pl_cid != cid:
-                            continue
-                    elif r_jid.startswith("case:") and r_jid != f"case:{cid}":
-                        continue
-                    eid = str(pl.get("event_id") or f"sql:{r['seq']}")
-                    if eid in seen:
-                        continue
-                    seen.add(eid)
-                    merged.append({
-                        "schema_version": "1.0",
-                        "event_id": eid,
-                        "ts": float(r["occurred_at"] or 0.0),
-                        "case_id": str(pl.get("case_id") or cid),
-                        "trace_id": str(r["trace_id"] or ""),
-                        "job_id": str(r["job_id"] or ""),
-                        "event_type": str(r["event_type"] or ""),
-                        "payload": pl,
-                    })
-            finally:
-                con.close()
-        except Exception:
-            pass
+    for ev in _query_ledger_case_events(case_id=cid, db_path=eff_db, trace_ids=trace_ids, canonical_only=canonical_only):
+        eid = str(ev.get("event_id") or "")
+        if eid in seen:
+            continue
+        seen.add(eid)
+        merged.append(ev)
 
     merged.sort(key=lambda e: float(e.get("ts") or 0.0))
     return merged

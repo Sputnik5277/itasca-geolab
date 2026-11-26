@@ -2,7 +2,7 @@
 """Itasca-GeoLab v2 Session 1 Streamable HTTP Supervisor Service (Decision 1A + 2A + 3A).
 
 Features:
-  - Hosts FastMCP Streamable HTTP (/mcp) with 6 core primitives + 4 progressive-disclosure resources
+  - Hosts FastMCP Streamable HTTP (/mcp) with 7 core primitives + 4 progressive-disclosure resources
   - Enforces Host allowlist (DNS-rebinding 403 guard)
   - Constant-time Bearer Token verification (hmac.compare_digest) with hot-reloaded active + 24h previous grace rotation
   - Unauthenticated lightweight /health probe reporting real Windows Session ID & active key ID
@@ -26,6 +26,8 @@ import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
+
+os.environ.setdefault("MPLBACKEND", "Agg")
 
 import uvicorn
 
@@ -114,11 +116,13 @@ class V2SecurityAndSSEMiddleware:
         supervisor: OutOfProcessSupervisor,
         token_store: HotReloadTokenStore,
         allowed_hosts: frozenset[str] = DEFAULT_ALLOWED_HOSTS,
+        mcp_server: Any = None,
     ) -> None:
         self.app = app
         self.supervisor = supervisor
         self.token_store = token_store
         self.allowed_hosts = allowed_hosts
+        self.mcp_server = mcp_server
 
     @staticmethod
     def _get_header(scope: dict[str, Any], name: bytes) -> str:
@@ -217,6 +221,12 @@ class V2SecurityAndSSEMiddleware:
         path = scope.get("path") or ""
         method = (scope.get("method") or "GET").upper()
         if path == "/health" and method == "GET":
+            t_cnt = 7
+            if self.mcp_server is not None:
+                try:
+                    t_cnt = len(await self.mcp_server.list_tools())
+                except Exception:
+                    t_cnt = 7
             await self._send_json(
                 send, 200,
                 {
@@ -226,7 +236,7 @@ class V2SecurityAndSSEMiddleware:
                     "pid": os.getpid(),
                     "session_id": get_current_session_id(),
                     "active_kid": self.token_store.active_kid,
-                    "tools_count": 6,
+                    "tools_count": t_cnt,
                     "runtime_dir": str(self.supervisor.runtime_dir),
                     "server_epoch_ms": int(time.time() * 1000),
                 },
@@ -266,7 +276,7 @@ def create_app(
     inner = mcp.http_app(path="/mcp", transport="streamable-http")
     store = HotReloadTokenStore(token_file)
     wrapped = V2SecurityAndSSEMiddleware(
-        inner, supervisor=sup, token_store=store, allowed_hosts=allowed_hosts
+        inner, supervisor=sup, token_store=store, allowed_hosts=allowed_hosts, mcp_server=mcp
     )
     return wrapped, sup
 

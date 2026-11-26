@@ -258,7 +258,15 @@ class DurableLedger:
 
     def append_event(self, job_id: str, event_type: str, payload: dict[str, Any], *, trace_id: str = "") -> int:
         now = time.time()
+        ev_id = str((payload or {}).get("event_id") or "").strip()
         with self._tx() as con:
+            if ev_id:
+                existing = con.execute(
+                    "SELECT seq FROM job_events WHERE event_type = ? AND json_extract(payload_json, '$.event_id') = ? LIMIT 1",
+                    (event_type, ev_id),
+                ).fetchone()
+                if existing is not None:
+                    return int(existing["seq"])
             tid = trace_id
             if not tid:
                 r = con.execute("SELECT trace_id FROM jobs WHERE job_id = ?", (job_id,)).fetchone()

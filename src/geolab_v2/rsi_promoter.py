@@ -93,6 +93,65 @@ def load_auto_rules(rules_path: Path | None = None) -> list[dict[str, Any]]:
     return []
 
 
+_GENERIC_CMD_ALLOWLIST = frozenset({
+    "model large-strain on",
+    "model large-strain off",
+    "model new",
+    "zone fluid biot off",
+    "zone fluid biot on",
+})
+
+_CASE_SPECIFIC_CMD_RE = re.compile(
+    r"(\brange\s+group\s+['\"][^'\"]+['\"]|"
+    r"\bslot\s+['\"][^'\"]+['\"]|"
+    r"^\s*model\s+solve\s+fluid\s+cycles\s+\d+\s*$|"
+    r"^\s*zone\s+gridpoint\s+fix\s+velocity-[xyz]\s+range\s+position-[xyz]\b)",
+    re.IGNORECASE,
+)
+
+
+def _extract_contrast_candidate_cmds(forbidden_cmds: list[str]) -> list[str]:
+    """Strategy B: filter generic/case-specific literals and generalize unphysical parameter bugs."""
+    generalized_high_signal: list[str] = []
+    other_cmds: list[str] = []
+    seen: set[str] = set()
+    for raw_cmd in forbidden_cmds:
+        c = str(raw_cmd or "").strip()
+        if not c:
+            continue
+        if c.lower() in _GENERIC_CMD_ALLOWLIST:
+            continue
+        m_biot = re.match(r"^(zone\s+gridpoint\s+initialize\s+biot\s+([0-9.eE+-]+))(?:\s+range\b.*)?$", c, re.I)
+        if m_biot:
+            try:
+                if float(m_biot.group(2)) > 1.0:
+                    gen = m_biot.group(1)
+                    if gen not in seen:
+                        seen.add(gen)
+                        generalized_high_signal.append(gen)
+                    continue
+            except ValueError:
+                pass
+        if _CASE_SPECIFIC_CMD_RE.search(c):
+            continue
+        if c not in seen:
+            seen.add(c)
+            other_cmds.append(c)
+    return (generalized_high_signal + other_cmds)[:8]
+
+
+def _load_raw_policy_doc(pp: Path) -> dict[str, Any]:
+    if not pp.is_file():
+        return {}
+    try:
+        old = json.loads(pp.read_text(encoding="utf-8"))
+        if isinstance(old, dict):
+            return dict(old)
+    except Exception:
+        pass
+    return {}
+
+
 def save_auto_rules(
     rules: list[dict[str, Any]],
     *,
@@ -102,23 +161,49 @@ def save_auto_rules(
     rp = rules_path or DEFAULT_AUTO_RULES_PATH
     pp = policy_path or DEFAULT_RSI_POLICY_PATH
     ok_rules = _atomic_write_json(rp, {"schema_version": "1.0", "updated_at": time.time(), "rules": rules})
-    existing_pol: dict[str, str] = {}
-    if pp.is_file():
-        try:
-            old = json.loads(pp.read_text(encoding="utf-8"))
-            if isinstance(old, dict):
-                existing_pol = {str(k): str(v) for k, v in old.items()}
-        except Exception:
-            pass
+    existing_pol = _load_raw_policy_doc(pp)
     for r in rules:
         rid = str(r.get("rule_id") or "")
         st = str(r.get("stage") or "dryrun").lower()
-        if rid and st in ("dryrun", "warn", "deny"):
+        if not rid:
+            continue
+        if st in ("dryrun", "warn", "deny"):
             existing_pol[rid] = st
-        elif rid and st == "held":
-            existing_pol[rid] = "dryrun"
+        elif st == "held":
+            cur_val = str(existing_pol.get(rid) or "").lower()
+            if cur_val not in ("dryrun", "warn", "deny"):
+                existing_pol[rid] = "held"
     ok_pol = _atomic_write_json(pp, existing_pol)
     return ok_rules and ok_pol
+
+
+def _verify_holdout_details(
+    pattern: str,
+    products: list[str],
+    holdout_scripts: list[tuple[str, str, str]] | None = None,
+) -> tuple[bool, float, list[str]]:
+    try:
+        pat = re.compile(pattern, re.IGNORECASE)
+    except re.error:
+        return False, 1.0, ["invalid_regex"]
+    samples = list(_CANONICAL_HOLDOUT) + list(holdout_scripts or [])
+    if not samples:
+        return True, 0.0, []
+    checked = 0
+    hits = 0
+    matched: list[str] = []
+    for idx, (prod, lang, txt) in enumerate(samples):
+        if products and prod not in products:
+            continue
+        checked += 1
+        m = pat.search(txt)
+        if m:
+            hits += 1
+            matched.append(f"{prod}:{lang}#{idx}:{m.group(0)[:60]}")
+    if checked == 0:
+        return True, 0.0, []
+    fp_rate = hits / float(checked)
+    return hits == 0, round(fp_rate, 4), matched[:5]
 
 
 def verify_zero_holdout_false_positives(
@@ -127,25 +212,8 @@ def verify_zero_holdout_false_positives(
     holdout_scripts: list[tuple[str, str, str]] | None = None,
 ) -> tuple[bool, float]:
     """Verify pattern hits 0% of canonical + caller-provided valid holdout scripts."""
-    try:
-        pat = re.compile(pattern, re.IGNORECASE)
-    except re.error:
-        return False, 1.0
-    samples = list(_CANONICAL_HOLDOUT) + list(holdout_scripts or [])
-    if not samples:
-        return True, 0.0
-    checked = 0
-    hits = 0
-    for prod, _lang, txt in samples:
-        if products and prod not in products:
-            continue
-        checked += 1
-        if pat.search(txt):
-            hits += 1
-    if checked == 0:
-        return True, 0.0
-    fp_rate = hits / float(checked)
-    return hits == 0, round(fp_rate, 4)
+    ok_fp, fp_rate, _ = _verify_holdout_details(pattern, products, holdout_scripts)
+    return ok_fp, fp_rate
 
 
 def _scan_recent_case_clusters(cases_root: Path | None, db_path: Path | None = None) -> dict[str, int]:
@@ -249,18 +317,41 @@ def run_cycle(
     rules = load_auto_rules(rp)
     by_id = {str(r["rule_id"]): r for r in rules}
 
-    # 1. Load jobs trace_id -> (status, case_id)
-    trace_job: dict[str, tuple[str, str]] = {}
+    # 1. Load jobs trace_id -> (status, case_id, is_admission_rejected)
+    trace_job: dict[str, tuple[str, str, bool]] = {}
     if db_path and db_path.is_file():
         try:
             con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
             cols = {r[1] for r in con.execute("PRAGMA table_info(jobs)")}
-            sel = "trace_id, status, case_id" if "case_id" in cols else "trace_id, status, idempotency_key"
-            for tr, st, cid in con.execute(f"SELECT {sel} FROM jobs WHERE trace_id != ''"):
-                trace_job[str(tr)] = (str(st or "").upper(), str(cid or ""))
+            cid_col = "case_id" if "case_id" in cols else "idempotency_key"
+            err_col = "error_json" if "error_json" in cols else "''"
+            for tr, st, cid, err_raw in con.execute(f"SELECT trace_id, status, {cid_col}, {err_col} FROM jobs WHERE trace_id != ''"):
+                is_adm_rej = False
+                if err_raw:
+                    try:
+                        ed = json.loads(str(err_raw))
+                        if isinstance(ed, dict) and str(ed.get("code") or "") == "ADMISSION_REJECTED":
+                            is_adm_rej = True
+                    except Exception:
+                        pass
+                trace_job[str(tr)] = (str(st or "").upper(), str(cid or ""), is_adm_rej)
             con.close()
         except Exception:
             pass
+
+    raw_policy_doc = _load_raw_policy_doc(pp)
+    approved_held_map: dict[str, str] = {}
+    if isinstance(raw_policy_doc.get("approved_held"), dict):
+        for k, v in raw_policy_doc["approved_held"].items():
+            lv = str(v or "").lower()
+            if lv in ("dryrun", "warn"):
+                approved_held_map[str(k)] = lv
+    for k, v in raw_policy_doc.items():
+        if k == "approved_held" or not isinstance(v, str):
+            continue
+        lv = v.lower()
+        if lv in ("dryrun", "warn"):
+            approved_held_map.setdefault(str(k), lv)
 
     # 2. Load decision_logs.jsonl
     dec_rows: list[dict[str, Any]] = []
@@ -278,6 +369,7 @@ def run_cycle(
     created_dryrun: list[str] = []
     promoted: list[dict[str, str]] = []
     demoted: list[dict[str, str]] = []
+    rejected_candidates: list[dict[str, Any]] = []
 
     # 3. CLUSTERED -> dryrun from recent 3 real cases + failed DurableLedger logs
     covered_sigs = {s.upper() for s in RULE_TO_CLUSTER_SIG.values()} | {str(r.get("cluster_sig") or "").upper() for r in rules}
@@ -314,9 +406,11 @@ def run_cycle(
                 by_id[entry["rule_id"]] = entry
                 created_dryrun.append(entry["rule_id"])
 
-    # 3b. Register HELD contrastive candidate rules from parity-bricks/contrast/CONTRAST-*.json (1A: stay HELD until approved)
+    # 3b. Register HELD contrastive candidate rules from parity-bricks/contrast/CONTRAST-*.json
     pb_contrast_dir = (Path(parity_bricks_root) / "contrast") if parity_bricks_root else None
     if pb_contrast_dir and pb_contrast_dir.is_dir():
+        parsed_contrasts: list[tuple[Path, dict[str, Any], dict[str, Any], str, list[str], str, list[str], str]] = []
+        pattern_cases: dict[tuple[str, tuple[str, ...]], set[str]] = {}
         for cf in sorted(pb_contrast_dir.glob("CONTRAST-*.json")):
             try:
                 cdoc = json.loads(cf.read_text(encoding="utf-8", errors="replace"))
@@ -326,14 +420,54 @@ def run_cycle(
             if not isinstance(cand, dict):
                 continue
             crid = str(cand.get("rule_id") or "").strip()
-            forb = [str(c).strip() for c in (cand.get("forbidden_cmds") or []) if str(c).strip()]
-            if not crid or not forb or crid in by_id:
+            forb_raw = [str(c).strip() for c in (cand.get("forbidden_cmds") or []) if str(c).strip()]
+            if not crid or not forb_raw:
                 continue
-            pat = "|".join(re.escape(c) for c in forb[:4])
             prods = [str(p) for p in (cand.get("products") or ["flac3d"])]
-            ok_fp, _ = verify_zero_holdout_false_positives(pat, prods, holdout_scripts)
-            if not ok_fp:
+            filtered_cmds = _extract_contrast_candidate_cmds(forb_raw)
+            src_case = str(cdoc.get("case_id") or "").strip()
+            if not filtered_cmds:
+                if crid not in by_id:
+                    rejected_candidates.append({
+                        "rule_id": crid,
+                        "source_contrast_id": str(cdoc.get("contrast_id") or cf.stem),
+                        "case_id": src_case,
+                        "pattern": "",
+                        "reason": "only_generic_or_case_specific_cmds",
+                        "fp_rate": 0.0,
+                        "matched_samples": [],
+                    })
                 continue
+            pat = "|".join(re.escape(c) for c in filtered_cmds)
+            pkey = (pat, tuple(sorted(prods)))
+            if src_case and not _is_test_token(src_case):
+                pattern_cases.setdefault(pkey, set()).add(src_case)
+            parsed_contrasts.append((cf, cdoc, cand, crid, filtered_cmds, pat, prods, src_case))
+
+        # Refresh source_cases on existing contrastive rules if new cross-case bricks appeared
+        for existing_r in rules:
+            epkey = (str(existing_r.get("pattern") or ""), tuple(sorted(str(p) for p in (existing_r.get("products") or []))))
+            if epkey in pattern_cases:
+                merged_sc = set(existing_r.get("source_cases") or []) | pattern_cases[epkey]
+                existing_r["source_cases"] = sorted(merged_sc)
+
+        for cf, cdoc, cand, crid, filtered_cmds, pat, prods, src_case in parsed_contrasts:
+            if crid in by_id:
+                continue
+            ok_fp, fp_rate, matched_samples = _verify_holdout_details(pat, prods, holdout_scripts)
+            if not ok_fp:
+                rejected_candidates.append({
+                    "rule_id": crid,
+                    "source_contrast_id": str(cdoc.get("contrast_id") or cf.stem),
+                    "case_id": src_case,
+                    "pattern": pat,
+                    "reason": "holdout_false_positive",
+                    "fp_rate": fp_rate,
+                    "matched_samples": matched_samples,
+                })
+                continue
+            pkey = (pat, tuple(sorted(prods)))
+            src_cases_list = sorted(pattern_cases.get(pkey, {src_case} if src_case and not _is_test_token(src_case) else set()))
             centry = {
                 "rule_id": crid,
                 "cluster_sig": f"CONTRAST:{cdoc.get('contrast_id', cf.stem)}",
@@ -343,7 +477,8 @@ def run_cycle(
                 "stage": "held",
                 "admission_state": "HELD",
                 "source_contrast_id": str(cdoc.get("contrast_id") or cf.stem),
-                "message": f"Contrastive trial delta rule from {cdoc.get('case_id', '')}: avoid {forb[0]}",
+                "source_cases": src_cases_list,
+                "message": f"Contrastive trial delta rule from {src_case}: avoid {filtered_cmds[0]}",
                 "remediation": f"Prefer {cand.get('recommended_cmds') or ['canonical Silver recipe']}",
                 "created_at": now,
                 "updated_at": now,
@@ -378,7 +513,7 @@ def run_cycle(
         hit_traces = sorted({str(h.get("trace_id") or "") for h in hits if h.get("trace_id")})
         hit_cases = sorted({
             cid for h in hits
-            for cid in [str(h.get("case_id") or trace_job.get(str(h.get("trace_id") or ""), ("", ""))[1] or "")]
+            for cid in [str(h.get("case_id") or trace_job.get(str(h.get("trace_id") or ""), ("", "", False))[1] or "")]
             if cid and not _is_test_token(cid)
         })
         warn_hits = [h for h in hits if str(h.get("verdict") or "").upper() in ("WARN", "DENY")]
@@ -387,7 +522,9 @@ def run_cycle(
         outcome_cnt = 0
         for h in eval_pool:
             tr = str(h.get("trace_id") or "")
-            jst, jcid = trace_job.get(tr, ("", ""))
+            jst, jcid, is_adm_rej = trace_job.get(tr, ("", "", False))
+            if is_adm_rej:
+                continue
             is_close_fail = bool(closeout_case_id and closeout_verdict == "FAIL" and (tr == closeout_trace_id or (jcid and jcid == closeout_case_id)))
             if jst in ("FAILED", "CRASHED") or is_close_fail:
                 fail_hits += 1
@@ -440,7 +577,24 @@ def run_cycle(
         if in_cooldown:
             continue
 
-        if st == "dryrun":
+        if st == "held":
+            approved_target = approved_held_map.get(rid)
+            distinct_src_cases = [str(c) for c in (r.get("source_cases") or []) if c and not _is_test_token(str(c))]
+            if approved_target in ("dryrun", "warn"):
+                ok_fp, _ = verify_zero_holdout_false_positives(str(r.get("pattern") or ""), list(r.get("products") or []), holdout_scripts)
+                if ok_fp:
+                    r["stage"] = approved_target
+                    r["admission_state"] = "WATCH" if approved_target == "warn" else "HELD"
+                    r["updated_at"] = now
+                    promoted.append({"rule_id": rid, "from": "held", "to": approved_target, "reason": "policy_approved_held"})
+            elif len(set(distinct_src_cases)) >= 2:
+                ok_fp, _ = verify_zero_holdout_false_positives(str(r.get("pattern") or ""), list(r.get("products") or []), holdout_scripts)
+                if ok_fp:
+                    r["stage"] = "dryrun"
+                    r["admission_state"] = "HELD"
+                    r["updated_at"] = now
+                    promoted.append({"rule_id": rid, "from": "held", "to": "dryrun", "reason": "contrast_reproduced_ge2_cases"})
+        elif st == "dryrun":
             if len(hits) >= 3 and len(hit_traces) >= 2 and len(formal_eval_traces) >= 5:
                 ok_fp, _ = verify_zero_holdout_false_positives(str(r.get("pattern") or ""), list(r.get("products") or []), holdout_scripts)
                 if ok_fp:
@@ -462,6 +616,7 @@ def run_cycle(
         "created_dryrun": created_dryrun,
         "promoted": promoted,
         "demoted": demoted,
+        "rejected_candidates": rejected_candidates,
         "active_auto_rules": [
             {
                 "rule_id": r["rule_id"],

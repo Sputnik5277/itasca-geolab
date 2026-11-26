@@ -307,7 +307,7 @@ def test_round2_full_loop_writeback_fts_rocrate_idempotency_and_6_tools(tmp_path
     # Control-plane invariant: strictly 6 tools + updated catalog domains
     sup = OutOfProcessSupervisor(tmp_path / "sup_rt", enforce_dual_host_lock=False)
     mcp = build_v2_server(sup)
-    assert len(asyncio.run(mcp.list_tools())) == 6
+    assert len(asyncio.run(mcp.list_tools())) == 7
     assert "theory_workbench" in get_catalog_domain("theory")["l1_entrypoints"]
     assert "plot_router" in get_catalog_domain("plot")["l1_entrypoints"]
     assert "three_way_parity" in get_catalog_domain("postprocess")["l1_entrypoints"]
