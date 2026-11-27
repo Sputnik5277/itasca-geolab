@@ -165,3 +165,28 @@ def test_batch3_stage_d_history_name_collision_guard() -> None:
     )
     viols = check_m3_m4_script_guards(dup_script, product="pfc3d")
     assert any(v["rule_id"] == "M4_HISTORY_ID_COLLISION" for v in viols)
+
+
+def test_batch3_1_flac3d_dynamic_stress_strain_probe_coupled(tmp_path: Path) -> None:
+    reg = CapabilityRegistry()
+    adm = AdmissionPipeline(reg)
+    res = compile_five_slot_script(
+        engine="flac3d",
+        loading_mode="ucs",
+        s3_plugins=("plugin_moisture_weakening",),
+        probe_ids=("probe_stress_strain", "probe_energy_budget"),
+        params={"constitutive_model": "drucker-prager", "dp_kphi": 12.0e6, "coh_dry": 6.0e6, "sr_pct": 50.0},
+        case_dir=tmp_path / "flac_dp_b31",
+    )
+    assert res["ok"] is True
+    txt = res["script_text"]
+    assert "fish define _m4_flac_ss_init" in txt
+    assert "local z0 = gp.pos.z(g) - gp.disp.z(g)" in txt
+    assert "fish define _m4_flac_sig_z" in txt
+    assert "-zone.stress.zz(z)" in txt and "zone.vol(z)" in txt
+    assert "fish define _m4_flac_eps_z" in txt
+    assert "fish history name '101' @_m4_flac_sig_z" in txt
+    assert "fish history name '102' @_m4_flac_eps_z" in txt
+    assert "local k_loc = c_fac * 12000000.0" in txt
+    assert not [v for v in find_rea151_violations(txt, filename="flac_dp.f3dat") if v.get("severity") == "CRITICAL"]
+    assert adm.evaluate(product="flac3d", script_text=txt).admitted is True

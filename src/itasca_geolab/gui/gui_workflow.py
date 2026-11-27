@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastmcp.server.middleware import Middleware
-from fastmcp.tools.tool import ToolResult
+from fastmcp.tools import ToolResult
 
 from itasca_mcp.bridge import get_bridge_client
 from itasca_mcp.config import get_bridge_config

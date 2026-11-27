@@ -4,6 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from .hook_probe_flac_blocks import FLAC_STRESS_STRAIN_PRE_LOAD
+
 CANONICAL_PROBE_IDS: tuple[str, ...] = (
     "probe_stress_strain",
     "probe_energy_budget",
@@ -105,16 +107,7 @@ PROBE_REGISTRY: dict[tuple[str, str], HookProbeSpec] = {
         history_interval=50,
         output_files=("probe_stress_strain.csv",),
         hooks={
-            "pre_load": (
-                "history interval 50",
-                "fish define _m4_flac_stress_strain",
-                "  global m4_flac_eps_z = 0.0",
-                "  global m4_flac_sig_z = 0.0",
-                "end",
-                "[_m4_flac_stress_strain]",
-                "fish history name '101' @m4_flac_sig_z",
-                "fish history name \'102\' @m4_flac_eps_z",
-            ),
+            "pre_load": FLAC_STRESS_STRAIN_PRE_LOAD,
             "during_step": (
                 "; @probe:probe_stress_strain quasi-static scalar history sampling at interval 50",
             ),
