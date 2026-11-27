@@ -13,6 +13,7 @@ from typing import Any, Sequence
 
 from .audit_gallery_template import (
     AUDIT_GALLERY_CSS,
+    AUDIT_GALLERY_INIT_JS,
     AUDIT_GALLERY_JS,
     AUDIT_GALLERY_MANIFEST_SCHEMA,
     AUDIT_GALLERY_SCHEMA,
@@ -406,19 +407,33 @@ def build_audit_gallery_html(
 
     doc = "\n".join([
         '<!DOCTYPE html>',
-        '<html lang="zh-CN">',
+        '<html lang="zh-CN" class="v35-root" data-v35-theme="mist" data-v35-fs="md">',
         '<head>',
         '<meta charset="UTF-8">',
-        '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">',
+        '<meta name="color-scheme" content="light dark">',
+        '<link rel="icon" href="data:,">',
         f'<meta name="geolab-audit-gallery-schema" content="{AUDIT_GALLERY_SCHEMA}">',
         f'<title>{_esc(title_txt)}</title>',
-        f'<style>{AUDIT_GALLERY_CSS}</style>',
+        f'<script>{AUDIT_GALLERY_INIT_JS}</script>',
+        f'<style data-v35-shell>{AUDIT_GALLERY_CSS}</style>',
         '</head>',
         '<body>',
         '<header class="topbar"><div class="brand">'
         f'<h1>{_esc(title_txt)}</h1>'
         f'<span class="brand-meta">{_esc(case_id)} · {_esc(engine_label)}</span></div>'
-        f'<div class="progress-meta">审阅进度：<strong>{_esc(progress_txt)}</strong></div></header>',
+        '<div class="topbar-right">'
+        f'<div class="progress-meta">审阅进度：<strong>{_esc(progress_txt)}</strong></div>'
+        '<div class="v35-ctl-group" role="group" aria-label="主题切换">'
+        '<button type="button" class="v35-ctl-btn" data-set-theme="mist" aria-pressed="true">清雾</button>'
+        '<button type="button" class="v35-ctl-btn" data-set-theme="paper" aria-pressed="false">暖纸</button>'
+        '<button type="button" class="v35-ctl-btn" data-set-theme="dark" aria-pressed="false">深夜</button>'
+        '</div>'
+        '<div class="v35-ctl-group" role="group" aria-label="字号切换">'
+        '<button type="button" class="v35-ctl-btn" data-set-fs="sm" aria-pressed="false">A-</button>'
+        '<button type="button" class="v35-ctl-btn" data-set-fs="md" aria-pressed="true">A</button>'
+        '<button type="button" class="v35-ctl-btn" data-set-fs="lg" aria-pressed="false">A+</button>'
+        '</div></div></header>',
         f'<nav class="rail-wrap" aria-label="图号导航"><div class="fig-rail">{"".join(tabs)}</div></nav>',
         '<main>',
         _render_upgrade_ledger(spec.get("upgrade_ledger")),
