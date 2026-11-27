@@ -24,6 +24,8 @@ from .assertions import (
 )
 from ..code.env_fingerprint import collect_env_fingerprint, stamp_manifest_with_env
 from .asset_packager import package_case_research_object
+from .audit_gallery_builder import build_audit_gallery_html as build_audit_gallery_html
+from .audit_gallery_gate import evaluate_audit_gallery_closeout
 from .contracts import CloseoutBundle, CloseoutInput
 from .writeback import emit_closeout_writeback
 
@@ -431,6 +433,11 @@ def run_closeout_bundle(req: CloseoutInput) -> CloseoutBundle:
                 res["ro_crate_path"] = pkg["ro_crate_path"]
                 res["metrics_lock_path"] = pkg["metrics_lock_path"]
                 res["metrics_lock_sha256"] = pkg["metrics_lock_sha256"]
+            gal_chk = evaluate_audit_gallery_closeout(req.case_dir, expected_case_id=req.case_id or None)
+            if gal_chk.get("checked"):
+                res["audit_gallery_check"] = gal_chk
+                if gal_chk.get("vetoed"):
+                    raise ValueError(f"Audit gallery gate vetoed closeout: {gal_chk['violations']}")
             receipt_p = str(Path(req.case_dir) / "evidence" / "autoloop-closeout.json")
             summary = f"Accepted own-case {req.case_dir}: {res.get('png_count', 0)} PNGs."
             wbs = emit_closeout_writeback(req, verdict="PASS", summary_text=summary, assertions=res)

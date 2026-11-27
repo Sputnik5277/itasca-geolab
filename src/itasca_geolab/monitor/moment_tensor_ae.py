@@ -4,7 +4,7 @@ from __future__ import annotations
 import csv
 import math
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 
 def sym3_eigenvalues(m: Sequence[Sequence[float]]) -> list[float]:
@@ -186,6 +186,57 @@ def resolve_effective_dt_thresh(
     return float(dt_thresh)
 
 
+def _resolve_crack_young_modulus(
+    ck: dict[str, Any],
+    young_modulus: float,
+    young_modulus_fn: Callable[[float, float, float], float] | None,
+) -> float:
+    """Resolve scalar or spatially varying local Young's modulus E(x,y,z) (Pa) with fail-closed validation."""
+    if young_modulus_fn is not None:
+        e_val = float(
+            young_modulus_fn(
+                float(ck.get("x", 0.0)),
+                float(ck.get("y", 0.0)),
+                float(ck.get("z", 0.0)),
+            )
+        )
+    else:
+        e_val = float(young_modulus)
+    if not math.isfinite(e_val) or e_val <= 0.0:
+        raise ValueError(f"Invalid positive Young's modulus E={e_val!r}")
+    return e_val
+
+
+def _compute_single_crack_mt(
+    ck: dict[str, Any],
+    *,
+    young_modulus: float,
+    poisson_ratio: float,
+    shear_opening_mode: str,
+    young_modulus_fn: Callable[[float, float, float], float] | None = None,
+) -> tuple[dict[str, Any], bool, bool]:
+    """Compute single-crack 3x3 moment tensor honoring pure_slip shear opening zeroing and optional E(r)."""
+    nx, ny, nz = float(ck.get("nx", 0.0)), float(ck.get("ny", 0.0)), float(ck.get("nz", 1.0))
+    tx, ty, tz = _tangent_unit(nx, ny, nz)
+    slip_mag = float(ck.get("slip", 0.0))
+    area = float(ck.get("area", math.pi * float(ck.get("radius", 0.0015)) ** 2))
+    mode_low = str(ck.get("mode", "")).strip().lower()
+    is_ten = mode_low.startswith("ten")
+    is_shear = mode_low.startswith(("shr", "shear"))
+    raw_opening = float(ck.get("opening", 0.0))
+    opening_eff = 0.0 if (is_shear and shear_opening_mode == "pure_slip") else raw_opening
+    e_loc = _resolve_crack_young_modulus(ck, young_modulus, young_modulus_fn)
+    res = compute_moment_tensor_from_crack(
+        normal=(nx, ny, nz),
+        opening=opening_eff,
+        slip_vec=(slip_mag * tx, slip_mag * ty, slip_mag * tz),
+        area=area,
+        young_modulus=e_loc,
+        poisson_ratio=poisson_ratio,
+    )
+    return res, is_ten, is_shear
+
+
 def invert_cracks_to_ae_events(
     cracks: Sequence[dict[str, Any]],
     *,
@@ -194,6 +245,7 @@ def invert_cracks_to_ae_events(
     young_modulus: float = 30.0e9,
     poisson_ratio: float = 0.25,
     shear_opening_mode: str = "pure_slip",
+    young_modulus_fn: Callable[[float, float, float], float] | None = None,
 ) -> list[dict[str, Any]]:
     """Cluster real cracks into AE events and sum 3x3 moment tensors per cluster.
 
@@ -226,22 +278,12 @@ def invert_cracks_to_ae_events(
         t_peak_m0 = t_start
         for k in idxs:
             ck = cracks[k]
-            nx, ny, nz = float(ck.get("nx", 0.0)), float(ck.get("ny", 0.0)), float(ck.get("nz", 1.0))
-            tx, ty, tz = _tangent_unit(nx, ny, nz)
-            slip_mag = float(ck.get("slip", 0.0))
-            area = float(ck.get("area", math.pi * float(ck.get("radius", 0.0015)) ** 2))
-            mode_low = str(ck.get("mode", "")).strip().lower()
-            is_ten = mode_low.startswith("ten")
-            is_shear = mode_low.startswith(("shr", "shear"))
-            raw_opening = float(ck.get("opening", 0.0))
-            opening_eff = 0.0 if (is_shear and shear_opening_mode == "pure_slip") else raw_opening
-            res = compute_moment_tensor_from_crack(
-                normal=(nx, ny, nz),
-                opening=opening_eff,
-                slip_vec=(slip_mag * tx, slip_mag * ty, slip_mag * tz),
-                area=area,
+            res, is_ten, _ = _compute_single_crack_mt(
+                ck,
                 young_modulus=young_modulus,
                 poisson_ratio=poisson_ratio,
+                shear_opening_mode=shear_opening_mode,
+                young_modulus_fn=young_modulus_fn,
             )
             ck_age = float(ck.get("age", 0.0))
             if res["m0"] > m0_peak or (res["m0"] == m0_peak and ck_age < t_peak_m0):
@@ -296,6 +338,99 @@ def invert_cracks_to_ae_events(
         })
     return events
 
+
+
+
+def compute_per_crack_m0_timeseries(
+    cracks: Sequence[dict[str, Any]],
+    *,
+    n_bins: int = 150,
+    t_start: float | None = None,
+    t_end: float | None = None,
+    young_modulus: float = 30.0e9,
+    poisson_ratio: float = 0.25,
+    shear_opening_mode: str = "pure_slip",
+    young_modulus_fn: Callable[[float, float, float], float] | None = None,
+    t_peak_stress: float | None = None,
+) -> dict[str, Any]:
+    """Export per-crack pure_slip M0(age) binned timeseries (distinct from Union-Find cluster t_peak_m0)."""
+    nb = int(n_bins)
+    if nb < 1:
+        raise ValueError(f"n_bins must be >= 1, got {n_bins!r}")
+    if shear_opening_mode not in ("pure_slip", "raw"):
+        raise ValueError(f"Unsupported shear_opening_mode={shear_opening_mode!r}; expected 'pure_slip' or 'raw'")
+    if not math.isfinite(float(young_modulus)) or float(young_modulus) <= 0.0:
+        raise ValueError(f"Invalid positive young_modulus={young_modulus!r}")
+    ages: list[float] = []
+    for ck in cracks:
+        ag = float(ck.get("age", 0.0))
+        if not math.isfinite(ag):
+            raise ValueError(f"Non-finite crack age={ag!r}")
+        ages.append(ag)
+    t0 = float(t_start) if t_start is not None else (min(ages) if ages else 0.0)
+    t1 = float(t_end) if t_end is not None else (max(ages) if ages else 1.0)
+    if (not cracks or (t_start is not None and t_end is not None)) and t1 <= t0:
+        raise ValueError(f"t_end ({t1}) must exceed t_start ({t0})")
+    dt = max(t1 - t0, 1e-12) / nb
+    bin_t = [t0 + (i + 0.5) * dt for i in range(nb)]
+    crack_rate = [0] * nb
+    m0_rate = [0.0] * nb
+    in_win = 0
+    for ck, ag in zip(cracks, ages):
+        if ag < t0 or ag > t1:
+            continue
+        res, _, _ = _compute_single_crack_mt(
+            ck, young_modulus=young_modulus, poisson_ratio=poisson_ratio,
+            shear_opening_mode=shear_opening_mode, young_modulus_fn=young_modulus_fn,
+        )
+        idx = min(max(int((ag - t0) / dt), 0), nb - 1)
+        crack_rate[idx] += 1
+        m0_rate[idx] += float(res["m0"])
+        in_win += 1
+    crack_cum: list[int] = []
+    m0_cum: list[float] = []
+    c_acc, m_acc = 0, 0.0
+    for c_v, m_v in zip(crack_rate, m0_rate):
+        c_acc += c_v
+        m_acc += m_v
+        crack_cum.append(c_acc)
+        m0_cum.append(m_acc)
+    max_cr = max(crack_rate) if in_win else 0
+    max_m0 = max(m0_rate) if in_win else 0.0
+    t_pk_cr = bin_t[crack_rate.index(max_cr)] if max_cr > 0 else None
+    t_pk_m0 = bin_t[m0_rate.index(max_m0)] if max_m0 > 0.0 else None
+    lag_cr = lag_m0 = None
+    if t_peak_stress is not None and math.isfinite(float(t_peak_stress)) and float(t_peak_stress) > 0.0:
+        tp = float(t_peak_stress)
+        lag_cr = 100.0 * (t_pk_cr - tp) / tp if t_pk_cr is not None else None
+        lag_m0 = 100.0 * (t_pk_m0 - tp) / tp if t_pk_m0 is not None else None
+    return {
+        "aggregation_scope": "per_crack_pure_slip" if shear_opening_mode == "pure_slip" else "per_crack_raw",
+        "distinct_from_cluster_metric": (
+            "Per-crack M0(age) binned release rate (t_peak_m0_crack_s); explicitly distinct from "
+            "Wave M1 Union-Find cluster t_peak_m0 and NOT laboratory 45 dB piezoelectric ring-down count."
+        ),
+        "shear_opening_mode": shear_opening_mode,
+        "used_local_modulus_fn": bool(young_modulus_fn is not None),
+        "n_bins": nb,
+        "t_start": t0,
+        "t_end": t1,
+        "dt_bin_s": dt,
+        "n_cracks_total": len(cracks),
+        "n_cracks_in_window": in_win,
+        "bin_t": bin_t,
+        "crack_rate": crack_rate,
+        "crack_cum": crack_cum,
+        "m0_crack_rate": m0_rate,
+        "m0_crack_cum": m0_cum,
+        "sum_m0_crack_nm": m_acc,
+        "max_crack_rate": max_cr,
+        "max_m0_crack_rate_nm": max_m0,
+        "t_peak_crack_rate_s": t_pk_cr,
+        "t_peak_m0_crack_s": t_pk_m0,
+        "lag_crack_pct_of_tpeak": lag_cr,
+        "lag_m0_crack_pct_of_tpeak": lag_m0,
+    }
 
 def load_ae_events_csv(csv_path: str | Path) -> list[dict[str, Any]]:
     """Load real S-11 / S-12 AE events CSV without synthetic augmentation."""

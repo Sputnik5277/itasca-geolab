@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .slot_backbone_flac_presets import render_flac_init_velocity_block
 from .slot_backbone_specs import (
     BACKBONE_REGISTRY,
     FIVE_BACKBONE_SLOTS,
@@ -49,6 +50,23 @@ def derive_backbone_computed_params(engine: str, loading_mode: str, params: dict
     out.setdefault("front_width", 0.0025)
     lv = float(out.get("load_vel", 1e-6))
     out.setdefault("load_vgrad", round(lv / max(h, 1e-9), 9))
+    nu = float(out.get("poisson", 0.25))
+    if not (0.0 <= nu < 0.5):
+        raise ValueError(f"Physical Poisson's ratio must satisfy 0.0 <= poisson < 0.5, got {nu!r}")
+    out.setdefault("load_vgrad_lat", round(nu * float(out["load_vgrad"]), 9))
+    raw_mode = out.get("init_velocity_mode")
+    if (not raw_mode or str(raw_mode).strip().lower() == "axial") and bool(out.get("ogrid_poisson_vgrad", False)):
+        raw_mode = "triaxial_poisson"
+    eff_vel_mode = str(raw_mode or "axial").strip().lower()
+    out["init_velocity_mode"] = eff_vel_mode
+    out.setdefault(
+        "s5_init_vel_block",
+        render_flac_init_velocity_block(
+            eff_vel_mode,
+            load_vgrad=float(out["load_vgrad"]),
+            load_vgrad_lat=float(out["load_vgrad_lat"]),
+        ),
+    )
     if "dp_dilation" not in params and "dp_qphi" in out:
         out["dp_dilation"] = round(0.25 * float(out["dp_qphi"]), 6)
     if engine == "pfc3d" and loading_mode == "triaxial" and "confining_force_n" not in params:

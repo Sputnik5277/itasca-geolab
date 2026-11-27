@@ -477,6 +477,7 @@ def run_v2_case_closeout(
     fts_db_path: Path | None = None,
     roadmap_root: Path | None = None,
     require_auditor_verdict: bool | None = None,
+    require_audit_gallery: bool = False,
 ) -> dict[str, Any]:
     """Shaft 3: Bridge geolab_v2 itasca_artifact(action='closeout') to Block 6 bi-level closeout & RSI cycle."""
     from itasca_geolab.closeout.assertions import _collect_summary_blockers, _validate_results_summary, closeout_own_case
@@ -587,6 +588,13 @@ def run_v2_case_closeout(
             if err_chk.get("vetoed"):
                 verdict_doc["accepted"] = False
                 verdict_doc.setdefault("closeout_warnings", []).extend(err_chk.get("reasons") or [])
+        from itasca_geolab.closeout.audit_gallery_gate import evaluate_audit_gallery_closeout
+        gal_chk = evaluate_audit_gallery_closeout(cdir, require_present=bool(require_audit_gallery), expected_case_id=case_id)
+        if gal_chk.get("checked"):
+            verdict_doc["audit_gallery_check"] = gal_chk
+            if gal_chk.get("vetoed"):
+                verdict_doc["accepted"] = False
+                verdict_doc.setdefault("closeout_warnings", []).extend(gal_chk.get("violations") or [])
         verdict = "PASS" if verdict_doc.get("accepted") else "FAIL"
         _soft_warns = list(verdict_doc.get("closeout_warnings") or [])
         if verdict == "FAIL" or _soft_warns:
@@ -822,6 +830,7 @@ def run_v2_case_closeout(
         "case_dir": str(cdir),
         "closeout": verdict_doc,
         **({"plot_plan_reconciliation": verdict_doc["plot_plan_reconciliation"]} if "plot_plan_reconciliation" in verdict_doc else {}),
+        **({"audit_gallery_check": verdict_doc["audit_gallery_check"]} if "audit_gallery_check" in verdict_doc else {}),
         **({"closeout_warnings": verdict_doc["closeout_warnings"]} if "closeout_warnings" in verdict_doc else {}),
         "png_sha256": png_hashes,
         "writeback_receipts": [r.to_dict() if hasattr(r, 'to_dict') else dict(r.__dict__) for r in receipts],

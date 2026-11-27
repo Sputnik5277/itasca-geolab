@@ -4,6 +4,43 @@ from __future__ import annotations
 from typing import Any
 
 
+VALID_FLAC_INIT_VELOCITY_MODES = ("axial", "triaxial_poisson", "none")
+
+
+def render_flac_init_velocity_block(
+    mode: str,
+    *,
+    load_vgrad: float,
+    load_vgrad_lat: float,
+) -> str:
+    """Render FLAC3D S5 linear velocity-gradient initialization commands.
+
+    - ``"axial"``: axial-only ``velocity-z`` linear gradient (default, backward-compatible).
+    - ``"triaxial_poisson"``: 3D Poisson-compatible ``(v_x, v_y, v_z)`` linear velocity field
+      for O-grid cylinders (eliminates plastic-yield loading-wave residual tension; verified
+      on ``imb77_ogrid_vgrad_nondil`` with ``max|sigma1| = 0.0094 MPa <= 0.02 MPa``).
+    - ``"none"``: disable initial velocity pre-initialization.
+    """
+    m = (mode or "axial").strip().lower()
+    if m not in VALID_FLAC_INIT_VELOCITY_MODES:
+        raise ValueError(
+            f"Unsupported init_velocity_mode={mode!r}; expected one of {VALID_FLAC_INIT_VELOCITY_MODES}"
+        )
+    if m == "none":
+        return "; Initial velocity gradient disabled (init_velocity_mode=none)"
+    if m == "triaxial_poisson":
+        return "\n".join((
+            "; Triaxial Poisson-compatible linear velocity gradient (O-grid plastic wave suppression)",
+            f"zone gridpoint initialize velocity-z 0.0 gradient (0,0,-{load_vgrad})",
+            f"zone gridpoint initialize velocity-x 0.0 gradient ({load_vgrad_lat},0,0)",
+            f"zone gridpoint initialize velocity-y 0.0 gradient (0,{load_vgrad_lat},0)",
+        ))
+    return "\n".join((
+        "; Linear axial velocity gradient pre-initialization to suppress step-0 inertial shock",
+        f"zone gridpoint initialize velocity-z 0.0 gradient (0,0,-{load_vgrad})",
+    ))
+
+
 def build_flac_slot_helpers(slot_block_cls: type) -> dict[str, Any]:
     """Construct FLAC3D S1/S2/S4/S5 slot builders bound to SlotBlockSpec (avoids circular imports)."""
 
@@ -113,10 +150,7 @@ def build_flac_slot_helpers(slot_block_cls: type) -> dict[str, Any]:
 
     def _flac_s5_loading(brick_id: str, *, face_group: str, isrm_note: str) -> Any:
         init_vgrad = (
-            (
-                "; Linear axial velocity gradient pre-initialization to suppress step-0 inertial shock",
-                "zone gridpoint initialize velocity-z 0.0 gradient (0,0,-{load_vgrad})",
-            )
+            ("{s5_init_vel_block}",)
             if isrm_note.upper() != "BTS"
             else ()
         )
@@ -171,5 +205,7 @@ DEFAULT_FLAC_PARAMS: dict[str, Any] = {
     "ten_dry": 4.0e6,
     "confining_pa": 5.0e6,
     "load_vel": 1e-6,
+    "init_velocity_mode": "axial",
+    "ogrid_poisson_vgrad": False,
     "max_cycles": 3000,
 }

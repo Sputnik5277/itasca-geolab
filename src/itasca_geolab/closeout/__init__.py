@@ -1,7 +1,9 @@
 """Block 6: Case Closeout Assertions, Self-Repair & Bidirectional Experience Writeback."""
 from __future__ import annotations
 
-from . import assertions, asset_packager, closeout_service, contracts, writeback
+from . import assertions, asset_packager, audit_gallery_builder, audit_gallery_gate, closeout_service, contracts, writeback
+from .audit_gallery_builder import build_audit_gallery_html
+from .audit_gallery_gate import evaluate_audit_gallery_closeout
 from .closeout_service import register, run_closeout_bundle
 from .contracts import CloseoutBundle, CloseoutInput, WritebackReceipt
 
@@ -11,8 +13,12 @@ __all__ = [
     "WritebackReceipt",
     "assertions",
     "asset_packager",
+    "audit_gallery_builder",
+    "audit_gallery_gate",
+    "build_audit_gallery_html",
     "closeout_service",
     "contracts",
+    "evaluate_audit_gallery_closeout",
     "register",
     "run_closeout_bundle",
     "writeback",
