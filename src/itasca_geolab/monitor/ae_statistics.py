@@ -235,3 +235,176 @@ def compute_deterministic_ra_af(
         },
         "points": pts,
     }
+
+
+def calibrate_dry_m0_threshold(
+    dry_events: Sequence[dict[str, Any]],
+    *,
+    target_quantile: float = 25.0,
+    min_m0: float = 0.0,
+) -> dict[str, Any]:
+    """Calibrate a fixed physical sensor amplitude threshold M0_th from a dry reference specimen.
+
+    Anchor #5: Wet/weakened specimens generate lower-energy microcracks; applying a single
+    dry-calibrated M0_th prevents sub-threshold crack inflation and preserves real AE attenuation
+    with increasing water saturation (zero randomness).
+    """
+    q = max(0.0, min(100.0, float(target_quantile)))
+    m0_vals = sorted(float(e.get("m0", 0.0)) for e in dry_events if float(e.get("m0", 0.0)) > 0.0)
+    if not m0_vals:
+        return {
+            "m0_threshold": max(0.0, float(min_m0)),
+            "target_quantile": q,
+            "n_dry_events": 0,
+            "dry_m0_median": 0.0,
+        }
+    q_val = _percentile_sorted(m0_vals, q)
+    med_val = _percentile_sorted(m0_vals, 50.0)
+    return {
+        "m0_threshold": max(float(min_m0), q_val),
+        "target_quantile": q,
+        "n_dry_events": len(m0_vals),
+        "dry_m0_median": med_val,
+    }
+
+
+def filter_events_by_m0(
+    events: Sequence[dict[str, Any]],
+    m0_threshold: float,
+) -> dict[str, Any]:
+    """Deterministically retain AE events with scalar moment m0 >= m0_threshold."""
+    th = max(0.0, float(m0_threshold))
+    retained = [ev for ev in events if float(ev.get("m0", 0.0)) >= th]
+    n_raw = len(events)
+    n_ret = len(retained)
+    return {
+        "m0_threshold": th,
+        "n_raw": n_raw,
+        "n_retained": n_ret,
+        "retention_pct": (100.0 * n_ret / n_raw) if n_raw else 0.0,
+        "events": retained,
+    }
+
+
+def compute_cluster_quasi_ra_af(
+    events: Sequence[dict[str, Any]],
+    *,
+    min_cracks: int = 2,
+    jcms_slope: float | None = None,
+    jcms_intercept: float = 0.0,
+) -> dict[str, Any]:
+    """Compute zero-artificial cluster-kinematic quasi-RA/AF with positive-slope JCMS boundary.
+
+    Anchor #7: Replaces linear ``shear_idx`` proxy formulas with true multi-crack cluster
+    kinematics:
+        qRA = rise_time_s / sqrt(m0_peak)
+        qAF = n_cracks / duration_s
+    classified against a positive-slope JCMS-III B5706 reference line ``AF = k * RA + b`` (k > 0).
+    """
+    mc = max(2, int(min_cracks))
+    if jcms_slope is not None and float(jcms_slope) <= 0.0:
+        raise ValueError(f"jcms_slope must be positive (> 0), got {jcms_slope}")
+    raw_items: list[tuple[int, dict[str, Any], float, float]] = []
+    for idx, ev in enumerate(events):
+        n_cr = int(ev.get("n_cracks", 1))
+        if n_cr < mc:
+            continue
+        q_ra = ev.get("q_ra")
+        q_af = ev.get("q_af")
+        if q_ra is None or q_af is None:
+            dur = float(ev.get("duration_s", 0.0))
+            rt = float(ev.get("rise_time_s", 0.0))
+            m0p = float(ev.get("m0_peak", ev.get("m0", 0.0)))
+            if dur <= 0.0 or m0p <= 0.0:
+                continue
+            q_ra = max(0.0, rt) / math.sqrt(m0p)
+            q_af = float(n_cr) / dur
+        else:
+            q_ra = max(0.0, float(q_ra))
+            q_af = max(0.0, float(q_af))
+        raw_items.append((idx, ev, q_ra, q_af))
+
+    if not raw_items:
+        return {
+            "provenance": "cluster_kinematic_quasi_ra_af",
+            "boundary_mode": "jcms_positive_slope",
+            "boundary": {"slope": float(jcms_slope) if jcms_slope is not None else 1.0, "intercept": float(jcms_intercept)},
+            "n_input_events": len(events),
+            "n_multi_crack_events": 0,
+            "tensile_count": 0,
+            "shear_count": 0,
+            "tensile_pct": 0.0,
+            "medians": {"tensile_q_ra": None, "shear_q_ra": None, "tensile_q_af": None, "shear_q_af": None},
+            "natural_l_shape": False,
+            "points": [],
+        }
+
+    ra_sorted = sorted(it[2] for it in raw_items)
+    af_sorted = sorted(it[3] for it in raw_items)
+    if jcms_slope is None:
+        med_ra = _percentile_sorted(ra_sorted, 50.0)
+        med_af = _percentile_sorted(af_sorted, 50.0)
+        slope = (med_af / med_ra) if med_ra > 1e-18 else 1.0
+    else:
+        slope = float(jcms_slope)
+        if slope <= 0.0:
+            raise ValueError(f"jcms_slope must be positive (> 0), got {slope}")
+    intercept = float(jcms_intercept)
+
+    pts: list[dict[str, Any]] = []
+    ten_ra: list[float] = []
+    shr_ra: list[float] = []
+    ten_af: list[float] = []
+    shr_af: list[float] = []
+    for idx, ev, q_ra, q_af in raw_items:
+        cls = "tensile" if q_af >= (slope * q_ra + intercept) else "shear"
+        if cls == "tensile":
+            ten_ra.append(q_ra)
+            ten_af.append(q_af)
+        else:
+            shr_ra.append(q_ra)
+            shr_af.append(q_af)
+        pts.append({
+            "event_id": int(ev.get("event_id", idx)),
+            "n_cracks": int(ev.get("n_cracks", mc)),
+            "q_ra": q_ra,
+            "q_af": q_af,
+            "m0": float(ev.get("m0", 0.0)),
+            "m0_peak": float(ev.get("m0_peak", ev.get("m0", 0.0))),
+            "r_val": float(ev.get("r_val", 0.0)),
+            "dominant_type": str(ev.get("dominant_type", "tension")),
+            "ra_af_class": cls,
+            "tau_mean": float(ev.get("tau_mean", 0.0)),
+        })
+
+    ten_ra_med = _percentile_sorted(sorted(ten_ra), 50.0) if ten_ra else None
+    shr_ra_med = _percentile_sorted(sorted(shr_ra), 50.0) if shr_ra else None
+    ten_af_med = _percentile_sorted(sorted(ten_af), 50.0) if ten_af else None
+    shr_af_med = _percentile_sorted(sorted(shr_af), 50.0) if shr_af else None
+    l_shape = bool(
+        ten_ra_med is not None
+        and shr_ra_med is not None
+        and ten_af_med is not None
+        and shr_af_med is not None
+        and shr_ra_med > ten_ra_med
+        and ten_af_med >= shr_af_med
+    )
+    tot = len(pts)
+    return {
+        "provenance": "cluster_kinematic_quasi_ra_af",
+        "boundary_mode": "jcms_positive_slope",
+        "boundary": {"slope": slope, "intercept": intercept},
+        "n_input_events": len(events),
+        "n_multi_crack_events": tot,
+        "tensile_count": len(ten_ra),
+        "shear_count": len(shr_ra),
+        "tensile_pct": (100.0 * len(ten_ra) / tot) if tot else 0.0,
+        "medians": {
+            "tensile_q_ra": ten_ra_med,
+            "shear_q_ra": shr_ra_med,
+            "tensile_q_af": ten_af_med,
+            "shear_q_af": shr_af_med,
+        },
+        "natural_l_shape": l_shape,
+        "points": pts,
+    }

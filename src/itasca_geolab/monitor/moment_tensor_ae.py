@@ -193,8 +193,20 @@ def invert_cracks_to_ae_events(
     dt_thresh: float | None = 0.02,
     young_modulus: float = 30.0e9,
     poisson_ratio: float = 0.25,
+    shear_opening_mode: str = "pure_slip",
 ) -> list[dict[str, Any]]:
-    """Cluster real cracks into AE events and sum 3x3 moment tensors per cluster."""
+    """Cluster real cracks into AE events and sum 3x3 moment tensors per cluster.
+
+    Parameters
+    ----------
+    shear_opening_mode:
+        - ``"pure_slip"`` (default, Anchor #7 fix): for ``mode == "shear"`` cracks, zero out normal
+          contact-gap ``opening`` when assembling the dislocation tensor so pure shear slip is not
+          falsely biased into positive Feignier-Young R > +30 by normal separation gaps.
+        - ``"raw"``: preserve legacy behavior passing raw ``opening`` for all crack modes.
+    """
+    if shear_opening_mode not in ("pure_slip", "raw"):
+        raise ValueError(f"Unsupported shear_opening_mode={shear_opening_mode!r}; expected 'pure_slip' or 'raw'")
     eff_d = resolve_effective_d_thresh(cracks, d_thresh)
     eff_dt = resolve_effective_dt_thresh(cracks, dt_thresh)
     clusters = cluster_cracks_union_find(cracks, d_thresh=eff_d, dt_thresh=eff_dt)
@@ -210,37 +222,54 @@ def invert_cracks_to_ae_events(
         xs = ys = zs = ages = 0.0
         t_start = min(float(cracks[k].get("age", 0.0)) for k in idxs)
         t_end = max(float(cracks[k].get("age", 0.0)) for k in idxs)
+        m0_peak = -1.0
+        t_peak_m0 = t_start
         for k in idxs:
             ck = cracks[k]
             nx, ny, nz = float(ck.get("nx", 0.0)), float(ck.get("ny", 0.0)), float(ck.get("nz", 1.0))
             tx, ty, tz = _tangent_unit(nx, ny, nz)
             slip_mag = float(ck.get("slip", 0.0))
             area = float(ck.get("area", math.pi * float(ck.get("radius", 0.0015)) ** 2))
+            mode_low = str(ck.get("mode", "")).strip().lower()
+            is_ten = mode_low.startswith("ten")
+            is_shear = mode_low.startswith(("shr", "shear"))
+            raw_opening = float(ck.get("opening", 0.0))
+            opening_eff = 0.0 if (is_shear and shear_opening_mode == "pure_slip") else raw_opening
             res = compute_moment_tensor_from_crack(
                 normal=(nx, ny, nz),
-                opening=float(ck.get("opening", 0.0)),
+                opening=opening_eff,
                 slip_vec=(slip_mag * tx, slip_mag * ty, slip_mag * tz),
                 area=area,
                 young_modulus=young_modulus,
                 poisson_ratio=poisson_ratio,
             )
+            ck_age = float(ck.get("age", 0.0))
+            if res["m0"] > m0_peak or (res["m0"] == m0_peak and ck_age < t_peak_m0):
+                m0_peak = res["m0"]
+                t_peak_m0 = ck_age
             for r in range(3):
                 for c in range(3):
                     mt_sum[r][c] += res["tensor"][r][c]
-            if str(ck.get("mode", "")).lower().startswith("ten"):
+            if is_ten:
                 ten_n += 1
             else:
                 shr_n += 1
             xs += float(ck.get("x", 0.0))
             ys += float(ck.get("y", 0.0))
             zs += float(ck.get("z", 0.0))
-            ages += float(ck.get("age", 0.0))
+            ages += ck_age
         cnt = len(idxs)
         eigs = sym3_eigenvalues(mt_sum)
         m0 = math.sqrt(0.5 * sum(v * v for v in eigs))
         mw = hanks_kanamori_mw(m0)
         r_val = feignier_young_r_value(eigs)
         age_mean = ages / cnt
+        duration_s = max(t_end - t_start, 0.0)
+        rise_time_s = max(t_peak_m0 - t_start, 0.0)
+        m0_peak_eff = max(m0_peak, 0.0)
+        has_quasi = cnt >= 2 and duration_s > 0.0 and m0_peak_eff > 0.0
+        q_ra = (rise_time_s / math.sqrt(m0_peak_eff)) if has_quasi else None
+        q_af = (cnt / duration_s) if has_quasi else None
         events.append({
             "event_id": eid,
             "n_cracks": cnt,
@@ -251,11 +280,19 @@ def invert_cracks_to_ae_events(
             "y": ys / cnt,
             "z": zs / cnt,
             "age_s": age_mean,
-            "duration_s": max(t_end - t_start, 0.0),
+            "t_start": t_start,
+            "t_end": t_end,
+            "t_peak_m0": t_peak_m0,
+            "duration_s": duration_s,
+            "rise_time_s": rise_time_s,
+            "m0_peak": m0_peak_eff,
+            "q_ra": q_ra,
+            "q_af": q_af,
             "tau_mean": (age_mean - t_min) / t_span,
             "m0": m0,
             "mw": mw,
             "r_val": r_val,
+            "shear_opening_mode": shear_opening_mode,
         })
     return events
 

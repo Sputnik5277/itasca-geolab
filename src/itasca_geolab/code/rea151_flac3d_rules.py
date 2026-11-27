@@ -1,6 +1,7 @@
 """FLAC3D right-hand cylinder, state bitmask, zonearray ghost APIs, and CLI python exec semicolon rules."""
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
@@ -43,6 +44,34 @@ def find_flac3d_and_cli_violations(
                             "msg": f"FLAC3D 'zone create cylinder' 4-point triple product det={det:.3e} <= 0 (left-handed/coplanar), triggers Zone primitive error.",
                             "fix_action": "Swap point 1 and point 3 so ((p1-p0)x(p2-p0)).(p3-p0) > 0 (right-handed).",
                         })
+                    # #72: Check cylinder cell aspect ratio when `size nr nz nt` is given
+                    msz = re.search(r"\bsize\s+(\d+)\s+(\d+)\s+(\d+)\b", line, re.IGNORECASE)
+                    if msz:
+                        nr, nz, nt = int(msz.group(1)), int(msz.group(2)), int(msz.group(3))
+                        r_len = math.sqrt(v1[0] ** 2 + v1[1] ** 2 + v1[2] ** 2)
+                        h_len = math.sqrt(v2[0] ** 2 + v2[1] ** 2 + v2[2] ** 2)
+                        if nr > 0 and nz > 0 and nt > 0 and r_len > 0.0 and h_len > 0.0:
+                            dr = r_len / nr
+                            dz = h_len / nz
+                            ds_theta = (0.5 * math.pi * r_len) / nt
+                            d_max = max(dr, dz, ds_theta)
+                            d_min = min(dr, dz, ds_theta)
+                            ar = d_max / max(d_min, 1e-18)
+                            if ar > 3.0:
+                                violations.append({
+                                    "rule": "FLAC3D_CYLINDER_ASPECT_RATIO_UNBALANCED",
+                                    "severity": "WARNING",
+                                    "line": idx,
+                                    "content": line.strip()[:120],
+                                    "msg": (
+                                        f"FLAC3D cylinder mesh size ({nr},{nz},{nt}) has cell aspect ratio AR={ar:.2f} > 3.0 "
+                                        f"(dr={dr*1e3:.3f}mm, dz={dz*1e3:.3f}mm, ds_theta={ds_theta*1e3:.3f}mm)."
+                                    ),
+                                    "fix_action": (
+                                        "Rebalance cylinder size (nr, nz, nt) so max(dr, dz, ds_theta)/min(...) <= 3.0 "
+                                        "(e.g. size 32 50 18 x4 = 115,200 zones gives AR=2.79 for R=25mm, H=100mm)."
+                                    ),
+                                })
 
     if ext in {".py", ".f3dat", ".dat", ""}:
         has_state_ctx = ext == ".py" and ("state(" in full_lower or "zonearray" in full_lower)
@@ -302,5 +331,28 @@ def find_flac3d_and_cli_violations(
                     "msg": "Targeting bare plot 'Default' collides with GUI default viewport in 9.00.184 GuiRenderSidecarDriver.",
                     "fix_action": "Use an explicit named plot view such as plot create 'v2_pub' instead of 'Default'.",
                 })
+
+    # #73: FLAC3D premature relaxation cycle cap (`model solve ratio-average ... or cycles < 2000`)
+    if ext in {".f3dat", ".dat", ".py", ""}:
+        for idx, line in code_lines:
+            m_rel = re.search(
+                r"\bmodel\s+solve\b[^\n]*\bratio-(?:average|local|maximum)\s+[0-9eE.+-]+[^\n]*\bor\s+cycles\s+(\d+)\b",
+                line,
+                re.IGNORECASE,
+            )
+            if m_rel:
+                cyc_cap = int(m_rel.group(1))
+                if cyc_cap < 2000:
+                    violations.append({
+                        "rule": "FLAC3D_SHORT_RELAXATION_CUTOFF",
+                        "severity": "WARNING",
+                        "line": idx,
+                        "content": line.strip()[:120],
+                        "msg": (
+                            f"FLAC3D 'model solve ratio-... or cycles {cyc_cap}' (< 2000) can exit before mechanical "
+                            "equilibrium, leaving residual wave gradients and spurious tensile stress."
+                        ),
+                        "fix_action": "Remove premature 'or cycles <2000' cap (use 'model solve ratio-average 1e-5' or 'or cycles 10000').",
+                    })
 
     return violations

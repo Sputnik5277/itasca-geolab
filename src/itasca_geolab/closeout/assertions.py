@@ -695,3 +695,4 @@ def closeout_own_case(
     return result
 
 from .error_tier_gate import check_error_tiers_and_2x_redline  # noqa: E402,F401
+from .gradient_convergence_gate import evaluate_local_gradient_convergence, evaluate_midline_interface_integrity  # noqa: E402,F401
