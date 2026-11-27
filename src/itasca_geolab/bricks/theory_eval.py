@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import math
 from typing import Any, Sequence
 
 from . import theory_oracle
@@ -312,7 +313,152 @@ def evaluate_theory_spec(spec: dict[str, Any]) -> dict[str, Any]:
             "passed": len(eq_fails) == 0,
         }
 
-    return {"ok": len(violations) == 0, "violations": violations, "equations": eq_outputs}
+    warnings = audit_diffusion_calibration_warnings(spec)
+    return {"ok": len(violations) == 0, "violations": violations, "warnings": warnings, "equations": eq_outputs}
+
+
+
+_GEOM_ALIASES: dict[str, str] = {
+    "cylinder_3d": "cylinder_3d",
+    "3d_cylinder": "cylinder_3d",
+    "cylinder": "cylinder_3d",
+    "cyl_3d": "cylinder_3d",
+    "rect_2d": "rect_2d",
+    "2d_rect": "rect_2d",
+    "rectangle_2d": "rect_2d",
+    "slab_2d": "rect_2d",
+    "2d": "rect_2d",
+}
+_BE_SCHEMES = frozenset({"be", "backward_euler", "backward-euler", "implicit_euler", "implicit-euler"})
+
+
+def _norm_geom(val: Any) -> str:
+    s = str(val or "").strip().lower().replace("-", "_").replace(" ", "_")
+    return _GEOM_ALIASES.get(s, s)
+
+
+def _extract_dt_s(cfg: dict[str, Any]) -> float | None:
+    for k in ("dt_s", "dt", "time_step_s"):
+        v = cfg.get(k)
+        if isinstance(v, (int, float)) and float(v) > 0:
+            return float(v)
+    for k in ("dt_h", "dt_hr", "time_step_h"):
+        v = cfg.get(k)
+        if isinstance(v, (int, float)) and float(v) > 0:
+            return float(v) * 3600.0
+    return None
+
+
+def audit_diffusion_calibration_warnings(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """Detect 2D/3D diffusion geometry calibration mismatch (cylinder_3d vs rect_2d) & coarse BE step lag."""
+    warnings: list[dict[str, Any]] = []
+    top_const = spec.get("constants") or {}
+    top_exp_g = _norm_geom(
+        spec.get("experiment_geometry") or spec.get("calibration_target_geometry") or spec.get("specimen_geometry")
+    )
+    top_mod_g = _norm_geom(
+        spec.get("model_geometry") or spec.get("diffusion_geometry") or spec.get("simulation_geometry")
+    )
+    top_ti = spec.get("time_integration") or spec.get("diffusion_solver") or {}
+
+    for eq in spec.get("equations") or []:
+        if not isinstance(eq, dict):
+            continue
+        eid = str(eq.get("eq_id") or "")
+        oref = eq.get("oracle_ref") or {}
+        okw = oref.get("kwargs") or {}
+        lconst = eq.get("local_constants") or {}
+        exp_g = _norm_geom(
+            eq.get("experiment_geometry") or eq.get("calibration_target_geometry") or eq.get("specimen_geometry")
+        ) or top_exp_g
+        mod_g = _norm_geom(
+            eq.get("model_geometry") or eq.get("diffusion_geometry") or eq.get("simulation_geometry")
+        ) or top_mod_g
+        if not mod_g and str(oref.get("func") or "") == "newman_2d_3d_diffusion":
+            mod_g = "rect_2d"
+
+        lx_m = float(okw.get("lx_m") or lconst.get("lx_m") or top_const.get("lx_m") or 0.05)
+        ly_m = float(okw.get("ly_m") or lconst.get("ly_m") or top_const.get("ly_m") or 0.10)
+        d_raw = (
+            okw.get("diffusivity_2d")
+            or lconst.get("diffusivity_2d")
+            or lconst.get("D_2d")
+            or lconst.get("D")
+            or top_const.get("diffusivity_2d")
+            or top_const.get("D_2d")
+            or top_const.get("D")
+        )
+        d_val = float(d_raw) if isinstance(d_raw, (int, float)) and float(d_raw) > 0 else None
+
+        if {exp_g, mod_g} == {"cylinder_3d", "rect_2d"} and lx_m > 0 and ly_m > 0:
+            sv_2d = 2.0 / lx_m + 2.0 / ly_m
+            sv_3d = 4.0 / lx_m + 2.0 / ly_m
+            gamma_early = (sv_3d / sv_2d) ** 2
+            mu1 = 2.4048255577
+            gamma_radial = (2.0 * mu1 / math.pi) ** 2
+            gamma_late = (
+                ((2.0 * mu1 / lx_m) ** 2 + (math.pi / ly_m) ** 2)
+                / ((math.pi / lx_m) ** 2 + (math.pi / ly_m) ** 2)
+            )
+            d_3d_eq = (d_val / gamma_radial) if d_val is not None else None
+            warnings.append({
+                "code": "DIFFUSION_DIM_MISMATCH_2D_VS_3D",
+                "severity": "WARNING",
+                "eq_id": eid,
+                "message": (
+                    f"2D/3D diffusion geometry mismatch ({exp_g} vs {mod_g}): "
+                    f"analytical diffusivity bias gamma in [{gamma_late:.3f}x, {gamma_early:.3f}x] "
+                    f"(radial {gamma_radial:.3f}x); unadjusted 2D D into 3D cylinder biases core moisture by ~21%-23%."
+                ),
+                "metrics": {
+                    "experiment_geometry": exp_g,
+                    "model_geometry": mod_g,
+                    "lx_m": lx_m,
+                    "ly_m": ly_m,
+                    "gamma_early": round(gamma_early, 4),
+                    "gamma_radial": round(gamma_radial, 4),
+                    "gamma_late": round(gamma_late, 4),
+                    "d_3d_eq": round(d_3d_eq, 12) if d_3d_eq is not None else None,
+                },
+            })
+
+        ti = eq.get("time_integration") or eq.get("diffusion_solver") or top_ti or {}
+        if not isinstance(ti, dict):
+            ti = {}
+        scheme_raw = str(ti.get("scheme") or ti.get("time_scheme") or eq.get("time_scheme") or spec.get("time_scheme") or "").strip()
+        scheme_norm = scheme_raw.lower().replace(" ", "_")
+        dt_s = _extract_dt_s(ti) or _extract_dt_s(eq) or _extract_dt_s(lconst) or _extract_dt_s(top_const)
+        if scheme_norm in _BE_SCHEMES and dt_s is not None:
+            lam1_dt: float | None = None
+            lag_pct: float | None = None
+            if d_val is not None and lx_m > 0 and ly_m > 0:
+                radial_k = (2.0 * 2.4048255577 / lx_m) if mod_g == "cylinder_3d" else (math.pi / lx_m)
+                lam1 = d_val * (radial_k ** 2 + (math.pi / ly_m) ** 2)
+                lam1_dt = lam1 * dt_s
+                if lam1_dt > 0:
+                    exact_f = 1.0 - math.exp(-lam1_dt)
+                    be_f = 1.0 - 1.0 / (1.0 + lam1_dt)
+                    if exact_f > 0:
+                        lag_pct = round(100.0 * (be_f - exact_f) / exact_f, 2)
+            if dt_s >= 1800.0 or (lam1_dt is not None and lam1_dt >= 0.15):
+                detail = f", lambda1*dt={lam1_dt:.3f}, est_1step_lag={lag_pct:.2f}%" if (lam1_dt is not None and lag_pct is not None) else ""
+                warnings.append({
+                    "code": "DIFFUSION_COARSE_BE_STEP_LAG",
+                    "severity": "WARNING",
+                    "eq_id": eid,
+                    "message": (
+                        f"Coarse Backward-Euler step (scheme={scheme_raw}, dt={dt_s:g}s{detail}): "
+                        "first-order BE causes significant early-time moisture lag (Yu2026 Fig.10 §2.5 lesson); "
+                        "switch to Crank-Nicolson (CN) or refine dt <= 300s."
+                    ),
+                    "metrics": {
+                        "scheme": scheme_norm,
+                        "dt_s": dt_s,
+                        "lambda1_dt": round(lam1_dt, 4) if lam1_dt is not None else None,
+                        "est_be_1step_lag_pct": lag_pct,
+                    },
+                })
+    return warnings
 
 
 def validate_theory_to_sim_handoff(handoff: dict[str, Any]) -> list[str]:

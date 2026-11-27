@@ -77,6 +77,7 @@ RULE_CATALOG: tuple[dict[str, Any], ...] = (
     {"rule": "PFC9_PLOT_BARE_DEFAULT", "mac_alias": "PFC9_PLOT_BARE_DEFAULT", "severity": "CRITICAL", "category": "pfc9_syntax"},
     {"rule": "FLAC3D_CYLINDER_ASPECT_RATIO_UNBALANCED", "mac_alias": "FLAC3D_CYLINDER_ASPECT_RATIO_UNBALANCED", "severity": "WARNING", "category": "flac3d"},
     {"rule": "FLAC3D_SHORT_RELAXATION_CUTOFF", "mac_alias": "FLAC3D_SHORT_RELAXATION_CUTOFF", "severity": "WARNING", "category": "flac3d"},
+    {"rule": "PFC9_PB_STRENGTH_ONLY_NO_STIFFNESS", "mac_alias": "PFC9_PB_STRENGTH_ONLY_NO_STIFFNESS", "severity": "WARNING", "category": "physics_safety"},
 )
 
 

@@ -265,8 +265,8 @@ def test_a3_build_audit_gallery_and_fail_closed_gate(tmp_path: Path) -> None:
         output_html=out_html,
         emit_manifest=manifest_p,
         playwright_receipt={
-            "1440x900": {"horizontal_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_d)},
-            "390x844": {"horizontal_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_m)},
+            "1440x900": {"horizontal_overflow_px": 0, "table_wrap_max_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_d)},
+            "390x844": {"horizontal_overflow_px": 0, "table_wrap_max_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_m)},
         },
         verification_receipt={"status": "PASS", "fail_count": 0},
     )
@@ -334,8 +334,8 @@ def test_a3_run_v2_case_closeout_wires_audit_gallery_gate(tmp_path: Path) -> Non
         output_html=cdir / "outputs" / "audit_gallery.html",
         emit_manifest=cdir / "outputs" / "audit_gallery_manifest.json",
         playwright_receipt={
-            "1440x900": {"horizontal_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_d)},
-            "390x844": {"horizontal_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_m)},
+            "1440x900": {"horizontal_overflow_px": 0, "table_wrap_max_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_d)},
+            "390x844": {"horizontal_overflow_px": 0, "table_wrap_max_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_m)},
         },
         verification_receipt={"status": "FAIL", "fail_count": 1},
     )
@@ -357,8 +357,8 @@ def test_a3_run_v2_case_closeout_wires_audit_gallery_gate(tmp_path: Path) -> Non
         output_html=cdir / "outputs" / "audit_gallery.html",
         emit_manifest=cdir / "outputs" / "audit_gallery_manifest.json",
         playwright_receipt={
-            "1440x900": {"horizontal_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_d)},
-            "390x844": {"horizontal_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_m)},
+            "1440x900": {"horizontal_overflow_px": 0, "table_wrap_max_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_d)},
+            "390x844": {"horizontal_overflow_px": 0, "table_wrap_max_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_m)},
         },
         verification_receipt={"status": "PASS", "fail_count": 0},
     )
@@ -412,8 +412,8 @@ def test_a3_codex_redteam_hardening_blocks_all_5_bypasses(tmp_path: Path) -> Non
         output_html=out_html,
         emit_manifest=man_p,
         playwright_receipt={
-            "1440x900": {"horizontal_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_d)},
-            "390x844": {"horizontal_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_m)},
+            "1440x900": {"horizontal_overflow_px": 0, "table_wrap_max_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_d)},
+            "390x844": {"horizontal_overflow_px": 0, "table_wrap_max_overflow_px": 0, "console_errors": 0, "page_errors": 0, "screenshot": str(shot_m)},
         },
         verification_receipt={"status": "PASS", "fail_count": 0},
     )

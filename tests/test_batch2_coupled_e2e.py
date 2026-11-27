@@ -252,7 +252,7 @@ def test_b8_four_new_900184_rules_red_to_green_and_instructions_sync() -> None:
     from itasca_geolab.code.rea151_linter import find_rea151_violations
     from itasca_geolab.code.rule_catalog import RULE_CATALOG
 
-    assert len(RULE_CATALOG) == 72
+    assert len(RULE_CATALOG) == 73
 
     # #68 FLAC3D_DP_MISSING_TENSION
     bad68 = "zone cmodel assign drucker-prager\nzone property friction-drucker 0.8 cohesion-drucker 1e7\n"

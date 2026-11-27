@@ -7,9 +7,13 @@ import math
 import re
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
-from .audit_gallery_builder import has_valid_image_magic, validate_image_data_uri
+from .audit_gallery_builder import (
+    find_stale_done_figure_backrefs,
+    has_valid_image_magic,
+    validate_image_data_uri,
+)
 from .audit_gallery_template import (
     AUDIT_GALLERY_MANIFEST_SCHEMA,
     AUDIT_GALLERY_SCHEMA,
@@ -19,6 +23,98 @@ from .audit_gallery_template import (
 REQUIRED_PLAYWRIGHT_VIEWPORTS = ("1440x900", "390x844")
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _EVIDENCE_BODY_TAGS = frozenset({"p", "td", "li"})
+
+TABLE_WRAP_AUDIT_JS = """
+() => {
+  const wraps = Array.from(document.querySelectorAll('.table-wrap')).filter(el => {
+    const st = window.getComputedStyle(el);
+    return st.display !== 'none' && st.visibility !== 'hidden' && el.offsetParent !== null;
+  });
+  const items = wraps.map((el, idx) => {
+    const panel = el.closest('[data-fig-id]');
+    const sw = Math.ceil(el.scrollWidth);
+    const cw = Math.floor(el.clientWidth);
+    return {
+      fig_id: panel ? panel.getAttribute('data-fig-id') : '',
+      table_index: idx,
+      scrollWidth: sw,
+      clientWidth: cw,
+      overflow_px: Math.max(0, sw - cw),
+    };
+  });
+  return {
+    horizontal_overflow_px: Math.max(0, Math.ceil(document.documentElement.scrollWidth - window.innerWidth)),
+    table_wrap_count: items.length,
+    table_wrap_max_overflow_px: items.reduce((m, x) => Math.max(m, x.overflow_px), 0),
+    table_wrap_overflows: items.filter(x => x.overflow_px > 0),
+  };
+}
+"""
+
+
+def probe_gallery_playwright_layout(
+    html_path: str | Path,
+    *,
+    viewports: Sequence[str] = REQUIRED_PLAYWRIGHT_VIEWPORTS,
+    screenshot_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Run headless Playwright across all tabs/viewports enforcing 0px page & .table-wrap inner overflow."""
+    from playwright.sync_api import sync_playwright
+
+    hp = Path(html_path).resolve()
+    if not hp.is_file():
+        raise FileNotFoundError(f"Audit gallery HTML not found: {hp}")
+    shot_root = Path(screenshot_dir) if screenshot_dir else None
+    if shot_root is not None:
+        shot_root.mkdir(parents=True, exist_ok=True)
+
+    receipt: dict[str, Any] = {}
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        try:
+            for vp in viewports:
+                w_s, h_s = str(vp).lower().split("x", 1)
+                page = browser.new_page(viewport={"width": int(w_s), "height": int(h_s)})
+                c_errs: list[str] = []
+                p_errs: list[str] = []
+                page.on("console", lambda m: c_errs.append(m.text) if m.type == "error" else None)
+                page.on("pageerror", lambda e: p_errs.append(str(e)))
+                page.goto(hp.as_uri(), wait_until="load")
+                tabs = page.locator(".fig-tab")
+                n_tabs = tabs.count()
+                max_page_ovf = 0
+                max_tw_ovf = 0
+                tw_total = 0
+                tw_clips: list[dict[str, Any]] = []
+                iters = range(n_tabs) if n_tabs > 0 else range(1)
+                for idx in iters:
+                    if n_tabs > 0:
+                        tabs.nth(idx).click()
+                    res = page.evaluate(TABLE_WRAP_AUDIT_JS)
+                    max_page_ovf = max(max_page_ovf, int(res["horizontal_overflow_px"]))
+                    max_tw_ovf = max(max_tw_ovf, int(res["table_wrap_max_overflow_px"]))
+                    tw_total += int(res["table_wrap_count"])
+                    tw_clips.extend(res["table_wrap_overflows"])
+                if n_tabs > 0:
+                    tabs.nth(0).click()
+                shot_str = ""
+                if shot_root is not None:
+                    sp = shot_root / f"audit_gallery_{vp}.png"
+                    page.screenshot(path=str(sp), full_page=False)
+                    shot_str = str(sp)
+                page.close()
+                receipt[str(vp)] = {
+                    "horizontal_overflow_px": max_page_ovf,
+                    "table_wrap_count": tw_total,
+                    "table_wrap_max_overflow_px": max_tw_ovf,
+                    "table_wrap_overflows": tw_clips,
+                    "console_errors": len(c_errs),
+                    "page_errors": len(p_errs),
+                    "screenshot": shot_str,
+                }
+        finally:
+            browser.close()
+    return receipt
 
 
 class _GalleryHtmlAuditor(HTMLParser):
@@ -31,6 +127,7 @@ class _GalleryHtmlAuditor(HTMLParser):
         self.inline_event_handlers: list[str] = []
         self.panels: dict[str, dict[str, Any]] = {}
         self.falsification_bars: int = 0
+        self.table_wrap_count: int = 0
         self.text_chunks: list[str] = []
         self._stack: list[tuple[str, str | None, str | None]] = []
         self._cur_panel: str | None = None
@@ -49,10 +146,17 @@ class _GalleryHtmlAuditor(HTMLParser):
             self._body_tag_depth += 1
         if tag == "meta" and ad.get("name") == "geolab-audit-gallery-schema":
             self.schema_meta = str(ad.get("content") or "")
+        cls_tokens = (ad.get("class") or "").split()
+        if "table-wrap" in cls_tokens:
+            self.table_wrap_count += 1
         if tag == "section" and ad.get("data-fig-id"):
             fid = str(ad["data-fig-id"])
             self._cur_panel = fid
-            self.panels.setdefault(fid, {"orig_imgs": 0, "repro_imgs": 0, "sections": {}})
+            done_val = (str(ad.get("data-fig-done") or "").strip().lower() == "true") if "data-fig-done" in ad else None
+            self.panels.setdefault(
+                fid,
+                {"orig_imgs": 0, "repro_imgs": 0, "sections": {}, "done": done_val, "text_chunks": []},
+            )
         if tag == "section" and ad.get("data-section-key") and self._cur_panel:
             skey = str(ad["data-section-key"])
             self._cur_section = skey
@@ -94,6 +198,8 @@ class _GalleryHtmlAuditor(HTMLParser):
         if not cleaned:
             return
         self.text_chunks.append(cleaned)
+        if self._cur_panel:
+            self.panels[self._cur_panel]["text_chunks"].append(cleaned)
         if self._cur_panel and self._cur_section and self._body_tag_depth > 0:
             self.panels[self._cur_panel]["sections"][self._cur_section] += len(cleaned)
 
@@ -196,6 +302,26 @@ def evaluate_audit_gallery_closeout(
             if p_info["sections"].get(sk, 0) <= 0:
                 violations.append(f"missing_or_empty_section_body:{fid}:{sk}")
 
+    done_figs: list[dict[str, Any]] = []
+    for fig in figures:
+        if not isinstance(fig, dict):
+            continue
+        fid = str(fig.get("fig_id") or "").strip()
+        if "done" in fig:
+            is_done = bool(fig["done"])
+        elif "status" in fig:
+            is_done = str(fig.get("status") or "").strip().lower() == "done"
+        elif fid in auditor.panels and auditor.panels[fid].get("done") is not None:
+            is_done = bool(auditor.panels[fid]["done"])
+        else:
+            is_done = True
+        done_figs.append({"fig_id": fid, "label": str(fig.get("label") or fid), "done": is_done})
+    panel_texts = {fid: " ".join(info.get("text_chunks") or []) for fid, info in auditor.panels.items()}
+    for hit in find_stale_done_figure_backrefs(panel_texts, done_figs):
+        violations.append(
+            f"stale_done_fig_backref:{hit['source_fig_id']}->Fig.{hit['target_num']}:{hit['snippet']}"
+        )
+
     has_ae = bool(man.get("has_ae_figures")) or any(bool(f.get("has_ae")) for f in figures if isinstance(f, dict))
     if has_ae:
         disc = man.get("ae_metric_disclosure") or {}
@@ -219,6 +345,36 @@ def evaluate_audit_gallery_closeout(
             continue
         if not _is_zero_int(vp_rec.get("horizontal_overflow_px")):
             violations.append(f"playwright_horizontal_overflow_nonzero:{vp}:{vp_rec.get('horizontal_overflow_px')!r}")
+        tw_ovf = vp_rec.get("table_wrap_max_overflow_px", vp_rec.get("table_wrap_overflow_px"))
+        tw_items = vp_rec.get("table_wrap_overflows")
+        tw_cnt = vp_rec.get("table_wrap_count")
+        if auditor.table_wrap_count > 0 and tw_ovf is None:
+            violations.append(f"playwright_table_wrap_overflow_missing:{vp}")
+        if auditor.table_wrap_count > 0 and tw_cnt is not None:
+            if isinstance(tw_cnt, bool) or not isinstance(tw_cnt, int) or tw_cnt < auditor.table_wrap_count:
+                violations.append(f"playwright_table_wrap_coverage_insufficient:{vp}:{tw_cnt!r}<{auditor.table_wrap_count}")
+        if tw_ovf is not None and not _is_zero_int(tw_ovf):
+            violations.append(f"playwright_table_wrap_overflow_nonzero:{vp}:{tw_ovf!r}")
+        if tw_items is not None:
+            if not isinstance(tw_items, list):
+                violations.append(f"playwright_table_wrap_overflows_invalid:{vp}")
+            else:
+                for it in tw_items:
+                    if isinstance(it, dict):
+                        sw = it.get("scrollWidth", it.get("scroll_width"))
+                        cw = it.get("clientWidth", it.get("client_width"))
+                        ov = it.get("overflow_px")
+                        clipped = (
+                            (sw is not None and cw is not None and float(sw) > float(cw))
+                            or (ov is not None and not _is_zero_int(ov))
+                            or (sw is None and cw is None and ov is None)
+                        )
+                        if clipped:
+                            violations.append(
+                                f"playwright_table_wrap_clipped:{vp}:{it.get('fig_id', '')}:{sw}>{cw}"
+                            )
+                    else:
+                        violations.append(f"playwright_table_wrap_clipped:{vp}:{it!r}")
         if not _is_zero_int(vp_rec.get("console_errors")):
             violations.append(f"playwright_console_errors_nonzero:{vp}:{vp_rec.get('console_errors')!r}")
         if not _is_zero_int(vp_rec.get("page_errors")):

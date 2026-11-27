@@ -28,6 +28,67 @@ def _esc(val: Any) -> str:
     return html.escape(str(val if val is not None else ""), quote=True)
 
 
+_FIG_NUM_TOKEN_RE = re.compile(r"(?:fig\.?\s*[_-]*)?0*(\d+[a-z]?)", re.IGNORECASE)
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _is_figure_done(fig: dict[str, Any]) -> bool:
+    if "done" in fig:
+        return bool(fig["done"])
+    return str(fig.get("status", "done")).strip().lower() == "done"
+
+
+def _extract_fig_num_tokens(fig_id: str, label: str = "") -> list[str]:
+    tokens: list[str] = []
+    for raw in (label, fig_id):
+        s = str(raw or "").strip()
+        if not s:
+            continue
+        for m in _FIG_NUM_TOKEN_RE.finditer(s):
+            tok = m.group(1).lower()
+            if tok and tok not in tokens:
+                tokens.append(tok)
+    return tokens
+
+
+def find_stale_done_figure_backrefs(
+    panel_texts: dict[str, str],
+    done_figures: Sequence[dict[str, Any]],
+) -> list[dict[str, str]]:
+    """Detect stale '留待...Fig. <id>' deferments in OTHER panels pointing to already done=True figures."""
+    hits: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for df in done_figures:
+        if not isinstance(df, dict) or not _is_figure_done(df):
+            continue
+        done_fid = str(df.get("fig_id") or "").strip()
+        if not done_fid:
+            continue
+        tokens = _extract_fig_num_tokens(done_fid, str(df.get("label") or ""))
+        if not tokens:
+            continue
+        for src_fid, txt in panel_texts.items():
+            if src_fid == done_fid or not txt:
+                continue
+            norm_txt = re.sub(r"\s+", " ", txt)
+            for tok in tokens:
+                pat = re.compile(
+                    rf"留待[^。；;！!？?]*?Fig\.\s*(?:[0-9A-Za-z]+(?:\s*[/,、\-–~]\s*))?0*{re.escape(tok)}(?![0-9A-Za-z])",
+                    re.IGNORECASE,
+                )
+                m = pat.search(norm_txt)
+                if m and (src_fid, done_fid) not in seen:
+                    seen.add((src_fid, done_fid))
+                    hits.append({
+                        "source_fig_id": src_fid,
+                        "target_done_fig_id": done_fid,
+                        "target_num": tok,
+                        "snippet": m.group(0).strip()[:80],
+                    })
+                    break
+    return hits
+
+
 def has_valid_image_magic(raw: bytes) -> bool:
     """Verify bytes match a real raster/SVG image signature (PNG, JPEG, WEBP, GIF, or SVG)."""
     if not raw or len(raw) < 8:
@@ -272,8 +333,9 @@ def _render_figure_panel(fig: dict[str, Any], *, is_first: bool) -> str:
         )
 
     panel_hidden = "" if is_first else " hidden"
+    done_attr = "true" if _is_figure_done(fig) else "false"
     return (
-        f'<section id="panel-{fig_id}" class="fig-panel" data-fig-id="{fig_id}"{panel_hidden}>'
+        f'<section id="panel-{fig_id}" class="fig-panel" data-fig-id="{fig_id}" data-fig-done="{done_attr}"{panel_hidden}>'
         f'<div class="panel-head"><h2>{_esc(fig.get("label", fig_id))} · {_esc(fig.get("title", ""))}</h2>'
         f'<p class="panel-sub">{_esc(fig.get("subtitle", ""))}</p></div>'
         '<div class="compare-grid">'
@@ -299,29 +361,44 @@ def build_audit_gallery_html(
     emit_manifest: str | Path | None = None,
     playwright_receipt: dict[str, Any] | None = None,
     verification_receipt: dict[str, Any] | None = None,
+    allow_stale_backrefs: bool = False,
 ) -> dict[str, Any]:
     """Build a self-contained single-file Base64 1:1 5-section HTML audit gallery and optional closeout manifest."""
     figures = spec.get("figures") or []
     if not isinstance(figures, list) or not figures:
         raise ValueError("spec['figures'] must be a non-empty list")
 
-    tabs, panels, fig_index = [], [], []
+    tabs, panels, fig_index, panel_texts = [], [], [], {}
     for idx, fig in enumerate(figures):
         fid = str(fig.get("fig_id") or "").strip()
         if not fid:
             raise ValueError(f"Figure at index {idx} missing non-empty 'fig_id'")
-        st = str(fig.get("status", "done")).lower()
+        is_done = _is_figure_done(fig)
         tabs.append(
             f'<button type="button" class="fig-tab" data-target="panel-{_esc(fid)}" '
             f'aria-selected="{"true" if idx == 0 else "false"}">'
             f'{_esc(fig.get("label", fid))}'
-            f'<span class="tab-state {"tab-done" if st == "done" else "tab-todo"}">'
-            f'{"✓" if st == "done" else "○"}</span></button>'
+            f'<span class="tab-state {"tab-done" if is_done else "tab-todo"}">'
+            f'{"✓" if is_done else "○"}</span></button>'
         )
-        panels.append(_render_figure_panel(fig, is_first=(idx == 0)))
-        fig_index.append({"fig_id": fid, "label": str(fig.get("label", fid)), "has_ae": bool(fig.get("has_ae", False))})
+        panel_html = _render_figure_panel(fig, is_first=(idx == 0))
+        panels.append(panel_html)
+        panel_texts[fid] = html.unescape(_HTML_TAG_RE.sub(" ", panel_html))
+        fig_index.append({
+            "fig_id": fid,
+            "label": str(fig.get("label", fid)),
+            "has_ae": bool(fig.get("has_ae", False)),
+            "done": is_done,
+            "status": "done" if is_done else "todo",
+        })
 
-    done_cnt = sum(1 for f in figures if str(f.get("status", "done")).lower() == "done")
+    if not allow_stale_backrefs:
+        stale_hits = find_stale_done_figure_backrefs(panel_texts, fig_index)
+        if stale_hits:
+            summary = "; ".join(f"{h['source_fig_id']}->Fig.{h['target_num']} ({h['snippet']})" for h in stale_hits[:5])
+            raise ValueError(f"Stale backref to completed figure(s): {summary}")
+
+    done_cnt = sum(1 for f in fig_index if f["done"])
     progress_txt = str(spec.get("progress_summary") or f"{done_cnt} / {len(figures)}")
     title_txt = str(spec.get("title") or "1:1 逐图复现精审画廊")
     case_id = str(spec.get("case_id") or "")

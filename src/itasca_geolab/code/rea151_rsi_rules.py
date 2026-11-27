@@ -166,6 +166,7 @@ def find_rsi_promoted_violations(
     code_lines: list[tuple[int, str]],
     *,
     ext: str = "",
+    raw_text: str = "",
 ) -> list[dict[str, Any]]:
     """Return violations for high-frequency RSI errors promoted into static gates (#55-#57 + continuation guard)."""
     violations: list[dict[str, Any]] = []
@@ -226,4 +227,126 @@ def find_rsi_promoted_violations(
                     "msg": "Invalid 'wall delete' across continuation without 'walls' keyword.",
                     "fix_action": "Replace with 'wall delete walls range ...'.",
                 })
+        # #73: PFC contact loop weakens pb_coh/pb_ten with zero pb_kn/pb_ks/pb_emod update (Yu2026 Fig.5 lesson)
+    if ext in {".py", ".p2dat", ".p3dat", ".p2fis", ".p3fis", ".fis", ".dat", ""}:
+        raw_lines_73 = raw_text.splitlines() if raw_text else [c for _, c in code_lines]
+        code_by_ln_73: dict[int, str] = {}
+        for ln_i, c_i in code_lines:
+            if ln_i not in code_by_ln_73:
+                code_by_ln_73[ln_i] = c_i
+        n_lines_73 = max(len(raw_lines_73), max(code_by_ln_73.keys(), default=0))
+        def _has_pragma_comment_73(raw_ln: str, *, comment_only: bool = False) -> bool:
+            if comment_only and not raw_ln.lstrip().startswith(("#", ";")):
+                return False
+            in_q = ""
+            esc = False
+            for idx_c, ch in enumerate(raw_ln):
+                if esc:
+                    esc = False
+                    continue
+                if ch == "\\" and in_q:
+                    esc = True
+                    continue
+                if ch in ("'", '"'):
+                    in_q = "" if in_q == ch else (in_q or ch)
+                elif ch in ("#", ";") and not in_q:
+                    return bool(re.search(r"\bintentional_strength_only\b", raw_ln[idx_c + 1 :], re.IGNORECASE))
+            return False
+
+        file_exempt_73 = any(_has_pragma_comment_73(r, comment_only=True) for r in raw_lines_73[:5])
+        str_write_re_73 = re.compile(
+            r"(?:\.\s*set_prop\s*\(\s*['\"]pb_(?:coh|ten)['\"]"
+            r"|\.\s*prop\s*\(\s*['\"]pb_(?:coh|ten)['\"]\s*,"
+            r"|contact\.prop\s*\([^,\n)]+,\s*['\"]pb_(?:coh|ten)['\"]\s*\)\s*="
+            r"|\bcontact\s+property\b[^\n;]*\bpb_(?:coh|ten)\b)",
+            re.IGNORECASE,
+        )
+        stiff_write_re_73 = re.compile(
+            r"(?:\.\s*set_prop\s*\(\s*['\"]pb_(?:kn|ks|emod)['\"]"
+            r"|\.\s*prop\s*\(\s*['\"]pb_(?:kn|ks|emod)['\"]\s*,"
+            r"|contact\.prop\s*\([^,\n)]+,\s*['\"]pb_(?:kn|ks|emod)['\"]\s*\)\s*="
+            r"|\bcontact\s+property\b[^\n;]*\bpb_(?:kn|ks|emod)\b)",
+            re.IGNORECASE,
+        )
+        contact_vars_73: set[str] = set()
+        fish_vars_73: set[str] = set()
+        for ln_i in range(1, n_lines_73 + 1):
+            c_line = code_by_ln_73.get(ln_i, "")
+            m_py_v = re.match(r"^\s*([a-zA-Z_]\w*)\s*=[^\n]*(?:contact\.list|contactmap|\.contacts\s*\(|contactarray)", c_line, re.IGNORECASE)
+            if m_py_v:
+                contact_vars_73.add(m_py_v.group(1))
+            m_fi_v = re.match(r"^\s*(?:local\s+|global\s+)?([a-zA-Z_]\w*)\s*=[^\n]*(?:contact\.list|ball\.contactmap|contactmap)", c_line, re.IGNORECASE)
+            if m_fi_v:
+                fish_vars_73.add(m_fi_v.group(1))
+
+            end_ln_73: int | None = None
+            m_py_for = re.match(r"^(\s*)for\s+[^\n:]*\bin\b([^\n:]*):", c_line, re.IGNORECASE)
+            if m_py_for:
+                rhs = m_py_for.group(2)
+                is_c_loop = bool(re.search(r"contact\.list|contactmap|\.contacts\s*\(|contactarray", rhs, re.IGNORECASE)) or any(
+                    re.search(rf"\b{re.escape(v)}\b", rhs) for v in contact_vars_73
+                )
+                if is_c_loop:
+                    base_ind = len(m_py_for.group(1).expandtabs(4))
+                    end_ln_73 = ln_i
+                    for j in range(ln_i + 1, n_lines_73 + 1):
+                        cj = code_by_ln_73.get(j, "")
+                        if not cj.strip():
+                            end_ln_73 = j
+                            continue
+                        if len(cj.expandtabs(4)) - len(cj.expandtabs(4).lstrip()) > base_ind:
+                            end_ln_73 = j
+                        else:
+                            break
+            else:
+                m_fi_loop = re.match(r"^\s*loop\s+(?:foreach\s+([^\n]+)|while\s+([^\n]*contact\.head[^\n]*))", c_line, re.IGNORECASE)
+                if m_fi_loop:
+                    hdr = (m_fi_loop.group(1) or "") + " " + (m_fi_loop.group(2) or "")
+                    is_fi_c = bool(re.search(r"contact\.list|contactmap|contact\.head", hdr, re.IGNORECASE)) or any(
+                        re.search(rf"\b{re.escape(v)}\b", hdr) for v in fish_vars_73
+                    )
+                    if is_fi_c:
+                        depth = 1
+                        end_ln_73 = ln_i
+                        for j in range(ln_i + 1, n_lines_73 + 1):
+                            cj = code_by_ln_73.get(j, "")
+                            if re.match(r"^\s*loop\b", cj, re.IGNORECASE):
+                                depth += 1
+                            elif re.match(r"^\s*end_?loop\b", cj, re.IGNORECASE):
+                                depth -= 1
+                                end_ln_73 = j
+                                if depth <= 0:
+                                    break
+                            end_ln_73 = j
+
+            if end_ln_73 is not None and end_ln_73 > ln_i:
+                blk_code = "\n".join(code_by_ln_73.get(k, "") for k in range(ln_i, end_ln_73 + 1))
+                lo_raw = max(0, ln_i - 3)
+                blk_raw_lines = raw_lines_73[lo_raw:min(len(raw_lines_73), end_ln_73)]
+                has_dyn_stiff_write = bool(
+                    re.search(r"[\(\[\{][^\)\]\}\n]*['\"]pb_(?:kn|ks|emod)['\"]", blk_code, re.IGNORECASE)
+                    and re.search(r"\.\s*set_prop\s*\(\s*[a-zA-Z_]\w*\s*,", blk_code)
+                )
+                has_blk_exempt = any(_has_pragma_comment_73(r) for r in blk_raw_lines)
+                if (
+                    str_write_re_73.search(blk_code)
+                    and not stiff_write_re_73.search(blk_code)
+                    and not has_dyn_stiff_write
+                    and not file_exempt_73
+                    and not has_blk_exempt
+                ):
+                    violations.append({
+                        "rule": "PFC9_PB_STRENGTH_ONLY_NO_STIFFNESS",
+                        "severity": "WARNING",
+                        "line": ln_i,
+                        "content": c_line.strip()[:120],
+                        "msg": (
+                            "Contact loop weakens parallel-bond strength (pb_coh/pb_ten) with zero stiffness update "
+                            "(pb_kn/pb_ks/pb_emod), which can trigger brittle early cracking under strain-controlled loading (Yu2026 Fig.5 lesson)."
+                        ),
+                        "fix_action": (
+                            "Co-soften parallel-bond stiffness (pb_kn/pb_ks) alongside pb_coh/pb_ten, or add "
+                            "'# intentional_strength_only' ('; intentional_strength_only' in FISH) if strength-only ablation is intentional."
+                        ),
+                    })
     return violations
