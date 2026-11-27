@@ -2,7 +2,7 @@ import { App } from "@modelcontextprotocol/ext-apps";
 import { esc, showToast } from "./dom";
 import { store } from "./store";
 
-export const app = new App({ name: "Itasca Cockpit", version: "5.4.2" }, {});
+export const app = new App({ name: "Itasca Cockpit", version: "5.5.0" }, {});
 
 // Global 4-slot priority semaphore enforcing Antigravity's max 4 in-flight tools/call cap
 const MAX_IN_FLIGHT_RPC = 4;
@@ -63,7 +63,7 @@ export function parseToolResult(res: any): any {
 const RPC_TIMEOUT_MS = 30_000;
 
 export async function callCockpitTool(name: string, args: Record<string, unknown> = {}): Promise<any> {
-  const isLowPrioThumb = name === "cockpit_get_plot_image" && Number(args?.max_width || 1100) <= 500;
+  const isLowPrioThumb = name === "cockpit_get_plot_thumbs" || (name === "cockpit_get_plot_image" && Number(args?.max_width || 1100) <= 500);
   await acquireRpcSlot(isLowPrioThumb ? 1 : 0);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let slotReleased = false;

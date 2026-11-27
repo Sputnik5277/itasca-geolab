@@ -1,5 +1,7 @@
+import { openSingleViewer, type PlotMeta } from "../shared/compare-viewer";
 import { buildFatalErrorCardHtml, buildStaleBarHtml, esc, showToast } from "../shared/dom";
 import { IC } from "../shared/icons";
+import { observeVisibleThumbs } from "../shared/plot-cache";
 import { attachContext, callCockpitTool } from "../shared/rpc";
 import { store } from "../shared/store";
 import {
@@ -43,15 +45,21 @@ export function renderFtsCatalogIfIdle() {
 }
 
 async function fetchPoolDetail(poolId: string, force = false) {
+  if (!force && store.selectedAssetPool === poolId) {
+    store.selectedAssetPool = "";
+    poolDetailError = "";
+    pendingScrollPool = false;
+    renderFtsResultsOnly();
+    return;
+  }
   if (store.poolDetailInFlight) {
     showToast("正在加载资产池明细，请稍候…");
     return;
   }
   if (!force && store.poolDetailCache[poolId]) {
-    const closing = store.selectedAssetPool === poolId;
-    store.selectedAssetPool = closing ? "" : poolId;
+    store.selectedAssetPool = poolId;
     poolDetailError = "";
-    pendingScrollPool = !closing;
+    pendingScrollPool = true;
     renderFtsResultsOnly();
     return;
   }
@@ -117,11 +125,46 @@ async function loadMorePoolItems(poolId: string, showAll = false) {
       if (!showAll) break;
     }
     poolVisibleLimits[poolId] = showAll ? Math.max(Number(detail.total || 0), detail.items.length) : nextLimit;
-  } catch {
+  } catch (e: any) {
+    showToast(`加载更多失败：${e?.message || e}`);
   } finally {
+    const prevListTop = document.querySelector<HTMLElement>("#pool-detail-box .pool-items-list")?.scrollTop || 0;
     poolLoadingMore = false;
     renderFtsResultsOnly();
+    if (prevListTop > 0) {
+      const nextList = document.querySelector<HTMLElement>("#pool-detail-box .pool-items-list");
+      if (nextList) nextList.scrollTop = prevListTop;
+    }
   }
+}
+
+const POOL_UI_META: Record<string, { stage: string; cls: string; desc: string; cta: string; badge?: string }> = {
+  M1: { stage: "规划", cls: "pool-s-plan", desc: "开工任务配方与预设模板", cta: "看明细 ▸" },
+  M2: { stage: "规划", cls: "pool-s-plan", desc: "事前依据：理论积木·原文·勘误", cta: "看明细 ▸" },
+  M3: { stage: "执行", cls: "pool-s-exec", desc: "可复用仿真代码与算例反馈", cta: "看明细 ▸" },
+  M4: { stage: "执行", cls: "pool-s-exec", desc: "求解期监控判据与收敛先验", cta: "看明细 ▸" },
+  M5: { stage: "视觉", cls: "pool-s-vis", desc: "Mac 原图直读·灯箱缩放/5模式对比", cta: "看画廊 ▸", badge: "可看图" },
+  M6: { stage: "沉淀", cls: "pool-s-close", desc: "事后经验：自动防错与演化账本", cta: "看明细 ▸" },
+  M7: { stage: "沉淀", cls: "pool-s-close", desc: "终验收 RO-Crate 结案归档包", cta: "看明细 ▸" },
+};
+
+const SUBPOOL_ZH: Record<string, string> = {
+  presets: "开工配方",
+  theory: "理论积木",
+  errata: "避坑勘误",
+  papers: "顶刊原文",
+  cases_feedback: "算例反馈",
+  sim: "仿真脚本",
+  monitor_priors: "监控先验",
+  contrast: "跨案对照",
+  rsi_rules_auto: "自动防错",
+  evolution_ledger: "演化账本",
+  "ro-crate": "结案包",
+  "visual-gallery": "永久画廊",
+};
+
+function labelSubpool(key: string): string {
+  return SUBPOOL_ZH[key] || key;
 }
 
 function buildCatalogRestingHtml(): string {
@@ -163,26 +206,41 @@ function buildCatalogRestingHtml(): string {
         </div>
       </div>`;
     } else if (detail && Array.isArray(detail.items)) {
+      const isGalleryPool = detail.pool_id === "M5";
       const limit = poolVisibleLimits[selPool] || 40;
       const shownItems = detail.items.slice(0, limit);
       const totalItems = Number(detail.total ?? detail.items.length);
       const hasMoreToShow = shownItems.length < totalItems;
+      let galleryIdxSeq = 0;
       const itemsHtml = shownItems
         .map((it: any) => {
           const tCls = it.tier === "PROMOTED" ? "p-ok" : it.tier === "DEMOTED" ? "p-err" : it.tier === "WATCH" ? "p-warn" : "p-muted";
           const caseBtn = it.case_id
             ? `<button type="button" class="btn-ghost-xs" data-pool-case="${esc(it.case_id)}">${esc(it.case_id.split("_")[0])} →</button>`
             : "";
-          return `<div class="pool-item-row">
-            <div class="sec-row">
-              <span class="mono small truncate"><strong>${esc(it.id)}</strong> <span class="pill p-muted">${esc(it.subpool || "")}</span>${it.evidence_tier ? ` <span class="pill p-muted">${esc(it.evidence_tier)}</span>` : ""}</span>
-              <span class="inline-pills">
-                <span class="pill ${tCls}">${esc(it.tier)}</span>
-                ${it.hits ? `<span class="pill p-ok mono">命中×${it.hits}</span>` : ""}
-                ${caseBtn}
-              </span>
+          const assetFile = isGalleryPool && typeof it.asset_file === "string" ? it.asset_file.trim() : "";
+          const gIdx = assetFile ? galleryIdxSeq++ : -1;
+          const dateTag = isGalleryPool && it.added_at ? `<span class="pill p-muted mono">${esc(String(it.added_at).slice(5, 10))}</span>` : "";
+          const viewBtn = assetFile
+            ? `<button type="button" class="btn-action" data-gallery-idx="${gIdx}" title="点开灯箱/5模式对比器预览画廊原图">看图</button>`
+            : "";
+          const thumbHtml = assetFile
+            ? `<button type="button" class="gallery-thumb-btn" data-gallery-idx="${gIdx}" title="点击看大图：${esc(it.title)}"><div class="plot-thumb gallery-thumb" data-slot="__gallery__/${esc(assetFile)}" data-case="__gallery__" data-fn="${esc(assetFile)}" data-ver="${esc(it.ver || "")}" data-source="gallery"><span class="muted small">…</span></div></button>`
+            : "";
+          return `<div class="pool-item-row${thumbHtml ? " has-thumb" : ""}">
+            ${thumbHtml}
+            <div class="pool-item-body">
+              <div class="sec-row">
+                <span class="mono small truncate"><strong>${esc(it.id)}</strong> <span class="pill p-muted">${esc(labelSubpool(it.subpool || ""))}</span>${it.evidence_tier ? ` <span class="pill p-muted">${esc(it.evidence_tier)}</span>` : ""}${dateTag}</span>
+                <span class="inline-pills">
+                  <span class="pill ${tCls}">${esc(it.tier)}</span>
+                  ${it.hits ? `<span class="pill p-ok mono">命中×${it.hits}</span>` : ""}
+                  ${viewBtn}
+                  ${caseBtn}
+                </span>
+              </div>
+              <div class="small muted pool-item-summary" title="${esc(it.title)}">${esc(it.title)}</div>
             </div>
-            <div class="small muted truncate" title="${esc(it.title)}">${esc(it.title)}</div>
           </div>`;
         })
         .join("");
@@ -195,9 +253,9 @@ function buildCatalogRestingHtml(): string {
             </span>
           </div>`
         : "";
-      detailHtml = `<div class="pool-detail-box" id="pool-detail-box">
+      detailHtml = `<div class="pool-detail-box${isGalleryPool ? " is-gallery" : ""}" id="pool-detail-box">
         <div class="sec-row" style="margin-bottom:6px">
-          <span class="sec-title">${esc(detail.pool_id)} ${esc(detail.label || "")} 明细 (已显示 ${shownItems.length} / 共 ${totalItems})</span>
+          <span class="sec-title">${esc(detail.pool_id)} ${esc(detail.label || "")} 明细 (已显示 ${shownItems.length} / 共 ${totalItems})${isGalleryPool ? " · 点缩略图或「看图」进灯箱/对比器" : ""}</span>
           <button type="button" class="btn-ghost-xs" id="btn-close-pool">收起 ×</button>
         </div>
         <div class="pool-items-list">${itemsHtml || `<div class="empty-soft">当前沉淀池暂无物化条目（0 件就绪）</div>`}</div>
@@ -210,34 +268,37 @@ function buildCatalogRestingHtml(): string {
     .map((p: any) => {
       const pCnt = p.promo_counts || {};
       const isSel = store.selectedAssetPool === p.id;
+      const pm = POOL_UI_META[p.id] || { stage: "资产", cls: "", desc: "", cta: "看明细 ▸" };
       const topPreview = (p.top_items || [])
         .slice(0, 2)
         .map((it: any) => `<div class="small muted truncate">${esc(it.id)}${it.hits ? ` (${it.hits}次)` : ""} · ${esc(it.title)}</div>`)
         .join("");
-      const subBadges = Object.entries(p.subpools || {})
+      const subSummary = Object.entries(p.subpools || {})
         .slice(0, 4)
-        .map(([k, v]) => `<span class="pill p-muted">${esc(k)} ${v}</span>`)
-        .join("");
+        .map(([k, v]) => `${esc(labelSubpool(k))} ${v}`)
+        .join(" · ");
       const stateTag = isSel
-        ? (store.poolDetailInFlight && !detail ? "加载中…" : "已展开 ▾")
-        : "明细 ▸";
-      const cardBtn = `<button type="button" class="pool-card${isSel ? " selected" : ""}" data-pool-id="${esc(p.id)}" aria-expanded="${isSel}">
+        ? (store.poolDetailInFlight && !detail ? "加载中…" : "收起 ▴")
+        : pm.cta;
+      const cardBtn = `<button type="button" class="pool-card ${pm.cls}${isSel ? " selected" : ""}" data-pool-id="${esc(p.id)}" aria-expanded="${isSel}">
         <div class="sec-row">
-          <span class="mono small"><strong>${esc(p.id)}</strong> ${esc(p.label)}</span>
-          <span class="inline-pills">
-            <span class="pill p-muted">${p.host === "mac" ? "Mac" : "Win"}</span>
-            <span class="pill p-accent mono">${p.count}</span>
-            <span class="pill ${isSel ? "p-accent" : "p-muted"}">${stateTag}</span>
+          <span class="small"><span class="pool-stage-tag">${esc(pm.stage)}</span> <strong>${esc(p.id)}</strong> ${esc(p.label)}</span>
+          <span class="meta-inline">
+            ${pm.badge ? `<span class="pill p-ok">${esc(pm.badge)}</span>` : ""}
+            <span>${p.host === "mac" ? "Mac" : "Win"}</span>
+            <strong>${p.count}</strong>
+            <span class="${isSel ? "c-ok" : "muted"}">${stateTag}</span>
           </span>
         </div>
-        <div class="inline-pills" style="margin-top:4px">
-          <span class="pill p-ok">P:${pCnt.PROMOTED ?? 0}</span>
-          <span class="pill p-warn">W:${pCnt.WATCH ?? 0}</span>
-          <span class="pill p-muted">H:${pCnt.HELD ?? 0}</span>
-          ${(pCnt.DEMOTED ?? 0) > 0 ? `<span class="pill p-err">D:${pCnt.DEMOTED}</span>` : ""}
-          <span class="pill p-muted mono">Intake:${p.intake_hits ?? 0}</span>
+        ${pm.desc ? `<div class="pool-desc truncate">${esc(pm.desc)}</div>` : ""}
+        <div class="meta-inline" style="margin-top:4px">
+          <span><strong class="c-ok">${pCnt.PROMOTED ?? 0}</strong> 晋升</span>
+          <span><strong class="c-warn">${pCnt.WATCH ?? 0}</strong> 观察</span>
+          <span><strong>${pCnt.HELD ?? 0}</strong> 暂留</span>
+          ${(pCnt.DEMOTED ?? 0) > 0 ? `<span><strong class="c-err">${pCnt.DEMOTED}</strong> 降级</span>` : ""}
+          <span>· 命中 ${p.intake_hits ?? 0}</span>
         </div>
-        ${subBadges ? `<div class="inline-pills" style="margin-top:4px">${subBadges}</div>` : ""}
+        ${subSummary ? `<div class="small muted truncate" style="margin-top:3px">${subSummary}</div>` : ""}
         ${topPreview ? `<div class="pool-top-list" style="margin-top:4px">${topPreview}</div>` : ""}
       </button>`;
       return isSel && detailHtml ? `${cardBtn}${detailHtml}` : cardBtn;
@@ -246,14 +307,14 @@ function buildCatalogRestingHtml(): string {
 
   return `<div class="card" id="fts-asset-catalog">
     <div class="sec-row" style="margin-bottom:6px">
-      <span class="sec-title">7 池常驻资产目录（双态总览）</span>
-      <span class="inline-pills">
-        <span class="pill p-accent mono">总库存 ${cat.total_assets ?? 0}</span>
-        <span class="pill p-ok">PROMOTED ${pc.PROMOTED ?? 0}</span>
-        <span class="pill p-warn">WATCH ${pc.WATCH ?? 0}</span>
-        <span class="pill p-muted">HELD ${pc.HELD ?? 0}</span>
-        ${(pc.DEMOTED ?? 0) > 0 ? `<span class="pill p-err">DEMOTED ${pc.DEMOTED}</span>` : ""}
-        <span class="pill p-muted mono">Intake 命中 ${cat.total_intake_hits ?? 0}</span>
+      <span class="sec-title">7 池资产目录</span>
+      <span class="meta-inline">
+        <span>总计 <strong>${cat.total_assets ?? 0}</strong></span>
+        <span><strong class="c-ok">${pc.PROMOTED ?? 0}</strong> 晋升</span>
+        <span><strong class="c-warn">${pc.WATCH ?? 0}</strong> 观察</span>
+        <span><strong>${pc.HELD ?? 0}</strong> 暂留</span>
+        ${(pc.DEMOTED ?? 0) > 0 ? `<span><strong class="c-err">${pc.DEMOTED}</strong> 降级</span>` : ""}
+        <span>· 命中 ${cat.total_intake_hits ?? 0}</span>
         ${deltaBadge}
         <button type="button" class="btn-ghost-xs" id="btn-load-catalog">刷新</button>
       </span>
@@ -378,6 +439,7 @@ export function mountFtsShellOnce() {
       store.ftsSw = b.dataset.sw || "";
       pane.querySelectorAll<HTMLButtonElement>("[data-sw]").forEach((x) => x.classList.toggle("active", x === b));
       if (store.ftsQuery.trim()) void runFtsSearch();
+      else showToast(`已设软件筛选：${store.ftsSw || "全部"}（输入关键词后生效）`);
     });
   });
   pane.querySelectorAll<HTMLButtonElement>("[data-vf]").forEach((b) => {
@@ -385,6 +447,7 @@ export function mountFtsShellOnce() {
       store.ftsVf = b.dataset.vf || "";
       pane.querySelectorAll<HTMLButtonElement>("[data-vf]").forEach((x) => x.classList.toggle("active", x === b));
       if (store.ftsQuery.trim()) void runFtsSearch();
+      else showToast(`已设版本筛选：${store.ftsVf || "全版本"}（输入关键词后生效）`);
     });
   });
   renderFtsResultsOnly();
@@ -413,12 +476,24 @@ export function renderFtsResultsOnly() {
       box.innerHTML = buildFatalErrorCardHtml(store.fts.error, "btn-retry-fts");
       document.getElementById("btn-retry-fts")?.addEventListener("click", () => void runFtsSearch());
     } else {
+      const paneFts = document.getElementById("pane-fts");
+      const prevFtsScroll = paneFts?.scrollTop ?? 0;
+      const activeBefore = document.activeElement as HTMLElement | null;
+      let restoreSel = "";
+      if (activeBefore && box.contains(activeBefore)) {
+        if (activeBefore.dataset.poolId) restoreSel = `[data-pool-id="${CSS.escape(activeBefore.dataset.poolId)}"]`;
+        else if (activeBefore.id) restoreSel = `#${CSS.escape(activeBefore.id)}`;
+      }
       const starters = ["flatjoint", "巴西劈裂", "bond_break", "ratio-average"];
-      box.innerHTML = `<div class="card empty-soft">
-        <div>输入命令或中文关键词检索 FTS5 知识库（清空检索秒回 7 池总览）</div>
+      box.innerHTML = `<div class="fts-starter-bar small muted">
+        <span>快捷检索：</span>
         <div class="fts-quick-row">${starters.map((q) => `<button type="button" class="chip" data-quick-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
       </div>
       ${buildCatalogRestingHtml()}`;
+      if (paneFts && prevFtsScroll > 0 && !pendingScrollPool) paneFts.scrollTop = prevFtsScroll;
+      if (restoreSel) {
+        try { box.querySelector<HTMLElement>(restoreSel)?.focus({ preventScroll: true }); } catch {}
+      }
       box.querySelectorAll<HTMLButtonElement>("[data-quick-q]").forEach((qb) => {
         qb.addEventListener("click", () => {
           const inp = document.getElementById("fts-input") as HTMLInputElement | null;
@@ -447,6 +522,31 @@ export function renderFtsResultsOnly() {
           if (cid) onOpenCaseCb?.(cid);
         });
       });
+      if (store.selectedAssetPool === "M5") {
+        const m5Detail = store.poolDetailCache.M5;
+        const galleryPlots: PlotMeta[] = Array.isArray(m5Detail?.items)
+          ? m5Detail.items
+              .filter((it: any) => typeof it?.asset_file === "string" && it.asset_file.trim())
+              .map((it: any) => ({
+                name: String(it.asset_file).trim(),
+                ver: String(it.ver || ""),
+                source: "gallery" as const,
+              }))
+          : [];
+        box.querySelectorAll<HTMLButtonElement>("[data-gallery-idx]").forEach((gb) => {
+          gb.addEventListener("click", () => {
+            const idx = Number(gb.dataset.galleryIdx);
+            if (Number.isInteger(idx) && idx >= 0 && idx < galleryPlots.length) {
+              void openSingleViewer("__gallery__", galleryPlots, idx, gb);
+            }
+          });
+        });
+        const detailBox = document.getElementById("pool-detail-box");
+        if (detailBox) {
+          const listEl = detailBox.querySelector<HTMLElement>(".pool-items-list") || detailBox;
+          observeVisibleThumbs(listEl, listEl);
+        }
+      }
       document.getElementById("btn-pool-more")?.addEventListener("click", () => {
         if (store.selectedAssetPool) void loadMorePoolItems(store.selectedAssetPool, false);
       });

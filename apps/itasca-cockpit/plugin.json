@@ -1,8 +1,8 @@
 {
   "name": "itasca-cockpit",
   "displayName": "Itasca 驾驶舱",
-  "version": "5.3.0",
-  "description": "Itasca-GeoLab v2 实时运行态五维驾驶舱（0-Token 只读监控模拟机算力脉搏 / L1锁 / 分布式多级Agent轨迹瀑布与时钟校准 / 7模块血缘与声明式流程图 / 四态准入与跨Run留痕 / 115k+ FTS5检索 / 19080+SSH双向链路拓扑）",
+  "version": "5.5.0",
+  "description": "Itasca-GeoLab v2 实时运行态五维液态玻璃驾驶舱（0-Token 只读监控模拟机算力脉搏 / Agent 编排与可展开收回叙事时间线 / 标定与成图置顶 + 7 模块血缘 / 四态准入与 7 池资产目录 / 115k+ FTS5 / 标准模板 2 泳道抽屉链路拓扑）",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "打开 Itasca 驾驶舱查看模拟机实时脉搏与 L1 锁",

@@ -28,7 +28,8 @@ export function restoreToastToBody() {
 export function showToast(msg: string) {
   const el = document.getElementById("toast");
   if (!el) return;
-  const openDlg = document.querySelector<HTMLDialogElement>("dialog#lightbox[open]");
+  const openDialogs = document.querySelectorAll<HTMLDialogElement>("dialog[open]");
+  const openDlg = openDialogs.length > 0 ? openDialogs[openDialogs.length - 1] : null;
   if (openDlg) {
     if (el.parentElement !== openDlg) openDlg.appendChild(el);
   } else if (el.parentElement !== document.body) {
@@ -44,12 +45,21 @@ export function showToast(msg: string) {
   }
 }
 
+export function hideToast() {
+  const el = document.getElementById("toast");
+  if (toastTimer) {
+    window.clearTimeout(toastTimer);
+    toastTimer = 0;
+  }
+  if (el) el.classList.remove("show");
+}
+
 /** GPU-only distortion-free sliding pill via clip-path inset (zero border-radius squashing, zero reflow). */
 export function moveSlider(container: HTMLElement | null, activeBtn: HTMLElement | null) {
   if (!container || !activeBtn) return;
   const thumb = container.querySelector<HTMLElement>(".seg-thumb");
   if (!thumb) return;
-  const cW = Math.max(container.clientWidth, container.scrollWidth);
+  const cW = container.clientWidth;
   const bW = activeBtn.offsetWidth;
   if (cW <= 0 || bW <= 0) return;
   const leftPx = activeBtn.offsetLeft;
@@ -98,4 +108,37 @@ export function buildFatalErrorCardHtml(msg: string, btnId: string): string {
     <span class="err-left"><span class="dot err sm"></span><span class="c-err small truncate" title="${esc(msg)}">${esc(msg)}</span></span>
     <button type="button" class="btn-ghost-xs" id="${esc(btnId)}">重试</button>
   </div>`;
+}
+
+export async function copyTextToClipboard(text: string, okMsg = "已复制到剪贴板"): Promise<boolean> {
+  const value = String(text ?? "");
+  if (!value) {
+    showToast("无可复制内容");
+    return false;
+  }
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      await navigator.clipboard.writeText(value);
+      showToast(okMsg);
+      return true;
+    }
+  } catch {}
+  try {
+    // Append inside an open modal <dialog> when present, because document.body is inert under showModal()
+    const host = document.querySelector<HTMLElement>("dialog[open]") || document.body;
+    const ta = document.createElement("textarea");
+    ta.value = value;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;";
+    host.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = typeof document.execCommand === "function" && document.execCommand("copy");
+    host.removeChild(ta);
+    showToast(ok ? okMsg : "复制受限，请手动选中复制");
+    return ok;
+  } catch {
+    showToast("复制受限，请手动选中复制");
+    return false;
+  }
 }

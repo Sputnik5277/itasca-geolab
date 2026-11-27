@@ -1,5 +1,6 @@
 import { esc } from "../shared/dom";
 import { IC } from "../shared/icons";
+import { isPlainMode } from "../shared/plain";
 import type { PollController } from "../shared/poll";
 import { store } from "../shared/store";
 import { formatClock, getResourceData, type TabId } from "../shared/types";
@@ -40,6 +41,37 @@ let cbs: LinksCallbacks = {
 let freshnessTimer: number | null = null;
 let lastAutoErrorHop = "";
 let userPickedLinkNode = false;
+let drawerOpen = false;
+let linksDirty = false;
+let escBound = false;
+
+const NODE_ROLE: Record<string, string> = {
+  host: "role-entry",
+  mcp: "role-entry",
+  tailscale: "role-core",
+  v2_supervisor: "role-core",
+  ssh: "role-guard",
+  win: "role-core",
+  solvers: "role-bridge",
+  b9011: "role-bridge",
+  b9012: "role-bridge",
+  fts: "role-know",
+  repos: "role-know",
+};
+
+const NODE_PLAIN: Record<string, { title: string; desc: string }> = {
+  host: { title: "前台监控界面（Mac 端）", desc: "你当前看到的界面，用来下发指令和看实时结果，不花对话额度。" },
+  mcp: { title: "本地调度总台", desc: "负责合并重复请求、做安全检查，把查询分流到两条专线。" },
+  tailscale: { title: "加密内网通道", desc: "把 Mac 和算力电脑直连成私密局域网，不绕公网。" },
+  v2_supervisor: { title: "计算任务专线 (19080)", desc: "主通道：负责提交计算、查进度、渲染高清图和做结果验证。" },
+  ssh: { title: "只读体检专线 (SSH)", desc: "只读旁路：拉取电脑负载、日志、成图和说明书，绝不改动算力电脑。" },
+  win: { title: "Windows 算力电脑", desc: "承担主力岩石力学计算、运行程序和存放实验资料。" },
+  solvers: { title: "正在运行的计算程序", desc: "当前正在做岩石力学数值计算的后台程序。" },
+  b9011: { title: "FLAC3D 连接口 (9011)", desc: "用到连续介质计算时自动开启，平时待机属于正常。" },
+  b9012: { title: "PFC3D 连接口 (9012)", desc: "用到颗粒流计算时自动开启，平时待机属于正常。" },
+  fts: { title: "本地说明书库（11.5万条）", desc: "离线全文词典，秒查官方命令和过往实战经验。" },
+  repos: { title: "主力仿真代码仓", desc: "存放脚本模板、自动检查规则和版本历史。" },
+};
 
 const SCENARIO_NODES: Record<LinkScenario, Set<string>> = {
   all: new Set(["host", "mcp", "tailscale", "v2_supervisor", "ssh", "win", "b9011", "b9012", "solvers", "fts", "repos"]),
@@ -49,11 +81,25 @@ const SCENARIO_NODES: Record<LinkScenario, Set<string>> = {
 };
 
 const SCENARIO_META: Array<{ id: LinkScenario; label: string; hint: string }> = [
-  { id: "all", label: "全景双轨", hint: "同时显示 19080 执行主链 + SSH 遥测支链的双向调用流" },
-  { id: "v2", label: "仿真执行流 (19080)", hint: "① 宿主 → ③ Tailscale → ④A 19080 Streamable HTTP → ⑤ 模拟机求解/CAS" },
-  { id: "ssh", label: "遥测审图流 (SSH)", hint: "① 宿主 → ② stdio MCP → ③ Tailscale → ④B SSH Mux 只读 → ⑤ 硬件/图件/FTS" },
-  { id: "bridge", label: "传统桥接流 (9011/9012)", hint: "本地环回探测 9011 FLAC3D / 9012 PFC3D /health 与求解器进程" },
+  { id: "all", label: "全部链路", hint: "双轨并行：19080 执行主轨 + SSH 遥测支轨" },
+  { id: "v2", label: "19080 执行流", hint: "宿主 → Tailscale → 19080 Streamable HTTP → 模拟机求解" },
+  { id: "ssh", label: "SSH 遥测流", hint: "宿主 → stdio MCP → Tailscale → SSH Mux → 硬件/图件/FTS" },
+  { id: "bridge", label: "传统桥接流", hint: "本地探测 9011 FLAC3D / 9012 PFC3D 与求解进程" },
 ];
+
+const NODE_GRAPH: Record<string, { up: string[]; down: string[] }> = {
+  host: { up: [], down: ["mcp", "tailscale"] },
+  mcp: { up: ["host"], down: ["tailscale"] },
+  tailscale: { up: ["host", "mcp"], down: ["v2_supervisor", "ssh"] },
+  v2_supervisor: { up: ["tailscale"], down: ["win"] },
+  ssh: { up: ["tailscale"], down: ["win"] },
+  win: { up: ["v2_supervisor", "ssh"], down: ["solvers", "b9011", "b9012", "fts", "repos"] },
+  solvers: { up: ["win"], down: [] },
+  b9011: { up: ["win"], down: ["solvers"] },
+  b9012: { up: ["win"], down: ["solvers"] },
+  fts: { up: ["win"], down: [] },
+  repos: { up: ["win"], down: [] },
+};
 
 export function bindLinksCallbacks(next: LinksCallbacks) {
   cbs = next;
@@ -116,7 +162,7 @@ function buildTopoModel(link: any): {
     step: "②",
     stage: "mac",
     title: `${local.mcp_name || "itasca-cockpit"} MCP`,
-    subtitle: `v${local.mcp_version || "5.4.2"} · ${local.transport || "stdio"}`,
+    subtitle: `v${local.mcp_version || "5.5.0"} · ${local.transport || "stdio"}`,
     metric: local.pid ? `PID ${local.pid}` : "本地桥接",
     ioIn: "stdio JSON-RPC",
     ioOut: "singleflight 分发",
@@ -533,22 +579,53 @@ function resolveDefaultNodeId(link: any, byId: Record<string, TopoNodeInfo>, sta
   return "v2_supervisor";
 }
 
-function renderNodeCard(n: TopoNodeInfo, selectedId: string, activeSet: Set<string>, liveIds: Set<string>): string {
+function renderNodeCard(
+  n: TopoNodeInfo,
+  selectedId: string,
+  activeSet: Set<string>,
+  liveIds: Set<string>,
+  isTerminal = false,
+): string {
   const active = n.id === selectedId;
   const isLiveStage = liveIds.has(n.id);
   const dimmed = !active && !activeSet.has(n.id);
-  return `<button type="button" class="topo-node tone-${n.tone}${active ? " active" : ""}${isLiveStage ? " topo-live-stage" : ""}${dimmed ? " topo-dim" : ""}" data-node-id="${esc(n.id)}" aria-pressed="${active}">
-    <div class="topo-node-top">
-      <span class="topo-node-title"><span class="topo-step mono">${esc(n.step)}</span><span class="dot sm ${isLiveStage ? "live" : toneDotClass(n.tone)}"></span><span class="topo-node-name truncate" title="${esc(n.title)}">${esc(n.title)}</span></span>
-      <span class="inline-pills">${isLiveStage ? `<span class="topo-live-pill">活跃</span>` : ""}<span class="topo-badge tone-${n.tone}">${esc(n.badge)}</span></span>
+  const roleCls = NODE_ROLE[n.id] || "role-core";
+  const plain = isPlainMode() ? NODE_PLAIN[n.id] : null;
+  const displayTitle = plain ? plain.title : n.title;
+  const displayDesc = plain ? plain.desc : n.subtitle;
+  const noPlainAttr = plain ? ` data-no-plain="1"` : "";
+  return `<button type="button" class="sw-card topo-node ${roleCls}${isTerminal ? " sw-terminal" : ""} tone-${n.tone}${active ? " active" : ""}${isLiveStage ? " topo-live-stage" : ""}${dimmed ? " topo-dim" : ""}" data-node-id="${esc(n.id)}" aria-pressed="${active}">
+    <div class="sw-card-top">
+      <span class="sw-code">${esc(n.step)}</span>
+      <span class="sw-meta-r">
+        <span class="dot sm ${isLiveStage ? "live" : toneDotClass(n.tone)}"></span>
+        <span class="topo-badge tone-${n.tone}">${esc(n.badge)}</span>
+        ${isLiveStage ? `<span class="topo-live-pill">活跃</span>` : ""}
+        <span class="sw-stats" title="${esc(n.metric)}">${esc(n.metric)}</span>
+      </span>
     </div>
-    <div class="topo-node-sub truncate" title="${esc(n.subtitle)}">${esc(n.subtitle)}</div>
-    <div class="topo-io mono">
-      <span class="topo-io-in" title="调入/请求">↓ ${esc(n.ioIn)}</span>
-      <span class="topo-io-out" title="调出/回流">↑ ${esc(n.ioOut)}</span>
+    <div class="sw-title"${noPlainAttr}>${esc(displayTitle)}</div>
+    <div class="sw-desc"${noPlainAttr}>${esc(displayDesc)}</div>
+    <div class="sw-flow">
+      <span class="sw-flow-in" title="调入/请求">← ${esc(n.ioIn)}</span>
+      <span class="sw-flow-out" title="调出/回流">→ ${esc(n.ioOut)}</span>
     </div>
-    <div class="topo-node-metric mono">${esc(n.metric)}</div>
   </button>`;
+}
+
+function renderInlineArrow(label: string, tone: NodeTone, dimmed = false): string {
+  const stroke = toneEdgeColor(tone);
+  return `<div class="sw-inline-arrow${dimmed ? " topo-dim" : ""}" aria-hidden="true">
+    <svg class="sw-arrow-h" viewBox="0 0 64 20">
+      <line x1="2" y1="10" x2="54" y2="10" stroke="${stroke}" stroke-width="2" stroke-dasharray="5 4" class="${tone === "ok" || tone === "warn" ? "topo-flow-fwd" : ""}"/>
+      <polygon points="52,5 62,10 52,15" fill="${stroke}"/>
+    </svg>
+    <svg class="sw-arrow-v" viewBox="0 0 20 30">
+      <line x1="10" y1="2" x2="10" y2="21" stroke="${stroke}" stroke-width="2" stroke-dasharray="4 4" class="${tone === "ok" || tone === "warn" ? "topo-flow-down" : ""}"/>
+      <polygon points="5,19 15,19 10,28" fill="${stroke}"/>
+    </svg>
+    <span class="sw-arrow-pill mono tone-${tone}">${esc(label)}</span>
+  </div>`;
 }
 
 /** Real 2-track vertical SVG flow pipe rendered in narrow/split panes (<820px) and within stages. */
@@ -602,9 +679,15 @@ function updateLinksFreshnessDom() {
   if (shell) shell.classList.toggle("topo-stale", isStale);
 }
 
-export function renderLinksView() {
+export function renderLinksView(force = false) {
   const pane = document.getElementById("pane-links");
   if (!pane) return;
+  if (!force && store.tab !== "links" && pane.innerHTML) {
+    linksDirty = true;
+    return;
+  }
+  linksDirty = false;
+  const prevScrollTop = pane.scrollTop;
 
   // Preserve keyboard focus across re-renders (clicks & freshness refreshes)
   const activeEl = document.activeElement as HTMLElement | null;
@@ -641,22 +724,39 @@ export function renderLinksView() {
   const selId = resolveDefaultNodeId(link, m.byId, liveStage.defaultFocusId);
   store.selectedLinkNode = selId;
   const sel = m.byId[selId] || m.nodes[0];
+  const plainOn = isPlainMode();
+  const selPlain = plainOn ? NODE_PLAIN[sel.id] : null;
 
-  const macNodes = m.nodes.filter((n) => n.stage === "mac");
-  const trNodes = m.nodes.filter((n) => n.stage === "transport");
-  const remNodes = m.nodes.filter((n) => n.stage === "remote");
+  const hostN = m.byId.host;
+  const mcpN = m.byId.mcp;
+  const tsN = m.byId.tailscale;
+  const v2N = m.byId.v2_supervisor;
+  const sshN = m.byId.ssh;
+  const winN = m.byId.win;
+  const remChildren = m.nodes.filter((n) => n.stage === "remote" && n.id !== "win");
 
-  const c1 = toneEdgeColor(m.edges.macToTs);
-  const cV2 = toneEdgeColor(m.edges.v2ToWin);
-  const c2 = toneEdgeColor(m.edges.sshToWin);
-  const live1 = m.edges.macToTs === "ok" || m.edges.macToTs === "warn";
-  const liveV2 = m.edges.v2ToWin === "ok" || m.edges.v2ToWin === "warn";
-  const live2 = m.edges.sshToWin === "ok" || m.edges.sshToWin === "warn";
+  const okCount = m.nodes.filter((n) => n.tone === "ok").length;
+  const faultCount = m.nodes.filter((n) => n.tone === "fault").length;
   const v2Dim = scenario === "ssh" || scenario === "bridge";
   const sshDim = scenario === "v2";
+  const mcpDim = scenario === "v2";
 
   const actionBtn = sel.action
     ? `<button type="button" class="btn-action" id="btn-topo-node-act">${esc(sel.action.label)} →</button>`
+    : "";
+
+  const nodeLabel = (id: string) => {
+    const nd = m.byId[id];
+    if (!nd) return id;
+    const p = plainOn ? NODE_PLAIN[id] : null;
+    return `${nd.step} ${p ? p.title : nd.title}`;
+  };
+  const rel = NODE_GRAPH[sel.id] || { up: [], down: [] };
+  const jumpHtml = (rel.up.length || rel.down.length)
+    ? `<div class="drawer-jumps">
+        ${rel.up.map((id) => `<button type="button" class="drawer-jump-btn jump-up" data-jump-node="${esc(id)}"${plainOn ? ` data-no-plain="1"` : ""}>← ${esc(nodeLabel(id))}</button>`).join("")}
+        ${rel.down.map((id) => `<button type="button" class="drawer-jump-btn jump-dn" data-jump-node="${esc(id)}"${plainOn ? ` data-no-plain="1"` : ""}>→ ${esc(nodeLabel(id))}</button>`).join("")}
+      </div>`
     : "";
 
   pane.innerHTML = `<div class="topo-shell${isStale ? " topo-stale" : ""}">
@@ -665,7 +765,7 @@ export function renderLinksView() {
         <span class="dot ${toneDotClass(m.overallTone)}"></span>
         <div class="topo-sum-txt">
           <div class="topo-sum-title">${esc(m.overallLabel)}</div>
-          <div class="topo-sum-sub mono small">${esc(m.overallSub)}</div>
+          <div class="topo-sum-sub small">${esc(m.overallSub)}</div>
         </div>
       </div>
       <div class="topo-sum-right">
@@ -675,132 +775,247 @@ export function renderLinksView() {
       </div>
     </div>
 
-    <div class="card glass topo-canvas-card">
-      <div class="sec-row" style="margin-bottom:7px">
-        <span class="sec-title">${IC.link}端到端双向调用流（蓝线=调入 Request · 绿线=回流 Response）</span>
-        <span class="mono muted small">0 额外 SSH · 断点即停流</span>
-      </div>
-
-      <div class="topo-scenarios" role="tablist" aria-label="调用场景追踪">
-        ${SCENARIO_META.map((sc) => `<button type="button" class="chip${scenario === sc.id ? " active" : ""}" data-link-scenario="${sc.id}" aria-pressed="${scenario === sc.id}">${esc(sc.label)}</button>`).join("")}
-      </div>
-      <div class="topo-sc-hint small muted">${esc(liveStage.stageLabel)} · ${esc(scMeta.hint)}</div>
-
-      <div class="topo-diagram">
-        <div class="topo-col">
-          <div class="topo-col-hd mono small muted">①–② Mac 中控面</div>
-          <div class="topo-stack">
-            ${renderNodeCard(macNodes[0], selId, activeSet, liveStage.liveIds)}
-            ${renderVerticalPipe(m.edges.macToTs, "stdio tools/call", "0-Token JSON", scenario === "v2")}
-            ${renderNodeCard(macNodes[1], selId, activeSet, liveStage.liveIds)}
-          </div>
-        </div>
-
-        <div class="topo-connector" aria-hidden="true">
-          <svg class="topo-svg-conn" viewBox="0 0 80 176" preserveAspectRatio="none">
-            <path d="M 4 50 C 34 50, 44 36, 74 36" fill="none" stroke="var(--accent)" stroke-opacity="0.22" stroke-width="2"/>
-            <path d="M 4 50 C 34 50, 44 36, 74 36" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 6" class="${live1 ? "topo-flow-fwd" : ""}"/>
-            <polygon points="71,32 79,36 71,40" fill="var(--accent)"/>
-            <path d="M 74 126 C 44 126, 34 114, 4 114" fill="none" stroke="${c1}" stroke-opacity="0.22" stroke-width="2"/>
-            <path d="M 74 126 C 44 126, 34 114, 4 114" fill="none" stroke="${c1}" stroke-width="2" stroke-dasharray="6 6" class="${live1 ? "topo-flow-fwd" : ""}"/>
-            <polygon points="8,110 0,114 8,118" fill="${c1}"/>
-          </svg>
-          ${renderVerticalPipe(m.edges.macToTs, "出站 Mesh 隧道", m.tsEdgeLabel, false)}
-          <span class="topo-edge-pill mono tone-${m.edges.macToTs}">${esc(m.tsEdgeLabel)}</span>
-        </div>
-
-        <div class="topo-col">
-          <div class="topo-col-hd mono small muted">③–④ 跨机传输面（双轨）</div>
-          <div class="topo-stack">
-            ${renderNodeCard(trNodes[0], selId, activeSet, liveStage.liveIds)}
-            ${renderVerticalPipe(m.edges.v2ToWin, `HTTP /mcp (${m.v2ToolsCount}原语)`, m.v2EdgeLabel, v2Dim)}
-            ${renderNodeCard(trNodes[1], selId, activeSet, liveStage.liveIds)}
-            ${renderVerticalPipe(m.edges.sshToWin, "SSH python -B", m.sshEdgeLabel, sshDim)}
-            ${renderNodeCard(trNodes[2], selId, activeSet, liveStage.liveIds)}
-          </div>
-        </div>
-
-        <div class="topo-connector" aria-hidden="true">
-          <svg class="topo-svg-conn" viewBox="0 0 80 176" preserveAspectRatio="none">
-            <g class="${v2Dim ? "topo-dim" : ""}">
-              <path d="M 4 58 C 34 58, 44 42, 74 42" fill="none" stroke="${cV2}" stroke-opacity="0.22" stroke-width="2.2"/>
-              <path d="M 4 58 C 34 58, 44 42, 74 42" fill="none" stroke="${cV2}" stroke-width="2.2" stroke-dasharray="6 6" class="${liveV2 ? "topo-flow-fwd" : ""}"/>
-              <polygon points="71,38 79,42 71,46" fill="${cV2}"/>
-            </g>
-            <g class="${sshDim ? "topo-dim" : ""}">
-              <path d="M 4 128 C 34 128, 44 114, 74 114" fill="none" stroke="var(--accent)" stroke-opacity="0.22" stroke-width="2"/>
-              <path d="M 4 128 C 34 128, 44 114, 74 114" fill="none" stroke="${m.edges.sshToWin === "fault" ? "var(--err)" : "var(--accent)"}" stroke-width="2" stroke-dasharray="6 6" class="${live2 ? "topo-flow-fwd" : ""}"/>
-              <polygon points="71,110 79,114 71,118" fill="${m.edges.sshToWin === "fault" ? "var(--err)" : "var(--accent)"}"/>
-              <path d="M 74 146 C 44 146, 34 156, 4 156" fill="none" stroke="${c2}" stroke-opacity="0.22" stroke-width="2"/>
-              <path d="M 74 146 C 44 146, 34 156, 4 156" fill="none" stroke="${c2}" stroke-width="2" stroke-dasharray="6 6" class="${live2 ? "topo-flow-fwd" : ""}"/>
-              <polygon points="8,152 0,156 8,160" fill="${c2}"/>
-            </g>
-          </svg>
-          ${renderVerticalPipe(m.edges.sshToWin === "fault" && m.edges.v2ToWin === "ok" ? "warn" : m.edges.sshToWin, "入站模拟机", m.edges.sshToWin === "ok" ? "6节点并行回流" : m.edges.v2ToWin === "ok" ? "仅19080在线" : "已中断", false)}
-          <span class="topo-edge-pill mono tone-${m.edges.v2ToWin}${v2Dim ? " topo-dim" : ""}">${esc(m.v2EdgeLabel)}</span>
-          <span class="topo-edge-pill mono tone-${m.edges.sshToWin}${sshDim ? " topo-dim" : ""}">${esc(m.sshEdgeLabel)}</span>
-        </div>
-
-        <div class="topo-col topo-col-remote">
-          <div class="topo-col-hd mono small muted">⑤ 模拟机执行与存储面</div>
-          <div class="topo-remote-grid">
-            ${remNodes.map((n) => renderNodeCard(n, selId, activeSet, liveStage.liveIds)).join("")}
-          </div>
-        </div>
-      </div>
+    <div class="sw-kpis" aria-label="链路核心指标">
+      <div class="sw-kpi"><span class="sw-kpi-k">在线节点</span><span class="sw-kpi-v mono ${faultCount ? "c-err" : "c-ok"}">${okCount}/${m.nodes.length}</span></div>
+      <div class="sw-kpi"><span class="sw-kpi-k">19080 主轨</span><span class="sw-kpi-v mono">${esc(v2N?.metric || "--")}</span></div>
+      <div class="sw-kpi"><span class="sw-kpi-k">SSH 遥测</span><span class="sw-kpi-v mono">${esc(sshN?.metric || "--")}</span></div>
+      <div class="sw-kpi"><span class="sw-kpi-k">当前环节</span><span class="sw-kpi-v">${esc(liveStage.stageLabel)}</span></div>
     </div>
 
-    <div class="card glass topo-inspector" id="topo-inspector">
-      <div class="sec-row" style="margin-bottom:8px">
-        <span class="sec-title">
-          <span class="topo-step mono">${esc(sel.step)}</span>
-          <span class="dot sm ${toneDotClass(sel.tone)}"></span>
-          节点详情：${esc(sel.title)}
-          <span class="topo-badge tone-${sel.tone}">${esc(sel.badge)}</span>
-        </span>
-        ${actionBtn}
+    <div class="sw-toolbar">
+      <div class="chain-bar" role="group" aria-label="链路聚焦">
+        ${SCENARIO_META.map((sc) => `<button type="button" class="chain-btn${scenario === sc.id ? " active" : ""}" data-link-scenario="${sc.id}" aria-pressed="${scenario === sc.id}">${esc(sc.label)}</button>`).join("")}
       </div>
-      ${sel.error ? `<div class="topo-err-box mono small">${esc(sel.error)}</div>` : ""}
-      <div class="topo-kv-grid">
-        <div class="topo-kv"><span class="muted small">调入 / 请求 (IN)</span><span class="mono small topo-kv-val">↓ ${esc(sel.ioIn)}</span></div>
-        <div class="topo-kv"><span class="muted small">调出 / 回流 (OUT)</span><span class="mono small topo-kv-val">↑ ${esc(sel.ioOut)}</span></div>
-        ${sel.details.map(([k, v]) => `<div class="topo-kv"><span class="muted small">${esc(k)}</span><span class="mono small topo-kv-val">${esc(v)}</span></div>`).join("")}
+      <div class="sw-legend" aria-label="节点角色图例">
+        <span><i class="leg-sw role-entry"></i>入口</span>
+        <span><i class="leg-sw role-core"></i>主干</span>
+        <span><i class="leg-sw role-guard"></i>只读守卫</span>
+        <span><i class="leg-sw role-bridge"></i>桥接执行</span>
+        <span><i class="leg-sw role-know"></i>知识存储</span>
       </div>
     </div>
+    <div class="small muted" style="margin:-4px 2px 2px">${esc(scMeta.hint)} · 点击任意卡片查看上下游与详情抽屉</div>
+
+    <section class="sw-lane">
+      <div class="sw-lane-hd">
+        <h2 class="sw-lane-title">泳道 1 · Mac 中控与入口面</h2>
+        <span class="sw-lane-sub">请求接收 → 边界准入 → 并发分发</span>
+      </div>
+      <div class="sw-pair-flow">
+        ${hostN ? renderNodeCard(hostN, selId, activeSet, liveStage.liveIds) : ""}
+        ${renderInlineArrow("stdio / RPC", mcpN?.tone || "ok", mcpDim)}
+        ${mcpN ? renderNodeCard(mcpN, selId, activeSet, liveStage.liveIds) : ""}
+      </div>
+    </section>
+
+    <div class="sw-interlane">
+      ${renderVerticalPipe(m.edges.macToTs, "stdio / 出站 Mesh", m.tsEdgeLabel, false)}
+    </div>
+
+    <section class="sw-lane">
+      <div class="sw-lane-hd">
+        <h2 class="sw-lane-title">泳道 2 · 跨机双轨传输面</h2>
+        <span class="sw-lane-sub">WireGuard 加密端子 → 19080 执行主轨 + SSH 只读遥测支轨</span>
+      </div>
+      ${tsN ? renderNodeCard(tsN, selId, activeSet, liveStage.liveIds, true) : ""}
+      <div class="sw-fork-bar" aria-hidden="true">
+        <span class="sw-fork-leg${v2Dim ? " topo-dim" : ""}">↓ 执行主轨 · 19080 HTTP</span>
+        <span class="sw-fork-leg${sshDim ? " topo-dim" : ""}">↓ 只读旁路 · SSH Mux</span>
+      </div>
+      <div class="sw-dual-grid">
+        ${v2N ? renderNodeCard(v2N, selId, activeSet, liveStage.liveIds) : ""}
+        ${sshN ? renderNodeCard(sshN, selId, activeSet, liveStage.liveIds) : ""}
+      </div>
+    </section>
+
+    <div class="sw-interlane">
+      ${renderVerticalPipe(m.edges.v2ToWin, `19080 HTTP (${m.v2ToolsCount}原语)`, m.v2EdgeLabel, v2Dim)}
+      ${renderVerticalPipe(m.edges.sshToWin, "SSH python -B", m.sshEdgeLabel, sshDim)}
+    </div>
+
+    <section class="sw-lane">
+      <div class="sw-lane-hd">
+        <h2 class="sw-lane-title">泳道 3 · 模拟机执行、桥接与存储面</h2>
+        <span class="sw-lane-sub">Windows 算力端子 → 求解进程 · 端口桥接 · 知识库与代码仓</span>
+      </div>
+      ${winN ? renderNodeCard(winN, selId, activeSet, liveStage.liveIds, true) : ""}
+      <div class="sw-fork-bar" aria-hidden="true">
+        <span class="sw-fork-leg">↓ 本机任务调度 · 桥接端口 · 只读存储分发</span>
+      </div>
+      <div class="sw-grid">
+        ${remChildren.map((n) => renderNodeCard(n, selId, activeSet, liveStage.liveIds)).join("")}
+      </div>
+    </section>
   </div>`;
 
+  const backdrop = document.getElementById("links-drawer-backdrop");
+  const drawer = document.getElementById("topo-inspector");
+  const justOpenedDrawer = drawerOpen && !wasDrawerOpen;
+  wasDrawerOpen = drawerOpen;
+  const nextDrawerSig = drawerOpen
+    ? JSON.stringify([sel.id, sel.step, sel.tone, sel.badge, sel.title, sel.subtitle, sel.error || "", sel.ioIn, sel.ioOut, sel.details, plainOn, Boolean(actionBtn)])
+    : "closed";
+  if (drawer) {
+    if (!drawerOpen) {
+      lastDrawerSig = "closed";
+    } else if (nextDrawerSig !== lastDrawerSig) {
+      const prevDrScroll = drawer.scrollTop;
+      const drNoPlain = selPlain ? ` data-no-plain="1"` : "";
+      drawer.innerHTML = `
+      <div class="drawer-head">
+        <span class="sec-title" id="links-drawer-title">
+          <span class="topo-step mono">${esc(sel.step)}</span>
+          <span class="dot sm ${toneDotClass(sel.tone)}"></span>
+          <span${drNoPlain}>${esc(selPlain ? selPlain.title : sel.title)}</span>
+          <span class="topo-badge tone-${sel.tone}">${esc(sel.badge)}</span>
+        </span>
+        <button type="button" class="drawer-close" id="btn-drawer-close">✕ 关闭</button>
+      </div>
+      <div class="small muted"${drNoPlain}>${esc(selPlain ? selPlain.desc : sel.subtitle)}</div>
+      ${jumpHtml}
+      ${sel.error ? `<div class="topo-err-box mono small" data-no-plain="1">${esc(sel.error)}</div>` : ""}
+      <div class="topo-kv-grid">
+        <div class="topo-kv"><span class="muted small">调入 / 请求 (IN)</span><span class="mono small topo-kv-val">← ${esc(sel.ioIn)}</span></div>
+        <div class="topo-kv"><span class="muted small">调出 / 回流 (OUT)</span><span class="mono small topo-kv-val">→ ${esc(sel.ioOut)}</span></div>
+        ${sel.details.map(([k, v]) => {
+          const keepRaw = /[A-Za-z]:\\|\/[A-Za-z0-9_.-]+\/|https?:\/\/|ui:\/\/|\.(?:py|mjs|ts|js|json|sqlite3?|log|html)\b/i.test(v);
+          return `<div class="topo-kv"><span class="muted small">${esc(k)}</span><span class="mono small topo-kv-val"${keepRaw ? ` data-no-plain="1"` : ""}>${esc(v)}</span></div>`;
+        }).join("")}
+      </div>
+      ${actionBtn ? `<div style="margin-top:4px">${actionBtn}</div>` : ""}
+    `;
+      lastDrawerSig = nextDrawerSig;
+      if (prevDrScroll > 0 && !justOpenedDrawer) drawer.scrollTop = prevDrScroll;
+    }
+    drawer.hidden = false;
+    drawer.classList.toggle("open", drawerOpen);
+    drawer.setAttribute("aria-hidden", String(!drawerOpen));
+  }
+  if (backdrop) {
+    backdrop.hidden = !drawerOpen;
+    backdrop.classList.toggle("open", drawerOpen);
+  }
+
+  const closeDrawer = () => {
+    if (!drawerOpen) return;
+    drawerOpen = false;
+    wasDrawerOpen = false;
+    lastDrawerSig = "closed";
+    const bd = document.getElementById("links-drawer-backdrop");
+    if (bd) {
+      bd.classList.remove("open");
+      bd.hidden = true;
+    }
+    const dr = document.getElementById("topo-inspector");
+    if (dr) {
+      dr.classList.remove("open");
+      dr.setAttribute("aria-hidden", "true");
+    }
+    pane.querySelector<HTMLElement>(`.topo-node[data-node-id="${CSS.escape(store.selectedLinkNode || "")}"]`)?.focus({ preventScroll: true });
+  };
+
+  if (!escBound) {
+    escBound = true;
+    window.addEventListener("keydown", (e) => {
+      if (store.tab !== "links" || !drawerOpen) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeDrawer();
+      } else if (e.key === "Tab") {
+        const dr = document.getElementById("topo-inspector");
+        if (!dr) return;
+        const focusables = Array.from(
+          dr.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+        ).filter((el) => el.offsetParent !== null);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !dr.contains(document.activeElement))) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (document.activeElement === last || !dr.contains(document.activeElement))) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    });
+  }
+
   document.getElementById("btn-links-recheck")?.addEventListener("click", () => cbs.onRefresh());
+  if (backdrop) backdrop.onclick = closeDrawer;
+  const closeBtn = document.getElementById("btn-drawer-close");
+  if (closeBtn) closeBtn.onclick = closeDrawer;
+  drawer?.querySelectorAll<HTMLButtonElement>("[data-jump-node]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.dataset.jumpNode || "";
+      if (!targetId || !m.byId[targetId]) return;
+      userPickedLinkNode = true;
+      store.selectedLinkNode = targetId;
+      drawerOpen = true;
+      renderLinksView(true);
+    });
+  });
   pane.querySelectorAll<HTMLButtonElement>("[data-link-scenario]").forEach((btn) => {
     btn.addEventListener("click", () => {
       store.linkScenario = (btn.dataset.linkScenario as LinkScenario) || "all";
-      renderLinksView();
+      renderLinksView(true);
     });
   });
   pane.querySelectorAll<HTMLButtonElement>(".topo-node").forEach((btn) => {
     btn.addEventListener("click", () => {
       userPickedLinkNode = true;
       store.selectedLinkNode = btn.dataset.nodeId || "v2_supervisor";
-      renderLinksView();
-      if (window.innerWidth < 760) {
-        document.getElementById("topo-inspector")?.scrollIntoView({ block: "nearest", behavior: "auto" });
-      }
+      drawerOpen = true;
+      renderLinksView(true);
     });
   });
-  document.getElementById("btn-topo-node-act")?.addEventListener("click", () => {
-    if (!sel.action) return;
-    if (sel.action.kind === "refresh") cbs.onRefresh();
-    else if (sel.action.kind === "tab" && sel.action.target) cbs.onSwitchTab(sel.action.target as TabId);
-    else if (sel.action.kind === "case" && sel.action.target) cbs.onOpenCase(sel.action.target);
-  });
-  if (restoreFocusSel) {
+  const nodeActBtn = document.getElementById("btn-topo-node-act");
+  if (nodeActBtn) {
+    nodeActBtn.onclick = () => {
+      if (!sel.action) return;
+      closeDrawer();
+      if (sel.action.kind === "refresh") cbs.onRefresh();
+      else if (sel.action.kind === "tab" && sel.action.target) cbs.onSwitchTab(sel.action.target as TabId);
+      else if (sel.action.kind === "case" && sel.action.target) cbs.onOpenCase(sel.action.target);
+    };
+  }
+  if (prevScrollTop > 0) pane.scrollTop = prevScrollTop;
+  if (justOpenedDrawer) {
+    document.getElementById("btn-drawer-close")?.focus({ preventScroll: true });
+  } else if (restoreFocusSel && !drawerOpen) {
     try {
       pane.querySelector<HTMLElement>(restoreFocusSel)?.focus({ preventScroll: true });
     } catch {}
   }
 }
 
+let lastDrawerSig = "";
+let wasDrawerOpen = false;
+
+export function isLinksDrawerOpen(): boolean {
+  return drawerOpen;
+}
+
+export function closeLinksDrawer() {
+  if (!drawerOpen) return;
+  drawerOpen = false;
+  wasDrawerOpen = false;
+  lastDrawerSig = "";
+  const bd = document.getElementById("links-drawer-backdrop");
+  if (bd) {
+    bd.classList.remove("open");
+    bd.hidden = true;
+  }
+  const dr = document.getElementById("topo-inspector");
+  if (dr) {
+    dr.classList.remove("open");
+    dr.hidden = true;
+    dr.setAttribute("aria-hidden", "true");
+  }
+}
+
 export function onLinksTabActivated() {
-  renderLinksView();
+  renderLinksView(true);
   if (freshnessTimer === null) {
     freshnessTimer = window.setInterval(() => {
       if (store.tab === "links" && store.link) updateLinksFreshnessDom();

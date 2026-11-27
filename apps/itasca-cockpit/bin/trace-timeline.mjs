@@ -667,6 +667,11 @@ export function isGuardianLane(lane) {
   const roleTxt = String(lane.role || "").trim();
   const typeTxt = String(lane.type_name || "").trim();
   const titleTxt = String(lane.title || "").trim();
+  const allTxt = `${typeTxt} ${roleTxt} ${titleTxt}`;
+  // Never misclassify UI/browser QA subagents (e.g. "Browser Verifier") as simulation sim_verifier guardian
+  if ((typeTxt.toLowerCase() === "browser" || /\bbrowser\b/i.test(allTxt)) && !/(?:sim[_-]?verifier|督察)/i.test(allTxt)) {
+    return false;
+  }
   const guardRe = /(?:sim[_-]?verifier|guardian|verifier|patrol|督察|巡检|审查)/i;
   if (typeTxt.toLowerCase() === "main" || lane.is_sub === false) {
     return guardRe.test(roleTxt);

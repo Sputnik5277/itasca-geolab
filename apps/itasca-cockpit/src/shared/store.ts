@@ -5,6 +5,7 @@ export interface PinnedPlotRef {
   name: string;
   ver: string;
   role?: string;
+  source?: "case" | "roadmap" | "theory" | "gallery";
 }
 
 export const store = {

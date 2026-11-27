@@ -804,6 +804,27 @@ window.addEventListener("message", (ev) => {
           ok: true, data_uri: "${TINY_PNG}", case_id: args.case_id, filename: args.filename,
           ver: "1795616000000000000:184", width: 1100, height: 760, orig_kb: 184, win_path: "D:\\\\mock\\\\" + args.filename
         });
+      } else if (name === "cockpit_get_plot_thumbs") {
+        const items = Array.isArray(args.items) ? args.items : [];
+        finish({
+          ok: true,
+          case_id: args.case_id,
+          max_width: args.max_width || 480,
+          cache_hits: 0,
+          items: items.map((it) => ({
+            ok: true,
+            case_id: args.case_id,
+            filename: it.filename,
+            source: it.source || "case",
+            ver: "1795616000000000000:184",
+            width: 1100,
+            height: 760,
+            orig_kb: 184,
+            sent_kb: 12,
+            win_path: "D:\\\\mock\\\\" + it.filename,
+            data_uri: "${TINY_PNG}",
+          })),
+        });
       } else if (name === "cockpit_trace_timeline") {
         const nowMs = Date.now();
         finish({
@@ -1201,21 +1222,28 @@ window.addEventListener("message", (ev) => {
       d.querySelector('#p-trace-timeline [data-trace-mode="story"]')?.click();
       await new Promise(r => setTimeout(r, 40));
       d.getElementById("btn-toggle-trace")?.click();
-      return { tlLanes, tlHasAxis, tlHasLife, tlHasCycle, tlOverflow };
+      await new Promise(r => setTimeout(r, 50));
+      const tlAfter = d.getElementById("p-trace-timeline");
+      const tlCollapsedOk = Boolean(
+        tlAfter &&
+        tlAfter.hidden === true &&
+        getComputedStyle(tlAfter).display === "none" &&
+        tlAfter.getBoundingClientRect().height === 0
+      );
+      return { tlLanes, tlHasAxis, tlHasLife, tlHasCycle, tlOverflow, tlCollapsedOk };
     })()`);
     const expectedPollActive = Boolean(
       (fixtures.host?.solvers || []).length > 0 ||
       fixtures.host?.lock?.locked ||
       Number(fixtures.host?.agents?.active_count || 0) > 0,
     );
+    const expectResting = (fixtures.host?.solvers || []).length === 0;
     assert(
       !darkPulse.storyOverflow &&
         !ganttToggleCheck.tlOverflow &&
         darkPulse.heroCount === 4 &&
         darkPulse.restingTag === "DIV" &&
-        darkPulse.restingVisible &&
-        darkPulse.restingHasBtns &&
-        darkPulse.restingHasAssets &&
+        (expectResting ? (darkPulse.restingVisible && darkPulse.restingHasBtns && darkPulse.restingHasAssets) : !darkPulse.restingVisible) &&
         darkPulse.agentsVisible &&
         darkPulse.hasMainBadge &&
         darkPulse.hasStepsFrac &&
@@ -1228,6 +1256,7 @@ window.addEventListener("message", (ev) => {
         ganttToggleCheck.tlHasAxis &&
         ganttToggleCheck.tlHasLife &&
         ganttToggleCheck.tlHasCycle &&
+        ganttToggleCheck.tlCollapsedOk &&
         darkPulse.tlHasLoopMarker &&
         darkPulse.tlHasOffset &&
         darkPulse.tlHasL2 &&
@@ -1245,7 +1274,7 @@ window.addEventListener("message", (ev) => {
         hasBtns: Boolean(d.getElementById("btn-resting-cases") && d.getElementById("btn-resting-catalog")),
       };
     })()`);
-    assert(!pulse300Rest.overflowX && pulse300Rest.restingVisible && pulse300Rest.hasBtns, `300px Pulse resting summary check failed: ${JSON.stringify(pulse300Rest)}`);
+    assert(!pulse300Rest.overflowX && (expectResting ? (pulse300Rest.restingVisible && pulse300Rest.hasBtns) : !pulse300Rest.restingVisible), `300px Pulse resting summary check failed: ${JSON.stringify(pulse300Rest)}`);
     await cdp("Emulation.setDeviceMetricsOverride", { width: 1120, height: 760, deviceScaleFactor: 2, mobile: false });
     await evalJS(`(() => { const f = document.getElementById("f"); f.style.width = "1120px"; f.style.height = "760px"; })()`);
     await sleep(60);
@@ -1279,11 +1308,35 @@ window.addEventListener("message", (ev) => {
         await new Promise(r => setTimeout(r, 60));
         brushCleared = !d.querySelector("#pane-cases .group-row.brushed");
       }
-      // Test Single Viewer open (verify explicit width prevents inline-size containment collapse!) -> Esc close
+      // Test Single Viewer open (verify full-viewport width & height + 1x-6x zoom controls + dblclick toggle!) -> Esc close
       d.querySelector(".plot-card")?.click();
       await new Promise(r => setTimeout(r, 140));
       const lbOpen = Boolean(d.getElementById("lightbox")?.open);
       const lbSingleWidth = Math.round(d.querySelector("#lightbox .lb-box")?.getBoundingClientRect().width || 0);
+      const lbViewportHeight = Math.round(d.querySelector("#lightbox .cmp-viewport")?.getBoundingClientRect().height || 0);
+      const singleViewportTallOk = lbViewportHeight >= 420;
+      let singleZoomOk = false;
+      let singleZoomDebug = null;
+      if (lbOpen) {
+        d.getElementById("btn-zoom-in")?.click();
+        const zInTxt = d.getElementById("btn-zoom-reset")?.textContent || "";
+        d.querySelector('#lightbox [data-zoom-preset="3"]')?.click();
+        const z3Txt = d.getElementById("btn-zoom-reset")?.textContent || "";
+        const z3Tf = d.querySelector("#lightbox .cmp-zoom-layer")?.style.transform || "";
+        const vpEl = d.querySelector("#lightbox .cmp-viewport");
+        vpEl?.dispatchEvent(new w.MouseEvent("dblclick", { bubbles: true }));
+        const zDblReset = d.getElementById("btn-zoom-reset")?.textContent || "";
+        vpEl?.dispatchEvent(new w.MouseEvent("dblclick", { bubbles: true }));
+        const zDblIn = d.getElementById("btn-zoom-reset")?.textContent || "";
+        d.getElementById("btn-zoom-reset")?.click();
+        singleZoomDebug = { zInTxt, z3Txt, z3Tf, zDblReset, zDblIn };
+        singleZoomOk =
+          zInTxt === "1.5×" &&
+          z3Txt === "3×" &&
+          z3Tf.includes("scale(3") &&
+          zDblReset === "1×" &&
+          zDblIn === "2.5×";
+      }
       w.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       await new Promise(r => setTimeout(r, 260));
       const lbClosed = !d.getElementById("lightbox")?.open;
@@ -1331,9 +1384,23 @@ window.addEventListener("message", (ev) => {
         }
       }
       const wave4CasesOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth;
-      return { casesOverflow: casesOverflow || wave4CasesOverflow, lineageSteps, hasLineageRework, lineageDetailOpened, causalDrawerOpened, hasTransparentCards, theoryThumbLoaded, hasRoadmapCard, roadmapThumbCount, roadmapThumbLoaded, bulletCount, sparkCount, brushActive, brushCleared, lbOpen, lbSingleWidth, lbClosed };
+      let desktopCasesToggleOk = false;
+      const clBox = d.querySelector(".case-list");
+      const clBtn = d.getElementById("btn-toggle-cases");
+      if (clBox && clBtn) {
+        const before = clBox.classList.contains("collapsed");
+        clBtn.click();
+        await new Promise(r => setTimeout(r, 30));
+        const mid = clBox.classList.contains("collapsed");
+        clBtn.click();
+        await new Promise(r => setTimeout(r, 30));
+        const after = clBox.classList.contains("collapsed");
+        desktopCasesToggleOk = (mid !== before) && (after === before);
+      }
+      return { casesOverflow: casesOverflow || wave4CasesOverflow, desktopCasesToggleOk, lineageSteps, hasLineageRework, lineageDetailOpened, causalDrawerOpened, hasTransparentCards, theoryThumbLoaded, hasRoadmapCard, roadmapThumbCount, roadmapThumbLoaded, bulletCount, sparkCount, brushActive, brushCleared, lbOpen, lbSingleWidth, lbViewportHeight, singleViewportTallOk, singleZoomOk, singleZoomDebug, lbClosed };
     })()`);
     assert(!darkInteract.casesOverflow, "Dark 1120x760 Cases overflowX=true");
+    assert(darkInteract.desktopCasesToggleOk, "Dark 1120x760 desktop #btn-toggle-cases click had no visual collapse effect");
     assert((darkInteract.lineageSteps === 7 || darkInteract.lineageSteps === 5) && darkInteract.hasLineageRework && darkInteract.lineageDetailOpened && darkInteract.causalDrawerOpened, `Cases 7-module lineage / causal drawer check failed: ${JSON.stringify(darkInteract)}`);
     if (fixtures.cases?.detail?.transparent_cards?.theory?.available) {
       assert(darkInteract.hasTransparentCards && darkInteract.theoryThumbLoaded, `Cases Baton 2/3 transparent_cards / source=theory check failed: ${JSON.stringify(darkInteract)}`);
@@ -1343,7 +1410,7 @@ window.addEventListener("message", (ev) => {
     }
     assert(darkInteract.bulletCount > 0, `Expected Bullet Graph SVGs > 0, got ${darkInteract.bulletCount}`);
     assert(darkInteract.brushActive && darkInteract.brushCleared, `Brushing & Linking toggle failed: ${JSON.stringify(darkInteract)}`);
-    assert(darkInteract.lbOpen && darkInteract.lbClosed && darkInteract.lbSingleWidth >= 400, `Lightbox open/width/Esc failed: ${JSON.stringify(darkInteract)}`);
+    assert(darkInteract.lbOpen && darkInteract.lbClosed && darkInteract.lbSingleWidth >= 400 && darkInteract.singleViewportTallOk && darkInteract.singleZoomOk, `Lightbox open/width/viewportTall/singleZoom/Esc failed: ${JSON.stringify(darkInteract)}`);
     const s2 = await shot("dark_1120_cases.png", 1120, 760);
     if (s2) screenshots.push(s2);
 
@@ -1527,6 +1594,7 @@ window.addEventListener("message", (ev) => {
       await new Promise(r => setTimeout(r, 100));
       const linksActive = Boolean(d.getElementById("pane-links")?.classList.contains("active"));
       const linksNodes = d.querySelectorAll("#pane-links .topo-node").length;
+      const linksSwimlanes = d.querySelectorAll("#pane-links .sw-lane").length;
       const scenarioChips = d.querySelectorAll('#pane-links [data-link-scenario]').length;
       d.querySelector('#pane-links [data-link-scenario="v2"]')?.click();
       await new Promise(r => setTimeout(r, 40));
@@ -1537,10 +1605,14 @@ window.addEventListener("message", (ev) => {
       const linksOverflow = d.documentElement.scrollWidth > d.documentElement.clientWidth || (paneEl ? paneEl.scrollWidth > paneEl.clientWidth + 1 : false);
       d.querySelector('#pane-links .topo-node[data-node-id="repos"]')?.click();
       await new Promise(r => setTimeout(r, 50));
+      const drawerOpened = Boolean(d.getElementById("topo-inspector")?.classList.contains("open"));
       const reposInspTxt = d.getElementById("topo-inspector")?.textContent || "";
-      return { linksActive, linksNodes, scenarioChips, v2DimmedSsh, linksOverflow, reposInspOk: reposInspTxt.includes("itasca-geolab") && reposInspTxt.includes("itasca-mcp"), reposInspHead: reposInspTxt.replace(/\s+/g, " ").trim().slice(0, 90) };
+      d.getElementById("btn-drawer-close")?.click();
+      await new Promise(r => setTimeout(r, 40));
+      const drawerClosed = !Boolean(d.getElementById("topo-inspector")?.classList.contains("open"));
+      return { linksActive, linksNodes, linksSwimlanes, drawerOpened, drawerClosed, scenarioChips, v2DimmedSsh, linksOverflow, reposInspOk: reposInspTxt.includes("itasca-geolab") && reposInspTxt.includes("itasca-mcp"), reposInspHead: reposInspTxt.replace(/\s+/g, " ").trim().slice(0, 90) };
     })()`);
-    assert(darkLinks.linksActive && darkLinks.linksNodes === 11 && darkLinks.scenarioChips === 4 && darkLinks.v2DimmedSsh && !darkLinks.linksOverflow && darkLinks.reposInspOk, `Dark 1120x760 5·链路 check failed: ${JSON.stringify(darkLinks)}`);
+    assert(darkLinks.linksActive && darkLinks.linksNodes === 11 && darkLinks.linksSwimlanes === 3 && darkLinks.drawerOpened && darkLinks.drawerClosed && darkLinks.scenarioChips === 4 && darkLinks.v2DimmedSsh && !darkLinks.linksOverflow && darkLinks.reposInspOk, `Dark 1120x760 5·链路 check failed: ${JSON.stringify(darkLinks)}`);
     const sLinksWide = await shot("dark_1120_links.png", 1120, 760);
     if (sLinksWide) screenshots.push(sLinksWide);
 
@@ -1704,7 +1776,8 @@ window.addEventListener("message", (ev) => {
       // Horizontal trackpad scroll (deltaY === 0) must NOT change zoom
       vp?.dispatchEvent(new WheelEvent("wheel", { deltaX: 40, deltaY: 0, ctrlKey: false, cancelable: true, bubbles: true }));
       const scaleAfterZeroDelta = parseScale();
-      // Extreme pinch must clamp at <= 3 and stay finite; then restore to pinch scale for clean screenshot
+      // Extreme pinch must clamp at <= 6 and stay finite; then restore to pinch scale for clean screenshot
+      vp?.dispatchEvent(new WheelEvent("wheel", { deltaY: -500, ctrlKey: true, cancelable: true, bubbles: true }));
       vp?.dispatchEvent(new WheelEvent("wheel", { deltaY: -500, ctrlKey: true, cancelable: true, bubbles: true }));
       vp?.dispatchEvent(new WheelEvent("wheel", { deltaY: -500, ctrlKey: true, cancelable: true, bubbles: true }));
       const scaleClampedMax = parseScale();
@@ -1720,10 +1793,11 @@ window.addEventListener("message", (ev) => {
         narrowCmpCheck.pinchPrevented &&
         Number.isFinite(narrowCmpCheck.scaleAfterPinch) &&
         narrowCmpCheck.scaleAfterPinch > 1.05 &&
-        narrowCmpCheck.scaleAfterPinch <= 3 &&
+        narrowCmpCheck.scaleAfterPinch <= 6 &&
         narrowCmpCheck.scaleAfterZeroDelta === narrowCmpCheck.scaleAfterPinch &&
         Number.isFinite(narrowCmpCheck.scaleClampedMax) &&
-        narrowCmpCheck.scaleClampedMax <= 3.001 &&
+        narrowCmpCheck.scaleClampedMax <= 6.001 &&
+        narrowCmpCheck.scaleClampedMax >= 5.9 &&
         /^\d+(?:\.\d)?×$/.test(narrowCmpCheck.pinchZoomTxt) &&
         !narrowCmpCheck.overflowX,
       `360px Compare modal / pinch-zoom check failed: ${JSON.stringify(narrowCmpCheck)}`,
@@ -1776,7 +1850,7 @@ window.addEventListener("message", (ev) => {
         narrowLinkFault.mcpOk &&
         narrowLinkFault.v2StillOk &&
         narrowLinkFault.sshFault &&
-        narrowLinkFault.visibleVpipes >= 4 &&
+        narrowLinkFault.visibleVpipes >= 3 &&
         narrowLinkFault.unreachableCnt === 6 &&
         !narrowLinkFault.overflowX,
       `360px 5·链路 SSH fault isolation failed: ${JSON.stringify(narrowLinkFault)}`,
@@ -1822,7 +1896,7 @@ window.addEventListener("message", (ev) => {
       const overflowX = d.documentElement.scrollWidth > d.documentElement.clientWidth;
       return { visibleVpipes, animName, overflowX };
     })()`);
-    assert(split480Check.visibleVpipes >= 4 && split480Check.animName === "none" && !split480Check.overflowX, `480px split-pane / reduced-motion check failed: ${JSON.stringify(split480Check)}`);
+    assert(split480Check.visibleVpipes >= 3 && split480Check.animName === "none" && !split480Check.overflowX, `480px split-pane / reduced-motion check failed: ${JSON.stringify(split480Check)}`);
     await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
     // Ultra-narrow 300x780 check: page must stay overflowX=false across 5-tab bar, 1·脉搏 Agents card, and 2·算例 pre_run fallback
     await cdp("Emulation.setDeviceMetricsOverride", { width: 300, height: 780, deviceScaleFactor: 2, mobile: false });
@@ -2154,6 +2228,14 @@ async function runVerification(opts) {
       assert(badTransitions.length === 0, `Non-allowlisted CSS transition property forbidden: ${badTransitions.join(", ")}`);
       const srvSource = fs.readFileSync(path.join(PLUGIN_ROOT, "bin", "server.mjs"), "utf8");
       assert(!/\b_tok_match\b/.test(srvSource), "Forbidden undefined _tok_match reference in bin/server.mjs");
+      assert(/\bMAX_THUMBS_URI_CHARS\b/.test(srvSource), "cockpit_get_plot_thumbs missing <1 MiB aggregate budget cap (MAX_THUMBS_URI_CHARS)");
+      const cvSource = fs.readFileSync(path.join(PLUGIN_ROOT, "src", "shared", "compare-viewer.ts"), "utf8");
+      assert(/dragstart.*preventDefault/.test(cvSource), "Lightbox viewport missing dragstart preventDefault anti-ghost guard");
+      assert(/draggable="false"/.test(cvSource), "Lightbox <img> missing draggable=\"false\" anti-ghost guard");
+      assert(/!tileEl\.hidden/.test(cvSource), "ROI tile scheduler missing !tileEl.hidden re-hydration guard");
+      const uiBuildSrc = fs.readFileSync(path.join(PLUGIN_ROOT, "src", "build-ui.mjs"), "utf8");
+      assert(/\.lb-single \.lb-img-wrap img[^}]*-webkit-user-drag:\s*none/.test(uiBuildSrc), "Single lightbox img missing -webkit-user-drag: none");
+      assert(!/\.cmp-zoom-layer\s*\{[^}]*will-change:\s*transform/.test(uiBuildSrc), ".cmp-zoom-layer must not pin will-change: transform (causes blurry 1x GPU upscale)");
       return { htmlBytes: htmlBuf.length, checkedFiles: srcFiles.length };
     });
 
@@ -2164,7 +2246,7 @@ async function runVerification(opts) {
         const list = await rpc("tools/list");
         assert(!list.msg.error && list.msg.result, `tools/list JSON-RPC error: ${JSON.stringify(list.msg.error)}`);
         const tools = list.msg.result.tools || [];
-        assert(tools.length === 7, `Expected 7 MCP tools, got ${tools.length}`);
+        assert(tools.length === 8, `Expected 8 MCP tools, got ${tools.length}`);
 
         const openTool = tools.find((t) => t.name === "open_itasca_cockpit");
         assert(openTool, "Missing open_itasca_cockpit");
@@ -2205,6 +2287,12 @@ async function runVerification(opts) {
         assert(!badTheoryTrav.msg.error && badTheoryTrav.msg.result?.isError === true, "theory path traversal ../etc.png was not blocked");
         const badTheorySvg = await rpc("tools/call", { name: "cockpit_get_plot_image", arguments: { case_id: "V04_x", filename: "bad.svg", source: "theory" } });
         assert(!badTheorySvg.msg.error && badTheorySvg.msg.result?.isError === true, "theory .svg extension was not blocked");
+        const badGalleryTrav = await rpc("tools/call", { name: "cockpit_get_plot_image", arguments: { case_id: "__gallery__", filename: "../etc.png", source: "gallery" } });
+        assert(!badGalleryTrav.msg.error && badGalleryTrav.msg.result?.isError === true, "gallery path traversal ../etc.png was not blocked");
+        const badGallerySvg = await rpc("tools/call", { name: "cockpit_get_plot_image", arguments: { case_id: "__gallery__", filename: "bad.svg", source: "gallery" } });
+        assert(!badGallerySvg.msg.error && badGallerySvg.msg.result?.isError === true, "gallery .svg extension was not blocked");
+        const badGalleryUnreg = await rpc("tools/call", { name: "cockpit_get_plot_image", arguments: { case_id: "__gallery__", filename: "__nonexistent_unregistered_999.png", source: "gallery" } });
+        assert(!badGalleryUnreg.msg.error && badGalleryUnreg.msg.result?.isError === true, "unregistered gallery asset was not blocked");
         return { toolCount: tools.length, openMs: openCall.ms, resourceHtml: item.text };
       });
 
@@ -2465,7 +2553,7 @@ async function runSelfTest() {
         name: "overflowX_2000px_mutation",
         mutate: (h) => h.replace("</body>", `<div style="width:2000px;height:4px"></div></body>`),
         expectFailGate: "G3_G5",
-        expectErrorRe: /overflowX["=:\s]+true/,
+        expectErrorRe: /(?:overflowX|storyOverflow|tlOverflow)["=:\s]+true/,
       },
       {
         name: "external_script_static_mutation",

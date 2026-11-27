@@ -65,8 +65,8 @@ export function classifyCaseArtifact(relPath, { hasModuleSpanTimes = false } = {
   const base = low.split("/").pop() || "";
   const inRoot = !low.includes("/");
 
-  // Ignore backup / temporary / archival sidecars and methodology flow/roadmap schematics
-  if (low.includes("/_backup") || base.startsWith(".") || base.endsWith(".tmp")) return null;
+  // Ignore backup / temporary / archival / pycache sidecars and methodology flow/roadmap schematics
+  if (low.includes("/_backup") || low.includes("/__pycache__/") || base.startsWith(".") || base.endsWith(".tmp") || base.endsWith(".pyc")) return null;
   if (base === "metrics_lock.json") return null;
   if (base.includes("flow") || base.includes("roadmap")) return null;
 
@@ -85,11 +85,22 @@ export function classifyCaseArtifact(relPath, { hasModuleSpanTimes = false } = {
     return "theory";
   }
 
+  const inCodeDir =
+    inRoot ||
+    low.startsWith("scripts/") ||
+    low.startsWith("outputs/code/") ||
+    low.startsWith("outputs/scripts/") ||
+    low.startsWith("code/") ||
+    low.startsWith("src/") ||
+    low.startsWith("models/");
+
   // M5. Plot artifacts, plot_plan.json & render scripts (excluding ref_* paper figures and flow schematics)
   if (
     base === "render-review.json" ||
     low === "outputs/plot_plan.json" ||
-    ((low.startsWith("scripts/") || inRoot) && (base.includes("render") || base.includes("plot")) && base.endsWith(".py")) ||
+    (inCodeDir &&
+      (base.includes("render") || base.includes("plot") || base.includes("figure")) &&
+      base.endsWith(".py")) ||
     ((low.startsWith("outputs/plots/") || low.startsWith("outputs/plots_")) &&
       !base.startsWith("ref_") &&
       /\.(png|jpg|jpeg|p3prj|f3prj|p2prj|3dprj|svg)$/i.test(base))
@@ -104,7 +115,9 @@ export function classifyCaseArtifact(relPath, { hasModuleSpanTimes = false } = {
     base === "autoloop-closeout.json" ||
     base === "ro-crate-metadata.json" ||
     /^checkpoint.*summary\.json$/i.test(base) ||
-    ((low.startsWith("scripts/") || inRoot) && (base.includes("eval") || base.includes("post") || base.includes("summary") || base.includes("closeout")) && base.endsWith(".py"))
+    (inCodeDir &&
+      (base.includes("eval") || base.includes("post") || base.includes("summary") || base.includes("closeout")) &&
+      base.endsWith(".py"))
   ) {
     return "post_processing";
   }
@@ -139,10 +152,10 @@ export function classifyCaseArtifact(relPath, { hasModuleSpanTimes = false } = {
     return "monitor";
   }
 
-  // M3. Solver scripts & Baton 3 assembly_manifest (scripts/ or case root, excluding helper scripts handled above)
+  // M3. Solver scripts & Baton 3 assembly_manifest (scripts/, outputs/code/, code/, src/, models/, or case root; helper scripts handled above)
   if (
     low === "outputs/code/assembly_manifest.json" ||
-    ((low.startsWith("scripts/") || inRoot) && SCRIPT_EXT_RE.test(base))
+    (inCodeDir && SCRIPT_EXT_RE.test(base))
   ) {
     return "code";
   }
@@ -262,6 +275,12 @@ export function computeAssetLineage({
   const latestCloseout = closeoutEvents.length > 0 ? closeoutEvents[closeoutEvents.length - 1] : null;
   const latestCloseoutFailed = Boolean(latestCloseout && isCloseoutEventFailed(latestCloseout));
   const closeoutEventTsMs = latestCloseout && !latestCloseoutFailed ? latestCloseout.ts_ms : 0;
+  let latestRenderOkTsMs = 0;
+  for (const ev of normLineageEvents) {
+    if (ev.event_type === "RENDER_COMPLETED" && !isRenderStatusFailed(ev.payload) && ev.ts_ms > latestRenderOkTsMs) {
+      latestRenderOkTsMs = ev.ts_ms;
+    }
+  }
 
   const buckets = new Map(
     MODULE_ORDER.map((id, idx) => [
@@ -547,8 +566,10 @@ export function computeAssetLineage({
 
     if (isLoopBack) {
       const settledByCloseout = Boolean(closeoutEventTsMs > 0 && lev.ts_ms > 0 && closeoutEventTsMs >= lev.ts_ms && !verifierBlockingFail && !closeoutRejected);
-      addEdge(fromMod, toMod, summary, lev.ts_ms || Date.now(), { settled: settledByCloseout });
-      if (!settledByCloseout) {
+      const recoveredByLaterRender = Boolean(et === "RENDER_COMPLETED" && latestRenderOkTsMs > 0 && lev.ts_ms > 0 && latestRenderOkTsMs > lev.ts_ms);
+      const isSettled = settledByCloseout || recoveredByLaterRender;
+      addEdge(fromMod, toMod, summary, lev.ts_ms || Date.now(), { settled: isSettled });
+      if (!isSettled) {
         const tIdx = MODULE_ORDER.indexOf(toMod);
         for (let d = tIdx + 1; d < MODULE_ORDER.length; d++) {
           const dId = MODULE_ORDER[d];
@@ -594,7 +615,7 @@ export function computeAssetLineage({
           const isHelperUpdate = uB.helper_latest_mtime_ms > uB.latest_mtime_ms && effectiveUpstreamMt === uB.helper_latest_mtime_ms;
           staleByMap.set(dId, {
             by: uId,
-            reason: `上游「${MODULE_CODES[uId]} ${MODULE_LABELS[uId]}」${isHelperUpdate ? "辅助脚本" : ""}于 ${fmtShortTime(effectiveUpstreamMt)} 更新，晚于本模块产物 (${fmtShortTime(dB.latest_mtime_ms)})`,
+            reason: `「${MODULE_CODES[dId]} ${MODULE_LABELS[dId]}」产物 (${fmtShortTime(dB.latest_mtime_ms)}) 早于上游「${MODULE_CODES[uId]} ${MODULE_LABELS[uId]}」${isHelperUpdate ? "辅助脚本" : ""} (${fmtShortTime(effectiveUpstreamMt)})`,
           });
         }
       }
@@ -783,6 +804,7 @@ export function computeAssetLineage({
       lineage_source_label: lineageSourceLabel,
       prov_used: Array.from(usedSet).slice(0, 64),
       loop_events: loopEvents.slice(-60),
+      backjump_total: loopEvents.filter((e) => e.is_backjump).length,
       writeback_receipts: writebackReceipts.slice(0, 24),
       prov_was_derived_from: Array.from(derivedSet).slice(0, 64),
     },

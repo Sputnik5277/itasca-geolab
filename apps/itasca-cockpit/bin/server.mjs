@@ -472,7 +472,7 @@ function buildLinkTopologyPayload({ ok, sshMeta, tailscale, v2Supervisor, remote
   const local = {
     host_name: "Antigravity 宿主",
     mcp_name: "itasca-cockpit",
-    mcp_version: "5.4.2",
+    mcp_version: "5.5.0",
     pid: process.pid,
     transport: "stdio",
     tailscale,
@@ -3172,7 +3172,7 @@ from pathlib import Path
 cid = str(PAYLOAD["case_id"])
 fname = str(PAYLOAD["filename"])
 src_kind = str(PAYLOAD.get("source") or "case")
-max_w = max(200, min(1600, int(PAYLOAD.get("max_width") or 1100)))
+max_w = max(200, min(2800, int(PAYLOAD.get("max_width") or 1100)))
 cases_root = Path(r"D:\\CodexSidecars\\itasca-mcp\\own-library\\cases").resolve()
 roadmaps_root = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\roadmaps").resolve()
 if cid in (".", "..") or ".." in cid or ".." in fname:
@@ -3209,42 +3209,63 @@ if not p.is_relative_to(plots_root) or not p.is_file():
 
 _pst = p.stat()
 st_size = _pst.st_size
-if st_size > 25_000_000:
-    print(json.dumps({"ok": False, "error": f"Image file exceeds 25MB limit ({st_size} B)", "win_path": str(p)}))
+if st_size > 40_000_000:
+    print(json.dumps({"ok": False, "error": f"Image file exceeds 40MB limit ({st_size} B)", "win_path": str(p)}))
     sys.exit(0)
 
 raw = p.read_bytes()
 mime = "image/png" if p.suffix.lower() == ".png" else "image/jpeg"
 w, h = 0, 0
 out_bytes = raw
+lossless = False
 try:
     from PIL import Image
-    Image.MAX_IMAGE_PIXELS = 40_000_000
+    Image.MAX_IMAGE_PIXELS = 80_000_000
     with Image.open(io.BytesIO(raw)) as im:
         w, h = int(im.size[0]), int(im.size[1])
-        if max(w, h) > max_w or len(raw) > 300_000:
+        is_thumb = max_w <= 480
+        if (not is_thumb) and len(raw) <= 680_000:
+            out_bytes = raw
+            lossless = True
+        elif max(w, h) > max_w or len(raw) > (120_000 if is_thumb else 680_000):
             im_out = im.copy()
             if max(w, h) > max_w:
-                im_out.thumbnail((max_w, max_w), Image.Resampling.LANCZOS)
-            buf = io.BytesIO()
+                resample = Image.Resampling.BILINEAR if is_thumb else Image.Resampling.LANCZOS
+                im_out.thumbnail((max_w, max_w), resample)
             has_alpha = im_out.mode in ("RGBA", "LA") or (im_out.mode == "P" and "transparency" in im_out.info)
             if has_alpha:
                 rgba = im_out.convert("RGBA")
-                bg = Image.new("RGB", rgba.size, (255, 255, 255))
-                bg.paste(rgba, mask=rgba.split()[-1])
-                bg.save(buf, format="JPEG", quality=84, optimize=True)
-                bg.close()
+                rgb_im = Image.new("RGB", rgba.size, (255, 255, 255))
+                rgb_im.paste(rgba, mask=rgba.split()[-1])
                 rgba.close()
             else:
-                im_out.convert("RGB").save(buf, format="JPEG", quality=84, optimize=True)
+                rgb_im = im_out.convert("RGB")
             im_out.close()
+            buf = io.BytesIO()
+            if is_thumb:
+                rgb_im.save(buf, format="JPEG", quality=76)
+            else:
+                rgb_im.save(buf, format="JPEG", quality=92, subsampling=0)
             out_bytes = buf.getvalue()
+            if len(out_bytes) > 680_000:
+                for _fb_w, _fb_q in ((None, 86), (2000, 84), (1600, 82), (1280, 72), (960, 68), (720, 62)):
+                    _cand_im = rgb_im.copy() if _fb_w else rgb_im
+                    if _fb_w and max(_cand_im.size) > _fb_w:
+                        _cand_im.thumbnail((_fb_w, _fb_w), Image.Resampling.LANCZOS)
+                    _fb_buf = io.BytesIO()
+                    _cand_im.save(_fb_buf, format="JPEG", quality=_fb_q, subsampling=(0 if _fb_q >= 80 else 2))
+                    if _cand_im is not rgb_im:
+                        _cand_im.close()
+                    out_bytes = _fb_buf.getvalue()
+                    if len(out_bytes) <= 680_000:
+                        break
+            rgb_im.close()
             mime = "image/jpeg"
 except Exception as _pil_exc:
     print(json.dumps({"ok": False, "error": f"PIL decode failed: {str(_pil_exc)[:120]}", "win_path": str(p)}))
     sys.exit(0)
 
-if len(out_bytes) > 650_000:
+if len(out_bytes) > 680_000:
     print(json.dumps({"ok": False, "error": f"Image too large ({len(out_bytes)} B) after compression", "win_path": str(p)}))
 else:
     b64 = base64.b64encode(out_bytes).decode("ascii")
@@ -3257,9 +3278,121 @@ else:
         "sent_kb": round(len(out_bytes) / 1024.0, 1),
         "width": w,
         "height": h,
+        "lossless": lossless,
         "ver": f"{_pst.st_mtime_ns}:{st_size}",
         "data_uri": f"data:{mime};base64,{b64}",
     }, ensure_ascii=False))
+`;
+
+const PY_GET_PLOT_BATCH = `
+import base64, io, json, sys
+from pathlib import Path
+
+cid = str(PAYLOAD["case_id"])
+items = PAYLOAD.get("items") or []
+max_w = max(160, min(480, int(PAYLOAD.get("max_width") or 320)))
+cases_root = Path(r"D:\\CodexSidecars\\itasca-mcp\\own-library\\cases").resolve()
+roadmaps_root = Path(r"D:\\CodexSidecars\\itasca-geolab\\runtime\\roadmaps").resolve()
+if cid in (".", "..") or ".." in cid:
+    print(json.dumps({"ok": False, "error": "Blocked unsafe case_id", "items": []}))
+    sys.exit(0)
+
+try:
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = 80_000_000
+except Exception as _pil_imp:
+    print(json.dumps({"ok": False, "error": f"PIL unavailable: {str(_pil_imp)[:120]}", "items": []}))
+    sys.exit(0)
+
+MAX_BATCH_RAW_BYTES = 480_000
+total_raw = 0
+out_items = []
+
+for it in items[:8]:
+    fname = str(it.get("filename") or "")
+    src_kind = str(it.get("source") or "case")
+    if not fname or ".." in fname:
+        out_items.append({"ok": False, "filename": fname, "source": src_kind, "error": "Blocked unsafe filename"})
+        continue
+    if src_kind == "roadmap":
+        plots_root = (roadmaps_root / cid).resolve()
+        root_ok = plots_root.is_relative_to(roadmaps_root)
+    elif src_kind == "theory":
+        _c_base = cases_root / cid
+        sym_bad = False
+        for _seg in (_c_base, _c_base / "outputs", _c_base / "outputs" / "theory", _c_base / "outputs" / "theory" / "plots"):
+            if _seg.is_symlink():
+                sym_bad = True
+                break
+        if sym_bad:
+            out_items.append({"ok": False, "filename": fname, "source": src_kind, "error": "Blocked symlink directory"})
+            continue
+        plots_root = (_c_base / "outputs" / "theory" / "plots").resolve()
+        root_ok = plots_root.is_relative_to(cases_root)
+    else:
+        plots_root = (cases_root / cid / "outputs" / "plots").resolve()
+        root_ok = plots_root.is_relative_to(cases_root)
+    if not root_ok:
+        out_items.append({"ok": False, "filename": fname, "source": src_kind, "error": "Blocked unsafe root"})
+        continue
+    cand = plots_root / fname
+    if cand.is_symlink():
+        out_items.append({"ok": False, "filename": fname, "source": src_kind, "error": f"Blocked symlink plot: {fname}"})
+        continue
+    p = cand.resolve()
+    if not p.is_relative_to(plots_root) or not p.is_file():
+        out_items.append({"ok": False, "filename": fname, "source": src_kind, "error": f"Plot not found: {fname}"})
+        continue
+    _pst = p.stat()
+    st_size = _pst.st_size
+    if st_size > 40_000_000:
+        out_items.append({"ok": False, "filename": fname, "source": src_kind, "error": f"Image exceeds 40MB ({st_size} B)"})
+        continue
+    if total_raw >= MAX_BATCH_RAW_BYTES:
+        out_items.append({"ok": False, "deferred": True, "filename": fname, "source": src_kind})
+        continue
+    try:
+        raw = p.read_bytes()
+        with Image.open(io.BytesIO(raw)) as im:
+            w, h = int(im.size[0]), int(im.size[1])
+            im_out = im.copy()
+            if max(w, h) > max_w:
+                im_out.thumbnail((max_w, max_w), Image.Resampling.BILINEAR)
+            has_alpha = im_out.mode in ("RGBA", "LA") or (im_out.mode == "P" and "transparency" in im_out.info)
+            if has_alpha:
+                rgba = im_out.convert("RGBA")
+                rgb_im = Image.new("RGB", rgba.size, (255, 255, 255))
+                rgb_im.paste(rgba, mask=rgba.split()[-1])
+                rgba.close()
+            else:
+                rgb_im = im_out.convert("RGB")
+            im_out.close()
+            buf = io.BytesIO()
+            rgb_im.save(buf, format="JPEG", quality=76)
+            out_bytes = buf.getvalue()
+            rgb_im.close()
+        if total_raw > 0 and total_raw + len(out_bytes) > MAX_BATCH_RAW_BYTES:
+            out_items.append({"ok": False, "deferred": True, "filename": fname, "source": src_kind})
+            continue
+        total_raw += len(out_bytes)
+        b64 = base64.b64encode(out_bytes).decode("ascii")
+        out_items.append({
+            "ok": True,
+            "case_id": cid,
+            "filename": fname,
+            "source": src_kind,
+            "win_path": str(p),
+            "orig_kb": round(len(raw) / 1024.0, 1),
+            "sent_kb": round(len(out_bytes) / 1024.0, 1),
+            "width": w,
+            "height": h,
+            "ver": f"{_pst.st_mtime_ns}:{st_size}",
+            "data_uri": f"data:image/jpeg;base64,{b64}",
+        })
+    except Exception as _exc:
+        out_items.append({"ok": False, "filename": fname, "source": src_kind, "error": f"PIL decode failed: {str(_exc)[:120]}"})
+
+print(json.dumps({"ok": True, "case_id": cid, "max_width": max_w, "items": out_items}, ensure_ascii=False))
 `;
 
 const PY_SEARCH_FTS = `
@@ -3883,7 +4016,7 @@ if _ppc_dir.is_dir():
                 _raw_cid = _raw_cid[16:]
             ppc_cards.append({
                 "card_id": str(_pd.get("card_id") or _pd.get("paper_id") or _pp.stem)[:64],
-                "title": str(_pd.get("title") or _pp.stem)[:72],
+                "title": str(_pd.get("title") or _pp.stem)[:180],
                 "case_id": _raw_cid[:64],
                 "parent_case_id": str(_pd.get("parent_case_id") or _pd.get("base_case_id") or "")[:64],
                 "derived_from": str(_pd.get("derived_from") or "")[:64],
@@ -3986,7 +4119,7 @@ def _scan_pb_dir(sub_dir, subpool_name):
             out.append({
                 "id": _iid,
                 "subpool": subpool_name,
-                "title": str(_jd.get("title") or _jd.get("study_preset") or _cid or _fp.stem)[:72],
+                "title": str(_jd.get("title") or _jd.get("study_preset") or _cid or _fp.stem)[:180],
                 "tier": _norm_promo_state(_adm, _ev_tier),
                 "evidence_tier": _ev_tier,
                 "severity": str(_jd.get("severity") or "")[:36],
@@ -4037,7 +4170,7 @@ _m6_evo_items = [
     {
         "id": str(inc.get("id") or "")[:48],
         "subpool": "evolution_ledger",
-        "title": str(inc.get("problem") or inc.get("trigger") or inc.get("id") or "")[:72],
+        "title": str(inc.get("problem") or inc.get("trigger") or inc.get("id") or "")[:180],
         "tier": _norm_promo_state(inc.get("status")),
         "evidence_tier": str(inc.get("status") or "UNKNOWN")[:24],
         "case_id": str(inc.get("case_id") or "")[:48],
@@ -4399,8 +4532,21 @@ function probeLocalAgents(lockScope = "") {
     return SIM_ROOT_HINT_RE.test(`${r.title} ${r.focus}`);
   });
 
+  const isCockpitMetaRoot = (r) =>
+    /\b(?:cockpit|bug\s*report|ui\s*bug|plugin)\b|驾驶舱/i.test(`${r.title || ""} ${r.focus || ""}`);
+  const isSimPrimaryRoot = (r) =>
+    !isCockpitMetaRoot(r) &&
+    ((Array.isArray(r.case_hints) && r.case_hints.length > 0) ||
+      /(?:geolab|flac3d|pfc3d|3dec|udec|仿真|复现|标定|\b(?:V\d{2}[a-z]?|CMP_|SMOKE_))/i.test(`${r.title || ""} ${r.focus || ""}`));
+
   roots.sort((a, b) => {
     if (a.matches_lock !== b.matches_lock) return a.matches_lock ? -1 : 1;
+    const aSimCase = !isCockpitMetaRoot(a) && Array.isArray(a.case_hints) && a.case_hints.length > 0;
+    const bSimCase = !isCockpitMetaRoot(b) && Array.isArray(b.case_hints) && b.case_hints.length > 0;
+    if (aSimCase !== bSimCase) return aSimCase ? -1 : 1;
+    const aSim = isSimPrimaryRoot(a);
+    const bSim = isSimPrimaryRoot(b);
+    if (aSim !== bSim) return aSim ? -1 : 1;
     const aHasSubs = a.subagents.length > 0;
     const bHasSubs = b.subagents.length > 0;
     if (aHasSubs !== bHasSubs) return aHasSubs ? -1 : 1;
@@ -4514,7 +4660,7 @@ function enforceToolPayloadBudget(data) {
 
 const server = new McpServer({
   name: "Itasca Cockpit",
-  version: "5.4.2",
+  version: "5.5.0",
 });
 
 registerAppResource(
@@ -4566,13 +4712,29 @@ registerAppTool(
       content: [
         {
           type: "text",
-          text: `Itasca 驾驶舱 v5.4.2 已打开（目标模拟机 ${SSH_TARGET}，默认 Tab=${initPayload.initialTab}，所有实时探针走 0-Token app-only 只读通道）。`,
+          text: `Itasca 驾驶舱 v5.5.0 已打开（目标模拟机 ${SSH_TARGET}，默认 Tab=${initPayload.initialTab}，所有实时探针走 0-Token app-only 只读通道）。`,
         },
       ],
       structuredContent: initPayload,
     };
   },
 );
+
+let cachedAppBuildMeta = { mtimeMs: 0, buildId: "" };
+function getCurrentAppBuildId() {
+  try {
+    const st = fsSync.statSync(HTML_PATH);
+    if (st.mtimeMs === cachedAppBuildMeta.mtimeMs && cachedAppBuildMeta.buildId) {
+      return cachedAppBuildMeta.buildId;
+    }
+    const head = fsSync.readFileSync(HTML_PATH, "utf8").slice(0, 256);
+    const m = head.match(/data-build-id="([0-9a-f]{8})"/i);
+    cachedAppBuildMeta = { mtimeMs: st.mtimeMs, buildId: m ? m[1] : "" };
+    return cachedAppBuildMeta.buildId;
+  } catch {
+    return "";
+  }
+}
 
 registerAppTool(
   server,
@@ -4607,7 +4769,8 @@ registerAppTool(
       };
       const link = buildLinkTopologyPayload({ ok: true, sshMeta, tailscale, v2Supervisor, remoteData: data, errorMsg: "" });
       const agents = probeLocalAgents(data?.lock?.scope || "");
-      const safeData = enforceToolPayloadBudget({ ...data, link, agents });
+      const appBuildId = getCurrentAppBuildId();
+      const safeData = enforceToolPayloadBudget({ ...data, link, agents, ...(appBuildId ? { app_build_id: appBuildId } : {}) });
       const summaryTxt = `host=${safeData.hostname || "simulation"} cpu=${safeData.cpu_pct ?? "?"}% v2=${v2Supervisor?.ok ? "ok" : "down"}`;
       return { content: [{ type: "text", text: summaryTxt }], structuredContent: safeData };
     } catch (e) {
@@ -4740,36 +4903,616 @@ registerAppTool(
   },
 );
 
+const MAX_SERVER_PLOT_ITEMS = 256;
+const MAX_SERVER_PLOT_BYTES = 32 * 1024 * 1024;
+const plotServerCache = new Map();
+let plotServerCacheBytes = 0;
+
+function makePlotServerCacheKey(srcKind, caseId, filename, mw, verKey) {
+  return `${srcKind}:${caseId}/${filename}@${mw}#${verKey}`;
+}
+
+function getPlotServerCache(srcKind, caseId, filename, mw, verKey) {
+  if (!verKey) return null;
+  const k = makePlotServerCacheKey(srcKind, caseId, filename, mw, verKey);
+  const hit = plotServerCache.get(k);
+  if (!hit) return null;
+  plotServerCache.delete(k);
+  plotServerCache.set(k, hit);
+  return hit.data;
+}
+
+function setPlotServerCache(srcKind, caseId, filename, mw, verKey, data) {
+  if (!data?.ok || typeof data.data_uri !== "string") return;
+  const resolvedVer = String(data.ver || verKey || "");
+  if (!resolvedVer) return;
+  const prefix = `${srcKind}:${caseId}/${filename}@${mw}#`;
+  const keepKeys = new Set([`${prefix}${resolvedVer}`]);
+  if (verKey && verKey !== resolvedVer) keepKeys.add(`${prefix}${verKey}`);
+  for (const existingKey of Array.from(plotServerCache.keys())) {
+    if (existingKey.startsWith(prefix) && !keepKeys.has(existingKey)) {
+      const old = plotServerCache.get(existingKey);
+      plotServerCache.delete(existingKey);
+      if (old) plotServerCacheBytes -= old.bytes;
+    }
+  }
+  const bytes = data.data_uri.length;
+  for (const k of keepKeys) {
+    const prev = plotServerCache.get(k);
+    if (prev) {
+      plotServerCacheBytes -= prev.bytes;
+      plotServerCache.delete(k);
+    }
+    plotServerCache.set(k, { data, bytes });
+    plotServerCacheBytes += bytes;
+  }
+  while (plotServerCache.size > MAX_SERVER_PLOT_ITEMS || (plotServerCacheBytes > MAX_SERVER_PLOT_BYTES && plotServerCache.size > 1)) {
+    const oldestKey = plotServerCache.keys().next().value;
+    if (!oldestKey) break;
+    const oldest = plotServerCache.get(oldestKey);
+    plotServerCache.delete(oldestKey);
+    if (oldest) plotServerCacheBytes -= oldest.bytes;
+  }
+}
+
+const PY_GET_MAC_GALLERY_BATCH = `
+import base64, io, json, sys
+from pathlib import Path
+
+payload = json.loads(sys.stdin.read() or "{}")
+reqs = payload.get("items") or []
+max_batch_raw = int(payload.get("max_batch_bytes") or 0)
+total_raw = 0
+out = []
+try:
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = 80_000_000
+    _HAS_PIL = True
+except Exception:
+    _HAS_PIL = False
+
+for req in reqs:
+    fname = str(req.get("filename") or "")
+    p = Path(str(req.get("path") or ""))
+    max_w = max(160, min(2800, int(req.get("max_width") or 1100)))
+    crop_req = req.get("crop")
+    if max_batch_raw > 0 and total_raw >= max_batch_raw:
+        out.append({"ok": False, "deferred": True, "filename": fname, "source": "gallery"})
+        continue
+    try:
+        if not p.is_file() or p.is_symlink():
+            out.append({"ok": False, "filename": fname, "error": f"Gallery asset not found: {fname}"})
+            continue
+        pst = p.stat()
+        st_size = pst.st_size
+        if st_size > 40_000_000:
+            out.append({"ok": False, "filename": fname, "error": f"Image file exceeds 40MB limit ({st_size} B)", "win_path": str(p)})
+            continue
+        raw = p.read_bytes()
+        mime = "image/png" if p.suffix.lower() == ".png" else "image/jpeg"
+        w, h = 0, 0
+        out_bytes = raw
+        lossless = False
+        crop_box = None
+        if _HAS_PIL:
+            with Image.open(io.BytesIO(raw)) as im:
+                w, h = int(im.size[0]), int(im.size[1])
+                is_thumb = max_w <= 480
+                if isinstance(crop_req, dict) and (not is_thumb) and max_batch_raw <= 0 and w > 0 and h > 0:
+                    cx = max(0.0, min(0.99, float(crop_req.get("x", 0.0))))
+                    cy = max(0.0, min(0.99, float(crop_req.get("y", 0.0))))
+                    cw = max(0.02, min(1.0 - cx, float(crop_req.get("w", 1.0))))
+                    ch = max(0.02, min(1.0 - cy, float(crop_req.get("h", 1.0))))
+                    x0 = max(0, min(w - 1, int(round(cx * w))))
+                    y0 = max(0, min(h - 1, int(round(cy * h))))
+                    x1 = max(x0 + 1, min(w, int(round((cx + cw) * w))))
+                    y1 = max(y0 + 1, min(h, int(round((cy + ch) * h))))
+                    tile = im.crop((x0, y0, x1, y1))
+                    tw, th = int(tile.size[0]), int(tile.size[1])
+                    if max(tw, th) > max_w:
+                        tile.thumbnail((max_w, max_w), Image.Resampling.LANCZOS)
+                    crop_box = {
+                        "x": x0 / float(w),
+                        "y": y0 / float(h),
+                        "w": (x1 - x0) / float(w),
+                        "h": (y1 - y0) / float(h),
+                        "px_w": int(tile.size[0]),
+                        "px_h": int(tile.size[1]),
+                    }
+                    _has_webp = False
+                    try:
+                        from PIL import features as _pil_feat
+                        _has_webp = bool(_pil_feat.check("webp"))
+                    except Exception:
+                        _has_webp = False
+                    _tile_done = False
+                    if _has_webp:
+                        _tb = io.BytesIO()
+                        _t_src = tile.convert("RGB") if tile.mode not in ("RGB", "RGBA") else tile
+                        _t_src.save(_tb, format="WEBP", lossless=True, quality=50, method=3)
+                        if _t_src is not tile:
+                            _t_src.close()
+                        _tbytes = _tb.getvalue()
+                        if len(_tbytes) <= 680_000:
+                            out_bytes = _tbytes
+                            mime = "image/webp"
+                            lossless = True
+                            _tile_done = True
+                    if not _tile_done:
+                        _pbuf = io.BytesIO()
+                        tile.save(_pbuf, format="PNG", optimize=True)
+                        _pbytes = _pbuf.getvalue()
+                        if len(_pbytes) <= 680_000:
+                            out_bytes = _pbytes
+                            mime = "image/png"
+                            lossless = True
+                            _tile_done = True
+                    if not _tile_done:
+                        _rgb_t = tile.convert("RGB")
+                        if _has_webp:
+                            for _tq in (92, 86, 80, 72):
+                                _wb = io.BytesIO()
+                                _rgb_t.save(_wb, format="WEBP", quality=_tq, method=4)
+                                out_bytes = _wb.getvalue()
+                                mime = "image/webp"
+                                if len(out_bytes) <= 680_000:
+                                    break
+                        else:
+                            for _tq, _tsub in ((92, 0), (86, 0), (80, 2), (72, 2)):
+                                _jb = io.BytesIO()
+                                _rgb_t.save(_jb, format="JPEG", quality=_tq, subsampling=_tsub)
+                                out_bytes = _jb.getvalue()
+                                mime = "image/jpeg"
+                                if len(out_bytes) <= 680_000:
+                                    break
+                        _rgb_t.close()
+                    tile.close()
+                elif (not is_thumb) and max_batch_raw <= 0 and len(raw) <= 680_000:
+                    out_bytes = raw
+                    lossless = True
+                elif max(w, h) > max_w or len(raw) > (120_000 if is_thumb else 680_000):
+                    _has_webp = False
+                    if not is_thumb:
+                        try:
+                            from PIL import features as _pil_feat
+                            _has_webp = bool(_pil_feat.check("webp"))
+                        except Exception:
+                            _has_webp = False
+                    _wl_ok = False
+                    if _has_webp and (not is_thumb) and max_batch_raw <= 0 and len(raw) <= 2_200_000:
+                        _wbuf = io.BytesIO()
+                        _w_src = im.convert("RGB") if im.mode not in ("RGB", "RGBA") else im
+                        _w_src.save(_wbuf, format="WEBP", lossless=True, quality=50, method=3)
+                        if _w_src is not im:
+                            _w_src.close()
+                        _wb = _wbuf.getvalue()
+                        if len(_wb) <= 680_000:
+                            out_bytes = _wb
+                            mime = "image/webp"
+                            lossless = True
+                            _wl_ok = True
+                    if not _wl_ok:
+                        im_out = im.copy()
+                        if max(w, h) > max_w:
+                            resample = Image.Resampling.BILINEAR if is_thumb else Image.Resampling.LANCZOS
+                            im_out.thumbnail((max_w, max_w), resample)
+                        has_alpha = im_out.mode in ("RGBA", "LA") or (im_out.mode == "P" and "transparency" in im_out.info)
+                        if has_alpha:
+                            rgba = im_out.convert("RGBA")
+                            rgb_im = Image.new("RGB", rgba.size, (255, 255, 255))
+                            rgb_im.paste(rgba, mask=rgba.split()[-1])
+                            rgba.close()
+                        else:
+                            rgb_im = im_out.convert("RGB")
+                        im_out.close()
+                        buf = io.BytesIO()
+                        if is_thumb:
+                            rgb_im.save(buf, format="JPEG", quality=76)
+                            out_bytes = buf.getvalue()
+                            mime = "image/jpeg"
+                        elif _has_webp:
+                            rgb_im.save(buf, format="WEBP", quality=90, method=4)
+                            out_bytes = buf.getvalue()
+                            mime = "image/webp"
+                            if len(out_bytes) > 680_000:
+                                for _fb_w, _fb_q in ((None, 84), (None, 76), (2200, 82), (1800, 80), (1400, 76), (1000, 72)):
+                                    _cand_im = rgb_im.copy() if _fb_w else rgb_im
+                                    if _fb_w and max(_cand_im.size) > _fb_w:
+                                        _cand_im.thumbnail((_fb_w, _fb_w), Image.Resampling.LANCZOS)
+                                    _fb_buf = io.BytesIO()
+                                    _cand_im.save(_fb_buf, format="WEBP", quality=_fb_q, method=4)
+                                    if _cand_im is not rgb_im:
+                                        _cand_im.close()
+                                    out_bytes = _fb_buf.getvalue()
+                                    if len(out_bytes) <= 680_000:
+                                        break
+                        else:
+                            rgb_im.save(buf, format="JPEG", quality=92, subsampling=0)
+                            out_bytes = buf.getvalue()
+                            mime = "image/jpeg"
+                            if len(out_bytes) > 680_000:
+                                for _fb_w, _fb_q, _fb_sub in ((None, 86, 0), (2000, 84, 0), (1600, 82, 0), (1280, 76, 2), (960, 70, 2), (720, 62, 2)):
+                                    _cand_im = rgb_im.copy() if _fb_w else rgb_im
+                                    if _fb_w and max(_cand_im.size) > _fb_w:
+                                        _cand_im.thumbnail((_fb_w, _fb_w), Image.Resampling.LANCZOS)
+                                    _fb_buf = io.BytesIO()
+                                    _cand_im.save(_fb_buf, format="JPEG", quality=_fb_q, subsampling=_fb_sub)
+                                    if _cand_im is not rgb_im:
+                                        _cand_im.close()
+                                    out_bytes = _fb_buf.getvalue()
+                                    if len(out_bytes) <= 680_000:
+                                        break
+                        rgb_im.close()
+        if len(out_bytes) > 680_000:
+            out.append({"ok": False, "filename": fname, "error": f"Image too large ({len(out_bytes)} B) after compression", "win_path": str(p)})
+        elif max_batch_raw > 0 and total_raw > 0 and total_raw + len(out_bytes) > max_batch_raw:
+            out.append({"ok": False, "deferred": True, "filename": fname, "source": "gallery"})
+        else:
+            total_raw += len(out_bytes)
+            b64 = base64.b64encode(out_bytes).decode("ascii")
+            item_out = {
+                "ok": True,
+                "case_id": "__gallery__",
+                "filename": fname,
+                "source": "gallery",
+                "win_path": str(p),
+                "orig_kb": round(len(raw) / 1024.0, 1),
+                "sent_kb": round(len(out_bytes) / 1024.0, 1),
+                "width": w,
+                "height": h,
+                "lossless": lossless,
+                "ver": f"{pst.st_mtime_ns}:{st_size}",
+                "data_uri": f"data:{mime};base64,{b64}",
+            }
+            if crop_box is not None:
+                item_out["crop_box"] = crop_box
+            out.append(item_out)
+    except Exception as exc:
+        out.append({"ok": False, "filename": fname, "error": f"Gallery decode failed: {str(exc)[:140]}", "win_path": str(p)})
+
+print(json.dumps({"ok": True, "items": out}, ensure_ascii=False))
+`;
+
+let _cachedMacPy = "";
+function resolveMacPython() {
+  if (_cachedMacPy) return _cachedMacPy;
+  const candidates = [
+    process.env.ITASCA_MAC_PY,
+    path.join(os.homedir(), ".local", "bin", "python3"),
+    "/opt/homebrew/bin/python3",
+    "/usr/local/bin/python3",
+  ].filter(Boolean);
+  for (const c of candidates) {
+    try {
+      fsSync.accessSync(c, fsSync.constants.X_OK);
+      _cachedMacPy = c;
+      return _cachedMacPy;
+    } catch {}
+  }
+  _cachedMacPy = "python3";
+  return _cachedMacPy;
+}
+
+let _galleryAllowCache = { regPath: "", sig: "", assetsDir: "", allowed: new Set() };
+function getGalleryRegistryWhitelist() {
+  const regPath = process.env.ITASCA_GALLERY_REGISTRY || path.join(os.homedir(), "Documents", "itasca-visual-gallery", "registry.json");
+  const assetsDir = path.join(path.dirname(regPath), "assets");
+  try {
+    const st = fsSync.statSync(regPath, { bigint: true });
+    const sig = `${st.mtimeNs}:${st.size}`;
+    if (_galleryAllowCache.regPath === regPath && _galleryAllowCache.sig === sig) {
+      return _galleryAllowCache;
+    }
+    const parsed = JSON.parse(fsSync.readFileSync(regPath, "utf8"));
+    const allowed = new Set();
+    if (Array.isArray(parsed)) {
+      for (const it of parsed) {
+        const af = typeof it?.asset_file === "string" ? it.asset_file.trim() : "";
+        if (af && isSafeImageName(af, "gallery")) allowed.add(af);
+      }
+    }
+    _galleryAllowCache = { regPath, sig, assetsDir, allowed };
+    return _galleryAllowCache;
+  } catch {
+    return { regPath, sig: "", assetsDir, allowed: new Set() };
+  }
+}
+
+function resolveSafeGalleryAssetPath(filename) {
+  if (!isSafeImageName(filename, "gallery")) {
+    return { ok: false, blocked: true, error: "Blocked unsafe gallery filename" };
+  }
+  const { assetsDir, allowed } = getGalleryRegistryWhitelist();
+  if (!allowed.has(filename)) {
+    return { ok: false, blocked: true, error: `Blocked unregistered gallery asset: ${filename}` };
+  }
+  let realAssets;
+  try {
+    const dirLst = fsSync.lstatSync(assetsDir);
+    if (!dirLst.isDirectory() || dirLst.isSymbolicLink()) {
+      return { ok: false, blocked: true, error: "Blocked invalid gallery assets directory" };
+    }
+    realAssets = fsSync.realpathSync(assetsDir);
+  } catch {
+    return { ok: false, blocked: false, error: "Gallery assets directory unavailable" };
+  }
+  const candPath = path.join(assetsDir, filename);
+  let lst;
+  try {
+    lst = fsSync.lstatSync(candPath, { bigint: true });
+  } catch {
+    return { ok: false, blocked: false, error: `Gallery asset not found: ${filename}` };
+  }
+  if (lst.isSymbolicLink()) {
+    return { ok: false, blocked: true, error: `Blocked symlink gallery asset: ${filename}` };
+  }
+  if (!lst.isFile()) {
+    return { ok: false, blocked: true, error: `Blocked non-file gallery asset: ${filename}` };
+  }
+  let realFile;
+  try {
+    realFile = fsSync.realpathSync(candPath);
+  } catch {
+    return { ok: false, blocked: true, error: `Blocked unreadable gallery asset: ${filename}` };
+  }
+  const prefix = realAssets.endsWith(path.sep) ? realAssets : `${realAssets}${path.sep}`;
+  if (!realFile.startsWith(prefix)) {
+    return { ok: false, blocked: true, error: `Blocked gallery path escape: ${filename}` };
+  }
+  if (Number(lst.size) > 40_000_000) {
+    return { ok: false, blocked: false, error: `Image file exceeds 40MB limit (${lst.size} B)` };
+  }
+  return { ok: true, filePath: realFile, ver: `${lst.mtimeNs}:${lst.size}` };
+}
+
+function readMacGalleryBatch(reqs, maxBatchBytes = 0) {
+  return new Promise((resolve, reject) => {
+    const pyBin = resolveMacPython();
+    const child = execFile(
+      pyBin,
+      ["-B", "-X", "utf8", "-c", PY_GET_MAC_GALLERY_BATCH],
+      { timeout: 15000, maxBuffer: 8 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        if (err) {
+          reject(new Error(`Mac gallery reader failed: ${String(stderr || err.message || err).slice(0, 400)}`));
+          return;
+        }
+        try {
+          resolve(JSON.parse(String(stdout || "{}")));
+        } catch (parseErr) {
+          reject(new Error(`Mac gallery JSON parse failed: ${String(parseErr?.message || parseErr).slice(0, 200)}`));
+        }
+      },
+    );
+    child.stdin.end(JSON.stringify({ items: reqs, ...(maxBatchBytes > 0 ? { max_batch_bytes: maxBatchBytes } : {}) }));
+  });
+}
+
 registerAppTool(
   server,
   "cockpit_get_plot_image",
   {
-    description: "Read-only compressed preview image (<=450 KB data URI) for a case plot.",
+    description: "Read-only compressed or lossless preview/ROI-crop image (<1 MiB data URI) for a case, roadmap, theory, or Mac visual gallery plot.",
     inputSchema: z.object({
       case_id: z.string(),
       filename: z.string(),
-      max_width: z.number().int().min(200).max(1600).optional(),
+      max_width: z.number().int().min(200).max(2800).optional(),
       ver: z.string().max(80).optional(),
-      source: z.enum(["case", "roadmap", "theory"]).optional(),
+      source: z.enum(["case", "roadmap", "theory", "gallery"]).optional(),
+      crop: z
+        .object({
+          x: z.number().min(0).max(0.99),
+          y: z.number().min(0).max(0.99),
+          w: z.number().min(0.02).max(1),
+          h: z.number().min(0.02).max(1),
+        })
+        .optional(),
     }),
     _meta: { ui: { visibility: ["app"] } },
   },
-  async ({ case_id, filename, max_width, ver, source }) => {
-    const srcKind = source === "roadmap" ? "roadmap" : source === "theory" ? "theory" : "case";
+  async ({ case_id, filename, max_width, ver, source, crop }) => {
+    const srcKind =
+      source === "roadmap" ? "roadmap" : source === "theory" ? "theory" : source === "gallery" ? "gallery" : "case";
     if (!isSafeCaseId(case_id) || !isSafeImageName(filename, srcKind)) {
       return { isError: true, content: [{ type: "text", text: "Blocked unsafe case_id or filename" }] };
     }
     const mw = max_width || 1100;
     const verKey = typeof ver === "string" ? ver : "";
+    const normCrop =
+      crop && Number.isFinite(crop.x) && Number.isFinite(crop.y) && Number.isFinite(crop.w) && Number.isFinite(crop.h)
+        ? {
+            x: Math.round(Math.max(0, Math.min(0.99, crop.x)) * 1000) / 1000,
+            y: Math.round(Math.max(0, Math.min(0.99, crop.y)) * 1000) / 1000,
+            w: Math.round(Math.max(0.02, Math.min(1, crop.w)) * 1000) / 1000,
+            h: Math.round(Math.max(0.02, Math.min(1, crop.h)) * 1000) / 1000,
+          }
+        : null;
+    const cropTag = normCrop ? `|c=${normCrop.x},${normCrop.y},${normCrop.w},${normCrop.h}` : "";
+    if (srcKind === "gallery") {
+      const resolved = resolveSafeGalleryAssetPath(filename);
+      if (!resolved.ok) {
+        return {
+          isError: Boolean(resolved.blocked),
+          content: [{ type: "text", text: resolved.error }],
+          structuredContent: { ok: false, error: resolved.error },
+        };
+      }
+      const effVer = verKey || resolved.ver;
+      const cacheName = `${filename}${cropTag}`;
+      const cached = getPlotServerCache("gallery", "__gallery__", cacheName, mw, effVer);
+      if (cached) {
+        return { content: [{ type: "text", text: `${filename} (${cached.sent_kb} KB, cache)` }], structuredContent: cached };
+      }
+      try {
+        const data = await singleflight(`plot:gallery:__gallery__/${cacheName}@${mw}`, async () => {
+          const req = { filename, path: resolved.filePath, max_width: mw, ...(normCrop ? { crop: normCrop } : {}) };
+          const resp = await readMacGalleryBatch([req]);
+          return resp?.items?.[0] || { ok: false, error: "Gallery reader returned empty result" };
+        });
+        setPlotServerCache("gallery", "__gallery__", cacheName, mw, effVer, data);
+        return { content: [{ type: "text", text: data.ok ? `${filename} (${data.sent_kb} KB)` : data.error }], structuredContent: data };
+      } catch (e) {
+        const em = String(e?.message || e).slice(0, 2000);
+        return { isError: true, content: [{ type: "text", text: em }], structuredContent: { ok: false, error: em } };
+      }
+    }
+    const cacheName = `${filename}${cropTag}`;
+    const cached = getPlotServerCache(srcKind, case_id, cacheName, mw, verKey);
+    if (cached) {
+      return { content: [{ type: "text", text: `${filename} (${cached.sent_kb} KB, cache)` }], structuredContent: cached };
+    }
     try {
-      const data = await singleflight(`plot:${srcKind}:${case_id}/${filename}@${mw}`, () =>
-        runSimPython(PY_GET_PLOT, { case_id, filename, max_width: mw, source: srcKind }, 15000),
+      const data = await singleflight(`plot:${srcKind}:${case_id}/${cacheName}@${mw}`, () =>
+        runSimPython(PY_GET_PLOT, { case_id, filename, max_width: mw, source: srcKind, ...(normCrop ? { crop: normCrop } : {}) }, 15000),
       );
+      setPlotServerCache(srcKind, case_id, cacheName, mw, verKey, data);
       return { content: [{ type: "text", text: data.ok ? `${filename} (${data.sent_kb} KB)` : data.error }], structuredContent: data };
     } catch (e) {
       const em = String(e?.message || e).slice(0, 2000);
       return { isError: true, content: [{ type: "text", text: em }], structuredContent: { ok: false, error: em } };
     }
+  },
+);
+
+registerAppTool(
+  server,
+  "cockpit_get_plot_thumbs",
+  {
+    description: "Read-only batched compressed thumbnails (up to 8 per round-trip, backed by versioned Mac LRU cache; Mac gallery assets read locally with 0 SSH).",
+    inputSchema: z.object({
+      case_id: z.string(),
+      items: z
+        .array(
+          z.object({
+            filename: z.string(),
+            ver: z.string().max(80).optional(),
+            source: z.enum(["case", "roadmap", "theory", "gallery"]).optional(),
+          }),
+        )
+        .min(1)
+        .max(8),
+      max_width: z.number().int().min(160).max(480).optional(),
+    }),
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  async ({ case_id, items, max_width }) => {
+    if (!isSafeCaseId(case_id)) {
+      return { isError: true, content: [{ type: "text", text: "Blocked unsafe case_id" }] };
+    }
+    const mw = max_width || 320;
+    const results = new Array(items.length);
+    const simMisses = [];
+    const galleryMisses = [];
+    for (let i = 0; i < items.length; i++) {
+      const rawIt = items[i];
+      const srcKind =
+        rawIt.source === "roadmap" ? "roadmap" : rawIt.source === "theory" ? "theory" : rawIt.source === "gallery" ? "gallery" : "case";
+      const fname = String(rawIt.filename || "");
+      const verKey = typeof rawIt.ver === "string" ? rawIt.ver : "";
+      if (!isSafeImageName(fname, srcKind)) {
+        results[i] = { ok: false, filename: fname, source: srcKind, error: "Blocked unsafe filename" };
+        continue;
+      }
+      if (srcKind === "gallery") {
+        const resolved = resolveSafeGalleryAssetPath(fname);
+        if (!resolved.ok) {
+          results[i] = { ok: false, filename: fname, source: "gallery", error: resolved.error };
+          continue;
+        }
+        const effVer = verKey || resolved.ver;
+        const cached = getPlotServerCache("gallery", "__gallery__", fname, mw, effVer);
+        if (cached) {
+          results[i] = { ...cached, source: "gallery", cached: true };
+        } else {
+          galleryMisses.push({ idx: i, filename: fname, ver: effVer, filePath: resolved.filePath });
+        }
+        continue;
+      }
+      const cached = getPlotServerCache(srcKind, case_id, fname, mw, verKey);
+      if (cached) {
+        results[i] = { ...cached, source: srcKind, cached: true };
+      } else {
+        simMisses.push({ idx: i, filename: fname, ver: verKey, source: srcKind });
+      }
+    }
+    const tasks = [];
+    if (galleryMisses.length > 0) {
+      tasks.push(
+        (async () => {
+          try {
+            const batchKey = `plot_batch:gallery@${mw}:${galleryMisses.map((m) => m.filename).join(",")}`;
+            const batchResp = await singleflight(batchKey, () =>
+              readMacGalleryBatch(
+                galleryMisses.map((m) => ({ filename: m.filename, path: m.filePath, max_width: mw })),
+                480_000,
+              ),
+            );
+            const respItems = Array.isArray(batchResp?.items) ? batchResp.items : [];
+            for (let j = 0; j < galleryMisses.length; j++) {
+              const m = galleryMisses[j];
+              const got = respItems[j] || { ok: false, filename: m.filename, source: "gallery", error: "Gallery batch item missing" };
+              if (got?.ok) setPlotServerCache("gallery", "__gallery__", m.filename, mw, m.ver, got);
+              results[m.idx] = { ...got, source: "gallery" };
+            }
+          } catch (e) {
+            const em = String(e?.message || e).slice(0, 2000);
+            for (const m of galleryMisses) {
+              results[m.idx] = { ok: false, filename: m.filename, source: "gallery", error: em };
+            }
+          }
+        })(),
+      );
+    }
+    if (simMisses.length > 0) {
+      tasks.push(
+        (async () => {
+          try {
+            const batchKey = `plot_batch:${case_id}@${mw}:${simMisses.map((m) => `${m.source}:${m.filename}`).join(",")}`;
+            const batchResp = await singleflight(batchKey, () =>
+              runSimPython(
+                PY_GET_PLOT_BATCH,
+                { case_id, items: simMisses.map(({ filename, source }) => ({ filename, source })), max_width: mw },
+                15000,
+              ),
+            );
+            const respItems = Array.isArray(batchResp?.items) ? batchResp.items : [];
+            for (let j = 0; j < simMisses.length; j++) {
+              const m = simMisses[j];
+              const got = respItems[j] || { ok: false, filename: m.filename, source: m.source, error: batchResp?.error || "Batch item missing" };
+              if (got?.ok) setPlotServerCache(m.source, case_id, m.filename, mw, m.ver, got);
+              results[m.idx] = { ...got, source: m.source };
+            }
+          } catch (e) {
+            const em = String(e?.message || e).slice(0, 2000);
+            for (const m of simMisses) {
+              results[m.idx] = { ok: false, filename: m.filename, source: m.source, error: em };
+            }
+          }
+        })(),
+      );
+    }
+    if (tasks.length > 0) await Promise.all(tasks);
+    // Hard aggregate budget cap across cached + fresh items so batch tool payload always stays strictly < 1 MiB
+    const MAX_THUMBS_URI_CHARS = 700_000;
+    let aggUriChars = 0;
+    for (let i = 0; i < results.length; i++) {
+      const r = results[i];
+      if (r?.ok && typeof r.data_uri === "string") {
+        const uriLen = r.data_uri.length;
+        if (aggUriChars > 0 && aggUriChars + uriLen > MAX_THUMBS_URI_CHARS) {
+          results[i] = { ok: false, deferred: true, filename: r.filename, source: r.source || "case" };
+        } else {
+          aggUriChars += uriLen;
+        }
+      }
+    }
+    const okCount = results.filter((r) => r?.ok).length;
+    const cacheHits = results.filter((r) => r?.ok && r?.cached).length;
+    const payload = { ok: true, case_id, max_width: mw, items: results, cache_hits: cacheHits };
+    return {
+      content: [{ type: "text", text: `thumbs ${okCount}/${items.length} ok (${cacheHits} cached)` }],
+      structuredContent: payload,
+    };
   },
 );
 
@@ -4801,6 +5544,7 @@ registerAppTool(
 
 function readMacVisualGalleryPool(provUsedHits = {}) {
   const regPath = process.env.ITASCA_GALLERY_REGISTRY || path.join(os.homedir(), "Documents", "itasca-visual-gallery", "registry.json");
+  const assetsDir = path.join(path.dirname(regPath), "assets");
   let raw = [];
   let mtimeMs = 0;
   try {
@@ -4814,7 +5558,16 @@ function readMacVisualGalleryPool(provUsedHits = {}) {
     const tierRaw = String(it?.tier || "");
     const promo = tierRaw.startsWith("S") || tierRaw.startsWith("A") ? "PROMOTED" : tierRaw.startsWith("B") ? "WATCH" : "HELD";
     const cpid = String(it?.case_pid || "").replace(/^urn:itasca:(?:case|work):/i, "");
-    const addedTs = it?.added_at ? Date.parse(String(it.added_at).replace(" ", "T")) : NaN;
+    const addedStr = String(it?.added_at || "").slice(0, 16);
+    const addedTs = addedStr ? Date.parse(addedStr.replace(" ", "T")) : NaN;
+    const assetFile = String(it?.asset_file || "").slice(0, 64);
+    let assetVer = "";
+    if (assetFile && isSafeImageName(assetFile, "gallery")) {
+      try {
+        const ast = fsSync.lstatSync(path.join(assetsDir, assetFile), { bigint: true });
+        if (ast.isFile() && !ast.isSymbolicLink()) assetVer = `${ast.mtimeNs}:${ast.size}`;
+      } catch {}
+    }
     return {
       id,
       subpool: "visual-gallery",
@@ -4824,7 +5577,9 @@ function readMacVisualGalleryPool(provUsedHits = {}) {
       badge: String(it?.badge || "").slice(0, 28),
       paper_ref: String(it?.paper_ref || "").slice(0, 32),
       case_id: cpid.slice(0, 48),
-      asset_file: String(it?.asset_file || "").slice(0, 64),
+      asset_file: assetFile,
+      ver: assetVer,
+      added_at: addedStr,
       hits: Number(provUsedHits?.[id] || 0),
       mtime_ms: Number.isFinite(addedTs) ? addedTs : mtimeMs,
     };

@@ -160,7 +160,7 @@ export function renderParityView() {
             <thead>
               <tr>
                 ${th("case_id", "算例", false)}
-                <th>状态</th>
+                <th class="col-hide-sm">状态</th>
                 ${th("peak_mpa", "峰值 MPa")}
                 ${th("e_gpa", "模量 GPa", true, "col-hide-md")}
                 ${th("tension_pct", "张拉%", true, "col-hide-md")}
@@ -177,7 +177,7 @@ export function renderParityView() {
                   const cidStr = String(r.case_id || "");
                   return `<tr class="click-row" data-jump="${esc(cidStr)}" tabindex="0" role="button" aria-label="查看算例 ${esc(cidStr)} 详情" title="点击切至 ${esc(cidStr)} 详情">
                   <td class="parity-case-cell"><span class="truncate" style="display:block">${esc(cidStr)}</span></td>
-                  <td>${stageBadge(r.stage)}</td>
+                  <td class="col-hide-sm">${stageBadge(r.stage)}</td>
                   <td class="r">${r.peak_mpa ?? "-"}</td>
                   <td class="r muted col-hide-md">${r.e_gpa ?? "-"}</td>
                   <td class="r col-hide-md">${r.tension_pct != null ? `${r.tension_pct}%` : "-"}</td>
@@ -437,7 +437,7 @@ export function renderParityView() {
         const hidPromo = shownPg.length - shownPromoRows.length;
         return `<div class="card span-12" id="parity-promo-card">
           <div class="sec-row" style="margin-bottom:7px">
-            <span class="sec-title">统一晋升门禁四态（RSI · PPC · 勘误 · 母版 · 进化账本）</span>
+            <span class="sec-title">统一晋升门禁四态</span>
             <span class="inline-pills">${filterBtns}</span>
           </div>
           <div class="promo-grid">
@@ -492,16 +492,16 @@ export function renderParityView() {
         const stratRows: any[] = Array.isArray(ps.stratified_matrix) ? ps.stratified_matrix : [];
         const stratHtml = stratRows.length
           ? `<div class="tbl-scroll" style="margin-top:8px"><table class="tbl mono">
-              <thead><tr><th>模块</th><th>档位</th><th>模型 · Effort</th><th class="r">配对定性</th><th class="r">样本</th><th class="r">TTFT/总</th><th class="r">首过%</th></tr></thead>
+              <thead><tr><th>模块</th><th class="col-hide-sm">档位</th><th>模型 · Effort</th><th class="r">配对定性</th><th class="r col-hide-sm">样本</th><th class="r col-hide-md">TTFT/总</th><th class="r">首过%</th></tr></thead>
               <tbody>${stratRows.slice(0, 10).map((r) => {
                 const isPaired = r.pairing === "Paired";
                 return `<tr>
                   <td>${esc(r.module)}</td>
-                  <td>${esc(r.complexity)}</td>
+                  <td class="col-hide-sm">${esc(r.complexity)}</td>
                   <td>${esc(r.model)} (${esc(r.effort || "-")})</td>
                   <td class="r"><span class="pill ${isPaired ? "p-ok" : "p-warn"}" title="${esc(r.confound_warning || "同算例同复杂度配对")}">${isPaired ? "Paired" : "Unpaired (难度混淆)"}</span></td>
-                  <td class="r">${esc(r.samples)}</td>
-                  <td class="r">${r.avg_ttft_s ?? "-"} / ${r.avg_llm_total_s ?? "-"}s</td>
+                  <td class="r col-hide-sm">${esc(r.samples)}</td>
+                  <td class="r col-hide-md">${r.avg_ttft_s ?? "-"} / ${r.avg_llm_total_s ?? "-"}s</td>
                   <td class="r">${r.first_pass_rate != null ? `${Math.round(r.first_pass_rate * 100)}%` : "-"}</td>
                 </tr>`;
               }).join("")}</tbody>

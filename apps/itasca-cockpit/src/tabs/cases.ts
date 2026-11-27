@@ -7,6 +7,7 @@ import {
 import {
   buildFatalErrorCardHtml,
   buildStaleBarHtml,
+  copyTextToClipboard,
   esc,
   jobStatusZh,
   moveSlider,
@@ -16,6 +17,7 @@ import {
 } from "../shared/dom";
 import { IC } from "../shared/icons";
 import {
+  THUMB_WIDTH,
   enqueueThumb,
   observeVisibleThumbs,
   plotCache,
@@ -92,6 +94,7 @@ function ensureCasesShell(): boolean {
             <button type="button" class="seg-btn" data-sub="log" id="seg-btn-log">实时日志</button>
             <button type="button" class="seg-btn" data-sub="plots" id="seg-btn-plots">全部图件</button>
           </div>
+          <button type="button" class="btn-ghost-xs" id="btn-copy-case" title="复制当前算例物性与血缘摘要">复制摘要</button>
         </div>
         <div class="sub-pane-body" id="case-sub-body"></div>
       </div>
@@ -101,12 +104,31 @@ function ensureCasesShell(): boolean {
     store.caseListCollapsed = !store.caseListCollapsed;
     syncCaseListCollapse();
   });
+  document.getElementById("btn-copy-case")?.addEventListener("click", () => {
+    const det = getResourceData(store.cases)?.detail;
+    if (!det?.case_id) {
+      showToast("暂无可复制算例");
+      return;
+    }
+    const al = det.asset_lineage;
+    const groups: any[] = det.physics?.groups || [];
+    const calLine = groups.length
+      ? groups.slice(0, 6).map((g) => `${g.label}:${g.actual ?? "-"}/${g.target ?? "-"}(${g.err_pct != null ? `${g.err_pct > 0 ? "+" : ""}${g.err_pct}%` : "-"})`).join(" · ")
+      : "暂无标定数据";
+    const summary = [
+      `[Itasca 算例摘要] ${det.case_id}`,
+      `阶段: ${al?.active_module_label || det.stage || "-"} · 返工/回跳: ${al?.rework_count ?? 0}/${al?.backjump_total ?? 0} · 成图: ${(det.plots || []).length} 张`,
+      `标定: ${calLine}`,
+    ].join("\n");
+    void copyTextToClipboard(summary, "已复制算例摘要");
+  });
   document.getElementById("sub-seg")?.querySelectorAll<HTMLButtonElement>(".seg-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       store.userPickedSubTab = true;
       const next = (btn.dataset.sub as DetailSubTab) || "overview";
       if (next !== store.subTab) {
         store.subTab = next;
+        onCasesViewStateChange?.();
         patchCaseDetail(true);
       }
     });
@@ -116,11 +138,13 @@ function ensureCasesShell(): boolean {
 
 export function syncCaseListCollapse() {
   const box = document.getElementById("case-list-box");
+  const layout = box?.closest(".cases-layout");
   const chev = document.getElementById("case-list-chevron");
   const ttl = document.getElementById("case-list-title");
   if (!box) return;
-  const effectiveCollapsed = store.caseListCollapsed && window.innerWidth < 820;
+  const effectiveCollapsed = store.caseListCollapsed;
   box.classList.toggle("collapsed", effectiveCollapsed);
+  layout?.classList.toggle("list-collapsed", effectiveCollapsed);
   if (chev) chev.textContent = effectiveCollapsed ? "展开 ▾" : "收起 ▴";
   const cases: any[] = getResourceData(store.cases)?.cases || [];
   const act = cases.find((c) => c.case_id === store.selectedCase);
@@ -165,7 +189,7 @@ export function patchCasesView(animateSubPane: boolean) {
         btn.addEventListener("click", () => {
           const cid = btn.dataset.case || "";
           const activeTarget = store.queuedCase?.caseId || store.selectedCase;
-          if (cid && cid !== activeTarget) {
+          if (cid && (cid !== activeTarget || store.casesInFlight)) {
             store.userPickedSubTab = false;
             if (window.innerWidth < 820) store.caseListCollapsed = true;
             void fetchCases(cid, false);
@@ -381,8 +405,8 @@ function renderAssetLineagePipeline(pipeEl: HTMLElement, det: any) {
   const reworkBanner =
     reworkCount > 0 || al.has_stale
       ? `<div class="lineage-rework-banner small">
-          <span class="pill p-warn">返工 ×${reworkCount}</span>
-          <span>${edgeTxt ? `回边 ${esc(edgeTxt)}` : "检测到返工"} · ${staleMods.length > 0 ? `${staleMods.length} 个下游模块已标 stale${esc(firstStaleReason)}` : "上游待重算"}</span>
+          <span class="pill p-warn">累计返工 ×${reworkCount}</span>
+          <span>${edgeTxt ? `回边 ${esc(edgeTxt)}` : "含历史返工"}${staleMods.length > 0 ? ` · ${staleMods.length} 个下游已过期${esc(firstStaleReason)}` : al.has_stale ? " · 上游待重算" : " · 已重跑恢复"}</span>
         </div>`
       : "";
 
@@ -403,8 +427,8 @@ function renderAssetLineagePipeline(pipeEl: HTMLElement, det: any) {
       const subMeta = m.status === "active"
         ? "活跃"
         : m.status === "stale"
-          ? "stale"
-          : m.is_rework
+          ? "已过期"
+          : m.status === "rework"
             ? "返工"
             : m.artifact_count > 0
               ? `${m.artifact_count}件`
@@ -438,11 +462,15 @@ function renderAssetLineagePipeline(pipeEl: HTMLElement, det: any) {
   const usedList = Array.isArray(cc?.prov_used) ? cc.prov_used : [];
   const loopList = Array.isArray(cc?.loop_events) ? cc.loop_events : [];
   const backjumpList = loopList.filter((ev) => ev.is_backjump);
+  const backjumpTotal = typeof (cc as any)?.backjump_total === "number" ? Number((cc as any).backjump_total) : backjumpList.length;
+  const backjumpLabel = backjumpTotal > backjumpList.length
+    ? `${backjumpTotal} 次回跳（近 60 条含 ${backjumpList.length} 次）`
+    : `${backjumpTotal} 次回跳`;
   const rcptList = Array.isArray(cc?.writeback_receipts) ? cc.writeback_receipts : [];
   const derivedList = Array.isArray(cc?.prov_was_derived_from) ? cc.prov_was_derived_from : [];
   const causalBtnLabel = store.lineageDrawerOpen
     ? "▾ 收起三段因果血缘与回执"
-    : `▸ 展开三段因果血缘（吸收 ${usedList.length} 砖 → ${backjumpList.length} 次回跳 → ${rcptList.length} 行回执 / ${derivedList.length} 衍生）`;
+    : `▸ 展开三段因果血缘（吸收 ${usedList.length} 砖 → ${backjumpLabel} → ${rcptList.length} 行回执 / ${derivedList.length} 衍生）`;
 
   const causalDrawerHtml = store.lineageDrawerOpen
     ? `<div class="tri-causal-grid" id="case-causal-drawer">
@@ -451,7 +479,7 @@ function renderAssetLineagePipeline(pipeEl: HTMLElement, det: any) {
           <div class="inline-pills">${usedList.length ? usedList.slice(0, 16).map((u) => `<span class="pill p-accent">${esc(u)}</span>`).join("") : `<span class="small muted">无前置旧砖输入（独立起盘）</span>`}</div>
         </div>
         <div class="tri-causal-box">
-          <div class="small" style="font-weight:600;margin-bottom:4px">中段 · 代理/模型/小循环回跳 (${loopList.length} 事件 · ${backjumpList.length} 回跳)</div>
+          <div class="small" style="font-weight:600;margin-bottom:4px">中段 · 代理/模型/小循环回跳（近 ${loopList.length} 条 · ${backjumpLabel}）</div>
           ${agentChip ? `<div style="margin-bottom:4px">${agentChip}</div>` : ""}
           <div class="causal-ev-list">${loopList.length
             ? loopList.slice(-12).map((ev) => `<div class="small mono ${ev.is_backjump ? "c-err" : "muted"}">${ev.is_backjump ? "↺ " : "• "}${esc(ev.event_type)} [${esc(ev.from || "-")}→${esc(ev.to || "-")}] ${esc(ev.summary || "")}</div>`).join("")
@@ -488,10 +516,23 @@ function renderAssetLineagePipeline(pipeEl: HTMLElement, det: any) {
       </div>`
     : "";
 
+  const activeEl = document.activeElement as HTMLElement | null;
+  let restoreFocusSel = "";
+  if (activeEl && pipeEl.contains(activeEl)) {
+    if (activeEl.id === "btn-toggle-causal-drawer") restoreFocusSel = "#btn-toggle-causal-drawer";
+    else if (activeEl.dataset.lineageMod) restoreFocusSel = `[data-lineage-mod="${CSS.escape(activeEl.dataset.lineageMod)}"]`;
+  }
   pipeEl.innerHTML = `
     <div class="lineage-head">
       <span class="mono small muted">GeoLab M1–M7 闭环链 · 当前：<strong>${esc(al.active_module_label || "M1 指令")}</strong></span>
       <span class="inline-pills">${srcBadge}${agentChip}</span>
+    </div>
+    <div class="lineage-legend muted">
+      <span><i class="lg-dot done"></i>就绪</span>
+      <span><i class="lg-dot active"></i>活跃</span>
+      <span><i class="lg-dot stale"></i>上游已改待重算</span>
+      <span><i class="lg-dot rework"></i>返工</span>
+      <span>· 点节点查明细</span>
     </div>
     <div class="lineage-grid">${gridHtml}</div>
     ${loopsHtml}
@@ -500,6 +541,9 @@ function renderAssetLineagePipeline(pipeEl: HTMLElement, det: any) {
     ${causalDrawerHtml}
     ${detailHtml}
   `;
+  if (restoreFocusSel) {
+    try { pipeEl.querySelector<HTMLElement>(restoreFocusSel)?.focus({ preventScroll: true }); } catch {}
+  }
 
   document.getElementById("btn-toggle-causal-drawer")?.addEventListener("click", () => {
     store.lineageDrawerOpen = !store.lineageDrawerOpen;
@@ -565,19 +609,28 @@ async function loadTraceDetailInto(traceId: string, hostEl: HTMLElement) {
     const res = await callCockpitTool("cockpit_list_cases", { trace_id: traceId });
     if (reqSeq !== traceReqSeq || curCaseId !== (store.selectedCase || "")) return;
     const targetEl = document.getElementById(hostId) || hostEl;
+    const bindTraceClose = (el: HTMLElement) => {
+      el.querySelector("[data-close-trace]")?.addEventListener("click", () => {
+        activeOpenTrace = null;
+        el.hidden = true;
+        el.dataset.openTrace = "";
+      });
+    };
     if (res?.ok === false) {
-      const errHtml = `<div class="sub-card small c-err">展开 trace 失败：${esc(res.error || "未知服务端错误")}</div>`;
+      const errHtml = `<div class="sub-card sec-row small c-err"><span>展开 trace 失败：${esc(res.error || "未知服务端错误")}</span><button type="button" class="btn-ghost-xs" data-close-trace="1">收起 ×</button></div>`;
       targetEl.hidden = false;
       targetEl.innerHTML = errHtml;
       activeOpenTrace = { hostId, caseId: curCaseId, traceId, html: errHtml };
+      bindTraceClose(targetEl);
       return;
     }
     const td = res?.trace_detail;
     if (!td) {
-      const missHtml = `<div class="sub-card small c-warn">未查到 ${esc(traceId)} 详情</div>`;
+      const missHtml = `<div class="sub-card sec-row small c-warn"><span>未查到 ${esc(traceId)} 详情</span><button type="button" class="btn-ghost-xs" data-close-trace="1">收起 ×</button></div>`;
       targetEl.hidden = false;
       targetEl.innerHTML = missHtml;
       activeOpenTrace = { hostId, caseId: curCaseId, traceId, html: missHtml };
+      bindTraceClose(targetEl);
       return;
     }
     const spans: any[] = Array.isArray(td.timing_spans) ? td.timing_spans : [];
@@ -597,18 +650,19 @@ async function loadTraceDetailInto(traceId: string, hostEl: HTMLElement) {
     targetEl.dataset.openTrace = traceId;
     targetEl.innerHTML = okHtml;
     activeOpenTrace = { hostId, caseId: curCaseId, traceId, html: okHtml };
+    bindTraceClose(targetEl);
+  } catch (e: any) {
+    if (reqSeq !== traceReqSeq || curCaseId !== (store.selectedCase || "")) return;
+    const targetEl = document.getElementById(hostId) || hostEl;
+    const excHtml = `<div class="sub-card sec-row small c-err"><span>展开 trace 失败：${esc(e?.message || e)}</span><button type="button" class="btn-ghost-xs" data-close-trace="1">收起 ×</button></div>`;
+    targetEl.hidden = false;
+    targetEl.innerHTML = excHtml;
+    activeOpenTrace = { hostId, caseId: curCaseId, traceId, html: excHtml };
     targetEl.querySelector("[data-close-trace]")?.addEventListener("click", () => {
       activeOpenTrace = null;
       targetEl.hidden = true;
       targetEl.dataset.openTrace = "";
     });
-  } catch (e: any) {
-    if (reqSeq !== traceReqSeq || curCaseId !== (store.selectedCase || "")) return;
-    const targetEl = document.getElementById(hostId) || hostEl;
-    const excHtml = `<div class="sub-card small c-err">展开 trace 失败：${esc(e?.message || e)}</div>`;
-    targetEl.hidden = false;
-    targetEl.innerHTML = excHtml;
-    activeOpenTrace = { hostId, caseId: curCaseId, traceId, html: excHtml };
   }
 }
 
@@ -874,10 +928,10 @@ function renderPhysicsOverview(det: any): string {
   const groupHtml = groups.length
     ? `<div class="sub-card">
         <div class="sec-row" style="margin-bottom:5px">
-          <span class="sec-title">${IC.calib}多工况标定对标（点击行联动裂纹/成图）</span>
+          <span class="sec-title" title="点击工况行可联动裂纹分布与图件">${IC.calib}多工况标定对标</span>
           <span class="inline-pills">
             ${sparkHtml}
-            ${store.brushedGroup ? `<button type="button" class="btn-ghost-xs" data-clear-brush="1">已选 ${esc(store.brushedGroup)} ×</button>` : `<span class="small muted">≤2% 达标 · ≤5% 临界</span>`}
+            ${store.brushedGroup ? `<button type="button" class="btn-ghost-xs" data-clear-brush="1" title="点击或按 Esc 清除筛选">已选 ${esc(store.brushedGroup)} · Esc 清除 ×</button>` : `<span class="small muted">点行联动筛图 · ≤2% 达标</span>`}
           </span>
         </div>
         <div class="tbl-scroll"><table class="tbl mono"><thead><tr><th>工况</th><th class="r">目标</th><th class="r">实测</th><th class="r">子弹图 / 误差</th></tr></thead><tbody>
@@ -919,7 +973,7 @@ function renderPhysicsOverview(det: any): string {
   const stripHtml = sortedOverviewPlots.length
     ? `<div class="sub-card">
         <div class="sec-row" style="margin-bottom:6px">
-          <span class="sec-title">${IC.plot}最新成图（点图预览 · 钉选 A 后点任意图同屏对比）</span>
+          <span class="sec-title" title="点击预览大图，钉选 A 后可与任意图同屏对比">${IC.plot}最新成图</span>
           <span class="inline-pills">${pinBadge}<span class="mono small muted">共 ${sortedOverviewPlots.length} 张</span></span>
         </div>
         ${brushPlotHint}
@@ -1042,7 +1096,7 @@ function renderPhysicsOverview(det: any): string {
             const itSrc = it.source === "roadmap" ? "roadmap" : "case";
             const itVer = String(it.ver || rm?.ir_hash || "");
             const slotKey = `${det.case_id}/${it.png}`;
-            const ck = plotCacheKey(det.case_id, it.png, 480, itVer, itSrc);
+            const ck = plotCacheKey(det.case_id, it.png, THUMB_WIDTH, itVer, itSrc);
             const cached = plotCache.get(ck);
             const failed = plotFailed.has(ck);
             const thumbInner = cached?.ok && cached.data_uri
@@ -1097,8 +1151,8 @@ function renderPhysicsOverview(det: any): string {
     if (!anyAvail) {
       return `<div class="sub-card" id="case-transparent-cards">
         <div class="sec-row">
-          <span class="sec-title">第 2/3 棒透明卡片（M2 理论四件套 · M3/M4 乐高配方 · M5 路由）</span>
-          <span class="pill p-muted">待按 v2 契约物化（0/4 就绪）</span>
+          <span class="sec-title">第 2/3 棒透明卡片</span>
+          <span class="pill p-muted">0/4 待物化</span>
         </div>
         <div class="small muted" style="margin-top:4px">当前算例尚未产出 <code>outputs/theory/</code>、<code>assembly_manifest.json</code>、<code>probe_manifest.json</code> 或 <code>plot_plan.json</code>，物化后自动点亮。</div>
       </div>`;
@@ -1109,7 +1163,7 @@ function renderPhysicsOverview(det: any): string {
       ? `<div class="roadmap-grid" style="margin-top:6px">${thPlots.map((tp, idx) => {
           const slotKey = `${det.case_id}/${tp.name}`;
           const ver = String(tp.ver || "");
-          const ck = plotCacheKey(det.case_id, tp.name, 480, ver, "theory");
+          const ck = plotCacheKey(det.case_id, tp.name, THUMB_WIDTH, ver, "theory");
           const cached = plotCache.get(ck);
           const failed = plotFailed.has(ck);
           const inner = cached?.ok && cached.data_uri
@@ -1136,7 +1190,7 @@ function renderPhysicsOverview(det: any): string {
 
     return `<div class="sub-card" id="case-transparent-cards">
       <div class="sec-row" style="margin-bottom:6px">
-        <span class="sec-title">第 2/3 棒透明卡片（理论四件套 · 乐高装配 · 探针 · 路由）</span>
+        <span class="sec-title">第 2/3 棒透明卡片</span>
         <span class="inline-pills">
           <span class="pill ${th.available ? "p-ok" : "p-muted"}">M2 理论${th.available ? "✓" : "·待物化"}</span>
           <span class="pill ${asm.available ? "p-ok" : "p-muted"}">M3 乐高${asm.available ? "✓" : "·待物化"}</span>
@@ -1183,26 +1237,23 @@ function renderPhysicsOverview(det: any): string {
 
   const transparentCardsHtml = renderTransparentCardsHtml();
 
+  const secondaryBlocks = [renderTimingRollupCard(det), roadmapHtml, transparentCardsHtml, liveProgressCard, fallbackKv].filter(Boolean);
   return `
     ${liveGroupsBoard}
-    ${renderTimingRollupCard(det)}
     ${phy?.title ? `<div class="case-title">${esc(phy.title)}</div>` : ""}
     ${kpiHtml}
-    ${crackHtml || energyHtml ? `<div class="two-col">${crackHtml}${energyHtml}</div>` : ""}
     ${groupHtml}
-    ${transparentCardsHtml}
-    ${roadmapHtml}
     ${renderPairsStrip(det)}
     ${stripHtml}
-    ${liveProgressCard}
-    ${fallbackKv}
+    ${crackHtml || energyHtml ? `<div class="two-col">${crackHtml}${energyHtml}</div>` : ""}
+    ${secondaryBlocks.length ? `<div class="zone-divider">过程与方法档案</div>${secondaryBlocks.join("")}` : ""}
   `;
 }
 
 function renderPlotButton(caseId: string, p: any, compact: boolean): string {
   const slotKey = `${caseId}/${p.name}`;
   const ver = plotVersion(p);
-  const ck = plotCacheKey(caseId, p.name, 480, ver);
+  const ck = plotCacheKey(caseId, p.name, THUMB_WIDTH, ver);
   const cached = plotCache.get(ck);
   const failed = plotFailed.has(ck);
   const isPinned = store.pinnedPlot?.caseId === caseId && store.pinnedPlot?.name === p.name;
@@ -1222,10 +1273,12 @@ function renderPlotButton(caseId: string, p: any, compact: boolean): string {
       <div class="plot-thumb${compact ? " sm" : ""}" data-slot="${esc(slotKey)}" data-ver="${esc(ver)}">${thumbInner}${roleTag}</div>
       <div class="plot-cap">
         <span class="plot-fn" title="${esc(p.name)}">${esc(p.name)}</span>
-        ${compact ? "" : `<span class="mono muted">${esc(p.kb)}K</span>`}
       </div>
     </button>
-    <button type="button" class="plot-pin-btn${hasOtherPin ? " cmp-ready" : ""}" data-pin-act="${pinAction}" data-plot="${esc(p.name)}" data-ver="${esc(ver)}" title="${hasOtherPin ? "与已钉选左图 A 同屏对比" : isPinned ? "取消钉选" : "钉选为左图 A，再点其他图即可同屏对比"}">${pinLabel}</button>
+    <div class="plot-foot">
+      <span class="mono small muted">${p.kb != null ? `${esc(p.kb)}K` : ""}</span>
+      <button type="button" class="plot-pin-btn${hasOtherPin ? " cmp-ready" : ""}" data-pin-act="${pinAction}" data-plot="${esc(p.name)}" data-ver="${esc(ver)}" title="${hasOtherPin ? "与已钉选左图 A 同屏对比" : isPinned ? "取消钉选" : "钉选为左图 A，再点其他图即可同屏对比"}">${pinLabel}</button>
+    </div>
   </div>`;
 }
 
@@ -1423,13 +1476,28 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
              <span class="small">已钉选左图 A：<strong class="mono">${esc(store.pinnedPlot.name)}</strong>（点任意图的「对比A」同屏对标）</span>
              <button type="button" class="btn-ghost-xs" id="btn-clear-pin">取消钉选 ×</button>
            </div>`
-        : "";
+        : det.plots.length
+          ? `<div class="small muted" style="margin-bottom:4px">点图全屏放大 · 点「钉选A」后再点任一图「对比A」即可同屏卷帘对比</div>`
+          : "";
+    const matchedAllCount = store.brushedGroup
+      ? det.plots.filter((p: any) => plotMatchesBrushedGroup(p.name, store.brushedGroup)).length
+      : 0;
+    const orderedPlots = store.brushedGroup
+      ? [...det.plots].sort((a: any, b: any) => Number(plotMatchesBrushedGroup(b.name, store.brushedGroup)) - Number(plotMatchesBrushedGroup(a.name, store.brushedGroup)))
+      : det.plots;
+    const brushBar = store.brushedGroup
+      ? `<div class="brush-banner">
+           <span>已按工况筛选：<strong>${esc(store.brushedGroup)}</strong>（${matchedAllCount > 0 ? `匹配 ${matchedAllCount}/${det.plots.length} 张已前置高亮` : "当前无命名匹配，保持全量展示"}）</span>
+           <button type="button" class="btn-ghost-xs" data-clear-brush="1">清除筛选 (Esc) ×</button>
+         </div>`
+      : "";
     subBody.innerHTML = `
+      ${brushBar}
       ${renderPairsStrip(det)}
       ${pinBar}
       ${
-        det.plots.length
-          ? `<div class="plot-grid">${det.plots.map((p: any) => renderPlotButton(det.case_id, p, false)).join("")}</div>`
+        orderedPlots.length
+          ? `<div class="plot-grid">${orderedPlots.map((p: any) => renderPlotButton(det.case_id, p, false)).join("")}</div>`
           : `<div class="empty-soft">该算例 outputs/plots/ 暂无成图</div>`
       }`;
     document.getElementById("btn-clear-pin")?.addEventListener("click", () => {
@@ -1537,7 +1605,7 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
       const cid = getResourceData(store.cases)?.detail?.case_id || "";
       if (!fname || !cid) return;
       const thumbSlot = card.querySelector<HTMLElement>(".plot-thumb");
-      const thumbKey = plotCacheKey(cid, fname, 480, ver);
+      const thumbKey = plotCacheKey(cid, fname, THUMB_WIDTH, ver);
       if (plotFailed.has(thumbKey) && thumbSlot) {
         plotFailed.delete(thumbKey);
         const roleTag = thumbSlot.querySelector(".plot-role-tag");
@@ -1561,7 +1629,7 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
       const cid = curDet?.case_id || "";
       if (!fname || !cid) return;
       const thumbSlot = btn.querySelector<HTMLElement>(".plot-thumb");
-      const thumbKey = plotCacheKey(cid, fname, 480, ver, srcKind);
+      const thumbKey = plotCacheKey(cid, fname, THUMB_WIDTH, ver, srcKind);
       if (plotFailed.has(thumbKey) && thumbSlot) {
         plotFailed.delete(thumbKey);
         thumbSlot.innerHTML = `<div class="skel skel-fill"></div>`;
@@ -1593,7 +1661,7 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
       const cid = curDet?.case_id || "";
       if (!fname || !cid) return;
       const thumbSlot = btn.querySelector<HTMLElement>(".plot-thumb");
-      const thumbKey = plotCacheKey(cid, fname, 480, ver, "theory");
+      const thumbKey = plotCacheKey(cid, fname, THUMB_WIDTH, ver, "theory");
       if (plotFailed.has(thumbKey) && thumbSlot) {
         plotFailed.delete(thumbKey);
         thumbSlot.innerHTML = `<div class="skel skel-fill"></div>`;
@@ -1617,6 +1685,51 @@ export function patchCaseDetail(animateEntrance: boolean, forceRebuild = false) 
   if (store.subTab === "overview" || store.subTab === "plots") {
     observeVisibleThumbs(subBody);
   }
+}
+
+let onCasesViewStateChange: (() => void) | null = null;
+export function bindCasesViewStateChange(cb: () => void) {
+  onCasesViewStateChange = cb;
+}
+
+export function clearCasesBrush(): boolean {
+  if (!store.brushedGroup) return false;
+  const pane = document.getElementById("pane-cases");
+  const prevScroll = pane?.scrollTop ?? 0;
+  store.brushedGroup = "";
+  patchCaseDetail(false, true);
+  if (pane) pane.scrollTop = prevScroll;
+  return true;
+}
+
+export function stepCaseSelection(delta: -1 | 1): boolean {
+  const cases: any[] = getResourceData(store.cases)?.cases || [];
+  if (cases.length < 2) return false;
+  const curIdx = cases.findIndex((c) => c.case_id === store.selectedCase);
+  const nextIdx = curIdx < 0 ? 0 : (curIdx + delta + cases.length) % cases.length;
+  const target = cases[nextIdx];
+  if (!target?.case_id || target.case_id === store.selectedCase) return false;
+  store.userPickedSubTab = false;
+  if (store.casesInFlight) store.caseReqSeq++;
+  void fetchCases(target.case_id, false);
+  return true;
+}
+
+export function openCasePlotByName(plotName: string): boolean {
+  const det = getResourceData(store.cases)?.detail;
+  const plots: any[] = det?.plots || [];
+  if (!det?.case_id || !plots.length) return false;
+  const idx = plots.findIndex((p) => p.name === plotName);
+  if (idx < 0) return false;
+  void openSingleViewer(
+    det.case_id,
+    plots,
+    idx,
+    null,
+    () => patchCaseDetail(false, true),
+    det.plot_pairs || [],
+  );
+  return true;
 }
 
 export function onCasesTabActivated() {
@@ -1683,6 +1796,7 @@ export async function fetchCases(caseId?: string, silent = false) {
         else store.subTab = "overview";
       }
       patchCasesView(!silent || isCaseSwitch);
+      onCasesViewStateChange?.();
     } else {
       const msg = data?.error || "算例读取失败";
       store.cases = toError(store.cases, msg);

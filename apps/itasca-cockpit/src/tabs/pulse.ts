@@ -21,6 +21,9 @@ let onOpenCatalogCb: (() => void) | null = null;
 let onEnsureCatalogCb: (() => void) | null = null;
 let onOpenCasesTabCb: ((caseId?: string) => void) | null = null;
 let traceReqSeq = 0;
+let lastTraceRenderSig = "";
+let lastAgentsBodySig = "";
+let lastRestingSig = "";
 
 export function bindPulsePollController(ctrl: PollController) {
   pollCtrl = ctrl;
@@ -52,7 +55,8 @@ export function renderPulseRestingCatalogBar() {
   const solvers: any[] = Array.isArray(h?.solvers) ? h.solvers : [];
   if (!h || solvers.length > 0) {
     bar.hidden = true;
-    bar.innerHTML = "";
+    if (bar.innerHTML) bar.innerHTML = "";
+    lastRestingSig = "";
     return;
   }
   const parityData = getResourceData(store.parity);
@@ -76,12 +80,24 @@ export function renderPulseRestingCatalogBar() {
     : null);
 
   bar.hidden = false;
+  const restSig = JSON.stringify({
+    hasCat: Boolean(cat),
+    tot: cat?.total_assets ?? 0,
+    pc: cat?.promo_counts || null,
+    delta: cat?.latest_delta?.case_id || "",
+    added: cat?.latest_delta?.added_count || 0,
+    wbCid: wb?.case_id || "",
+    wbLit: wb?.lit_count || 0,
+    wbRm: Boolean(wb?.roadmap_available),
+  });
+  if (restSig === lastRestingSig && bar.innerHTML) return;
+  lastRestingSig = restSig;
   if (!cat) {
     bar.innerHTML = `
       <div class="rsc-row">
         <span class="pls-left">
           <span class="dot sm ok"></span>
-          <span class="mono small truncate">静息态 · 正在聚合 7 池资产与白盒水位…</span>
+          <span class="small truncate">静息态 · 正在聚合 7 池资产与白盒水位…</span>
         </span>
         <div class="rsc-actions">
           <button type="button" class="btn-ghost-xs" id="btn-resting-cases">2·算例 →</button>
@@ -92,38 +108,30 @@ export function renderPulseRestingCatalogBar() {
   } else {
     const pc = cat.promo_counts || {};
     const delta = cat.latest_delta || {};
-    const deltaStr = delta.case_id ? `+Δ ${delta.case_id.split("_")[0]}+${delta.added_count || 0}` : "0 近期+Δ";
+    const deltaStr = delta.case_id ? `近增 ${delta.case_id.split("_")[0]}+${delta.added_count || 0}` : "无近期增量";
     const wbCid = wb?.case_id ? String(wb.case_id) : "";
     const wbShort = wbCid ? wbCid.split("_")[0] : "";
-    const wbCards = wb?.cards || {};
     const wbLit = Number(wb?.lit_count || 0);
-    const cardTag = (ok: boolean, lbl: string) =>
-      `<span class="pill ${ok ? "p-ok" : "p-muted"} rsc-wb-chip">${lbl}${ok ? "✓" : "○"}</span>`;
-    const wbStrip = wbCid
-      ? `<span class="rsc-wb mono small truncate" title="${esc(wbCid)}">
-          <span class="muted">近案</span> <strong>${esc(wbShort)}</strong>
-          <span class="pill ${wbLit > 0 ? "p-accent" : "p-muted"}">白盒 ${wbLit}/4</span>
-          <span class="rsc-wb-detail inline-pills">${cardTag(Boolean(wbCards.theory), "M2")}${cardTag(Boolean(wbCards.assembly), "M3")}${cardTag(Boolean(wbCards.probes), "M4")}${cardTag(Boolean(wbCards.plot_plan), "M5")}</span>
-          <span class="pill ${wb.roadmap_available ? "p-ok" : "p-muted"}">路线图${wb.roadmap_available ? "✓" : "○"}</span>
-        </span>`
-      : `<span class="rsc-wb mono small muted truncate">静息白盒待首个算例落盘</span>`;
+    const wbSummary = wbCid
+      ? `<span class="rsc-wb small truncate" title="${esc(wbCid)}">近案 <strong>${esc(wbShort)}</strong> · 白盒 <strong class="${wbLit > 0 ? "c-ok" : ""}">${wbLit}/4</strong> · 路线图${wb.roadmap_available ? "已就绪" : "待生成"}</span>`
+      : `<span class="rsc-wb small muted truncate">静息白盒待首个算例落盘</span>`;
 
     bar.innerHTML = `
       <div class="rsc-row">
         <span class="pls-left">
           <span class="dot sm ok"></span>
-          <span class="mono small truncate"><strong>资产成长</strong> · 7 池 <strong>${cat.total_assets ?? 0}</strong></span>
+          <span class="small truncate"><strong>资产成长</strong> · 7 池 <strong>${cat.total_assets ?? 0}</strong></span>
         </span>
-        <div class="inline-pills rsc-pills">
-          <span class="pill p-ok mono">P:${pc.PROMOTED ?? 0}</span>
-          <span class="pill p-warn mono">W:${pc.WATCH ?? 0}</span>
-          <span class="pill p-muted mono">H:${pc.HELD ?? 0}</span>
-          <span class="pill ${(pc.DEMOTED ?? 0) > 0 ? "p-err" : "p-muted"} mono">D:${pc.DEMOTED ?? 0}</span>
-          <span class="pill p-muted mono rsc-delta">${esc(deltaStr)}</span>
+        <div class="meta-inline">
+          <span><strong class="c-ok">${pc.PROMOTED ?? 0}</strong> 晋升</span>
+          <span><strong class="c-warn">${pc.WATCH ?? 0}</strong> 观察</span>
+          <span><strong>${pc.HELD ?? 0}</strong> 暂留</span>
+          ${(pc.DEMOTED ?? 0) > 0 ? `<span><strong class="c-err">${pc.DEMOTED}</strong> 降级</span>` : ""}
+          <span class="rsc-delta muted">· ${esc(deltaStr)}</span>
         </div>
       </div>
       <div class="rsc-row">
-        ${wbStrip}
+        ${wbSummary}
         <div class="rsc-actions">
           <button type="button" class="btn-ghost-xs" id="btn-resting-cases">2·算例 →</button>
           <button type="button" class="btn-ghost-xs" id="btn-resting-catalog">4·知识库 →</button>
@@ -322,12 +330,29 @@ export function renderStatusBanner() {
   const h = getResourceData(store.host);
   const err = getResourceError(store.host);
   const msg = err || (h && h.sys_probe_ok === false ? `系统探针降级：${h.sys_probe_err || "无法读取实时 CPU/进程"}` : "");
-  if (!msg) {
+  const clientBuild = document.documentElement.dataset.buildId || "";
+  const serverBuild = typeof h?.app_build_id === "string" ? h.app_build_id : "";
+  const buildStale = Boolean(clientBuild && serverBuild && clientBuild !== serverBuild);
+  if (!msg && !buildStale) {
     el.hidden = true;
     el.innerHTML = "";
     return;
   }
   el.hidden = false;
+  if (!msg && buildStale) {
+    el.innerHTML = `
+      <span class="err-left"><span class="dot warn sm"></span><span class="truncate">检测到驾驶舱新版 (${esc(serverBuild)})，当前为旧缓存 (${esc(clientBuild)})</span></span>
+      <button type="button" class="btn-ghost-xs" id="btn-reload-cockpit">一键刷新新版</button>
+    `;
+    document.getElementById("btn-reload-cockpit")?.addEventListener("click", () => {
+      try {
+        window.location.reload();
+      } catch {
+        showToast("请关闭并重新打开侧栏「Itasca 驾驶舱」以加载新版");
+      }
+    });
+    return;
+  }
   const lastTs = getResourceTsLabel(store.host);
   const stale = lastTs ? `（上次成功 ${lastTs}）` : "";
   el.innerHTML = `
@@ -422,53 +447,59 @@ function ensurePulseShell(): boolean {
     <div class="hero-strip">
       <div class="hero-card" id="hero-cpu-card">
         <span class="hero-lbl">${IC.pulse}CPU 负载</span>
-        <span class="hero-val mono" id="h-cpu-val">--</span>
-        <span class="hero-sub mono" id="h-cpu-sub">32 逻辑核心</span>
+        <span class="hero-val" id="h-cpu-val">--</span>
+        <span class="hero-sub" id="h-cpu-sub">32 逻辑核心</span>
       </div>
       <div class="hero-card" id="hero-mem-card">
         <span class="hero-lbl">${IC.mem}可用内存</span>
-        <span class="hero-val mono" id="h-mem-val">--</span>
-        <span class="hero-sub mono" id="h-mem-sub">--</span>
+        <span class="hero-val" id="h-mem-val">--</span>
+        <span class="hero-sub" id="h-mem-sub">--</span>
       </div>
       <div class="hero-card" id="hero-budget-card">
         <span class="hero-lbl">${IC.threads}调度预算</span>
-        <span class="hero-val mono" id="h-budget-val">--</span>
-        <span class="hero-sub mono" id="h-budget-sub">--</span>
+        <span class="hero-val" id="h-budget-val">--</span>
+        <span class="hero-sub" id="h-budget-sub">--</span>
       </div>
       <button type="button" class="hero-card" id="hero-lock-card" disabled>
         <span class="hero-lbl">${IC.lock}L1 锁与求解器</span>
         <span class="hero-val" id="h-lock-val">--</span>
-        <span class="hero-sub mono" id="h-lock-sub">--</span>
+        <span class="hero-sub" id="h-lock-sub">--</span>
       </button>
     </div>
-    <div class="card resting-summary-card" id="pulse-resting-catalog" hidden></div>
-    <button type="button" class="pulse-link-strip" id="pulse-link-strip" title="查看 5·链路 实时架构拓扑">
-      <span class="pls-left">
-        <span class="dot sm ok" id="pls-dot"></span>
-        ${IC.link}
-        <span class="mono small truncate" id="pls-text">正在检测 MCP 链路…</span>
-      </span>
-      <span class="pls-cta mono small">5·链路 →</span>
-    </button>
+
     <div class="bento">
       <div class="card span-12 agent-board" id="p-agents-card" hidden>
         <div class="sec-row" style="margin-bottom:6px">
           <span class="sec-title"><span class="dot sm" id="p-agents-dot"></span>Agent 编排实况</span>
           <div class="inline-pills">
             <span class="pill" id="p-agents-badge">--</span>
-            <select class="agent-select mono small" id="p-agents-select" aria-label="选择主代理会话" hidden></select>
-            <button type="button" class="btn-ghost-xs" id="btn-toggle-trace">展开全量时间线</button>
+            <select class="agent-select small" id="p-agents-select" aria-label="选择主代理会话" hidden></select>
+            <button type="button" class="btn-ghost-xs" id="btn-toggle-trace" aria-expanded="false">展开全量时间线</button>
           </div>
         </div>
         <div id="p-agents-body"></div>
-        <div id="p-trace-summary" class="trace-summary-strip" hidden></div>
+        <button type="button" id="p-trace-summary" class="trace-summary-strip" aria-expanded="false" hidden></button>
         <div id="p-trace-timeline" class="trace-panel" hidden></div>
       </div>
 
+      <div class="card span-12" id="p-proc-card">
+        <div class="sec-row">
+          <span class="sec-title">${IC.server}<span id="p-proc-title">引擎端口状态</span></span>
+          <div class="inline-pills">
+            <span class="pill" id="p-9011">9011 FLAC3D</span>
+            <span class="pill" id="p-9012">9012 PFC3D</span>
+          </div>
+        </div>
+        <div id="p-proc-table" class="tbl-scroll"></div>
+      </div>
+    </div>
+
+    <div class="zone-divider">资源与算力监控</div>
+    <div class="bento">
       <div class="card span-7">
         <div class="sec-row" style="margin-bottom:6px">
           <span class="sec-title">${IC.pulse}算力走势</span>
-          <div class="inline-pills mono small">
+          <div class="inline-pills small">
             <span id="p-cpu-legend" style="color:var(--ok)">● CPU <span id="p-cpu">--</span></span>
             <span id="p-ram-legend" style="color:var(--chart-a)">┈ 内存 <span id="p-ram">--</span></span>
           </div>
@@ -487,21 +518,21 @@ function ensurePulseShell(): boolean {
       <div class="card span-5">
         <div class="sec-row" style="margin-bottom:6px">
           <span class="sec-title">${IC.mem}内存分配构成</span>
-          <span class="mono small" id="p-mem-head">--</span>
+          <span class="small" id="p-mem-head">--</span>
         </div>
         <div class="stack-bar-gpu">
           <div id="mb-solver" class="bar-gpu" style="background:var(--ok)"></div>
           <div id="mb-mcp" class="bar-gpu" style="background:var(--chart-a)"></div>
           <div id="mb-sys" class="bar-gpu" style="background:var(--chart-ref)"></div>
         </div>
-        <div class="legend-grid mono small" id="p-mem-legend"></div>
+        <div class="legend-grid small" id="p-mem-legend"></div>
       </div>
 
       <div class="card span-3 disk-card">
         <div id="p-donut">${buildDonutSvg(0, "--", "GiB 余")}</div>
         <div class="disk-meta">
           <div class="sec-title">${IC.disk}模拟机存储</div>
-          <div class="mono small muted" id="p-disk-sub">--</div>
+          <div class="small muted" id="p-disk-sub">--</div>
           <div class="inline-pills" style="margin-top:4px" id="p-disk-pills"></div>
         </div>
       </div>
@@ -513,23 +544,23 @@ function ensurePulseShell(): boolean {
         </div>
         <div class="sec-row" style="margin-top:6px">
           <span class="small" id="p-lock-owner" style="font-weight:600">--</span>
-          <span class="mono small muted" id="p-lock-rem">--</span>
+          <span class="small muted" id="p-lock-rem">--</span>
         </div>
         <div class="bar-track" style="margin-top:5px"><div id="p-lock-fill" class="bar-fill-gpu"></div></div>
         <div class="mono small muted truncate" style="margin-top:5px" id="p-git-subj"></div>
       </div>
-
-      <div class="card span-12">
-        <div class="sec-row">
-          <span class="sec-title">${IC.server}<span id="p-proc-title">引擎端口状态</span></span>
-          <div class="inline-pills">
-            <span class="pill" id="p-9011">9011 FLAC3D</span>
-            <span class="pill" id="p-9012">9012 PFC3D</span>
-          </div>
-        </div>
-        <div id="p-proc-table" class="tbl-scroll"></div>
-      </div>
     </div>
+
+    <div class="zone-divider">链路与资产概览</div>
+    <button type="button" class="pulse-link-strip" id="pulse-link-strip" title="查看 5·链路 实时架构拓扑">
+      <span class="pls-left">
+        <span class="dot sm ok" id="pls-dot"></span>
+        ${IC.link}
+        <span class="small truncate" id="pls-text">正在检测 MCP 链路…</span>
+      </span>
+      <span class="pls-cta small">5·链路 →</span>
+    </button>
+    <div class="card resting-summary-card" id="pulse-resting-catalog" hidden></div>
   `;
   return true;
 }
@@ -746,17 +777,39 @@ function modelBarClass(modelName: string): string {
   return "m-other";
 }
 
-function renderTraceTimeline() {
+function renderTraceTimeline(force = false) {
   const host = document.getElementById("p-trace-timeline");
   if (!host) return;
   if (!store.traceExpanded) {
     host.hidden = true;
+    if (host.innerHTML) host.innerHTML = "";
+    lastTraceRenderSig = "";
     return;
   }
   host.hidden = false;
 
   const st = store.traceTimeline;
-  if (st.status === "loading" && !getResourceData(st)) {
+  const tlRaw = getResourceData(st);
+  const renderSig = JSON.stringify({
+    s: st.status,
+    e: st.status === "fatal_error" ? st.error : "",
+    rid: tlRaw?.root_id || "",
+    turns: tlRaw?.total_turns || 0,
+    lanes: Array.isArray(tlRaw?.lanes) ? tlRaw.lanes.length : 0,
+    spans: Array.isArray(tlRaw?.remote_spans) ? tlRaw.remote_spans.length : 0,
+    mks: Array.isArray(tlRaw?.lineage_markers) ? tlRaw.lineage_markers.length : 0,
+    wall: tlRaw?.total_wall_s || 0,
+    tMax: tlRaw?.t_max_ms || 0,
+    mode: store.traceViewMode,
+    det: store.traceStoryDetail,
+    zoom: store.traceZoom,
+    sel: store.traceSelectedKey,
+  });
+  if (!force && renderSig === lastTraceRenderSig && host.innerHTML) return;
+  lastTraceRenderSig = renderSig;
+  const prevScrollLeft = host.querySelector<HTMLElement>(".trace-scroll")?.scrollLeft || 0;
+
+  if (st.status === "loading" && !tlRaw) {
     host.innerHTML = `<div class="small muted">正在解析本地 conversations SQLite 与时钟校准…</div>`;
     return;
   }
@@ -764,7 +817,7 @@ function renderTraceTimeline() {
     host.innerHTML = `<div class="small c-err">时间线加载失败：${esc(st.error)}</div>`;
     return;
   }
-  const tl = getResourceData(st);
+  const tl = tlRaw;
   if (!tl || tl.ok === false) {
     host.innerHTML = `<div class="small muted">${esc(tl?.error || "暂无时间线数据")}</div>`;
     return;
@@ -947,7 +1000,7 @@ function renderTraceTimeline() {
             const ts = Number(mk.calibrated_ts_ms || mk.ts_ms || tMin);
             const key = `marker:${mk.event_id || idx}`;
             itemByKey.set(key, { kind: "marker", lane: { title: "后端小循环事件流 (lineage-events)" }, item: mk });
-            const l = pctLeft(ts);
+            const l = Math.max(4, Math.min(96, pctLeft(ts)));
             const sel = store.traceSelectedKey === key ? " selected" : "";
             const cls = mk.is_backjump ? "trace-marker backjump" : "trace-marker";
             const title = `${mk.badge} (${mk.event_type}) · ${mk.summary || ""}`;
@@ -981,8 +1034,11 @@ function renderTraceTimeline() {
 
   const isGuardianBranch = (lane: any): boolean => {
     if (!lane) return false;
-    if (lane.is_guardian === true || lane.track_role === "guardian") return true;
     const txt = `${lane.type_name || ""} ${lane.role || ""} ${lane.title || ""}`;
+    if ((String(lane.type_name || "").toLowerCase() === "browser" || /\bbrowser\b/i.test(txt)) && !/(?:sim[_-]?verifier|督察)/i.test(txt)) {
+      return false;
+    }
+    if (lane.is_guardian === true || lane.track_role === "guardian") return true;
     if (String(lane.type_name || "").toLowerCase() === "main" || lane.is_sub === false) {
       return /(?:sim[_-]?verifier|guardian|verifier|patrol|督察|巡检|审查)/i.test(String(lane.role || ""));
     }
@@ -1740,6 +1796,17 @@ function renderTraceTimeline() {
       ${cycleRoundHtml}`;
 
   const backjumpCount = lineageMarkers.filter((m) => m.is_backjump).length;
+  const paneEl = document.getElementById("pane-pulse");
+  const prevPaneScroll = paneEl?.scrollTop ?? 0;
+  const activeBefore = document.activeElement as HTMLElement | null;
+  let restoreFocusSel = "";
+  if (activeBefore && host.contains(activeBefore)) {
+    if (activeBefore.dataset.traceKey) restoreFocusSel = `[data-trace-key="${CSS.escape(activeBefore.dataset.traceKey)}"]`;
+    else if (activeBefore.dataset.traceMode) restoreFocusSel = `[data-trace-mode="${CSS.escape(activeBefore.dataset.traceMode)}"]`;
+    else if (activeBefore.dataset.storyDetail) restoreFocusSel = `[data-story-detail="${CSS.escape(activeBefore.dataset.storyDetail)}"]`;
+    else if (activeBefore.dataset.traceZoom) restoreFocusSel = `[data-trace-zoom="${CSS.escape(activeBefore.dataset.traceZoom)}"]`;
+    else if (activeBefore.id) restoreFocusSel = `#${CSS.escape(activeBefore.id)}`;
+  }
   host.innerHTML = `
     <div class="trace-toolbar">
       <div class="trace-summary-pills">
@@ -1761,30 +1828,38 @@ function renderTraceTimeline() {
     ${inspectorHtml}
   `;
 
+  if (prevScrollLeft > 0) {
+    const nextScroll = host.querySelector<HTMLElement>(".trace-scroll");
+    if (nextScroll) nextScroll.scrollLeft = prevScrollLeft;
+  }
+  if (paneEl && prevPaneScroll > 0) paneEl.scrollTop = prevPaneScroll;
+  if (restoreFocusSel) {
+    try { host.querySelector<HTMLElement>(restoreFocusSel)?.focus({ preventScroll: true }); } catch {}
+  }
   host.querySelectorAll<HTMLButtonElement>("[data-trace-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
       store.traceViewMode = btn.dataset.traceMode === "gantt" ? "gantt" : "story";
-      renderTraceTimeline();
+      renderTraceTimeline(true);
     });
   });
   host.querySelectorAll<HTMLButtonElement>("[data-story-detail]").forEach((btn) => {
     btn.addEventListener("click", () => {
       store.traceStoryDetail = btn.dataset.storyDetail !== "compact";
-      renderTraceTimeline();
+      renderTraceTimeline(true);
     });
   });
   host.querySelectorAll<HTMLButtonElement>("[data-trace-zoom]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const z = Number(btn.dataset.traceZoom || 1);
       store.traceZoom = z === 4 ? 4 : z === 2 ? 2 : 1;
-      renderTraceTimeline();
+      renderTraceTimeline(true);
     });
   });
   host.querySelectorAll<HTMLButtonElement>("[data-trace-key]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const nextKey = btn.dataset.traceKey || "";
       store.traceSelectedKey = store.traceViewMode === "story" && store.traceSelectedKey === nextKey ? "" : nextKey;
-      renderTraceTimeline();
+      renderTraceTimeline(true);
     });
   });
   document.getElementById("btn-refresh-trace")?.addEventListener("click", () => {
@@ -1831,9 +1906,9 @@ async function fetchTraceTimeline(rootId = "", manual = false, explicitCaseId = 
   } finally {
     if (seq === traceReqSeq) {
       store.traceInFlight = false;
-      renderTraceTimeline();
       const hAgents = getResourceData(store.host)?.agents;
       if (hAgents) renderAgentsSection(hAgents);
+      else renderTraceTimeline();
     }
   }
 }
@@ -1870,26 +1945,34 @@ function renderAgentsSection(agents: any) {
       : String(agents.default_root_id || roots[0].id);
   const root = roots.find((r) => r.id === chosenId) || roots[0];
 
+  const sumStrip = document.getElementById("p-trace-summary");
+  const handleTraceToggle = () => {
+    store.traceExpanded = !store.traceExpanded;
+    if (toggleBtn) {
+      toggleBtn.textContent = store.traceExpanded ? "收起全量时间线" : "展开全量时间线";
+      toggleBtn.setAttribute("aria-expanded", String(store.traceExpanded));
+    }
+    if (sumStrip) sumStrip.setAttribute("aria-expanded", String(store.traceExpanded));
+    if (store.traceExpanded) {
+      const curTl = getResourceData(store.traceTimeline);
+      if (!curTl || store.traceRootId !== root.id) {
+        void fetchTraceTimeline(root.id, true);
+      } else {
+        renderTraceTimeline(true);
+      }
+    } else {
+      renderTraceTimeline(true);
+    }
+  };
   if (toggleBtn) {
     toggleBtn.textContent = store.traceExpanded ? "收起全量时间线" : "展开全量时间线";
-    toggleBtn.onclick = () => {
-      store.traceExpanded = !store.traceExpanded;
-      toggleBtn.textContent = store.traceExpanded ? "收起全量时间线" : "展开全量时间线";
-      if (store.traceExpanded) {
-        const curTl = getResourceData(store.traceTimeline);
-        if (!curTl || store.traceRootId !== root.id) {
-          void fetchTraceTimeline(root.id, true);
-        } else {
-          renderTraceTimeline();
-        }
-      } else {
-        renderTraceTimeline();
-      }
-    };
+    toggleBtn.setAttribute("aria-expanded", String(store.traceExpanded));
+    toggleBtn.onclick = handleTraceToggle;
   }
 
-  const sumStrip = document.getElementById("p-trace-summary");
   if (sumStrip) {
+    sumStrip.setAttribute("aria-expanded", String(store.traceExpanded));
+    sumStrip.onclick = handleTraceToggle;
     const rawTl = getResourceData(store.traceTimeline);
     const tl = rawTl && (!store.traceRootId || store.traceRootId === root.id) ? rawTl : null;
     const subsCnt = Array.isArray(root.subagents) ? root.subagents.length : 0;
@@ -2005,14 +2088,14 @@ function renderAgentsSection(agents: any) {
         .join("")}</div>`
     : `<div class="small muted" style="margin-top:6px">暂无子代理（仅主代理运行中）</div>`;
 
-  body.innerHTML = `
+  const nextAgentsBodyHtml = `
     <div class="agent-main">
       <div class="agent-sub-head">
         <span class="agent-sub-name"><span class="${agentDotClass(root.state)}"></span><span class="pill p-muted">主代理</span><strong title="${esc(root.title)}">${esc(root.title)}</strong>${root.matches_lock ? `<span class="pill p-ok">当前持锁</span>` : ""}</span>
         <span class="agent-sub-meta">
           ${mainModelBadge}
           <span class="pill ${root.state === "running" ? "p-ok" : "p-muted"}">${esc(root.state_label || "待命")}</span>
-          <span class="mono muted small">${esc(stepFrac)} · ${esc(root.age_label || "")}</span>
+          <span class="small muted">${esc(stepFrac)} · ${esc(root.age_label || "")}</span>
         </span>
       </div>
       ${root.focus ? `<div class="agent-focus small">${esc(root.focus)}</div>` : ""}
@@ -2021,6 +2104,10 @@ function renderAgentsSection(agents: any) {
     </div>
     ${subsHtml}
   `;
+  if (nextAgentsBodyHtml !== lastAgentsBodySig) {
+    lastAgentsBodySig = nextAgentsBodyHtml;
+    body.innerHTML = nextAgentsBodyHtml;
+  }
   if (store.traceExpanded) renderTraceTimeline();
 }
 
@@ -2050,7 +2137,7 @@ export async function fetchHostStatus(manual = true) {
           local: {
             host_name: "Antigravity 宿主",
             mcp_name: "itasca-cockpit",
-            mcp_version: "5.4.2",
+            mcp_version: "5.5.0",
             transport: "stdio",
             tailscale: { state: "unavailable", label: "未采集" },
             ssh: { ok: true, target: "win@100.68.108.108", mux_requested: "mux", mux_effective: data._meta?.mux || "mux", attempts: 1, rtt_ms: data._meta?.probe_ms || 0 },
@@ -2117,7 +2204,7 @@ export async function fetchHostStatus(manual = true) {
           local: {
             host_name: "Antigravity 宿主",
             mcp_name: "itasca-cockpit",
-            mcp_version: "5.4.2",
+            mcp_version: "5.5.0",
             transport: "stdio",
             tailscale: { state: "unavailable", label: "未知" },
             ssh: { ok: false, target: "win@100.68.108.108", mux_requested: "mux", mux_effective: "direct", attempts: 1, rtt_ms: 0, error: msg },
@@ -2143,7 +2230,7 @@ export async function fetchHostStatus(manual = true) {
       local: {
         host_name: "Antigravity 宿主",
         mcp_name: "itasca-cockpit",
-        mcp_version: "5.4.2",
+        mcp_version: "5.5.0",
         transport: "stdio",
         tailscale: { state: "unavailable", label: "上游中断" },
         ssh: { ok: false, target: "win@100.68.108.108", error: "MCP stdio 通信中断" },
