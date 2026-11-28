@@ -148,14 +148,48 @@ class OutOfProcessSupervisor:
         _cid_sub = str((extra or {}).get("case_id") or "")
         _croot_sub = Path(extra["cases_root"]) if (extra or {}).get("cases_root") else None
         if not adm.admitted:
+            from .code_archive import archive_job_script_to_case, write_rejected_script
+            rej_p, rej_sha = write_rejected_script(
+                self.work_root / job_id, job_id, script_text,
+                product=adm.product, language=language, operation=adm.operation,
+            )
+            rej_case_arch: dict[str, Any] = {}
+            if _cid_sub:
+                try:
+                    from .case_bridge import resolve_case_dir
+                    from itasca_geolab.core.io_guards import is_pytest_live_target_blocked
+                    _rej_cdir = resolve_case_dir(_cid_sub, cases_root=_croot_sub)
+                    if _rej_cdir.is_dir() and not is_pytest_live_target_blocked(_rej_cdir):
+                        rej_case_arch = archive_job_script_to_case(
+                            _rej_cdir, job_id=job_id, product=adm.product, operation=adm.operation,
+                            status="REJECTED", trace_id=adm.trace_id, script_src=rej_p,
+                        )
+                except Exception:
+                    rej_case_arch = {}
             from .lineage_events import emit_lineage_event
             emit_lineage_event(
                 event_type="VERIFY_GATE_HIT",
-                payload={"admitted": False, "intercepted_by": (adm.lineage_receipt or {}).get("intercepted_by", [])},
+                payload={
+                    "admitted": False,
+                    "intercepted_by": (adm.lineage_receipt or {}).get("intercepted_by", []),
+                    "rejected_script_path": str(rej_p),
+                    "script_sha256": rej_sha,
+                },
                 trace_id=adm.trace_id, case_id=_cid_sub, job_id=job_id, cases_root=_croot_sub, ledger=self.ledger,
             )
-            return {"job_id": job_id, "trace_id": adm.trace_id, "admitted": False, "admission": adm.to_dict(), "lineage_receipt": adm.lineage_receipt, "job": self.ledger.get_job(job_id)}
+            return {
+                "job_id": job_id, "trace_id": adm.trace_id, "admitted": False,
+                "admission": adm.to_dict(), "lineage_receipt": adm.lineage_receipt,
+                "rejected_script_path": str(rej_p), "script_sha256": rej_sha,
+                "code_archive": rej_case_arch, "job": self.ledger.get_job(job_id),
+            }
 
+        from .code_archive import write_raw_script_if_mutated
+        raw_script_p = write_raw_script_if_mutated(
+            self.work_root / job_id, job_id, script_text,
+            product=adm.product, language=language, operation=adm.operation,
+            mutations_applied=adm.mutations_applied,
+        )
         spec = DriverJobSpec(
             job_id=job_id,
             product=adm.product,
@@ -166,7 +200,12 @@ class OutOfProcessSupervisor:
             expected_sav_name=expected_sav_name,
             output_png_name=output_png_name,
             plot_title=plot_title,
-            extra={**dict(extra or {}), "trace_id": adm.trace_id, "threads_assigned": adm.recommended_threads},
+            extra={
+                **dict(extra or {}),
+                "trace_id": adm.trace_id,
+                "threads_assigned": adm.recommended_threads,
+                **({"raw_script_path": str(raw_script_p)} if raw_script_p is not None else {}),
+            },
         )
         if input_cas_sha:
             job_wd = self.work_root / job_id
@@ -286,6 +325,12 @@ class OutOfProcessSupervisor:
                         mirror_files=(outcome.status == "SUCCEEDED"),
                     )
                     outcome.result["case_mirror"] = mir
+            from .code_archive import locate_job_script, sha256_file
+            if not outcome.result.get("script_path"):
+                _loc_sp = locate_job_script(work_dir, job_id, operation=spec.operation)
+                if _loc_sp is not None:
+                    outcome.result["script_path"] = str(_loc_sp)
+                    outcome.result.setdefault("script_sha256", sha256_file(_loc_sp))
             cur = self.ledger.get_job(job_id)
             final_status = "CANCELLED" if (cur and cur["status"] == "CANCELLED") else outcome.status
             self._emit_v2_timing_span(

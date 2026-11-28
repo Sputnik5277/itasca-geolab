@@ -63,6 +63,7 @@ def mirror_job_outputs_to_case(
     cases_root: Path | None = None,
     status: str = "SUCCEEDED",
     mirror_files: bool = True,
+    script_src: Path | None = None,
 ) -> dict[str, Any]:
     """Shaft 1: Mirror immutable CAS artifacts (and failed trial records) into case outputs/ with v2_manifest provenance."""
     from itasca_geolab.core.io_guards import is_pytest_live_target_blocked
@@ -97,6 +98,22 @@ def mirror_job_outputs_to_case(
                 shutil.copy2(src_sum, dst_sum)
                 mirrored["results_summary"] = str(dst_sum)
 
+    from .code_archive import archive_job_script_to_case
+    code_arch = archive_job_script_to_case(
+        cdir,
+        job_id=job_id,
+        product=product,
+        operation=operation,
+        status=status,
+        trace_id=trace_id or "",
+        script_src=script_src,
+        work_dir=work_dir,
+        cas_hashes=cas_hashes,
+        mirrored_outputs=mirrored,
+    )
+    if code_arch.get("script_path"):
+        mirrored["script"] = str(code_arch["script_path"])
+
     manifest_p = cdir / "outputs" / "v2_manifest.json"
     with _MANIFEST_LOCK:
         entries: list[dict[str, Any]] = []
@@ -107,7 +124,7 @@ def mirror_job_outputs_to_case(
                     entries = list(old["runs"])
             except Exception:
                 entries = []
-        entries.append({
+        run_entry: dict[str, Any] = {
             "job_id": job_id,
             "trace_id": trace_id or "",
             "status": status,
@@ -117,10 +134,25 @@ def mirror_job_outputs_to_case(
             "cas_hashes": dict(cas_hashes),
             "mirrored": dict(mirrored),
             "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-        })
+        }
+        if code_arch:
+            run_entry["script_rel_path"] = code_arch.get("script_rel_path")
+            run_entry["script_sha256"] = code_arch.get("script_sha256")
+            if code_arch.get("raw_script_rel_path"):
+                run_entry["raw_script_rel_path"] = code_arch.get("raw_script_rel_path")
+        entries.append(run_entry)
+        manifest_doc: dict[str, Any] = {
+            "schema": "geolab.v2_case_manifest@1.0",
+            "case_id": case_id,
+            "runs": entries[-500:],
+        }
+        if code_arch.get("code_index_rel_path"):
+            manifest_doc["code_index_path"] = code_arch["code_index_rel_path"]
+        elif (cdir / "outputs" / "code" / "runs" / "index.jsonl").is_file():
+            manifest_doc["code_index_path"] = "outputs/code/runs/index.jsonl"
         tmp_p = manifest_p.with_name(f".v2_manifest.{job_id}.tmp")
         tmp_p.write_text(
-            json.dumps({"schema": "geolab.v2_case_manifest@1.0", "case_id": case_id, "runs": entries[-50:]}, indent=2, ensure_ascii=False),
+            json.dumps(manifest_doc, indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
         os.replace(tmp_p, manifest_p)
@@ -129,7 +161,12 @@ def mirror_job_outputs_to_case(
         backfill_case_lineage_events(cdir, trace_ids=[trace_id] if trace_id else None, canonical_only=True)
     except Exception:
         pass
-    return {"case_dir": str(cdir), "mirrored": mirrored, "manifest_path": str(manifest_p)}
+    return {
+        "case_dir": str(cdir),
+        "mirrored": mirrored,
+        "manifest_path": str(manifest_p),
+        "code_archive": code_arch,
+    }
 
 
 

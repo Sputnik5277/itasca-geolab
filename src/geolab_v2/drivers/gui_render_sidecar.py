@@ -328,6 +328,8 @@ class GuiRenderSidecarDriver:
                     else:
                         render_py = self._build_default_render_code(spec.product, sav_str, png_str, spec.plot_title, prj_str=prj_str)
 
+                from ..code_archive import write_render_script
+                render_script_p, render_script_sha = write_render_script(work_dir, spec.job_id, render_py)
                 resp = acl.execute_code(render_py, timeout=spec.timeout_seconds)
                 log_path.write_text(json.dumps(resp, indent=2, ensure_ascii=False), encoding="utf-8")
                 peak_mem = ephemeral_job.peak_memory_bytes() if ephemeral_job else 0
@@ -343,6 +345,7 @@ class GuiRenderSidecarDriver:
                         status="FAILED", worker_pid=mproc.pid, exit_code=-1,
                         peak_memory_bytes=peak_mem, elapsed_seconds=time.perf_counter() - t0,
                         log_path=log_path, crash_dump_path=dump,
+                        result={"script_path": str(render_script_p), "script_sha256": render_script_sha},
                         error={
                             "code": CanonicalErrorCode.SIDECAR_RENDER_FAILED,
                             "message": resp.get("error"),
@@ -356,6 +359,7 @@ class GuiRenderSidecarDriver:
                         status="FAILED", worker_pid=mproc.pid, exit_code=0,
                         peak_memory_bytes=peak_mem, elapsed_seconds=time.perf_counter() - t0,
                         log_path=log_path,
+                        result={"script_path": str(render_script_p), "script_sha256": render_script_sha},
                         error={"code": CanonicalErrorCode.ARTIFACT_INTEGRITY_ERROR, "message": f"Expected PNG at {out_png}"},
                     )
 
@@ -383,6 +387,7 @@ class GuiRenderSidecarDriver:
                         "reused_warm": reused_warm, "idle_ttl_s": eff_idle_ttl,
                         "readiness_seconds": round(t_ready, 3), "elapsed_seconds": round(elapsed, 3),
                         "peak_memory_mb": round(peak_mem / (1024 * 1024), 2),
+                        "script_path": str(render_script_p), "script_sha256": render_script_sha,
                     },
                 )
             except Exception as exc:

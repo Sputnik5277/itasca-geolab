@@ -49,9 +49,17 @@ class UdecConptyDriver:
             )
         work_dir.mkdir(parents=True, exist_ok=True)
         log_path = work_dir / f"{spec.job_id}.udec.log"
+        udat = work_dir / f"udec_{spec.job_id}.udat"
+        if not udat.is_file():
+            udat.write_text(spec.script_text.rstrip() + "\nprogram log off\nquit\n", encoding="utf-8")
+        from ..code_archive import sha256_file
+        script_meta = {"script_path": str(udat), "script_sha256": sha256_file(udat)}
         if spec.extra.get("udec_mode", "conpty") == "batch":
-            return self._run_batch(exe, spec, work_dir, dump_dir, log_path, on_event, on_pid)
-        return self._run_conpty(exe, spec, work_dir, dump_dir, log_path, on_event, on_pid)
+            out = self._run_batch(exe, spec, work_dir, dump_dir, log_path, on_event, on_pid)
+        else:
+            out = self._run_conpty(exe, spec, work_dir, dump_dir, log_path, on_event, on_pid)
+        out.result.update(script_meta)
+        return out
 
     def _run_batch(
         self, exe: Path, spec: DriverJobSpec, work_dir: Path, dump_dir: Path, log_path: Path,

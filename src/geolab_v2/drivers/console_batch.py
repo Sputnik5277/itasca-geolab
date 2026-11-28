@@ -67,6 +67,8 @@ class ConsoleBatchDriver:
                 script_path.write_text(body, encoding="utf-8")
             call_target = script_path
 
+        from ..code_archive import sha256_file
+        script_meta = {"script_path": str(script_path), "script_sha256": sha256_file(script_path)}
         cmd = [str(exe), "call", str(call_target)]
         t0 = time.perf_counter()
         job_obj = Win32JobObject()
@@ -185,6 +187,7 @@ class ConsoleBatchDriver:
                 worker_pid=pid, exit_code=rc,
                 peak_memory_bytes=peak_mem, elapsed_seconds=elapsed,
                 log_path=log_path, crash_dump_path=dump,
+                result=dict(script_meta),
                 error={
                     "code": CanonicalErrorCode.PROCESS_CRASHED if is_crash else CanonicalErrorCode.ENGINE_SCRIPT_ERROR,
                     "exit_code": rc,
@@ -206,6 +209,7 @@ class ConsoleBatchDriver:
                 status="FAILED", worker_pid=pid, exit_code=0,
                 peak_memory_bytes=peak_mem, elapsed_seconds=elapsed,
                 log_path=log_path, crash_dump_path=dump,
+                result=dict(script_meta),
                 error={"code": CanonicalErrorCode.ENGINE_SCRIPT_ERROR, "message": reason},
             )
 
@@ -242,5 +246,6 @@ class ConsoleBatchDriver:
                 "peak_memory_mb": round(peak_mem / (1024 * 1024), 2),
                 "log_bytes": log_path.stat().st_size if log_path.exists() else 0,
                 "produced_sav": str(produced.get("sav")) if "sav" in produced else None,
+                **script_meta,
             },
         )
