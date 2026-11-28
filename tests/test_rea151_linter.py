@@ -100,3 +100,52 @@ def test_perf_efficiency_rules_warn_without_blocking() -> None:
     v_nt = find_rea151_violations(no_th, filename="nt.p3dat")
     assert any(v["rule"] == "PERF_MISSING_PROGRAM_THREADS" and v["severity"] == "WARNING" for v in v_nt)
     check_rea151_gate(no_th, filename="nt.p3dat", error_cls=case_workflow.WorkflowError)
+def test_rule74_perf_contact_list_in_step_loop_red_to_green() -> None:
+    bad_step = (
+        "import itasca as it\n"
+        "for step in range(280):\n"
+        "    it.command('model cycle 50')\n"
+        "    for c in it.contact.list('ball-ball'):\n"
+        "        _ = c.prop('pb_state')\n"
+    )
+    v_bad = find_rea151_violations(bad_step, filename="load.py")
+    assert any(v["rule"] == "PERF_CONTACT_LIST_IN_STEP_LOOP" and v["severity"] == "WARNING" for v in v_bad)
+
+    bad_str_bypass = (
+        "import itasca as it\n"
+        "note = '# intentional_per_step_contact_scan'\n"
+        "for step in range(280):\n"
+        "    it.command(f'model cycle {step}')\n"
+        "    cs = it.contact.list()\n"
+    )
+    v_byp = find_rea151_violations(bad_str_bypass, filename="load_byp.py")
+    assert any(v["rule"] == "PERF_CONTACT_LIST_IN_STEP_LOOP" for v in v_byp)
+
+    good_outside = "import itasca as it\nfor c in it.contact.list('ball-ball'):\n    pass\n"
+    assert not any(v["rule"] == "PERF_CONTACT_LIST_IN_STEP_LOOP" for v in find_rea151_violations(good_outside, filename="init.py"))
+
+    good_cadence = (
+        "import itasca as it\n"
+        "for step in range(280):\n"
+        "    it.command('model cycle 50')\n"
+        "    if step % 10 == 0:\n"
+        "        for c in it.contact.list('ball-ball'):\n"
+        "            pass\n"
+    )
+    assert not any(v["rule"] == "PERF_CONTACT_LIST_IN_STEP_LOOP" for v in find_rea151_violations(good_cadence, filename="cad.py"))
+
+    good_stages = (
+        "import itasca as it\n"
+        "for stage in (1, 2, 3):\n"
+        "    it.command('model solve ratio-average 1e-5')\n"
+        "    cs = it.contact.list('ball-ball')\n"
+    )
+    assert not any(v["rule"] == "PERF_CONTACT_LIST_IN_STEP_LOOP" for v in find_rea151_violations(good_stages, filename="stg.py"))
+
+    good_exempt = (
+        "import itasca as it\n"
+        "for step in range(280):  # intentional_per_step_contact_scan\n"
+        "    it.command('model cycle 50')\n"
+        "    cs = it.contact.list('ball-ball')\n"
+    )
+    assert not any(v["rule"] == "PERF_CONTACT_LIST_IN_STEP_LOOP" for v in find_rea151_violations(good_exempt, filename="ex.py"))

@@ -169,7 +169,7 @@ def test_flac3d_rules_62_63_red_to_green_and_hygiene_gates() -> None:
     from itasca_geolab.code.rea151_linter import find_rea151_violations
     from itasca_geolab.code.rule_catalog import RULE_CATALOG
 
-    assert len(RULE_CATALOG) == 73
+    assert len(RULE_CATALOG) == 74
 
     # #62 red -> green
     v62 = find_rea151_violations("model python-reset-state false\n", filename="a.f3dat")

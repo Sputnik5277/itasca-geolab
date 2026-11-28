@@ -349,4 +349,112 @@ def find_rsi_promoted_violations(
                             "'# intentional_strength_only' ('; intentional_strength_only' in FISH) if strength-only ablation is intentional."
                         ),
                     })
+
+    # #74: PERF_CONTACT_LIST_IN_STEP_LOOP (unguarded it.contact.list() inside stepping/solving loop)
+    if ext == ".py" or (ext == "" and re.search(r"\b(?:itasca|it)\s*\.\s*contact\s*\.\s*list\b", raw_text)):
+        try:
+            tree_74 = ast.parse(raw_text)
+        except SyntaxError:
+            tree_74 = None
+        if tree_74 is not None:
+            raw_lines_74 = raw_text.splitlines()
+
+            def _has_pragma_74(raw_ln: str, *, comment_only: bool = False) -> bool:
+                if comment_only and not raw_ln.lstrip().startswith("#"):
+                    return False
+                in_q = ""
+                esc = False
+                for idx_c, ch in enumerate(raw_ln):
+                    if esc:
+                        esc = False
+                        continue
+                    if ch == "\\" and in_q:
+                        esc = True
+                        continue
+                    if ch in ("'", '"'):
+                        in_q = "" if in_q == ch else (in_q or ch)
+                    elif ch == "#" and not in_q:
+                        return bool(re.search(r"\bintentional_per_step_contact_scan\b", raw_ln[idx_c + 1 :], re.IGNORECASE))
+                return False
+
+            def _is_small_stage_loop_74(loop_node: ast.AST) -> bool:
+                if not isinstance(loop_node, ast.For):
+                    return False
+                it_n = loop_node.iter
+                if isinstance(it_n, (ast.List, ast.Tuple, ast.Set)) and len(it_n.elts) <= 8:
+                    return True
+                if isinstance(it_n, ast.Call) and isinstance(it_n.func, ast.Name) and it_n.func.id == "range" and len(it_n.args) == 1:
+                    arg0 = it_n.args[0]
+                    if isinstance(arg0, ast.Constant) and isinstance(arg0.value, int) and arg0.value <= 8:
+                        return True
+                return False
+
+            def _has_step_cmd_74(stmts: list[ast.stmt]) -> bool:
+                stack: list[ast.AST] = list(stmts)
+                while stack:
+                    cur = stack.pop()
+                    if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                        continue
+                    if isinstance(cur, ast.Call) and isinstance(cur.func, ast.Attribute):
+                        fn = cur.func
+                        if isinstance(fn.value, ast.Name) and fn.value.id in ("it", "itasca"):
+                            if fn.attr in ("cycle", "solve"):
+                                return True
+                            if fn.attr in ("command", "commands") and cur.args:
+                                segs = [
+                                    n.value for n in ast.walk(cur.args[0])
+                                    if isinstance(n, ast.Constant) and isinstance(n.value, str)
+                                ]
+                                if re.search(r"\bmodel\s+(?:cycle|solve|step)\b", " ".join(segs), re.IGNORECASE):
+                                    return True
+                    stack.extend(ast.iter_child_nodes(cur))
+                return False
+
+            def _unguarded_contact_list_lines_74(stmts: list[ast.stmt]) -> list[int]:
+                hits: list[int] = []
+                for st in stmts:
+                    if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                        continue
+                    if isinstance(st, ast.If):
+                        if isinstance(st.test, ast.Constant) and st.test.value is True:
+                            hits.extend(_unguarded_contact_list_lines_74(st.body))
+                        continue
+                    for sub in ast.walk(st):
+                        if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) and sub.func.attr == "list":
+                            v = sub.func.value
+                            if (
+                                isinstance(v, ast.Attribute)
+                                and v.attr == "contact"
+                                and isinstance(v.value, ast.Name)
+                                and v.value.id in ("it", "itasca")
+                            ):
+                                hits.append(getattr(sub, "lineno", st.lineno))
+                return hits
+
+            if not any(_has_pragma_74(r, comment_only=True) for r in raw_lines_74[:5]):
+                for node_74 in ast.walk(tree_74):
+                    if not isinstance(node_74, (ast.For, ast.While)):
+                        continue
+                    if _is_small_stage_loop_74(node_74) or not _has_step_cmd_74(node_74.body):
+                        continue
+                    lo_74 = max(0, node_74.lineno - 2)
+                    hi_74 = min(len(raw_lines_74), getattr(node_74, "end_lineno", node_74.lineno))
+                    if any(_has_pragma_74(r) for r in raw_lines_74[lo_74:hi_74]):
+                        continue
+                    for hit_ln in sorted(set(_unguarded_contact_list_lines_74(node_74.body))):
+                        src_ln = raw_lines_74[hit_ln - 1].strip() if 1 <= hit_ln <= len(raw_lines_74) else ""
+                        violations.append({
+                            "rule": "PERF_CONTACT_LIST_IN_STEP_LOOP",
+                            "severity": "WARNING",
+                            "line": hit_ln,
+                            "content": src_ln[:120],
+                            "msg": (
+                                "Stepping/loading loop calls it.contact.list() on every iteration without cadence guard, "
+                                "which can trigger millions of Python-C++ calls and 180s SOLVE_TIMEOUT (job 255be2ca511d408e lesson)."
+                            ),
+                            "fix_action": (
+                                "Gate contact scans by sampling cadence (e.g. 'if step % 10 == 0:') or move outside the stepping loop; "
+                                "add '# intentional_per_step_contact_scan' if per-step scanning is strictly required."
+                            ),
+                        })
     return violations
