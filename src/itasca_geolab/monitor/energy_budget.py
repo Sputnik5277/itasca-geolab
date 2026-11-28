@@ -14,18 +14,20 @@ def compute_energy_budget(
     e_break: float | None = None,
     e_kinetic: float = 0.0,
     e_damp: float = 0.0,
+    e_dashpot: float = 0.0,
     quasi_static_limit_pct: float = 5.0,
 ) -> dict[str, Any]:
-    """Audit 5-term mechanical energy balance & quasi-static criterion E_k / E_strain < 5%."""
+    """Audit mechanical energy balance (incl. optional dashpot channel) & quasi-static E_k/E_strain."""
     wb = float(w_boundary)
     es = max(0.0, float(e_strain))
     eslip = abs(float(e_slip))
     ek = max(0.0, float(e_kinetic))
     ed = abs(float(e_damp))
+    edash = abs(float(e_dashpot))
 
     e_break_tracked = e_break is not None
     wb_abs = abs(wb)
-    accounted_wo_break = es + eslip + ek + ed
+    accounted_wo_break = es + eslip + ek + ed + edash
     if e_break_tracked:
         ebrk = max(0.0, float(e_break))
         total_accounted = accounted_wo_break + ebrk
@@ -46,6 +48,7 @@ def compute_energy_budget(
         "E_break": 100.0 * ebrk / denom,
         "E_k": 100.0 * ek / denom,
         "E_damp": 100.0 * ed / denom,
+        "E_dashpot": 100.0 * edash / denom,
     }
     return {
         "unit": "J",
@@ -57,6 +60,7 @@ def compute_energy_budget(
         "E_break_source": "direct_bond_break" if e_break_tracked else "balance_residual_untracked",
         "E_k": ek,
         "E_damp": ed,
+        "E_dashpot": edash,
         "total_accounted": total_accounted,
         "closure_residual_J": residual,
         "closure_error_pct": closure_err_pct,
@@ -209,3 +213,70 @@ def render_energy_budget_figure(
     fig.savefig(out_p, dpi=200)
     plt.close(fig)
     return {"path": str(out_p), "size_bytes": out_p.stat().st_size, "n_cases": len(items)}
+
+
+def compute_closed_loop_dissipation_rate(
+    start_state: dict[str, float],
+    end_state: dict[str, float],
+    *,
+    level_label: str = "L1",
+    min_delta_wb_j: float = 1e-9,
+) -> dict[str, Any]:
+    """Compute same-stress-level closed-loop dissipation rate (eliminates failure-duration truncation bias)."""
+    def _get_es(st: dict[str, float]) -> float:
+        if "strain_energy" in st and st["strain_energy"] is not None:
+            return float(st["strain_energy"])
+        return float(st.get("strain_linear", 0.0)) + float(st.get("strain_pb", 0.0))
+
+    try:
+        wb0, wb1 = float(start_state["boundary_work"]), float(end_state["boundary_work"])
+        es0, es1 = _get_es(start_state), _get_es(end_state)
+        ek0, ek1 = float(start_state.get("kinetic_energy", 0.0)), float(end_state.get("kinetic_energy", 0.0))
+    except (KeyError, TypeError, ValueError) as exc:
+        return {"ok": False, "level": level_label, "reason": f"MISSING_OR_INVALID_FIELD:{exc}"}
+
+    core_vals = (wb0, wb1, es0, es1, ek0, ek1)
+    if not all(math.isfinite(v) for v in core_vals):
+        return {"ok": False, "level": level_label, "reason": "NON_FINITE_ENERGY"}
+
+    delta_wb = wb1 - wb0
+    if delta_wb <= float(min_delta_wb_j):
+        return {
+            "ok": False,
+            "level": level_label,
+            "delta_boundary_work_J": delta_wb,
+            "reason": "NON_POSITIVE_LOOP_WORK",
+        }
+
+    delta_es = es1 - es0
+    delta_ek = ek1 - ek0
+    delta_diss_residual = delta_wb - delta_es - delta_ek
+    diss_rate_pct = 100.0 * delta_diss_residual / delta_wb
+
+    explicit_keys = ("slip_energy", "damp_energy", "dashpot_energy")
+    has_explicit = all(k in start_state and k in end_state for k in explicit_keys)
+    explicit_block: dict[str, Any] = {"explicit_channels_complete": has_explicit}
+    if has_explicit:
+        d_vals = {k: float(end_state[k]) - float(start_state[k]) for k in explicit_keys}
+        if not all(math.isfinite(v) for v in d_vals.values()):
+            return {"ok": False, "level": level_label, "reason": "NON_FINITE_EXPLICIT_DISSIPATION"}
+        d_exp = sum(d_vals.values())
+        explicit_block.update({
+            "delta_slip_J": d_vals["slip_energy"],
+            "delta_damp_J": d_vals["damp_energy"],
+            "delta_dashpot_J": d_vals["dashpot_energy"],
+            "delta_dissipation_explicit_J": d_exp,
+            "explicit_dissipation_rate_pct": 100.0 * d_exp / delta_wb,
+            "unallocated_residual_J": delta_diss_residual - d_exp,
+        })
+
+    return {
+        "ok": True,
+        "level": level_label,
+        "delta_boundary_work_J": delta_wb,
+        "delta_strain_energy_J": delta_es,
+        "delta_kinetic_energy_J": delta_ek,
+        "delta_dissipation_residual_J": delta_diss_residual,
+        "dissipation_rate_pct": diss_rate_pct,
+        **explicit_block,
+    }

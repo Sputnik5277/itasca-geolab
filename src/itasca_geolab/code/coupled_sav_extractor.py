@@ -148,10 +148,11 @@ try:
     eslip = _mech_e("energy-slip")
     ek = _mech_e("energy-kinetic")
     ed = _mech_e("energy-damp")
-    print(f"EXTRACT_ENERGY_JSON={{eb}},{{es}},{{eslip}},{{ek}},{{ed}}", flush=True)
+    edash = _mech_e("energy-dashpot")
+    print(f"EXTRACT_ENERGY_JSON={{eb}},{{es}},{{eslip}},{{ek}},{{ed}},{{es_pb}},{{edash}}", flush=True)
     (out_dir / "energies.json").write_text(json.dumps({{
         "boundary_work": eb, "strain_energy": es, "strain_linear": es_lin, "strain_pb": es_pb,
-        "slip_energy": eslip, "kinetic_energy": ek, "damp_energy": ed,
+        "slip_energy": eslip, "kinetic_energy": ek, "damp_energy": ed, "dashpot_energy": edash,
     }}, indent=2), encoding="utf-8")
 
     z_sh = _extract_zone_and_shell_summary()

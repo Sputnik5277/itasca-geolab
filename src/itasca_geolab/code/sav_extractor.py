@@ -51,10 +51,11 @@ try:
     eslip = _mech_e("energy-slip")
     ek = _mech_e("energy-kinetic")
     ed = _mech_e("energy-damp")
-    print(f"EXTRACT_ENERGY_JSON={{eb}},{{es}},{{eslip}},{{ek}},{{ed}}", flush=True)
+    edash = _mech_e("energy-dashpot")
+    print(f"EXTRACT_ENERGY_JSON={{eb}},{{es}},{{eslip}},{{ek}},{{ed}},{{es_pb}},{{edash}}", flush=True)
     (out_dir / "energies.json").write_text(json.dumps({{
         "boundary_work": eb, "strain_energy": es, "strain_linear": es_lin, "strain_pb": es_pb,
-        "slip_energy": eslip, "kinetic_energy": ek, "damp_energy": ed,
+        "slip_energy": eslip, "kinetic_energy": ek, "damp_energy": ed, "dashpot_energy": edash,
     }}, indent=2), encoding="utf-8")
 
     bpos = it.ballarray.pos()
@@ -245,11 +246,14 @@ def build_isolated_extract_script(sav_path: Path, helper_py_path: Path | None = 
         lines.extend([
             "fish define _itasca_extract_energies",
             "  local eb = mech.energy('energy-boundary')",
-            "  local es = mech.energy('energy-strain')",
+            "  local es_lin = mech.energy('energy-strain')",
+            "  local es_pb = mech.energy('energy-pbstrain')",
+            "  local es = es_lin + es_pb",
             "  local eslip = mech.energy('energy-slip')",
             "  local ek = mech.energy('energy-kinetic')",
             "  local ed = mech.energy('energy-damp')",
-            "  io.out('EXTRACT_ENERGY_JSON=' + string(eb) + ',' + string(es) + ',' + string(eslip) + ',' + string(ek) + ',' + string(ed))",
+            "  local edash = mech.energy('energy-dashpot')",
+            "  io.out('EXTRACT_ENERGY_JSON=' + string(eb) + ',' + string(es) + ',' + string(eslip) + ',' + string(ek) + ',' + string(ed) + ',' + string(es_pb) + ',' + string(edash))",
             "end",
             "@_itasca_extract_energies",
             "program exit",
@@ -350,6 +354,11 @@ def extract_sav_isolated(
                     "damp_energy": ed,
                     "ekin_estrain_ratio": round(ek / es, 8) if abs(es) > 1e-12 else None,
                 }
+                if len(parts) >= 7:
+                    es_pb, edash = parts[5], parts[6]
+                    energies["strain_pb"] = es_pb
+                    energies["strain_linear"] = round(es - es_pb, 12)
+                    energies["dashpot_energy"] = edash
         manifest_data: dict[str, Any] | None = None
         mf_name = "coupled_manifest.json" if extract_profile == "coupled_m1" else "wave_m1_manifest.json"
         mf_path = stem_dir / mf_name
