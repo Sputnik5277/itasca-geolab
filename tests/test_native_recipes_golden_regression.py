@@ -290,3 +290,46 @@ def test_contact_rose_3d_uniform_quads_zero_mplot3d_overflow(tmp_path: Path) -> 
         for i in range(10):
             res = render_contact_rose_3d_suite([sp, sp], tmp_path / f"rose_{i}.png")
             assert res["size_bytes"] > 10_000
+
+
+def test_rule80_flac3d_quarter_cylinder_no_reflect_negative_range_red_green() -> None:
+    """Rule #80: quarter-cylinder without zone reflect + negative axis range must be CRITICAL; reflected 360-deg passes."""
+    from itasca_geolab.code.rea151_linter import check_rea151_gate, find_rea151_violations
+    from itasca_geolab.code.rule_catalog import RULE_CATALOG
+
+    assert any(
+        r["rule"] == "FLAC3D_CYLINDER_QUARTER_NO_REFLECT_NEGATIVE_RANGE" and r["severity"] == "CRITICAL"
+        for r in RULE_CATALOG
+    )
+
+    bad_f3 = (
+        "program threads 8\n"
+        "model new\n"
+        "model large-strain on\n"
+        "zone create cylinder point 0 (0,0,0) point 1 (0.025,0,0) point 2 (0,0.025,0) point 3 (0,0,0.025) size 25 14 25\n"
+        "zone face skin\n"
+        "zone face group 'BotStrip' range position-z -0.025 -0.024 position-x -0.003 0.003\n"
+    )
+    viols = [
+        v for v in find_rea151_violations(bad_f3, filename="bad_bts.f3dat")
+        if v["rule"] == "FLAC3D_CYLINDER_QUARTER_NO_REFLECT_NEGATIVE_RANGE"
+    ]
+    assert len(viols) == 1 and viols[0]["severity"] == "CRITICAL"
+    with pytest.raises(ValueError, match="FLAC3D_CYLINDER_QUARTER_NO_REFLECT_NEGATIVE_RANGE"):
+        check_rea151_gate(bad_f3, filename="bad_bts.f3dat")
+
+    good_f3 = (
+        "program threads 8\n"
+        "model new\n"
+        "model large-strain on\n"
+        "zone create cylinder point 0 (0,0,0) point 1 (0.025,0,0) point 2 (0,0.025,0) point 3 (0,0,0.025) size 25 14 25\n"
+        "zone reflect normal (1,0,0)\n"
+        "zone reflect normal (0,0,1)\n"
+        "zone gridpoint merge\n"
+        "zone face skin\n"
+        "zone face group 'BotStrip' range position-z -0.025 -0.024 position-x -0.003 0.003\n"
+    )
+    assert not [
+        v for v in find_rea151_violations(good_f3, filename="good_bts.f3dat")
+        if v["rule"] == "FLAC3D_CYLINDER_QUARTER_NO_REFLECT_NEGATIVE_RANGE"
+    ]

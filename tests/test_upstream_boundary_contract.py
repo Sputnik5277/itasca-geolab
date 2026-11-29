@@ -249,7 +249,7 @@ def test_rsi_promoted_rules_55_56_57_and_catalog_57() -> None:
     from itasca_geolab.code.rea151_linter import find_rea151_violations
     from itasca_geolab.code.rule_catalog import RULE_CATALOG
 
-    assert len(RULE_CATALOG) == 79
+    assert len(RULE_CATALOG) == 80
     v55 = find_rea151_violations("plot 'v1' view projection orthographic\n", filename="p.p3dat")
     assert any(v["rule"] == "PFC9_PLOT_VIEW_ORTHOGRAPHIC_EXTRA" and v["severity"] == "CRITICAL" for v in v55)
     assert not any(v["rule"] == "PFC9_PLOT_VIEW_ORTHOGRAPHIC_EXTRA" for v in find_rea151_violations("plot 'v1' view projection parallel\n", filename="p.p3dat"))

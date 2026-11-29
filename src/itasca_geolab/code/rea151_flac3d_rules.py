@@ -72,6 +72,23 @@ def find_flac3d_and_cli_violations(
                                         "(e.g. size 32 50 18 x4 = 115,200 zones gives AR=2.79 for R=25mm, H=100mm)."
                                     ),
                                 })
+                    has_reflect = any(re.search(r"\bzone\s+reflect\b", ln_s, re.IGNORECASE) for _, ln_s in code_lines)
+                    if not has_reflect:
+                        pos_axes_nonneg = [i for i, ax in enumerate(("x", "y", "z")) if min(p[i] for p in pts) >= -1e-9 and max(p[i] for p in pts) > 1e-6]
+                        for r_idx, r_line in code_lines:
+                            for ax_i in pos_axes_nonneg:
+                                ax_ch = ("x", "y", "z")[ax_i]
+                                m_neg = re.search(rf"\bposition-{ax_ch}\s+(-\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)", r_line, re.IGNORECASE)
+                                if m_neg and float(m_neg.group(1)) < -1e-4:
+                                    violations.append({
+                                        "rule": "FLAC3D_CYLINDER_QUARTER_NO_REFLECT_NEGATIVE_RANGE",
+                                        "severity": "CRITICAL",
+                                        "line": r_idx,
+                                        "content": r_line.strip()[:120],
+                                        "msg": f"FLAC3D 'zone create cylinder' only builds a non-negative {ax_ch}>=0 sector (no 'zone reflect'), so 'position-{ax_ch} {m_neg.group(1)}' matches 0 faces/gridpoints.",
+                                        "fix_action": f"Add symmetric 'zone reflect normal (...)' + 'zone gridpoint merge' across {ax_ch}=0 before skin/boundary groups.",
+                                    })
+                                    break
 
     if ext in {".py", ".f3dat", ".dat", ""}:
         has_state_ctx = ext == ".py" and ("state(" in full_lower or "zonearray" in full_lower)
