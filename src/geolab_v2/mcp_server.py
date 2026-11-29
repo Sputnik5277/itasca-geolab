@@ -577,12 +577,10 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                             "stage='plot_execute' requires outputs/plot_plan.json or params.plot_plan.",
                         )
                     exec_res = execute_plot_plan(
-                        cdir,
-                        plot_plan=plan_override,
-                        plots_dir=p.get("plots_dir"),
-                        dry_run=not bool(write_outputs),
-                        write_receipt=bool(write_outputs),
+                        cdir, plot_plan=plan_override, plots_dir=p.get("plots_dir"),
+                        dry_run=not bool(write_outputs), write_receipt=bool(write_outputs),
                         panel_specs=p.get("panel_specs") if isinstance(p.get("panel_specs"), dict) else None,
+                        extract_dir=p.get("extract_dir"), auto_crop_legend=bool(p.get("auto_crop_legend", True)),
                     )
                     out_payload = {
                         "ok": bool(exec_res.get("ok", True)),
@@ -592,6 +590,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                         "write_outputs": bool(write_outputs),
                         "preview_only": not bool(write_outputs),
                         "execution": exec_res,
+                        "adapter_rendered_count": int(exec_res.get("adapter_rendered_count", 0)),
                         "receipts": exec_res.get("receipts", []),
                     }
 

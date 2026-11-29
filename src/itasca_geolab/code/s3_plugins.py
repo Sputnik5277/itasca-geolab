@@ -85,14 +85,20 @@ S3_PLUGIN_REGISTRY: dict[tuple[str, str], S3PluginSpec] = {
             "sj_kn": 1.0e10,
             "sj_ks": 5.0e9,
             "sj_fric": 0.35,
+            "sj_fa": 30.0,
             "sj_coh": 2.0e6,
             "sj_ten": 1.0e6,
+            "sj_install_dist": 0.0002,
         },
         lines=(
-            "fracture generate dfn 'dfn_s3_bedding' dip {bedding_dip} dip-direction {bedding_dip_dir} position (0,0,0) size 0.08",
+            "fracture create dfn 'dfn_s3_bedding' group 'bedding_plane' position (0,0,0) dip {bedding_dip} dip-direction {bedding_dip_dir} size 0.08",
+            "fracture property 'sj_kn' {sj_kn} 'sj_ks' {sj_ks} 'sj_fric' {sj_fric} 'sj_fa' {sj_fa} 'sj_coh' {sj_coh} 'sj_ten' {sj_ten} 'sj_large' true 'sj_state' 3 range dfn 'dfn_s3_bedding'",
+            "fracture contact-model model 'smoothjoint' install distance {sj_install_dist} apply-groups true",
             "contact group 'bedding_plane' slot 's3_bedding' range dfn 'dfn_s3_bedding'",
-            "contact model smoothjoint range group 'bedding_plane' slot 's3_bedding'",
-            "contact property sj_kn {sj_kn} sj_ks {sj_ks} sj_fric {sj_fric} sj_coh {sj_coh} sj_ten {sj_ten} range group 'bedding_plane' slot 's3_bedding'",
+            "contact model linear range contact type 'ball-facet'",
+            "contact property lin_force (0,0,0) lin_mode 1 range contact type 'ball-ball' group 'bedding_plane' slot 's3_bedding' not",
+            "ball attribute displacement multiply 0.0 velocity multiply 0.0",
+            "ball attribute force-contact multiply 0.0 moment-contact multiply 0.0",
         ),
     ),
     ("plugin_bedding_dip", "flac3d"): S3PluginSpec(
@@ -168,8 +174,11 @@ S3_PLUGIN_REGISTRY: dict[tuple[str, str], S3PluginSpec] = {
             "endcap_fric": -1.0,
             "bond_cv": 0.0,
             "radial_axis_2": "y",
+            "sj_alpha_t": 0.0,
+            "sj_alpha_c": 0.0,
+            "sj_alpha_k": 0.0,
         },
-        requires_after=("plugin_cavity_hole", "plugin_bedding_dip", "plugin_prefab_flaw"),
+        requires_after=("plugin_cavity_hole", "plugin_bedding_dip", "plugin_coal_cleat_dfn", "plugin_prefab_flaw"),
         required_phases=("WET_SWELLING",),
         lines=(
             "; Smooth radial seepage: uses table('sr_profile', r) if imported, else tanh transition 0.5*(1+tanh((r-r_front)/w))",
@@ -198,7 +207,23 @@ S3_PLUGIN_REGISTRY: dict[tuple[str, str], S3PluginSpec] = {
             "    else",
             "      contact.group(cp, 's3_moisture') = 'dry_core'",
             "    endif",
-            "    if contact.group(cp, 's3_bedding') != 'bedding_plane' then",
+            "    if contact.model(cp) == 'smoothjoint' then",
+            "      if {sj_alpha_k} > 0.0 then",
+            "        local sj_k_fac = math.max(0.10, math.exp(-{sj_alpha_k} * sr_loc))",
+            "        contact.prop(cp, 'sj_kn') = contact.prop(cp, 'sj_kn') * sj_k_fac",
+            "        contact.prop(cp, 'sj_ks') = contact.prop(cp, 'sj_ks') * sj_k_fac",
+            "      endif",
+            "      if contact.prop(cp, 'sj_state') == 3 then",
+            "        if {sj_alpha_c} > 0.0 then",
+            "          local sj_c_fac = math.max(0.10, math.exp(-{sj_alpha_c} * sr_loc))",
+            "          contact.prop(cp, 'sj_coh') = contact.prop(cp, 'sj_coh') * sj_c_fac",
+            "        endif",
+            "        if {sj_alpha_t} > 0.0 then",
+            "          local sj_t_fac = math.max(0.10, math.exp(-{sj_alpha_t} * sr_loc))",
+            "          contact.prop(cp, 'sj_ten') = contact.prop(cp, 'sj_ten') * sj_t_fac",
+            "        endif",
+            "      endif",
+            "    else",
             "      local e_fac = math.max(0.10, math.exp(-{alpha_e} * sr_loc))",
             "      local c_fac = math.max(0.10, math.exp(-{alpha_c} * sr_loc))",
             "      local t_fac = math.max(0.10, math.exp(-{alpha_t} * sr_loc))",
@@ -246,7 +271,7 @@ S3_PLUGIN_REGISTRY: dict[tuple[str, str], S3PluginSpec] = {
             "sync_gp_extra": 1,
             "radial_axis_2": "y",
         },
-        requires_after=("plugin_cavity_hole", "plugin_bedding_dip", "plugin_prefab_flaw"),
+        requires_after=("plugin_cavity_hole", "plugin_bedding_dip", "plugin_coal_cleat_dfn", "plugin_prefab_flaw"),
         required_phases=("WET_SWELLING",),
         lines=(
             "; Smooth radial seepage: uses table('sr_profile', r) if imported, else tanh transition 0.5*(1+tanh((r-r_front)/w))",
@@ -325,6 +350,10 @@ S3_PLUGIN_REGISTRY: dict[tuple[str, str], S3PluginSpec] = {
 }
 
 
+from .s3_coal_dfn_plugins import build_coal_dfn_plugins as _build_coal_dfn_plugins
+
+S3_PLUGIN_REGISTRY.update(_build_coal_dfn_plugins(S3PluginSpec))
+
 def get_s3_plugin(plugin_id: str, engine: str, *, custom_plugins: Sequence[S3PluginSpec] = ()) -> S3PluginSpec:
     eng = (engine or "").strip().lower()
     for cp in custom_plugins:
@@ -358,7 +387,7 @@ def extract_handoff_s3_bindings(
                 nu = (3.0 * k_gpa - 2.0 * g_gpa) / (2.0 * (3.0 * k_gpa + g_gpa))
                 param_overrides["young_dry"] = round(e_pa, 2)
                 param_overrides["poisson"] = round(nu, 4)
-            for k in ("alpha_e", "alpha_c", "alpha_t"):
+            for k in ("alpha_e", "alpha_c", "alpha_t", "sj_alpha_t", "sj_alpha_c", "sj_alpha_k"):
                 if k in consts and isinstance(consts[k], (int, float)):
                     param_overrides[k] = float(consts[k])
 

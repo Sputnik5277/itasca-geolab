@@ -245,7 +245,7 @@ def build_v2_preset_render_code(
     bitmap_size: tuple[int, int] | None = None,
 ) -> str:
     """Shaft 2: Pure-codegen Block 3 Lego preset renderer (strict preset enum, TNR+STIX + project save)."""
-    from itasca_geolab.plot.figure_spec import _style
+    from itasca_geolab.plot.figure_spec import _style; from itasca_geolab.plot.plot_archetype_adapters import PFC_CLEAT_FRACTURE_COLOR_LABELS as _cleat_lbls
 
     p_low = product.lower()
     preset_low = validate_v2_preset(p_low, preset)
@@ -305,8 +305,8 @@ def build_v2_preset_render_code(
                 "color-by text-attribute 'group' Any color-options named maximum-names 1000000 name-controls true "
                 "colors global off clear label 'Default=tension' active on color 'red' label 'Default=shear' active on color 'blue' "
                 "label 'Default=Tension_Crack' active on color 'red' label 'Default=Shear_Crack' active on color 'blue' "
-                "label 'tension' active on color 'red' label 'shear' active on color 'blue' "
-                "label 'Tension_Crack' active on color 'red' label 'Shear_Crack' active on color 'blue' "
+                "label 'tension' active on color 'red' label 'shear' active on color 'blue' label 'Tension_Crack' active on color 'red' label 'Shear_Crack' active on color 'blue' "
+                f"{_cleat_lbls}"
                 f"{frac_leg}\")\n"
                 "except Exception as _frac_exc:\n"
                 "    raise RuntimeError(f'pfc_cracks_red_blue fracture render failed: {_frac_exc}') from _frac_exc\n"

@@ -146,7 +146,7 @@ def test_r10_catalog_port_code_and_monitor_domains_and_6_tools(tmp_path: Path) -
     code_cat = get_catalog_domain("code")
     assert code_cat["ok"] is True
     assert len(code_cat["backbones"]) == 6
-    assert len(code_cat["s3_plugins"]) == 8
+    assert len(code_cat["s3_plugins"]) == 10
     assert "slot_compiler" in code_cat["l1_entrypoints"]
 
     mon_cat = get_catalog_domain("monitor")

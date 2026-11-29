@@ -185,12 +185,18 @@ def _render_via_paper_archetypes(
     cells = [{"path": p, "label": lbl} for p, lbl in zip(valid_paths, labels)]
     spec = p_spec or {}
     if t_up == "PUB-01":
+        from .plot_archetype_adapters import prefer_frameless_or_crop_panel
+
+        auto_crop = bool(spec.get("auto_crop_legend", True))
+        crop_dir = out_png.parent / "_cropped"
         top_c = list(spec.get("top_cells") or [])
         bot_c = list(spec.get("bottom_cells") or [])
         if not top_c and not bot_c and len(cells) >= 4 and len(cells) % 2 == 0:
             half = len(cells) // 2
             top_c, bot_c = cells[:half], cells[half:]
         if top_c and bot_c and len(top_c) == len(bot_c):
+            top_c = [{**c, "path": prefer_frameless_or_crop_panel(c["path"], auto_crop_legend=auto_crop, crop_dir=crop_dir)} for c in top_c]
+            bot_c = [{**c, "path": prefer_frameless_or_crop_panel(c["path"], auto_crop_legend=auto_crop, crop_dir=crop_dir)} for c in bot_c]
             pa.render_pub01_dualrow_failure_matrix(
                 top_cells=top_c,
                 bottom_cells=bot_c,
@@ -242,6 +248,8 @@ def execute_plot_plan(
     write_receipt: bool = True,
     renderers: Mapping[str, Callable[[dict[str, Any], Path], str | Path | None]] | None = None,
     panel_specs: Mapping[str, Mapping[str, Any]] | None = None,
+    extract_dir: str | Path | None = None,
+    auto_crop_legend: bool = True,
 ) -> dict[str, Any]:
     """Read outputs/plot_plan.json (or explicit dict), execute/reconcile planned plots, and return receipts."""
     cdir = Path(case_dir)
@@ -260,7 +268,7 @@ def execute_plot_plan(
             png_files.extend(sorted(p for p in search_dir.glob("*.png") if p.is_file()))
 
     receipts: list[dict[str, Any]] = []
-    rendered_cnt = existing_cnt = missing_cnt = gui_cnt = planned_cnt = 0
+    rendered_cnt = existing_cnt = missing_cnt = gui_cnt = planned_cnt = adapter_rendered_cnt = 0
     renderer_map = dict(renderers or {})
     panel_map = dict(panel_specs or {})
 
@@ -286,7 +294,7 @@ def execute_plot_plan(
                 ncols=int(p_spec.get("ncols", max(1, len(p_spec.get("panel_paths") or [])))),
                 suptitle=str(p_spec.get("suptitle") or fig.get("title") or fid),
                 panel_titles=list(p_spec.get("panel_titles") or []) or None,
-                p_spec=p_spec,
+                p_spec={"auto_crop_legend": auto_crop_legend, **dict(p_spec)},
             )
             if out_p.is_file() and out_p.stat().st_size > 0:
                 rendered_cnt += 1
@@ -325,6 +333,24 @@ def execute_plot_plan(
                 continue
 
         matched = _match_existing_png(fig, png_files)
+        if matched is None and not dry_run:
+            from .plot_archetype_adapters import EXTRACT_DRIVEN_TEMPLATES, render_archetype_from_extract
+
+            if tid.upper() in EXTRACT_DRIVEN_TEMPLATES:
+                pdir.mkdir(parents=True, exist_ok=True)
+                out_p = pdir / f"{fid or tid.lower()}.png"
+                ad_res = render_archetype_from_extract(
+                    tid, cdir, out_p, title=str(fig.get("title") or fig.get("paper_fig_id") or fid), extract_dir=extract_dir
+                )
+                if ad_res is not None and out_p.is_file() and out_p.stat().st_size > 0:
+                    rendered_cnt += 1
+                    adapter_rendered_cnt += 1
+                    receipts.append({
+                        "figure_id": fid, "paper_fig_id": fig.get("paper_fig_id"), "layer": fig.get("layer"),
+                        "template_id": tid, "slot": slot, "engine": ad_res[1], "status": "rendered",
+                        "png_path": str(out_p), "size_bytes": out_p.stat().st_size, "adapter": "extract_auto",
+                    })
+                    continue
         if matched is None and not dry_run:
             auto_panels = _discover_progressive_panel_paths(fig, png_files)
             if len(auto_panels) >= 2:
@@ -427,6 +453,7 @@ def execute_plot_plan(
         "dry_run": bool(dry_run),
         "total_planned": len(receipts),
         "rendered_count": rendered_cnt,
+        "adapter_rendered_count": adapter_rendered_cnt,
         "existing_count": existing_cnt,
         "missing_count": missing_cnt,
         "requires_gui_count": gui_cnt,
