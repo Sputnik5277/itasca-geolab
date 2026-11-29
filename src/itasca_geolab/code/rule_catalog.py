@@ -79,6 +79,11 @@ RULE_CATALOG: tuple[dict[str, Any], ...] = (
     {"rule": "FLAC3D_SHORT_RELAXATION_CUTOFF", "mac_alias": "FLAC3D_SHORT_RELAXATION_CUTOFF", "severity": "WARNING", "category": "flac3d"},
     {"rule": "PFC9_PB_STRENGTH_ONLY_NO_STIFFNESS", "mac_alias": "PFC9_PB_STRENGTH_ONLY_NO_STIFFNESS", "severity": "CRITICAL", "category": "physics_safety"},
     {"rule": "PERF_CONTACT_LIST_IN_STEP_LOOP", "mac_alias": "PERF_CONTACT_LIST_IN_STEP_LOOP", "severity": "WARNING", "category": "performance"},
+    {"rule": "PFC9_ENERGY_BOUNDARY_WITHOUT_DISSIPATION", "mac_alias": "PFC9_ENERGY_BOUNDARY_WITHOUT_DISSIPATION", "severity": "WARNING", "category": "physics_safety"},
+    {"rule": "REA_PFC9_FILE_WRITE_LIST_STR", "mac_alias": "REA_PFC9_FILE_WRITE_LIST_STR", "severity": "CRITICAL", "category": "pfc9_syntax"},
+    {"rule": "REA_PFC9_FISH_BEFORE_MODEL_NEW", "mac_alias": "REA_PFC9_FISH_BEFORE_MODEL_NEW", "severity": "CRITICAL", "category": "pfc9_syntax"},
+    {"rule": "REA_PFC9_DUP_LOCAL_IN_FISH", "mac_alias": "REA_PFC9_DUP_LOCAL_IN_FISH", "severity": "CRITICAL", "category": "pfc9_syntax"},
+    {"rule": "REA_PFC3D_PLATEN_FZ_SAME_SIGN_SUM", "mac_alias": "REA_PFC3D_PLATEN_FZ_SAME_SIGN_SUM", "severity": "WARNING", "category": "physics_safety"},
 )
 
 

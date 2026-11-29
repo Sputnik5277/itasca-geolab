@@ -355,4 +355,98 @@ def find_flac3d_and_cli_violations(
                         "fix_action": "Remove premature 'or cycles <2000' cap (use 'model solve ratio-average 1e-5' or 'or cycles 10000').",
                     })
 
+    # #75-#78 (M1 & M2 reflect): PFC9 FISH deterministic syntax & ISRM platen Fz sign checks
+    if ext in {".p3dat", ".p2dat", ".f3dat", ".f2dat", ".dat", ".fis", ".udat", ""}:
+        def _strip_semi(s: str) -> str:
+            in_q = ""
+            for ci, ch in enumerate(s):
+                if ch in ("'", '"'):
+                    in_q = "" if in_q == ch else (in_q or ch)
+                elif ch == ";" and not in_q:
+                    return s[:ci].rstrip()
+            return s.rstrip()
+
+        _in_fish = False
+        _fish_name = ""
+        _fish_locals: dict[str, int] = {}
+        _defined_before_new: set[str] = set()
+        _defined_after_new: set[str] = set()
+        _wiped_by_new: set[str] = set()
+        for idx, line in code_lines:
+            clean_ln = _strip_semi(line)
+            if not clean_ln:
+                continue
+            low_ln = clean_ln.lower().strip()
+            if re.search(r"\bfile\.write\s*\(\s*[^,]+,\s*list\s*\(\s*[^,)\s][^)]*\)\s*\)", clean_ln, re.IGNORECASE):
+                violations.append({
+                    "rule": "REA_PFC9_FILE_WRITE_LIST_STR",
+                    "severity": "CRITICAL",
+                    "line": idx,
+                    "content": clean_ln.strip()[:120],
+                    "msg": "PFC9 FISH 'file.write(f, list(txt))' splits a string into single-character lines instead of writing one row.",
+                    "fix_action": "Use 'file.write(f, list.append(list, txt))' to wrap a single string row as a 1-element list.",
+                })
+            if (
+                "math.abs" not in low_ln
+                and re.search(
+                    r"(?<!-)\bwall\.force\.contact\.z\s*\([^)]+\)\s*\+\s*wall\.force\.contact\.z\s*\([^)]+\)",
+                    clean_ln,
+                    re.IGNORECASE,
+                )
+            ):
+                violations.append({
+                    "rule": "REA_PFC3D_PLATEN_FZ_SAME_SIGN_SUM",
+                    "severity": "WARNING",
+                    "line": idx,
+                    "content": clean_ln.strip()[:120],
+                    "msg": "Summing top (+z) and bottom (-z) platen wall.force.contact.z cancels opposing reactions (near zero).",
+                    "fix_action": "Under ISRM compression-positive convention use '0.5 * (wall.force.contact.z(top) - wall.force.contact.z(bot))' (or verify sign with math.abs).",
+                })
+            m_fdef = re.match(r"^\s*fish\s+define\s+([A-Za-z_][A-Za-z0-9_]*)", clean_ln, re.IGNORECASE)
+            if m_fdef and not _in_fish:
+                _in_fish = True
+                _fish_name = m_fdef.group(1).lower()
+                _fish_locals = {}
+                _defined_before_new.add(_fish_name)
+                if _wiped_by_new:
+                    _defined_after_new.add(_fish_name)
+                continue
+            if _in_fish:
+                if re.match(r"^\s*end\b(?!_)", clean_ln, re.IGNORECASE):
+                    _in_fish = False
+                    _fish_name = ""
+                    _fish_locals = {}
+                    continue
+                for m_loc in re.finditer(r"\blocal\s+([A-Za-z_][A-Za-z0-9_]*)\b", clean_ln, re.IGNORECASE):
+                    vname = m_loc.group(1).lower()
+                    if vname in _fish_locals:
+                        violations.append({
+                            "rule": "REA_PFC9_DUP_LOCAL_IN_FISH",
+                            "severity": "CRITICAL",
+                            "line": idx,
+                            "content": clean_ln.strip()[:120],
+                            "msg": f"Duplicate FISH 'local {m_loc.group(1)}' inside '{_fish_name}' (first declared at L{_fish_locals[vname]}); PFC9 rejects re-declared locals.",
+                            "fix_action": f"Rename the second local variable (e.g. '{m_loc.group(1)}2') or reuse the existing variable without 'local'.",
+                        })
+                    else:
+                        _fish_locals[vname] = idx
+                continue
+            if re.match(r"^\s*model\s+new\b", clean_ln, re.IGNORECASE):
+                if _defined_before_new:
+                    _wiped_by_new |= _defined_before_new
+                    _defined_after_new.clear()
+                continue
+            if _wiped_by_new:
+                for m_call in re.finditer(r"@([A-Za-z_][A-Za-z0-9_]*)\b", clean_ln):
+                    cname = m_call.group(1).lower()
+                    if cname in _wiped_by_new and cname not in _defined_after_new:
+                        violations.append({
+                            "rule": "REA_PFC9_FISH_BEFORE_MODEL_NEW",
+                            "severity": "CRITICAL",
+                            "line": idx,
+                            "content": clean_ln.strip()[:120],
+                            "msg": f"FISH function '@{m_call.group(1)}' was defined before 'model new', which wipes all FISH definitions.",
+                            "fix_action": "Move 'fish define' blocks AFTER 'model new' (or re-define after each 'model new').",
+                        })
+
     return violations

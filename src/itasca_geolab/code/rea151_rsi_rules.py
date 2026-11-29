@@ -457,4 +457,39 @@ def find_rsi_promoted_violations(
                                 "add '# intentional_per_step_contact_scan' if per-step scanning is strictly required."
                             ),
                         })
+
+    # #75: PFC9_ENERGY_BOUNDARY_WITHOUT_DISSIPATION (boundary energy logged without slip/damp subchannels)
+    _eb_re = re.compile(r"(?:['\"]energy-boundary['\"]|\benergy-boundary\b|\be_boundary\b)", re.IGNORECASE)
+    _esl_re = re.compile(r"(?:['\"]energy-slip['\"]|\benergy-slip\b|\be_slip\b)", re.IGNORECASE)
+    _edm_re = re.compile(r"(?:['\"]energy-(?:damp|dashpot)['\"]|\benergy-(?:damp|dashpot)\b|\be_(?:damp|dashpot)\b)", re.IGNORECASE)
+    _chunks75: list[tuple[int, str]] = []
+    if ext == ".py" or (ext == "" and raw_text and _PY_HINT_RE.search(raw_text)):
+        try:
+            _t75 = ast.parse(raw_text)
+            _inert75 = {id(n.value) for n in ast.walk(_t75) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str)}
+            for _n in ast.walk(_t75):
+                if isinstance(_n, ast.Constant) and isinstance(_n.value, str) and id(_n) not in _inert75:
+                    _chunks75.append((getattr(_n, "lineno", 1), _n.value))
+                elif isinstance(_n, ast.Name):
+                    _chunks75.append((getattr(_n, "lineno", 1), _n.id))
+                elif isinstance(_n, ast.Attribute):
+                    _chunks75.append((getattr(_n, "lineno", 1), _n.attr))
+        except SyntaxError:
+            _chunks75 = list(code_lines)
+    else:
+        _chunks75 = [(ln, strip_dat_inline_comment(c)) for ln, c in code_lines]
+    _eb_lns = sorted({ln for ln, txt in _chunks75 if _eb_re.search(txt)})
+    if _eb_lns:
+        _miss75 = ([ "energy-slip" ] if not any(_esl_re.search(txt) for _, txt in _chunks75) else []) + (
+            ["energy-damp|energy-dashpot"] if not any(_edm_re.search(txt) for _, txt in _chunks75) else []
+        )
+        if _miss75:
+            violations.append({
+                "rule": "PFC9_ENERGY_BOUNDARY_WITHOUT_DISSIPATION",
+                "severity": "WARNING",
+                "line": _eb_lns[0],
+                "content": f"missing: {', '.join(_miss75)}",
+                "msg": f"Script tracks energy-boundary without dissipation subchannels ({', '.join(_miss75)}); residual E_res cannot be claimed as independent 1st-law closure.",
+                "fix_action": "Log mech.energy('energy-slip'), mech.energy('energy-dashpot'), and mech.energy('energy-damp') alongside energy-boundary.",
+            })
     return violations
