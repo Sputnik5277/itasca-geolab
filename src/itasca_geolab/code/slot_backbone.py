@@ -45,6 +45,8 @@ def derive_backbone_computed_params(engine: str, loading_mode: str, params: dict
     out.setdefault("strip_half", round(r * 0.12, 6))
     out.setdefault("diameter", round(2.0 * r, 6))
     out.setdefault("bts_strip_half_y", round(t / 2.0 + 0.002, 6))
+    out.setdefault("bts_platen_half_x", round(r * 1.05, 6))
+    out["bts_platen_fric"] = max(0.20, float(out.get("platen_fric", 0.0) or 0.0))
     out.setdefault("ogrid_dim", round(r * 0.20, 6))
     out.setdefault("mesh_core", 5)
     out.setdefault("front_width", 0.0025)

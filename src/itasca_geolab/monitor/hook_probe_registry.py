@@ -127,7 +127,7 @@ PROBE_REGISTRY: dict[tuple[str, str], HookProbeSpec] = {
         provides_quantities=("mechanical_energy",),
         required_engine_flags=("model energy mechanical on",),
         required_phases=("ENERGY_ON",),
-        history_ids=(201, 202, 203, 204),
+        history_ids=(201, 202, 203, 204, 205),
         history_interval=50,
         output_files=("probe_energy_budget.csv",),
         hooks={
@@ -138,12 +138,13 @@ PROBE_REGISTRY: dict[tuple[str, str], HookProbeSpec] = {
                 "model history name '202' mechanical energy energy-slip",
                 "model history name '203' mechanical energy energy-kinetic",
                 "model history name '204' mechanical energy energy-pbstrain",
+                "model history name '205' mechanical energy energy-dashpot",
             ),
             "during_step": (
                 "; @probe:probe_energy_budget native mechanical energy tracking",
             ),
             "post_stop": (
-                "history export '201' '202' '203' '204' file 'probe_energy_budget.csv' truncate",
+                "history export '201' '202' '203' '204' '205' file 'probe_energy_budget.csv' truncate",
             ),
         },
     ),
@@ -275,11 +276,18 @@ PROBE_REGISTRY: dict[tuple[str, str], HookProbeSpec] = {
         hooks={
             "pre_load": (
                 "history interval 50",
-                "fish define _m4_flac_fail_init",
-                "  global m4_flac_fail_cnt = 0",
+                "fish define _m4_flac_fail_cnt",
+                "  local cnt = 0",
+                "  loop foreach local z zone.list",
+                "    if zone.model(z) != 'null' then",
+                "      if zone.state(z, true) != 0 then",
+                "        cnt = cnt + 1",
+                "      endif",
+                "    endif",
+                "  end_loop",
+                "  _m4_flac_fail_cnt = cnt",
                 "end",
-                "[_m4_flac_fail_init]",
-                "fish history name \'301\' @m4_flac_fail_cnt",
+                "fish history name '301' @_m4_flac_fail_cnt",
             ),
             "during_step": (
                 "; @probe:probe_crack_dfn scalar fail counter",
