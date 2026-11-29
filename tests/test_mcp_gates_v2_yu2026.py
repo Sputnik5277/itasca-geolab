@@ -185,7 +185,7 @@ def test_gate3_pb_strength_only_no_stiffness_warning_and_exemption() -> None:
     from itasca_geolab.code.rea151_linter import check_rea151_gate, find_rea151_violations
     from itasca_geolab.code.rule_catalog import RULE_CATALOG
 
-    assert any(r["rule"] == "PFC9_PB_STRENGTH_ONLY_NO_STIFFNESS" and r["severity"] == "WARNING" for r in RULE_CATALOG)
+    assert any(r["rule"] == "PFC9_PB_STRENGTH_ONLY_NO_STIFFNESS" and r["severity"] == "CRITICAL" for r in RULE_CATALOG)
 
     # Python RED: contact loop weakens pb_coh/pb_ten with zero pb_kn/pb_ks update
     py_bad = (
@@ -195,9 +195,10 @@ def test_gate3_pb_strength_only_no_stiffness_warning_and_exemption() -> None:
         "    c.set_prop('pb_ten', 6.0e6)\n"
     )
     v_py_bad = [v for v in find_rea151_violations(py_bad, filename="weaken.py") if v["rule"] == "PFC9_PB_STRENGTH_ONLY_NO_STIFFNESS"]
-    assert len(v_py_bad) == 1 and v_py_bad[0]["severity"] == "WARNING"
-    # Must be WARNING (non-blocking in check_rea151_gate)
-    check_rea151_gate(py_bad, filename="weaken.py")
+    assert len(v_py_bad) == 1 and v_py_bad[0]["severity"] == "CRITICAL"
+    # Must be CRITICAL (blocking in check_rea151_gate)
+    with pytest.raises(ValueError, match="PFC9_PB_STRENGTH_ONLY_NO_STIFFNESS"):
+        check_rea151_gate(py_bad, filename="weaken.py")
 
     # Python GREEN 1: co-softens pb_kn and pb_ks
     py_good = (
@@ -239,7 +240,7 @@ def test_gate3_pb_strength_only_no_stiffness_warning_and_exemption() -> None:
         "end\n"
     )
     v_fish_bad = [v for v in find_rea151_violations(fish_bad, filename="weaken.p2dat") if v["rule"] == "PFC9_PB_STRENGTH_ONLY_NO_STIFFNESS"]
-    assert len(v_fish_bad) == 1 and v_fish_bad[0]["severity"] == "WARNING"
+    assert len(v_fish_bad) == 1 and v_fish_bad[0]["severity"] == "CRITICAL"
 
     fish_exempt = (
         "fish define weaken_contacts\n"

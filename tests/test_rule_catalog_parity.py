@@ -82,8 +82,9 @@ def test_rule_catalog_covers_every_emitted_rea151_rule() -> None:
 
     exported = export_rule_catalog()
     assert exported["rule_count"] >= 37
-    assert exported["lu_to_mac_aliases"]["PFC9_PROGRAM_CALL_PY_FOLLOWED_BY_CMD"] == "PFC9_PROGRAM_CALL_PY_NEXT_LINE"
-    assert exported["mac_to_lu_aliases"]["PERF_HEAVY_LOW_THREADS"] == "PFC9_HEAVY_LOW_THREADS"
+    assert exported["lu_to_mac_aliases"]["PFC9_PROGRAM_CALL_PY_FOLLOWED_BY_CMD"] == "PFC9_PROGRAM_CALL_PY_FOLLOWED_BY_CMD"
+    assert all(k == v for k, v in exported["lu_to_mac_aliases"].items()), "Expected zero Sim<->Mac alias drift"
+    assert exported["mac_to_lu_aliases"]["PFC9_HEAVY_LOW_THREADS"] == "PFC9_HEAVY_LOW_THREADS"
 
 
 def test_final_4_mac_parity_rules_red_to_green_and_pfc9_legal_table_fix() -> None:

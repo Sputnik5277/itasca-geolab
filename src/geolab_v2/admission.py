@@ -237,12 +237,19 @@ class AdmissionPipeline:
                 ))
         if operation == "solve" and product.lower() == "flac3d":
             m_cyl = re.search(
-                r"(?im)^\s*zone\s+create\s+cylinder\b[^\n]*point\s+3\s*\(\s*([0-9.eE+-]+)\s*,[^)]*\)[^\n]*\bsize\s+(\d+)\s+(\d+)\s+(\d+)",
+                r"(?im)^\s*zone\s+create\s+cylinder\b[^\n]*point\s+3\s*\(\s*([0-9.eE+-]+)\s*,\s*([0-9.eE+-]+)\s*,\s*([0-9.eE+-]+)\s*\)[^\n]*\bsize\s+(\d+)\s+(\d+)\s+(\d+)",
                 text,
             )
             if m_cyl:
-                r_m = abs(float(m_cyl.group(1)))
-                mr = int(m_cyl.group(2))
+                p3 = (float(m_cyl.group(1)), float(m_cyl.group(2)), float(m_cyl.group(3)))
+                m_p0 = re.search(
+                    r"point\s+0\s*\(\s*([0-9.eE+-]+)\s*,\s*([0-9.eE+-]+)\s*,\s*([0-9.eE+-]+)\s*\)",
+                    m_cyl.group(0),
+                    re.IGNORECASE,
+                )
+                p0 = (float(m_p0.group(1)), float(m_p0.group(2)), float(m_p0.group(3))) if m_p0 else (0.0, 0.0, 0.0)
+                r_m = ((p3[0] - p0[0]) ** 2 + (p3[1] - p0[1]) ** 2 + (p3[2] - p0[2]) ** 2) ** 0.5
+                mr = int(m_cyl.group(4))
                 if r_m > 0 and mr > 0 and (r_m * 1000.0 / mr) > 1.05:
                     violations.append(AdmissionViolation(
                         rule_id="V2_FLAC_RADIAL_MESH_TOO_COARSE",
@@ -316,9 +323,11 @@ class AdmissionPipeline:
                 case_id=case_id,
             ))
         decision_written = append_decision_records(decision_records, log_path=decision_log_path) if record_decision else False
+        from itasca_geolab.code.rule_catalog import RULE_CATALOG as _REA151_CATALOG
         receipt = {
             "trace_id": eff_trace_id,
-            "rules_evaluated": 57 + len(self.registry.rules),
+            "rea151_rules_evaluated": len(_REA151_CATALOG),
+            "rules_evaluated": len(_REA151_CATALOG) + len(self.registry.rules),
             "rsi_rules_active": [
                 "PFC9_PLOT_VIEW_ORTHOGRAPHIC_EXTRA",
                 "PFC9_RESTORE_CHART_HISTORY_EMPTY",
@@ -466,8 +475,14 @@ class AdmissionPipeline:
                             t = str(tok).strip().upper()
                             if t and t not in req_phases:
                                 req_phases.append(t)
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        violations.append(AdmissionViolation(
+                            rule_id="ASSEMBLY_MANIFEST_CORRUPT",
+                            severity="CRITICAL",
+                            line=1,
+                            message=f"Failed to parse {cand.name}: {exc}",
+                            remediation=f"Repair or regenerate valid JSON in {cand} before submit/verify.",
+                        ))
         if not req_phases:
             return
         combined = "\n".join(st for _, st in sources)

@@ -133,6 +133,7 @@ def _pfc_s2_pbond(brick_id: str, *, delete_vessel: bool = False) -> SlotBlockSpe
             "contact method pb_deform emod {emod_dry} kratio {krat} range contact type 'ball-ball'",
             "contact property pb_ten {pb_ten_dry} pb_coh {pb_coh_dry} pb_fa {pb_fa} fric {fric} dp_nratio 0.5 range contact type 'ball-ball'",
             "fish define _s2_apply_het",
+            "  ; intentional_strength_only (dry natural bond-strength heterogeneity)",
             "  if {het_spread} > 0.0 then",
             "    loop foreach local cp contact.list('ball-ball')",
             "      if contact.prop(cp, 'pb_state') == 3 then",
@@ -402,7 +403,7 @@ BACKBONE_REGISTRY: dict[tuple[str, str], FiveSlotBackboneSpec] = {
         engine="flac3d",
         loading_mode="bts",
         title="FLAC3D 9.0 Five-Slot Brazilian Splitting Disc Backbone",
-        default_params=dict(_DEFAULT_FLAC_PARAMS),
+        default_params={**_DEFAULT_FLAC_PARAMS, "mesh_r": 25},
         slots={
             "S1_geometry": _flac_s1_bts_disc("BB-FLAC3D-BTS-S1"),
             "S2_constitutive": _flac_s2_mohr("BB-FLAC3D-BTS-S2"),

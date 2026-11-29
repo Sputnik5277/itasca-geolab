@@ -337,7 +337,7 @@ def find_rsi_promoted_violations(
                 ):
                     violations.append({
                         "rule": "PFC9_PB_STRENGTH_ONLY_NO_STIFFNESS",
-                        "severity": "WARNING",
+                        "severity": "CRITICAL",
                         "line": ln_i,
                         "content": c_line.strip()[:120],
                         "msg": (

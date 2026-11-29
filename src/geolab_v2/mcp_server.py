@@ -197,6 +197,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         mode: Literal["full", "headless_numeric"] = "full",
         write_back: bool = False,
         require_render_review: bool = False,
+        require_audit_gallery: bool = False,
         trace_id: str | None = None,
     ) -> dict[str, Any]:
         """Verify/locate immutable CAS artifacts or run Block 6 case closeout (mode='headless_numeric' for 3D 9.00.184 headless runs)."""
@@ -209,6 +210,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                 mode=mode,
                 write_back=write_back,
                 require_render_review=require_render_review,
+                require_audit_gallery=require_audit_gallery,
                 trace_id=trace_id,
                 db_path=sup.ledger.db_path,
             )
@@ -520,7 +522,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                         modules=p.get("modules") or list(CORE_WAVE_M1_MODULES),
                         render_plots=bool(p.get("render_plots", True)),
                         render_review_path=p.get("render_review_path"),
-                        require_native_3c=bool(p.get("require_native_3c", False)),
+                        require_native_3c=bool(p.get("require_native_3c", True)),
                         case_label=str(p.get("case_label") or cid),
                         plane=str(p.get("plane") or "xz"),
                         young_modulus=float(p["young_modulus"]) if p.get("young_modulus") is not None else 10e9,

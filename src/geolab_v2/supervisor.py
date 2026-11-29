@@ -103,6 +103,14 @@ class OutOfProcessSupervisor:
                         "admitted": False,
                         "error": {"code": CanonicalErrorCode.ADMISSION_REJECTED, "message": str(lock_exc)},
                     }
+                return {
+                    "job_id": None,
+                    "admitted": False,
+                    "error": {
+                        "code": CanonicalErrorCode.ADMISSION_REJECTED,
+                        "message": f"dual_host_lock check failed ({type(lock_exc).__name__}): {lock_exc}",
+                    },
+                }
 
         if input_cas_sha:
             try:

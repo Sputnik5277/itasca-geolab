@@ -24,4 +24,7 @@ __all__ = [
     "register",
     "run_closeout_bundle",
     "writeback",
+    "run_conditional_physics_and_gradient_gates",
 ]
+
+from .conditional_gates import run_conditional_physics_and_gradient_gates

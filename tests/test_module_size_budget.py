@@ -4,6 +4,16 @@ from __future__ import annotations
 from pathlib import Path
 
 SRC_PKG = Path(__file__).resolve().parents[1] / "src" / "itasca_geolab"
+SRC_V2_PKG = Path(__file__).resolve().parents[1] / "src" / "geolab_v2"
+
+# Frozen geolab_v2 monoliths (>500L as of 2026-11-29 S3): only allowed to shrink, NEVER grow.
+V2_MONOLITH_HIGH_WATER: dict[str, int] = {
+    "admission.py": 658,
+    "case_bridge.py": 889,
+    "mcp_server.py": 682,
+    "rsi_promoter.py": 663,
+    "supervisor.py": 567,
+}
 DEFAULT_MAX_LINES = 500
 
 # Frozen legacy monoliths (>500L as of 2026-11-25): only allowed to shrink, NEVER grow.
@@ -55,6 +65,12 @@ def test_all_src_modules_respect_auto_discovered_500l_budget() -> None:
     """Every existing non-monolith AND every future new .py under src/itasca_geolab/ must stay <= 500L."""
     violations = find_size_budget_violations(SRC_PKG)
     assert not violations, f"Modules exceeded size budget (slice instead of bloating): {violations}"
+
+
+def test_all_geolab_v2_modules_respect_auto_discovered_500l_budget() -> None:
+    """Every non-monolith AND every future new .py under src/geolab_v2/ must stay <= 500L; monoliths may only shrink."""
+    violations = find_size_budget_violations(SRC_V2_PKG, monolith_caps=V2_MONOLITH_HIGH_WATER)
+    assert not violations, f"geolab_v2 modules exceeded size budget (slice instead of bloating): {violations}"
 
 
 def test_auto_budget_gate_catches_501_line_new_module(tmp_path: Path) -> None:

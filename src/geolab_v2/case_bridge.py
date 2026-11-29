@@ -632,6 +632,13 @@ def run_v2_case_closeout(
             if gal_chk.get("vetoed"):
                 verdict_doc["accepted"] = False
                 verdict_doc.setdefault("closeout_warnings", []).extend(gal_chk.get("violations") or [])
+        from itasca_geolab.closeout.conditional_gates import run_conditional_physics_and_gradient_gates
+        cond_chk = run_conditional_physics_and_gradient_gates(cdir, summary_data)
+        if cond_chk.get("checked"):
+            verdict_doc["conditional_physics_gates"] = cond_chk
+            if cond_chk.get("vetoed"):
+                verdict_doc["accepted"] = False
+                verdict_doc.setdefault("closeout_warnings", []).extend(cond_chk.get("blockers") or [])
         verdict = "PASS" if verdict_doc.get("accepted") else "FAIL"
         _soft_warns = list(verdict_doc.get("closeout_warnings") or [])
         if verdict == "FAIL" or _soft_warns:
@@ -666,8 +673,9 @@ def run_v2_case_closeout(
                         manifest_trace_id = str(_item["trace_id"]).strip()
                     if manifest_product and manifest_trace_id:
                         break
-        except Exception:
+        except Exception as exc:
             manifest_product = ""
+            verdict_doc.setdefault("closeout_warnings", []).append(f"corrupt_closeout_metadata:v2_manifest.json:{exc}")
     co_p = cdir / "evidence" / "autoloop-closeout.json"
     co_existing: dict[str, Any] = {}
     if co_p.is_file():
@@ -675,8 +683,9 @@ def run_v2_case_closeout(
             loaded_co = json.loads(co_p.read_text(encoding="utf-8", errors="replace"))
             if isinstance(loaded_co, dict):
                 co_existing = loaded_co
-        except Exception:
+        except Exception as exc:
             co_existing = {}
+            verdict_doc.setdefault("closeout_warnings", []).append(f"corrupt_closeout_metadata:autoloop-closeout.json:{exc}")
     pe_p = cdir / "outputs" / "paper_extraction.json"
     pe_data: dict[str, Any] = {}
     if pe_p.is_file():
@@ -684,8 +693,9 @@ def run_v2_case_closeout(
             loaded_pe = json.loads(pe_p.read_text(encoding="utf-8", errors="replace"))
             if isinstance(loaded_pe, dict):
                 pe_data = loaded_pe
-        except Exception:
+        except Exception as exc:
             pe_data = {}
+            verdict_doc.setdefault("closeout_warnings", []).append(f"corrupt_closeout_metadata:paper_extraction.json:{exc}")
 
     co_trace_id = str(co_existing.get("closeout_trace_id") or "").strip()
     deterministic_trace = f"trc-case-{hashlib.sha256(case_id.encode('utf-8')).hexdigest()[:12]}"
@@ -832,6 +842,7 @@ def run_v2_case_closeout(
             "case_id": case_id,
             "case_dir": str(cdir),
             "error": str(closeout_exc),
+            **({"closeout_warnings": verdict_doc["closeout_warnings"]} if "closeout_warnings" in verdict_doc else {}),
             "writeback_receipts": [r.to_dict() if hasattr(r, 'to_dict') else dict(r.__dict__) for r in receipts],
             "lineage_receipt": lineage_receipt,
         }
@@ -868,6 +879,7 @@ def run_v2_case_closeout(
         "closeout": verdict_doc,
         **({"plot_plan_reconciliation": verdict_doc["plot_plan_reconciliation"]} if "plot_plan_reconciliation" in verdict_doc else {}),
         **({"audit_gallery_check": verdict_doc["audit_gallery_check"]} if "audit_gallery_check" in verdict_doc else {}),
+        **({"conditional_physics_gates": verdict_doc["conditional_physics_gates"]} if "conditional_physics_gates" in verdict_doc else {}),
         **({"closeout_warnings": verdict_doc["closeout_warnings"]} if "closeout_warnings" in verdict_doc else {}),
         "png_sha256": png_hashes,
         "writeback_receipts": [r.to_dict() if hasattr(r, 'to_dict') else dict(r.__dict__) for r in receipts],

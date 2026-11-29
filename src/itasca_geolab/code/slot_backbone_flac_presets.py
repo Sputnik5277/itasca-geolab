@@ -160,10 +160,6 @@ def build_flac_slot_helpers(slot_block_cls: type) -> dict[str, Any]:
             required_params=("load_vel", "max_cycles", "height"),
             lines=(
                 "@hook:pre_load",
-                "fish define _s5_flac_isrm",
-                f"  ; {isrm_note} ISRM compression-positive convention",
-                "  global s5_isrm_sign = 1.0",
-                "end",
                 *init_vgrad,
                 f"zone face apply velocity-z -{{load_vel}} range group '{face_group}'",
                 "@hook:during_step",

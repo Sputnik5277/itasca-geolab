@@ -19,7 +19,7 @@ SRC_ROOT = Path(__file__).resolve().parents[1] / "src"
 
 def _strict_reachable_from_server() -> tuple[dict[str, Path], set[str]]:
     all_mods: dict[str, Path] = {}
-    for pkg in ("itasca_geolab", "itasca_mcp"):
+    for pkg in ("itasca_geolab", "itasca_mcp", "geolab_v2"):
         for fp in (SRC_ROOT / pkg).rglob("*.py"):
             if "__pycache__" in fp.parts:
                 continue
@@ -57,8 +57,8 @@ def _strict_reachable_from_server() -> tuple[dict[str, Path], set[str]]:
                 deps.add(m.group(0))
         graph[mod] = {d for d in deps if d in all_mods}
 
-    seen = {"itasca_geolab.server"}
-    q = deque(["itasca_geolab.server"])
+    seen = {"itasca_geolab.server", "geolab_v2.mcp_server"}
+    q = deque(["itasca_geolab.server", "geolab_v2.mcp_server"])
     while q:
         cur = q.popleft()
         if all_mods[cur].name == "__init__.py" and cur.startswith("itasca_geolab."):

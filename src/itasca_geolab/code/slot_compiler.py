@@ -106,6 +106,8 @@ def compile_five_slot_script(
             merged_params.setdefault(k, v)
     if params:
         merged_params.update(params)
+    if mode == "bts" and (not params or "radial_axis_2" not in params):
+        merged_params["radial_axis_2"] = "z"
     merged_params = derive_backbone_computed_params(eng, mode, merged_params)
 
     # Validate explicit required params of backbone slots and S3 plugins early
