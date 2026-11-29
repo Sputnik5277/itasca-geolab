@@ -50,6 +50,11 @@ def test_scheme_a_golden_native_recipes_admitted_and_bts_radial_axis() -> None:
     assert adm_flac_bts.admitted, f"FLAC3D BTS rejected: {adm_flac_bts.violations}"
     assert "comp.x(pos) * comp.x(pos) + comp.z(pos) * comp.z(pos)" in res_flac_bts["script_text"]
     assert "comp.x(pos) * comp.x(pos) + comp.y(pos) * comp.y(pos)" not in res_flac_bts["script_text"]
+    assert "comp.x(gpos) * comp.x(gpos) + comp.z(gpos) * comp.z(gpos)" in res_flac_bts["script_text"]
+    assert "comp.x(gpos) * comp.x(gpos) + comp.y(gpos) * comp.y(gpos)" not in res_flac_bts["script_text"]
+    assert "zone reflect normal (1,0,0)" in res_flac_bts["script_text"]
+    assert "zone reflect normal (0,0,1)" in res_flac_bts["script_text"]
+    assert "zone gridpoint merge" in res_flac_bts["script_text"]
     assert "_s5_flac_isrm" not in res_flac_bts["script_text"]
     assert "s5_isrm_sign" not in res_flac_bts["script_text"]
 
@@ -261,3 +266,27 @@ def test_c3_and_p1_3_conditional_closeout_gates_and_corrupt_metadata_warning(tmp
     )
     assert r_mid["accepted"] is False
     assert r_mid["conditional_physics_gates"]["midline_interface"]["ok"] is False
+
+
+def test_contact_rose_3d_uniform_quads_zero_mplot3d_overflow(tmp_path: Path) -> None:
+    """Prevent matplotlib 3.11+ Poly3DCollection mixed 3/4-vertex np.empty heap garbage overflow."""
+    import warnings
+    from itasca_geolab.monitor.wave_m1_runner import load_contacts_csv
+    from itasca_geolab.plot.contact_rose_3d_plot import (
+        build_contact_rose_3d_spec,
+        build_rose_3d_polygons,
+        render_contact_rose_3d_suite,
+    )
+    from tests.test_wave_m1_mcp_runner import _seed_extract_dir
+
+    ext = _seed_extract_dir(tmp_path / "ext")
+    sp = build_contact_rose_3d_spec(load_contacts_csv(ext / "contacts.csv"), case_label="StressTest")
+    polys, vals = build_rose_3d_polygons(sp["all_rose"], include_walls=True)
+    assert polys and len(polys) == len(vals)
+    assert all(len(poly) == 4 for poly in polys), "All 3D rose polygons must be uniform 4-vertex quads"
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        for i in range(10):
+            res = render_contact_rose_3d_suite([sp, sp], tmp_path / f"rose_{i}.png")
+            assert res["size_bytes"] > 10_000

@@ -77,6 +77,9 @@ def build_flac_slot_helpers(slot_block_cls: type) -> dict[str, Any]:
                 "model deterministic on",
                 "model random {seed}",
                 "zone create cylinder point 0 (0,0,0) point 1 ({radius},0,0) point 2 (0,{thickness},0) point 3 (0,0,{radius}) size {mesh_r} {mesh_t} {mesh_r}",
+                "zone reflect normal (1,0,0)",
+                "zone reflect normal (0,0,1)",
+                "zone gridpoint merge",
             ),
         )
 

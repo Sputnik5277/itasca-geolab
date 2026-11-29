@@ -303,7 +303,7 @@ S3_PLUGIN_REGISTRY: dict[tuple[str, str], S3PluginSpec] = {
             "  if {sync_gp_extra} > 0 then",
             "    loop foreach local p_gp gp.list",
             "      local gpos = gp.pos(p_gp)",
-            "      local gr = math.sqrt(comp.x(gpos) * comp.x(gpos) + comp.y(gpos) * comp.y(gpos))",
+            "      local gr = math.sqrt(comp.x(gpos) * comp.x(gpos) + comp.{radial_axis_2}(gpos) * comp.{radial_axis_2}(gpos))",
             "      local gsr = sr_max",
             "      if t_ptr != null then",
             "        gsr = math.max(0.0, math.min(1.0, table('sr_profile', gr)))",

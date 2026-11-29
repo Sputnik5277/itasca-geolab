@@ -62,9 +62,9 @@ def build_rose_3d_polygons(
             p11 = _pt(r, u1, v1)
             p01 = _pt(r, u0, v1)
             if n == 0:
-                polys.append([p00, p11, p01])
+                polys.append([p00, p11, p01, p01])
             elif n == n_v - 1:
-                polys.append([p00, p10, p11])
+                polys.append([p00, p10, p11, p11])
             else:
                 polys.append([p00, p10, p11, p01])
             vals.append(r)
@@ -75,16 +75,16 @@ def build_rose_3d_polygons(
                 r_prev_v = float(den[m][n - 1]) if n > 0 else 0.0
                 r_next_v = float(den[m][n + 1]) if n < n_v - 1 else 0.0
                 if r > r_prev_u + 1e-12:
-                    polys.append([origin, p00, p01])
+                    polys.append([origin, p00, p01, p01])
                     vals.append(r)
                 if r > r_next_u + 1e-12:
-                    polys.append([origin, p10, p11])
+                    polys.append([origin, p10, p11, p11])
                     vals.append(r)
                 if n > 0 and r > r_prev_v + 1e-12:
-                    polys.append([origin, p00, p10])
+                    polys.append([origin, p00, p10, p10])
                     vals.append(r)
                 if n < n_v - 1 and r > r_next_v + 1e-12:
-                    polys.append([origin, p01, p11])
+                    polys.append([origin, p01, p11, p11])
                     vals.append(r)
 
     return polys, vals
@@ -146,18 +146,17 @@ def render_contact_rose_3d_suite(
                 linewidths=0.18,
                 alpha=0.92,
             )
-            ax.add_collection3d(coll)
-
             r_lim = max(rose["max_density"] * 1.04, 0.10)
-            ax.set_xlim(-r_lim, r_lim)
-            ax.set_ylim(-r_lim, r_lim)
-            ax.set_zlim(-r_lim, r_lim)
-            ax.set_box_aspect((1.0, 1.0, 1.0), zoom=1.26)
-
+            ax.set_autoscale_on(False)
+            ax.add_collection3d(coll, autolim=False)
             ax_len = r_lim * 1.06
             ax.plot([-ax_len, ax_len], [0, 0], [0, 0], color="#455A64", linewidth=0.9, linestyle="--")
             ax.plot([0, 0], [-ax_len, ax_len], [0, 0], color="#455A64", linewidth=0.9, linestyle="--")
             ax.plot([0, 0], [0, 0], [-ax_len, ax_len], color="#B71C1C", linewidth=1.2, linestyle="-")
+            ax.set_xlim(-r_lim, r_lim)
+            ax.set_ylim(-r_lim, r_lim)
+            ax.set_zlim(-r_lim, r_lim)
+            ax.set_box_aspect((1.0, 1.0, 1.0), zoom=1.26)
             ax.text(ax_len * 1.08, 0, 0, "X", fontsize=8.5, fontweight="bold", color="#37474F")
             ax.text(0, ax_len * 1.08, 0, "Y", fontsize=8.5, fontweight="bold", color="#37474F")
             ax.text(0, 0, ax_len * 1.06, "Z", fontsize=9.0, fontweight="bold", color="#B71C1C")
