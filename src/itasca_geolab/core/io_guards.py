@@ -102,3 +102,58 @@ def atomic_write_json(
     tmp.write_bytes(raw)
     os.replace(tmp, p)
     return sha256_bytes(raw), True
+
+_LEGACY_FORMAL_CASE_RE = None
+
+
+def validate_live_writeback_provenance(
+    case_id: str | None,
+    *,
+    case_dir: str | Path | None = None,
+    spec: dict[str, Any] | None = None,
+    assertions: dict[str, Any] | None = None,
+) -> tuple[bool, str]:
+    """Ensure live write-back for new formal cases (e.g. V05+) carries real paper/lab provenance.
+
+    Prevents synthetic/toy benchmarks from writing into live parity-bricks or FTS5.
+    Historical validated cases (V01-V04 / S02-S17) remain exempt for backward compatibility.
+    """
+    import re
+
+    cid = Path(str(case_id or (case_dir or ""))).name.strip()
+    if not cid:
+        return False, "missing_case_id_for_live_writeback"
+    low = cid.lower()
+    if low.startswith("_") or any(tok in low for tok in ("e2e", "smoke", "dryrun", "pytest", "cmp_")) or re.match(r"^(?:cmp|smoke)[_-]", cid, re.I):
+        return False, "ephemeral_smoke_or_compare_blocked"
+    if re.match(r"^(?:V0[1-4][a-z]?|S(?:0[2-9]|1[0-7]))(?:_|$)", cid, re.I):
+        return True, "legacy_formal_exempt"
+
+    def _has_real_source(obj: dict[str, Any] | None) -> bool:
+        if not isinstance(obj, dict):
+            return False
+        if str(obj.get("data_provenance") or "").strip().lower() == "lab_experiment":
+            return True
+        for key in ("doi", "primary_source_md", "primary_source"):
+            v = str(obj.get(key) or "").strip()
+            if v and "placeholder" not in v.lower() and "synthetic" not in v.lower():
+                return True
+        for subkey in ("citation", "paper_metadata"):
+            sub = obj.get(subkey)
+            if isinstance(sub, dict) and any(str(sub.get(k) or "").strip() for k in ("doi", "primary_source_md", "journal", "title")):
+                if any(str(sub.get(k) or "").strip() for k in ("doi", "primary_source_md")):
+                    return True
+        return False
+
+    if _has_real_source(spec) or _has_real_source(assertions):
+        return True, "spec_or_assertion_provenance_verified"
+    if case_dir:
+        pe_path = Path(case_dir) / "outputs" / "paper_extraction.json"
+        if pe_path.is_file():
+            try:
+                pe_doc = json.loads(pe_path.read_text(encoding="utf-8"))
+                if _has_real_source(pe_doc):
+                    return True, "paper_extraction_provenance_verified"
+            except Exception:
+                pass
+    return False, "missing_paper_or_lab_provenance"

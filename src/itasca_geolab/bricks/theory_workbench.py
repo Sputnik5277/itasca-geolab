@@ -283,6 +283,15 @@ def run_theory_workbench(
     bundle_info: dict[str, Any] | None = None
     if write_back:
         pb_root = Path(parity_bricks_root) if parity_bricks_root is not None else PARITY_BRICKS_ROOT
+        from ..core.io_guards import validate_live_writeback_provenance
+        from ..core.paths import OWN_LIBRARY_ROOT
+        pb_res = pb_root.resolve()
+        own_res = OWN_LIBRARY_ROOT.resolve()
+        enforce_prov = (not os.environ.get("PYTEST_CURRENT_TEST")) or (os.environ.get("ITASCA_ENFORCE_PROVENANCE_GATE") == "1")
+        if enforce_prov and (pb_res == own_res or own_res in pb_res.parents or os.environ.get("ITASCA_ENFORCE_PROVENANCE_GATE") == "1"):
+            prov_ok, prov_reason = validate_live_writeback_provenance(str(spec.get("case_id") or ""), case_dir=cdir, spec=spec)
+            if not prov_ok:
+                raise ValueError(f"PROVENANCE_REJECTED: live theory write_back blocked ({prov_reason})")
         bundle_id = f"TBUNDLE-{_case_key(str(spec['case_id']))}"
         bundle_path = pb_root / "theory_bundles" / f"{bundle_id}.json"
         bundle_doc = {

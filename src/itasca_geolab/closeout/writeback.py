@@ -96,6 +96,16 @@ def emit_closeout_writeback(
     targets_live = (fb_p == own_root or own_root in fb_p.parents)
     if not os.environ.get("PYTEST_CURRENT_TEST") and targets_live and (lbl_low.startswith("_") or any(tok in lbl_low for tok in ("e2e", "smoke", "dryrun", "pytest"))):
         return [WritebackReceipt(substore="ephemeral_smoke_blocked", status="SKIPPED", module_id="M7", target_pool="none", tier="SKIPPED", skip_reason="ephemeral_smoke_blocked")]
+    enforce_prov = (not os.environ.get("PYTEST_CURRENT_TEST") and targets_live) or (os.environ.get("ITASCA_ENFORCE_PROVENANCE_GATE") == "1")
+    if enforce_prov:
+        from ..core.io_guards import validate_live_writeback_provenance
+        prov_ok, prov_reason = validate_live_writeback_provenance(
+            req.case_id or case_label,
+            case_dir=req.case_dir,
+            assertions=assertions,
+        )
+        if not prov_ok:
+            return [WritebackReceipt(substore="unverified_provenance_blocked", status="SKIPPED", module_id="M7", target_pool="none", tier="SKIPPED", skip_reason=prov_reason)]
 
     facade = HistoryFacade()
     receipts: list[WritebackReceipt] = []
