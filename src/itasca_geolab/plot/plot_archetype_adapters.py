@@ -17,7 +17,13 @@ PFC_CLEAT_FRACTURE_COLOR_LABELS: str = (
     "label 'butt_cleat' active on color 'purple' label 'Default=butt_cleat' active on color 'purple' "
 )
 
+from .par01_adapter import assert_no_duplicate_sha256_outputs  # noqa: E402,F401
+
 EXTRACT_DRIVEN_TEMPLATES: frozenset[str] = frozenset({
+    "FLOW-01",
+    "STD-01",
+    "PAR-01",
+    "WAVE-M1",
     "TPL-05",
     "TPL-06",
     "MON-01",
@@ -147,7 +153,8 @@ def discover_extract_conditions(
             for cid, meta in conds.items():
                 if not isinstance(meta, dict):
                     continue
-                cand = Path(str(meta.get("extract_dir") or ""))
+                raw_ed = str(meta.get("extract_dir") or "").strip()
+                cand = Path(raw_ed) if raw_ed else (ext / str(cid))
                 if not cand.is_dir():
                     cand = ext / str(cid)
                 if cand.is_dir():
@@ -248,7 +255,31 @@ def render_archetype_from_extract(
     spec = dict(p_spec or {})
     is_bts = _is_brazilian_preset(manifest, cdir)
 
+    if t_up == "FLOW-01":
+        from .std01_adapter import render_flow01_from_extract
+        res_p = render_flow01_from_extract(cdir, out_png, conds=conds, title=title, p_spec=spec)
+        return (res_p, "std01_adapter") if res_p is not None else None
+
+    if t_up == "STD-01":
+        from .std01_adapter import render_std01_fusion_from_extract
+        res_p = render_std01_fusion_from_extract(cdir, out_png, conds=conds, title=title, p_spec=spec)
+        return (res_p, "std01_adapter") if res_p is not None else None
+
+    if t_up == "PAR-01":
+        from .par01_adapter import render_par01_dynamic_from_extract
+        res_p = render_par01_dynamic_from_extract(cdir, out_png, conds=conds, title=title, p_spec=spec)
+        return (res_p, "par01_adapter") if res_p is not None else None
+
+    if t_up in ("WAVE-M1", "WAVEM1"):
+        from .wave_m1_composite import render_wavem1_3x5_from_extract
+        res_p = render_wavem1_3x5_from_extract(cdir, out_png, conds=conds, title=title, p_spec=spec)
+        return (res_p, "wave_m1_composite") if res_p is not None else None
+
     if t_up == "TPL-05":
+        if len(conds) >= 2:
+            from .matrix_adapters import render_tpl05_1x3_with_tensile_shear
+            if render_tpl05_1x3_with_tensile_shear(cdir, out_png, conds=conds, title=title) is not None:
+                return out_png, "matrix_adapters"
         from .paper_archetypes import render_tpl05_evolution_zoom_bar
 
         curves, bar_labels, bar_values = [], [], []
@@ -281,6 +312,10 @@ def render_archetype_from_extract(
         return out_png, "paper_archetypes"
 
     if t_up == "TPL-06":
+        if len(conds) >= 2:
+            from .matrix_adapters import render_tpl06_2x2_multicond
+            if render_tpl06_2x2_multicond(cdir, out_png, conds=conds, title=title) is not None:
+                return out_png, "matrix_adapters"
         from .paper_archetypes_energy import render_tpl06_energy_budget
 
         for cid, sub, _ in conds:
@@ -391,7 +426,10 @@ def render_archetype_from_extract(
         height_mm = float(spec.get("height_mm", 25.0 if is_bts else 100.0))
         loading_mode = str(spec.get("loading_mode") or ("brazilian" if is_bts else "uniaxial"))
         if len(ae_rows) >= 2:
-            pick = ae_rows if len(ae_rows) <= 3 else [ae_rows[0], ae_rows[len(ae_rows) // 2], ae_rows[-1]]
+            from .matrix_adapters import render_mon01_3d_2xN
+            render_mon01_3d_2xN(cdir, out_png, ae_rows=ae_rows, log_min=lo, log_max=hi, radius_mm=radius_mm, height_mm=height_mm, loading_mode=loading_mode, title=title)
+            return out_png, "matrix_adapters"
+        if False:
             render_ae_3d_evolution_board(
                 pick,
                 out_png,
@@ -416,6 +454,10 @@ def render_archetype_from_extract(
         return out_png, "ae_3d_bubble_plot"
 
     if t_up == "MON-04":
+        if len(conds) >= 2:
+            from .matrix_adapters import render_mon04_3xN_matrix
+            if render_mon04_3xN_matrix(cdir, out_png, conds=conds, is_bts=is_bts, spec=spec, title=title) is not None:
+                return out_png, "matrix_adapters"
         from .crack_aperture_kde import load_cracks_csv, render_crack_openslip_kde_figure
 
         for cid, sub, _ in conds:

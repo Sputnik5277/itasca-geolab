@@ -130,6 +130,23 @@ ORIGINAL_EMPHASIS_RULES: dict[str, list[dict[str, Any]]] = {
 }
 
 
+CORE_MANDATORY_TEMPLATES: tuple[str, ...] = ("FLOW-01", "STD-01", "PAR-01")
+OPTIONAL_TEMPLATE_CATALOG: dict[str, dict[str, Any]] = {
+    "PUB-01": {"trigger": "multi_condition_failure_matrix", "slot_kind": "B"},
+    "MON-01-3D": {"trigger": "ae_moment_tensor_3d", "slot_kind": "B"},
+    "MON-01": {"trigger": "ae_moment_tensor_2d", "slot_kind": "C"},
+    "MON-04": {"trigger": "crack_aperture_kde", "slot_kind": "C"},
+    "TPL-05": {"trigger": "crack_tensile_shear_cleat", "slot_kind": "C"},
+    "TPL-06": {"trigger": "mechanical_energy_budget", "slot_kind": "C"},
+    "WAVE-M1": {"trigger": "fabric_rose_sff", "slot_kind": "C"},
+}
+
+
+def register_optional_template(template_id: str, meta: Mapping[str, Any]) -> None:
+    """Register an extensible optional template into OPTIONAL_TEMPLATE_CATALOG."""
+    OPTIONAL_TEMPLATE_CATALOG[str(template_id).strip().upper()] = dict(meta)
+
+
 def _case_key(case_id: str) -> str:
     first = case_id.split("_")[0]
     if re.match(r"^[A-Za-z]\d+[A-Za-z]?$", first):
@@ -400,6 +417,10 @@ def build_plot_plan(
         "style_locked_pct": 100.0 if not sv_errors else 0.0,
         "slot_validator_ok": len(sv_errors) == 0,
         "validation_errors": sv_errors,
+        "template_tiers": {
+            "core_mandatory": list(CORE_MANDATORY_TEMPLATES),
+            "optional_library": sorted(OPTIONAL_TEMPLATE_CATALOG),
+        },
         "figures": figures,
     }
     plan["content_sha256"] = canonical_sha256(plan)
