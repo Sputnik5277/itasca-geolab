@@ -21,6 +21,9 @@ import {
 import {
   UUID_RE,
   SIM_ROOT_HINT_RE,
+  extractCaseShortCode,
+  extractCaseHintsFromText,
+  scanConversationCandidates,
   sanitizeAgentText,
   collectMaxProtoTimestamp,
   parseTrajectoryMetadataBlob,
@@ -4304,38 +4307,14 @@ function probeLocalAgents(lockScope = "") {
   }
 
   const lockCaseId = scopeStr ? scopeStr.split(/[\\/]/).pop() || "" : "";
-  const lockCaseShort = lockCaseId ? lockCaseId.split("_")[0] : "";
+  const lockCaseShort = extractCaseShortCode(lockCaseId);
   const cutoffMs = nowMs - 24 * 3600 * 1000;
 
-  let candidates = [];
-  try {
-    for (const ent of fsSync.readdirSync(convDir, { withFileTypes: true })) {
-      if (!ent.isFile() || !ent.name.endsWith(".db")) continue;
-      const cid = ent.name.slice(0, -3);
-      if (!UUID_RE.test(cid)) continue;
-      const dbPath = path.join(convDir, ent.name);
-      try {
-        const st = fsSync.statSync(dbPath);
-        let mt = st.mtimeMs;
-        const walPath = `${dbPath}-wal`;
-        let walSize = 0;
-        try {
-          const wst = fsSync.statSync(walPath);
-          walSize = wst.size;
-          if (wst.mtimeMs > mt) mt = wst.mtimeMs;
-        } catch {}
-        if (mt < cutoffMs) continue;
-        // Safety gate: never open a WAL-mode DB read-only if it has uncommitted WAL without -shm
-        if (walSize > 0 && !fsSync.existsSync(`${dbPath}-shm`)) continue;
-        candidates.push({ cid, dbPath, mtimeMs: mt });
-      } catch {}
-    }
-  } catch (e) {
-    return { ok: false, observed_at: nowMs, probe_ms: Math.round(performance.now() - t0), active_count: 0, default_root_id: "", roots: [], error: String(e?.message || e).slice(0, 120) };
+  const scanned = scanConversationCandidates(convDir, { cutoffMs, limit: 0 });
+  if (scanned.error) {
+    return { ok: false, observed_at: nowMs, probe_ms: Math.round(performance.now() - t0), active_count: 0, default_root_id: "", roots: [], error: scanned.error };
   }
-
-  candidates.sort((a, b) => b.mtimeMs - a.mtimeMs);
-  candidates = candidates.slice(0, 24);
+  const candidates = scanned.files;
 
   const parsedNodes = [];
   for (const cand of candidates) {
@@ -4347,13 +4326,13 @@ function probeLocalAgents(lockScope = "") {
       const tmb = parseTrajectoryMetadataBlob(tmbRow?.data);
       if (tmb.unknownSchema) continue;
 
-      const lastRows = db.prepare("SELECT idx, step_type, status, metadata, step_payload FROM steps ORDER BY idx DESC LIMIT 12").all();
-      if (!lastRows.length) continue;
+      const headRows = db.prepare("SELECT idx, step_type, status, metadata, step_payload FROM steps ORDER BY idx DESC LIMIT 3").all();
+      if (!headRows.length) continue;
 
-      const stepCount = Number(lastRows[0].idx) + 1;
+      const stepCount = Number(headRows[0].idx) + 1;
       let lastTsSec = 0;
-      for (let k = 0; k < Math.min(3, lastRows.length); k++) {
-        const ts = collectMaxProtoTimestamp(lastRows[k].metadata);
+      for (const hr of headRows) {
+        const ts = collectMaxProtoTimestamp(hr.metadata);
         if (ts > lastTsSec) {
           lastTsSec = ts;
           break;
@@ -4361,6 +4340,8 @@ function probeLocalAgents(lockScope = "") {
       }
       if (!lastTsSec) lastTsSec = Math.floor(cand.mtimeMs / 1000);
       const ageSec = Math.max(0, Math.floor(nowMs / 1000) - lastTsSec);
+      const isFresh = ageSec <= 24 * 3600;
+      const lastRows = isFresh ? db.prepare("SELECT idx, step_type, status, metadata, step_payload FROM steps ORDER BY idx DESC LIMIT 12").all() : headRows;
 
       let hasActiveTail = false;
       const tailLatestStatus = Number(lastRows[0].status || 0);
@@ -4368,6 +4349,7 @@ function probeLocalAgents(lockScope = "") {
       let focus = "";
       let stepsList = [];
       let caseMatched = false;
+      const caseHintSet = new Set();
 
       const tailWindow = lastRows.slice(0, 6);
       for (const row of tailWindow) {
@@ -4375,11 +4357,14 @@ function probeLocalAgents(lockScope = "") {
         let parsedCall = null;
         if (Number(row.step_type) === 132 && row.step_payload) {
           parsedCall = parseToolCallStep(row.step_payload);
-          if (parsedCall?.caseHintText && matchesCaseHint(parsedCall.caseHintText, lockCaseId, lockCaseShort)) {
-            caseMatched = true;
+          if (parsedCall?.caseHintText) {
+            for (const ch of extractCaseHintsFromText(parsedCall.caseHintText, 4)) caseHintSet.add(ch);
+            if (matchesCaseHint(parsedCall.caseHintText, lockCaseId, lockCaseShort)) {
+              caseMatched = true;
+            }
           }
         }
-        if ((st === 1 || st === 2 || st === 8) && parsedCall?.kind !== "schedule") {
+        if (ageSec <= 1800 && (st === 1 || st === 2 || st === 8) && parsedCall?.kind !== "schedule") {
           hasActiveTail = true;
         }
         if (parsedCall) {
@@ -4391,7 +4376,7 @@ function probeLocalAgents(lockScope = "") {
         }
       }
 
-      if (!focus || !stepsList.length || (!caseMatched && lockCaseId)) {
+      if (isFresh && (!focus || !stepsList.length || (!caseMatched && lockCaseId) || caseHintSet.size === 0)) {
         const recentTools = db.prepare("SELECT step_payload FROM steps WHERE step_type=132 ORDER BY idx DESC LIMIT 60").all();
         for (const r of recentTools) {
           if (!r.step_payload) continue;
@@ -4402,10 +4387,18 @@ function probeLocalAgents(lockScope = "") {
           if (!latestTool && pc.kind !== "focus" && pc.kind !== "steps") {
             latestTool = { name: pc.toolName, summary: pc.summary };
           }
-          if (!caseMatched && lockCaseId && pc.caseHintText && matchesCaseHint(pc.caseHintText, lockCaseId, lockCaseShort)) {
-            caseMatched = true;
+          if (pc.caseHintText) {
+            if (caseHintSet.size < 4) {
+              for (const ch of extractCaseHintsFromText(pc.caseHintText, 4)) {
+                caseHintSet.add(ch);
+                if (caseHintSet.size >= 4) break;
+              }
+            }
+            if (!caseMatched && lockCaseId && matchesCaseHint(pc.caseHintText, lockCaseId, lockCaseShort)) {
+              caseMatched = true;
+            }
           }
-          if (focus && stepsList.length && (caseMatched || !lockCaseId)) break;
+          if (focus && stepsList.length && (caseMatched || !lockCaseId) && caseHintSet.size >= 2) break;
         }
       }
 
@@ -4431,11 +4424,15 @@ function probeLocalAgents(lockScope = "") {
 
       const isSub = Boolean(tmb.parentId && tmb.parentId !== cand.cid) || Boolean(tmb.rootId && tmb.rootId !== cand.cid) || Boolean(tmb.role);
       const title = isSub ? (tmb.role || tmb.typeName || cand.cid.slice(0, 8)) : (readAnnotationTitle(AGY_DATA_DIR, cand.cid) || `会话 ${cand.cid.slice(0, 8)}`);
+      for (const ch of extractCaseHintsFromText(`${title} ${focus}`, 4)) {
+        if (caseHintSet.size >= 4) break;
+        caseHintSet.add(ch);
+      }
       if (!caseMatched && lockCaseId && matchesCaseHint(`${title} ${focus}`, lockCaseId, lockCaseShort)) {
         caseMatched = true;
       }
 
-      const genSummary = readDbGenSummary(db);
+      const genSummary = isFresh ? readDbGenSummary(db) : null;
 
       parsedNodes.push({
         id: cand.cid,
@@ -4456,6 +4453,7 @@ function probeLocalAgents(lockScope = "") {
         last_ts_sec: lastTsSec,
         step_count: stepCount,
         matches_lock: caseMatched,
+        case_hints: Array.from(caseHintSet).slice(0, 4),
         focus,
         steps: stepsList,
         latest_tool: latestTool,
@@ -4467,11 +4465,12 @@ function probeLocalAgents(lockScope = "") {
     }
   }
 
+  const ACTIVE_AGE_CAP_S = 1800;
   const nodeById = new Map(parsedNodes.map((n) => [n.id, n]));
   const rootById = new Map();
   for (const n of parsedNodes) {
     if (!n.is_sub) {
-      rootById.set(n.id, { ...n, depth: 0, subagents: [], tree_last_ts: n.last_ts_sec, has_running: n.state === "running" && n.age_s <= 300 });
+      rootById.set(n.id, { ...n, depth: 0, subagents: [], tree_last_ts: n.last_ts_sec, has_running: n.state === "running" && n.age_s <= ACTIVE_AGE_CAP_S });
     }
   }
   // Attach subagents strictly by explicit parent/root UUID chain (preserving multi-level depth, zero cross-conversation mixing!)
@@ -4500,7 +4499,19 @@ function probeLocalAgents(lockScope = "") {
       }
       break;
     }
-    if (!ownerId) continue;
+    if (!ownerId) {
+      if (n.state === "running" && n.age_s <= ACTIVE_AGE_CAP_S) {
+        rootById.set(n.id, {
+          ...n,
+          title: `[子代理] ${n.role || n.title}`,
+          depth: 0,
+          subagents: [],
+          tree_last_ts: n.last_ts_sec,
+          has_running: true,
+        });
+      }
+      continue;
+    }
     const r = rootById.get(ownerId);
     r.subagents.push({
       id: n.id,
@@ -4523,26 +4534,46 @@ function probeLocalAgents(lockScope = "") {
     });
     if (n.matches_lock) r.matches_lock = true;
     if (n.last_ts_sec > r.tree_last_ts) r.tree_last_ts = n.last_ts_sec;
-    if (n.state === "running" && n.age_s <= 300) r.has_running = true;
+    if (n.state === "running" && n.age_s <= ACTIVE_AGE_CAP_S) r.has_running = true;
   }
 
   let roots = Array.from(rootById.values()).filter((r) => {
     if (r.matches_lock || r.subagents.length > 0 || r.steps.length > 0) return true;
-    if (r.has_running && r.age_s <= 1800) return true;
+    if (r.has_running && r.age_s <= ACTIVE_AGE_CAP_S) return true;
     return SIM_ROOT_HINT_RE.test(`${r.title} ${r.focus}`);
   });
+
+  // Compute total active count across ALL discovered root trees before slicing top 6
+  let activeCount = 0;
+  for (const r of rootById.values()) {
+    if (r.state === "running" && r.age_s <= ACTIVE_AGE_CAP_S) activeCount++;
+    for (const s of r.subagents) {
+      if (s.state === "running" && s.age_s <= ACTIVE_AGE_CAP_S) activeCount++;
+    }
+  }
+
+  // Drop stale >24h idle roots (whose DB mtimeMs was bulk-touched) whenever fresher roots exist
+  const cutoffSec = Math.floor(cutoffMs / 1000);
+  const freshRoots = roots.filter((r) => r.has_running || r.matches_lock || r.tree_last_ts >= cutoffSec);
+  if (freshRoots.length > 0) {
+    roots = freshRoots;
+  }
 
   const isCockpitMetaRoot = (r) =>
     /\b(?:cockpit|bug\s*report|ui\s*bug|plugin)\b|驾驶舱/i.test(`${r.title || ""} ${r.focus || ""}`);
   const isSimPrimaryRoot = (r) =>
     !isCockpitMetaRoot(r) &&
     ((Array.isArray(r.case_hints) && r.case_hints.length > 0) ||
-      /(?:geolab|flac3d|pfc3d|3dec|udec|仿真|复现|标定|\b(?:V\d{2}[a-z]?|CMP_|SMOKE_))/i.test(`${r.title || ""} ${r.focus || ""}`));
+      /(?:geolab|flac3d|pfc3d|3dec|udec|itasca|dfn|割理|煤岩|仿真|复现|标定|\b(?:V\d{2}[a-z]?|S\d{2}[a-z]?|CMP_|SMOKE_)|A\d+-A\d+\s+solves?)/i.test(`${r.title || ""} ${r.focus || ""}`));
 
   roots.sort((a, b) => {
     if (a.matches_lock !== b.matches_lock) return a.matches_lock ? -1 : 1;
-    const aSimCase = !isCockpitMetaRoot(a) && Array.isArray(a.case_hints) && a.case_hints.length > 0;
-    const bSimCase = !isCockpitMetaRoot(b) && Array.isArray(b.case_hints) && b.case_hints.length > 0;
+    if (a.has_running !== b.has_running) return a.has_running ? -1 : 1;
+    const aMeta = isCockpitMetaRoot(a);
+    const bMeta = isCockpitMetaRoot(b);
+    if (aMeta !== bMeta) return aMeta ? 1 : -1;
+    const aSimCase = !aMeta && Array.isArray(a.case_hints) && a.case_hints.length > 0;
+    const bSimCase = !bMeta && Array.isArray(b.case_hints) && b.case_hints.length > 0;
     if (aSimCase !== bSimCase) return aSimCase ? -1 : 1;
     const aSim = isSimPrimaryRoot(a);
     const bSim = isSimPrimaryRoot(b);
@@ -4550,7 +4581,6 @@ function probeLocalAgents(lockScope = "") {
     const aHasSubs = a.subagents.length > 0;
     const bHasSubs = b.subagents.length > 0;
     if (aHasSubs !== bHasSubs) return aHasSubs ? -1 : 1;
-    if (a.has_running !== b.has_running) return a.has_running ? -1 : 1;
     return b.tree_last_ts - a.tree_last_ts;
   });
   roots = roots.slice(0, 6).map((r) => {
@@ -4565,13 +4595,6 @@ function probeLocalAgents(lockScope = "") {
     return cleanRoot;
   });
 
-  let activeCount = 0;
-  for (const r of roots) {
-    if (r.state === "running" && r.age_s <= 300) activeCount++;
-    for (const s of r.subagents) {
-      if (s.state === "running" && s.age_s <= 300) activeCount++;
-    }
-  }
   const defaultRootId = roots[0]?.id || "";
   const result = {
     ok: true,

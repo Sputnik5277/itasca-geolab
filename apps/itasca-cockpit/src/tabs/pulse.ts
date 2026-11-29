@@ -2001,11 +2001,15 @@ function renderAgentsSection(agents: any) {
   if (sel) {
     if (roots.length > 1) {
       sel.hidden = false;
-      const sig = roots.map((r) => `${r.id}:${r.title}:${r.state}`).join("|");
+      const sig = roots.map((r) => `${r.id}:${r.title}:${r.state}:${r.subagents?.length || 0}`).join("|");
       if (sel.dataset.sig !== sig) {
         sel.dataset.sig = sig;
         sel.innerHTML = roots
-          .map((r) => `<option value="${esc(r.id)}">${esc(r.title)} (${r.subagents?.length || 0}子)</option>`)
+          .map((r) => {
+            const prefix = r.state === "running" ? "● " : "";
+            const tailTag = r.state === "running" ? "运行中" : (r.age_label || r.state_label || "待命");
+            return `<option value="${esc(r.id)}">${prefix}${esc(r.title)} (${r.subagents?.length || 0}子 · ${esc(tailTag)})</option>`;
+          })
           .join("");
       }
       if (sel.value !== root.id) sel.value = root.id;

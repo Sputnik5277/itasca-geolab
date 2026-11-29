@@ -11,7 +11,9 @@ import {
 } from "../bin/asset-lineage.mjs";
 import { evaluatePromotionGate } from "../bin/promotion-gate.mjs";
 import { buildTraceTimeline, extractCaseAgentSignal } from "../bin/trace-timeline.mjs";
+import * as traceTl from "../bin/trace-timeline.mjs";
 import os from "node:os";
+import { runInNewContext } from "node:vm";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -298,4 +300,174 @@ test("P2/P3/P4: server.mjs falls back to v2-workflow job_events; build-ui clips 
   });
   const m4 = al.modules.find((m) => m.id === "monitor");
   assert.equal(m4?.status, "idle", `P4: M4 monitor must remain idle when only L1 lock is held without M3/M4 files or running jobs, got ${m4?.status}`);
+});
+
+test("P5 (Chained-Coupling): running sessions never get evicted by mtime-touched >24h DBs across server, trace-timeline, and pulse UI", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "p5-agents-"));
+  const convDir = path.join(tmp, "conversations");
+  const annDir = path.join(tmp, "annotations");
+  fs.mkdirSync(convDir, { recursive: true });
+  fs.mkdirSync(annDir, { recursive: true });
+
+  const pbVarint = (n) => {
+    let v = BigInt(n);
+    const out = [];
+    while (v >= 0x80n) { out.push(Number((v & 0x7fn) | 0x80n)); v >>= 7n; }
+    out.push(Number(v));
+    return Buffer.from(out);
+  };
+  const pbVarField = (f, n) => Buffer.concat([pbVarint((f << 3) | 0), pbVarint(n)]);
+  const pbBytes = (f, buf) => Buffer.concat([pbVarint((f << 3) | 2), pbVarint(buf.length), buf]);
+  const pbStr = (f, s) => pbBytes(f, Buffer.from(String(s), "utf8"));
+  const makeMeta = (sec) => Buffer.concat([pbBytes(1, pbVarField(1, sec)), pbBytes(8, pbVarField(1, sec + 1))]);
+  const makeCall = (cid, tool, args) => Buffer.concat([pbStr(1, cid), pbStr(2, tool), pbStr(3, JSON.stringify(args))]);
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const mkConv = (id, title, stepsSpec, touchMsOffset = 0) => {
+    const p = path.join(convDir, `${id}.db`);
+    const db = new DatabaseSync(p);
+    db.exec("CREATE TABLE trajectory_metadata_blob (id TEXT PRIMARY KEY, data BLOB); CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, metadata BLOB, step_payload BLOB);");
+    db.prepare("INSERT INTO trajectory_metadata_blob VALUES ('main', ?)").run(pbStr(3, id));
+    const ins = db.prepare("INSERT INTO steps VALUES (?, 132, ?, ?, ?)");
+    stepsSpec.forEach((s, i) => ins.run(i, s.status, makeMeta(s.ts), makeCall(`call_500${i}`, s.tool, s.args)));
+    db.close();
+    fs.writeFileSync(path.join(annDir, `${id}.pbtxt`), `title:"${title}"`);
+    const t = new Date(Date.now() + touchMsOffset);
+    fs.utimesSync(p, t, t);
+  };
+
+  // Create 16 stale (68h old) sim-keyword DBs whose filesystem mtimeMs was touched MORE recently than active sessions
+  for (let i = 0; i < 16; i++) {
+    const hex = i.toString(16).padStart(2, "0");
+    mkConv(`aaaa00${hex}-0000-4000-8000-0000000000${hex}`, `Sim-Cmp-V02-V3 Old ${i}`, [
+      { status: 3, ts: nowSec - 68 * 3600, tool: "update_focus", args: { focus: `CMP_V02_Old_${i} done` } },
+    ], -1000 + i * 10);
+  }
+
+  // Two genuinely running sessions with slightly older filesystem mtimeMs (-5000ms) and non-GeoLab titles
+  const runSimId = "bbbb0001-0000-4000-8000-000000000001";
+  const runThesisId = "bbbb0002-0000-4000-8000-000000000002";
+  mkConv(runSimId, "S3煤岩割理DFN与绘图路由修复", [
+    { status: 3, ts: nowSec - 500, tool: "update_focus", args: { focus: "Assembling CMP_V03b_Han2022_v3 A1-A5" } },
+    { status: 2, ts: nowSec - 400, tool: "run_command", args: { CommandLine: "python3 run_a1_a5.py" } },
+  ], -5000);
+  mkConv(runThesisId, "博士论文第四五章图件编写", [
+    { status: 2, ts: nowSec - 15, tool: "run_command", args: { CommandLine: "python3 check_ocr.py" } },
+  ], -4000);
+
+  // Extract probeLocalAgents cleanly from server.mjs
+  const startIdx = SERVER_SRC.indexOf("const LOCAL_AGENTS_CACHE_TTL_MS");
+  const endIdx = SERVER_SRC.indexOf("\nconst MAX_STRUCTURED_BYTES", startIdx);
+  assert.ok(startIdx > 0 && endIdx > startIdx, "Expected probeLocalAgents block in server.mjs");
+  const probeCode = SERVER_SRC.slice(startIdx, endIdx);
+  const probeLocalAgents = runInNewContext(`${probeCode}\nprobeLocalAgents;`, {
+    ...traceTl,
+    fsSync: fs,
+    path,
+    performance,
+    Buffer,
+    AGY_DATA_DIR: tmp,
+    _DatabaseSync: DatabaseSync,
+  });
+
+  const agents = probeLocalAgents("");
+  const tlDefault = buildTraceTimeline({ agyDataDir: tmp, DatabaseSyncCtor: DatabaseSync });
+  const sig = extractCaseAgentSignal(tmp, DatabaseSync, "CMP_V03b_Han2022_v3");
+  fs.rmSync(tmp, { recursive: true, force: true });
+
+  assert.equal(agents.ok, true);
+  assert.equal(agents.active_count, 2, `Expected both running sessions counted despite 400s age & stale DBs, got ${agents.active_count}`);
+  const topIds = agents.roots.map((r) => r.id);
+  assert.ok(topIds.includes(runSimId) && topIds.includes(runThesisId), `Expected both running roots in dropdown, got ${topIds.join(",")}`);
+  assert.equal(agents.roots[0].id, runSimId, "Running sim session must rank #1");
+  assert.equal(agents.roots[1].id, runThesisId, "Running thesis session must rank #2");
+  assert.equal(agents.roots.length, 2, "Stale >24h mtime-touched DBs must be evicted when fresh roots exist");
+  assert.equal(tlDefault.root_id, runThesisId, "buildTraceTimeline default root must follow real message recency, not touched mtimeMs");
+  assert.equal(sig?.id, runSimId, "extractCaseAgentSignal must find running CMP_V03b session past >14 touched stale DBs");
+  assert.match(PULSE_SRC, /r\.state === "running" \? "● " : ""/, "pulse.ts must visibly mark running sessions in dropdown");
+});
+
+test("P6 (Codex Red-Team Repro): CMP_/SMOKE_ short code isolation, historical status=2 non-promotion, and orphan running subagent rescue", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "p6-redteam-"));
+  const convDir = path.join(tmp, "conversations");
+  const annDir = path.join(tmp, "annotations");
+  fs.mkdirSync(convDir, { recursive: true });
+  fs.mkdirSync(annDir, { recursive: true });
+
+  const pbVarint = (n) => {
+    let v = BigInt(n);
+    const out = [];
+    while (v >= 0x80n) { out.push(Number((v & 0x7fn) | 0x80n)); v >>= 7n; }
+    out.push(Number(v));
+    return Buffer.from(out);
+  };
+  const pbVarField = (f, n) => Buffer.concat([pbVarint((f << 3) | 0), pbVarint(n)]);
+  const pbBytes = (f, buf) => Buffer.concat([pbVarint((f << 3) | 2), pbVarint(buf.length), buf]);
+  const pbStr = (f, s) => pbBytes(f, Buffer.from(String(s), "utf8"));
+  const makeMeta = (sec) => Buffer.concat([pbBytes(1, pbVarField(1, sec)), pbBytes(8, pbVarField(1, sec + 1))]);
+  const makeCall = (cid, tool, args) => Buffer.concat([pbStr(1, cid), pbStr(2, tool), pbStr(3, JSON.stringify(args))]);
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const mkConv = (id, title, stepsSpec, parentId = "", role = "") => {
+    const p = path.join(convDir, `${id}.db`);
+    const db = new DatabaseSync(p);
+    db.exec("CREATE TABLE trajectory_metadata_blob (id TEXT PRIMARY KEY, data BLOB); CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, metadata BLOB, step_payload BLOB);");
+    const tmbParts = [pbStr(3, id)];
+    if (parentId) tmbParts.push(pbStr(5, parentId), pbStr(6, parentId), pbBytes(8, Buffer.concat([pbStr(1, "self"), pbStr(2, role || "Sub Worker")])));
+    db.prepare("INSERT INTO trajectory_metadata_blob VALUES ('main', ?)").run(Buffer.concat(tmbParts));
+    const ins = db.prepare("INSERT INTO steps VALUES (?, 132, ?, ?, ?)");
+    stepsSpec.forEach((s, i) => ins.run(i, s.status, makeMeta(s.ts), makeCall(`call_600${i}`, s.tool, s.args)));
+    db.close();
+    if (!role) fs.writeFileSync(path.join(annDir, `${id}.pbtxt`), `title:"${title}"`);
+  };
+
+  // 1) CMP_V02 executor must NOT match CMP_V03b_Han2022_v3; V03b-titled executor must NOT be rejected
+  const wrongId = "cccc0001-0000-4000-8000-000000000001";
+  const rightId = "cccc0002-0000-4000-8000-000000000002";
+  mkConv(wrongId, "Ding Executor", [
+    { status: 3, ts: nowSec - 10, tool: "call_mcp_tool", args: { ServerName: "itasca-geolab-v2", ToolName: "itasca_knowledge", Arguments: { case_id: "CMP_V02_Ding2026_v2" } } },
+  ]);
+  mkConv(rightId, "V03b executor", [
+    { status: 3, ts: nowSec - 20, tool: "update_focus", args: { focus: "Auditing CMP_V03b_Han2022_v3" } },
+  ]);
+  const sigCmp = extractCaseAgentSignal(tmp, DatabaseSync, "CMP_V03b_Han2022_v3");
+  assert.equal(sigCmp?.id, rightId, `CMP_V03b must match V03b executor, not CMP_V02 executor (got ${sigCmp?.id})`);
+  assert.equal(traceTl.extractCaseShortCode("RUN2_V03b_Han2022"), "V03b", "3-part custom prefix must extract V03b");
+  assert.equal(traceTl.extractCaseShortCode("SMOKE_BATCH2_OGRID"), "BATCH2", "SMOKE_BATCH2 must keep BATCH2 fallback");
+
+  // 2) Stale 68h-old DB with an old status=2 step must NOT outrank current completed executor
+  const staleExecId = "cccc0003-0000-4000-8000-000000000003";
+  const freshExecId = "cccc0004-0000-4000-8000-000000000004";
+  mkConv(staleExecId, "V04 stale", [
+    { status: 2, ts: nowSec - 68 * 3600 - 10, tool: "update_focus", args: { focus: "V04_Test stuck" } },
+    { status: 3, ts: nowSec - 68 * 3600, tool: "call_mcp_tool", args: { ServerName: "itasca-geolab-v2", ToolName: "itasca_submit", Arguments: { case_id: "V04_Test" } } },
+  ]);
+  mkConv(freshExecId, "V04 fresh", [
+    { status: 3, ts: nowSec - 30, tool: "call_mcp_tool", args: { ServerName: "itasca-geolab-v2", ToolName: "itasca_submit", Arguments: { case_id: "V04_Test" } } },
+  ]);
+  const sigFresh = extractCaseAgentSignal(tmp, DatabaseSync, "V04_Test");
+  assert.equal(sigFresh?.id, freshExecId, `Fresh completed executor must beat 68h-old DB with historical status=2 (got ${sigFresh?.id})`);
+
+  // 3) Orphan running subagent whose parent DB is missing/older than 24h must still surface in probeLocalAgents
+  const missingParentId = "cccc0099-0000-4000-8000-000000000099";
+  const orphanSubId = "cccc0005-0000-4000-8000-000000000005";
+  mkConv(orphanSubId, "", [
+    { status: 2, ts: nowSec - 20, tool: "run_command", args: { CommandLine: "python3 verify.py" } },
+  ], missingParentId, "Orphan Active Worker");
+
+  const startIdx = SERVER_SRC.indexOf("const LOCAL_AGENTS_CACHE_TTL_MS");
+  const endIdx = SERVER_SRC.indexOf("\nconst MAX_STRUCTURED_BYTES", startIdx);
+  const probeLocalAgents = runInNewContext(`${SERVER_SRC.slice(startIdx, endIdx)}\nprobeLocalAgents;`, {
+    ...traceTl,
+    fsSync: fs,
+    path,
+    performance,
+    Buffer,
+    AGY_DATA_DIR: tmp,
+    _DatabaseSync: DatabaseSync,
+  });
+  const agents = probeLocalAgents("");
+  fs.rmSync(tmp, { recursive: true, force: true });
+  assert.ok(agents.roots.some((r) => r.id === orphanSubId), "Orphan running subagent must be promoted and not silently dropped");
+  assert.ok(agents.active_count >= 1, "Orphan running subagent must count toward active_count");
 });

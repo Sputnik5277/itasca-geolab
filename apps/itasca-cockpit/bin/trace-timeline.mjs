@@ -5,7 +5,59 @@ import { performance } from "node:perf_hooks";
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const SAFE_TOOL_NAME_RE = /^[a-z][a-z0-9_]{1,40}$/;
 export const CALL_ID_RE = /^(?:call|fc)_[A-Za-z0-9_-]{4,64}$/;
-export const SIM_ROOT_HINT_RE = /(?:itasca|geolab|flac|pfc|3dec|udec|仿真|煤柱|算例|复现|标定|\bV\d{2}[a-z]?\b)/i;
+export const SIM_ROOT_HINT_RE = /(?:itasca|geolab|flac|pfc|3dec|udec|dfn|割理|煤岩|仿真|煤柱|算例|复现|标定|\b(?:V\d{2}[a-z]?|S\d{2}[a-z]?|CMP_[A-Za-z0-9_]+|SMOKE_[A-Za-z0-9_]+)\b)/i;
+
+const CASE_HINT_EXTRACT_RE = /\b(?:CMP_[A-Za-z0-9_]+|SMOKE_[A-Za-z0-9_]+|[VS]\d{2}[a-z]?_[A-Za-z0-9_]+|[VS]\d{2}[a-z]?)\b/gi;
+
+export function extractCaseHintsFromText(text, limit = 4) {
+  const out = [];
+  const seen = new Set();
+  const s = String(text || "");
+  if (!s) return out;
+  for (const m of s.matchAll(CASE_HINT_EXTRACT_RE)) {
+    const raw = m[0];
+    const key = raw.toUpperCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(raw);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** Enumerate recent conversation DB files, guarding uncommitted WAL-without-SHM. */
+export function scanConversationCandidates(convDir, { cutoffMs = 0, limit = 96 } = {}) {
+  const files = [];
+  let skippedWalNoShm = 0;
+  try {
+    for (const ent of fsSync.readdirSync(convDir, { withFileTypes: true })) {
+      if (!ent.isFile() || !ent.name.endsWith(".db")) continue;
+      const cid = ent.name.slice(0, -3);
+      if (!UUID_RE.test(cid)) continue;
+      const dbPath = path.join(convDir, ent.name);
+      try {
+        const st = fsSync.statSync(dbPath);
+        let mt = st.mtimeMs;
+        let walSize = 0;
+        try {
+          const wst = fsSync.statSync(`${dbPath}-wal`);
+          walSize = wst.size;
+          if (wst.mtimeMs > mt) mt = wst.mtimeMs;
+        } catch {}
+        if (cutoffMs > 0 && mt < cutoffMs) continue;
+        if (walSize > 0 && !fsSync.existsSync(`${dbPath}-shm`)) {
+          skippedWalNoShm++;
+          continue;
+        }
+        files.push({ cid, dbPath, mtimeMs: mt, hasWal: walSize > 0 });
+      } catch {}
+    }
+  } catch (e) {
+    return { files: [], skippedWalNoShm, error: String(e?.message || e).slice(0, 120) };
+  }
+  files.sort((a, b) => (b.hasWal ? 1 : 0) - (a.hasWal ? 1 : 0) || b.mtimeMs - a.mtimeMs);
+  return { files: limit > 0 ? files.slice(0, limit) : files, skippedWalNoShm, error: "" };
+}
 
 const TRACE_MAX_BYTES = 220 * 1024;
 const CONV_SCAN_WINDOW_MS = 7 * 24 * 3600 * 1000;
@@ -576,6 +628,16 @@ export function readAnnotationTitle(agyDataDir, cid) {
   } catch {
     return "";
   }
+}
+
+export function extractCaseShortCode(caseId) {
+  const parts = String(caseId || "").trim().split("_").filter(Boolean);
+  if (!parts.length) return "";
+  if (/^[VS]\d{2}[a-z]?$/i.test(parts[0])) return parts[0];
+  const embedded = parts.find((p) => /^[VS]\d{2}[a-z]?$/i.test(p));
+  if (embedded) return embedded;
+  if (/^(?:CMP|SMOKE)$/i.test(parts[0]) && parts.length > 1) return parts[1];
+  return parts[0];
 }
 
 export function matchesCaseHint(text, caseId, caseShort) {
@@ -1242,37 +1304,12 @@ export function buildTraceTimeline({
 
   const nowMs = Date.now();
   const cutoffMs = nowMs - CONV_SCAN_WINDOW_MS;
-  let skippedWalNoShm = 0;
-  let files = [];
-  try {
-    for (const ent of fsSync.readdirSync(convDir, { withFileTypes: true })) {
-      if (!ent.isFile() || !ent.name.endsWith(".db")) continue;
-      const cid = ent.name.slice(0, -3);
-      if (!UUID_RE.test(cid)) continue;
-      const dbPath = path.join(convDir, ent.name);
-      try {
-        const st = fsSync.statSync(dbPath);
-        let mt = st.mtimeMs;
-        let walSize = 0;
-        try {
-          const wst = fsSync.statSync(`${dbPath}-wal`);
-          walSize = wst.size;
-          if (wst.mtimeMs > mt) mt = wst.mtimeMs;
-        } catch {}
-        if (mt < cutoffMs) continue;
-        if (walSize > 0 && !fsSync.existsSync(`${dbPath}-shm`)) {
-          skippedWalNoShm++;
-          continue;
-        }
-        files.push({ cid, dbPath, mtimeMs: mt });
-      } catch {}
-    }
-  } catch (e) {
-    return { ok: false, observed_at: nowMs, probe_ms: Math.round(performance.now() - t0), error: String(e?.message || e).slice(0, 120) };
+  const scanned = scanConversationCandidates(convDir, { cutoffMs, limit: 120 });
+  if (scanned.error) {
+    return { ok: false, observed_at: nowMs, probe_ms: Math.round(performance.now() - t0), error: scanned.error };
   }
-
-  files.sort((a, b) => b.mtimeMs - a.mtimeMs);
-  files = files.slice(0, 80);
+  let skippedWalNoShm = scanned.skippedWalNoShm;
+  const files = scanned.files;
 
   const metaById = new Map();
   for (const f of files) {
@@ -1287,10 +1324,22 @@ export function buildTraceTimeline({
       const tmb = parseTrajectoryMetadataBlob(row?.data);
       if (tmb.unknownSchema) continue;
       const isSub = Boolean(tmb.parentId && tmb.parentId !== f.cid) || Boolean(tmb.rootId && tmb.rootId !== f.cid) || Boolean(tmb.role);
+      let lastMsgTsMs = 0;
+      if (!isSub && hasTable(opened.db, "steps")) {
+        const tailRows = opened.db.prepare("SELECT metadata FROM steps ORDER BY idx DESC LIMIT 3").all();
+        for (const tr of tailRows) {
+          const ts = collectMaxProtoTimestamp(tr.metadata);
+          if (ts > 0) {
+            lastMsgTsMs = ts * 1000;
+            break;
+          }
+        }
+      }
       metaById.set(f.cid, {
         id: f.cid,
         dbPath: f.dbPath,
         mtimeMs: f.mtimeMs,
+        lastMsgTsMs: lastMsgTsMs || f.mtimeMs,
         is_sub: isSub,
         parent_id: tmb.parentId || "",
         root_id: tmb.rootId || "",
@@ -1329,7 +1378,7 @@ export function buildTraceTimeline({
   let targetRootId = explicitRoot;
   if (!targetRootId) {
     const roots = Array.from(metaById.values()).filter((m) => !m.is_sub);
-    roots.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    roots.sort((a, b) => (b.lastMsgTsMs || b.mtimeMs) - (a.lastMsgTsMs || a.mtimeMs));
     targetRootId = roots[0]?.id || "";
   }
   if (!targetRootId) {
@@ -1664,36 +1713,12 @@ export function extractCaseAgentSignal(agyDataDir, DatabaseSyncCtor, caseId = ""
 
   const convDir = path.join(agyDataDir, "conversations");
   if (!fsSync.existsSync(convDir)) return null;
-  const cShort = cidTarget ? cidTarget.split("_")[0] : "";
+  const cShort = extractCaseShortCode(cidTarget);
   const cutoffMs = nowMs - 24 * 3600 * 1000;
 
-  let cands = [];
-  try {
-    for (const ent of fsSync.readdirSync(convDir, { withFileTypes: true })) {
-      if (!ent.isFile() || !ent.name.endsWith(".db")) continue;
-      const cid = ent.name.slice(0, -3);
-      if (!UUID_RE.test(cid)) continue;
-      const dbPath = path.join(convDir, ent.name);
-      try {
-        const st = fsSync.statSync(dbPath);
-        let mt = st.mtimeMs;
-        let walSize = 0;
-        try {
-          const wst = fsSync.statSync(`${dbPath}-wal`);
-          walSize = wst.size;
-          if (wst.mtimeMs > mt) mt = wst.mtimeMs;
-        } catch {}
-        if (mt < cutoffMs) continue;
-        if (walSize > 0 && !fsSync.existsSync(`${dbPath}-shm`)) continue;
-        cands.push({ cid, dbPath, mtimeMs: mt });
-      } catch {}
-    }
-  } catch {
-    return null;
-  }
-
-  cands.sort((a, b) => b.mtimeMs - a.mtimeMs);
-  cands = cands.slice(0, 14);
+  const scanned = scanConversationCandidates(convDir, { cutoffMs, limit: 0 });
+  if (scanned.error) return null;
+  const cands = scanned.files;
 
   const matches = [];
   for (const cand of cands) {
@@ -1711,7 +1736,17 @@ export function extractCaseAgentSignal(agyDataDir, DatabaseSyncCtor, caseId = ""
 
       const firstRow = db.prepare("SELECT metadata FROM steps ORDER BY idx ASC LIMIT 1").get();
       const firstTs = firstRow?.metadata ? parseStepTimestamps(firstRow.metadata).start_ts_ms : 0;
-      const latestTs = parseStepTimestamps(lastRows[0].metadata).end_ts_ms || Math.floor(cand.mtimeMs);
+      let latestTs = 0;
+      for (let k = 0; k < Math.min(3, lastRows.length); k++) {
+        const pTs = parseStepTimestamps(lastRows[k].metadata).end_ts_ms;
+        const mSec = collectMaxProtoTimestamp(lastRows[k].metadata);
+        const bestMs = Math.max(pTs || 0, mSec > 0 ? mSec * 1000 : 0);
+        if (bestMs > 0) {
+          latestTs = bestMs;
+          break;
+        }
+      }
+      if (!latestTs) latestTs = Math.floor(cand.mtimeMs);
 
       const isSub = Boolean(tmb.parentId && tmb.parentId !== cand.cid) || Boolean(tmb.rootId && tmb.rootId !== cand.cid) || Boolean(tmb.role);
       let hasActiveTail = false;
@@ -1728,7 +1763,8 @@ export function extractCaseAgentSignal(agyDataDir, DatabaseSyncCtor, caseId = ""
         continue;
       }
 
-      for (const r of lastRows) {
+      for (let ri = 0; ri < lastRows.length; ri++) {
+        const r = lastRows[ri];
         const st = Number(r.status || 0);
         let pc = null;
         if (Number(r.step_type) === 132 && r.step_payload) {
@@ -1751,7 +1787,9 @@ export function extractCaseAgentSignal(agyDataDir, DatabaseSyncCtor, caseId = ""
           if (pc && !focus && pc.kind === "focus" && pc.focus) focus = pc.focus;
           if (pc && !latestTool && pc.kind !== "focus" && pc.kind !== "steps") latestTool = pc;
         }
-        if ((st === 1 || st === 2 || st === 8) && pc?.kind !== "schedule") hasActiveTail = true;
+        if (ri < 6 && (st === 1 || st === 2 || st === 8) && pc?.kind !== "schedule" && latestTs >= nowMs - 1800 * 1000) {
+          hasActiveTail = true;
+        }
       }
       if (cidTarget && matchesCaseHint(focus, cidTarget, cShort)) titleOrFocusMatch = true;
       const matched = titleOrFocusMatch || (!isSub && stepHintMatch);
@@ -1795,12 +1833,13 @@ export function extractCaseAgentSignal(agyDataDir, DatabaseSyncCtor, caseId = ""
   if (matches.length > 0) {
     matches.sort((a, b) => {
       const score = (x) =>
+        (x.sig.latest_ts_ms >= cutoffMs || x.sig.state === "running" ? 32 : 0) +
         (x.hasDirectItascaOwner ? 16 : 0) +
         (x.titleOrFocusMatch ? 8 : 0) +
         (!x.isSub ? 4 : 0) +
         (x.sig.state === "running" ? 2 : 0);
       const sd = score(b) - score(a);
-      return sd !== 0 ? sd : b.mtimeMs - a.mtimeMs;
+      return sd !== 0 ? sd : (b.sig.latest_ts_ms || b.mtimeMs) - (a.sig.latest_ts_ms || a.mtimeMs);
     });
     best = matches[0].sig;
   }
