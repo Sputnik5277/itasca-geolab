@@ -369,25 +369,73 @@ def upsert_render_review_entries(
     return review_path
 
 
+def _resolve_figure_path(base_dir: Path, raw_pth: str) -> Path | None:
+    cand = Path(raw_pth)
+    if cand.is_file():
+        return cand
+    for root_dir in (base_dir, base_dir.parent):
+        sub = root_dir / raw_pth
+        if sub.is_file():
+            return sub
+    return None
+
+
+def _read_png_dimensions(path: Path) -> tuple[int, int] | None:
+    import struct
+
+    with path.open("rb") as fh:
+        hdr = fh.read(24)
+    if len(hdr) >= 24 and hdr[:8] == b"\x89PNG\r\n\x1a\n" and hdr[12:16] == b"IHDR":
+        return struct.unpack(">II", hdr[16:24])
+    return None
+
+
 def assert_native_3c_verified(render_review_path: str | Path) -> dict[str, Any]:
-    """Hard order gate (R2-1): block closeout/post-only signoff until native GUI 3c+2curve is VERIFIED/PASS."""
+    """Hard order gate (R2-1): verify native GUI 3c+2curve exists, has landscape >=1600x1000 dims, and no SHA256 alias."""
     p = Path(render_review_path)
     if not p.is_file():
         return {"ok": False, "reason": "missing_render_review", "native_3c_verified": 0}
     data = json.loads(p.read_text(encoding="utf-8", errors="replace"))
     raw = data.get("user_figures", {})
     entries = list(raw.values()) if isinstance(raw, dict) else (raw if isinstance(raw, list) else [])
-    verified_3c = 0
+
+    sha_to_paths: dict[str, set[str]] = {}
+    resolved_items: list[tuple[str, str, Path | None]] = []
     for e in entries:
         if not isinstance(e, dict):
             continue
-        pth = str(e.get("path") or e.get("figure") or "").lower()
+        raw_pth = str(e.get("path") or e.get("figure") or "")
         st = str(e.get("status") or "").upper()
-        if any(k in pth for k in ("3c_2curve", "3cloud", "native_3c")) and ("PASS" in st or "VERIFIED" in st) and "FAIL" not in st:
-            verified_3c += 1
+        rp = _resolve_figure_path(p.parent, raw_pth) if raw_pth else None
+        if rp is not None:
+            digest = hashlib.sha256(rp.read_bytes()).hexdigest()
+            sha_to_paths.setdefault(digest, set()).add(str(rp.resolve()))
+            for sib in rp.parent.glob("*.png"):
+                if sib.is_file():
+                    s_dig = hashlib.sha256(sib.read_bytes()).hexdigest()
+                    sha_to_paths.setdefault(s_dig, set()).add(str(sib.resolve()))
+        resolved_items.append((raw_pth.lower(), st, rp))
+
+    verified_3c = 0
+    reject_reason = ""
+    for pth, st, rp in resolved_items:
+        is_3c_name = any(k in pth for k in ("3c_2curve", "3cloud", "native_3c"))
+        is_pass = ("PASS" in st or "VERIFIED" in st) and "FAIL" not in st
+        if not (is_3c_name and is_pass):
+            continue
+        if rp is not None:
+            dims = _read_png_dimensions(rp)
+            if dims is not None and (dims[0] < 1600 or dims[1] < 1000 or dims[0] <= dims[1]):
+                reject_reason = f"invalid_3c_dimensions:{dims[0]}x{dims[1]}"
+                continue
+            digest = hashlib.sha256(rp.read_bytes()).hexdigest()
+            if len(sha_to_paths.get(digest, set())) > 1:
+                reject_reason = "duplicate_sha256_alias"
+                continue
+        verified_3c += 1
     return {
         "ok": verified_3c >= 1,
-        "reason": "ok" if verified_3c >= 1 else "missing_verified_native_3c_2curve",
+        "reason": "ok" if verified_3c >= 1 else (reject_reason or "missing_verified_native_3c_2curve"),
         "native_3c_verified": verified_3c,
     }
 

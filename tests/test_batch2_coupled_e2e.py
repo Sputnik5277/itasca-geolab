@@ -168,7 +168,7 @@ def test_b5_b8_coupled_frameless_portrait_presets_zero_linter_violations() -> No
     from geolab_v2.case_bridge import VALID_V2_PRESETS, build_v2_preset_render_code
     from itasca_geolab.code.rea151_linter import find_rea151_violations
 
-    frameless_set = {"pfc_cracks_frameless", "flac_3quarter_frameless", "flac_s1_cutaway", "flac_s3_cutaway"}
+    frameless_set = {"pfc_cracks_frameless", "pfc_displacement_frameless", "flac_3quarter_frameless", "flac_s1_cutaway", "flac_s3_cutaway"}
     for prod, presets in VALID_V2_PRESETS.items():
         for preset in presets:
             code = build_v2_preset_render_code(prod, preset, "C:/a.sav", "C:/a.png", f"{prod} {preset}")

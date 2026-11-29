@@ -351,10 +351,11 @@ def render_archetype_from_extract(
             return None
         render_ae_diagnostics_figure(
             specs[0],
-            compare_specs=specs[1:4],
+            compare_specs=specs[1:],
             out_png=out_png,
             suptitle=title or f"{cdir.name}: 3D Moment-Tensor AE Diagnostics & Rolling b-Value",
             stress_series=stress_series,
+            log_m0=True,
         )
         return out_png, "ae_diagnostics_plot"
 
