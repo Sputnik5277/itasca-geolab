@@ -85,6 +85,7 @@ def render_pub01_from_extract(
         out_png=out_png,
         title=eff_title,
         row_labels=tuple(spec.get("row_labels") or ("Displacement |u|", "Microcracks")),
+        col_titles=[c.get("label", "") for c in top_c],
         trim_whitespace=True,
     )
     return out_png if out_png.is_file() and out_png.stat().st_size > 0 else None

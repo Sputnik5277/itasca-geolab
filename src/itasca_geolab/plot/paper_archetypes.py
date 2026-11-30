@@ -354,6 +354,7 @@ def render_pub01_dualrow_failure_matrix(
     out_png: str | Path,
     title: str = "",
     row_labels: tuple[str, str] = ("位移云图", "裂纹发育"),
+    col_titles: Sequence[str] | None = None,
     crack_legend: Sequence[tuple[str, str]] = (("#D32F2F", "Tensile crack (张拉)"), ("#1D4ED8", "Shear crack (剪切)")),
     trim_whitespace: bool = True,
 ) -> dict[str, Any]:
@@ -391,12 +392,12 @@ def render_pub01_dualrow_failure_matrix(
             for sp in ax.spines.values():
                 sp.set_visible(False)
             if c_idx == 0 and row_labels[r_idx]:
-                ax.set_ylabel(row_labels[r_idx], fontsize=12.0, fontweight="bold", rotation=0, labelpad=34, va="center", color="#1A1A1A")
+                ax.set_ylabel(row_labels[r_idx], fontsize=11.5, fontweight="bold", rotation=0, labelpad=14, ha="right", va="center", color="#1A1A1A")
+            if r_idx == 0 and col_titles and c_idx < len(col_titles):
+                ax.set_title(str(col_titles[c_idx]), fontsize=11.0, fontweight="bold", pad=6, color="#1A1A1A")
             if r_idx == 1:
-                lbl = cell.get("label") or top_cells[c_idx].get("label") or p.stem
-                ax.set_xlabel(lbl, fontsize=11.0, fontweight="bold", labelpad=8, color="#1A1A1A")
-
-    fig.subplots_adjust(left=0.068, right=0.985, top=0.885, bottom=0.065, wspace=0.06, hspace=0.08)
+                ax.set_xlabel(cell.get("label") or top_cells[c_idx].get("label") or p.stem, fontsize=11.0, fontweight="bold", labelpad=8, color="#1A1A1A")
+    fig.subplots_adjust(left=0.125, right=0.985, top=0.875, bottom=0.065, wspace=0.06, hspace=0.08)
     out_p = Path(out_png)
     from .pub_font_style import apply_pub_tnr_text
     apply_pub_tnr_text(fig)

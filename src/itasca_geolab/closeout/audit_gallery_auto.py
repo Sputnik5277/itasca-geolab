@@ -73,8 +73,10 @@ def _synthesize_spec(cdir: Path, *, case_id: str | None = None, title: str | Non
         obs = str(rec.get("observable") or rec.get("template_id") or fid)
         tid = str(rec.get("template_id") or "AUTO")
         crop_p = _find_matching_crop(rec, crop_files)
+        if crop_p is None and crop_files:
+            continue  # Never fake 1:1 audit with mismatched/self crop when paper_crops exist
         orig_p = crop_p or repro_p
-        orig_cap = f"论文原图对照：{crop_p.name}" if crop_p else f"参考基线图：{orig_p.name}（未提供独立 paper_crop）"
+        orig_cap = f"论文原图对照：{crop_p.name}" if crop_p else f"无独立 paper_crop（待补原图裁剪：{repro_p.name}）"
 
         figures.append({
             "fig_id": re.sub(r"[^A-Za-z0-9_.-]+", "_", fid),

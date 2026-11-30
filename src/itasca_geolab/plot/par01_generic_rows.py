@@ -93,6 +93,9 @@ def render_generic_par01_board(
     has_le = any(v is not None for v in le_map.values())
     has_eb = any(v is not None and float(v["ebond_j"].max()) > 0.0 for v in le_map.values())
     rose_map = {d["cid"]: _polar_contact_bins(cond_map[d["cid"]]) for d in items if d["cid"] in cond_map}
+    pdir = case_dir / "outputs" / "plots"
+    frac_imgs = [p for p in sorted((pdir / "gui_cells").glob("*cracks_frameless.png")) if p.is_file()] if (pdir / "gui_cells").is_dir() else []
+    wave_img = next((p for p in (pdir / "OPT-WAVE-M1.png", pdir / "V3-WAVEM1.png") if p.is_file()), None)
     has_rose = any(v is not None for v in rose_map.values())
 
     row_keys: list[str] = ["strength_curve", "decay_err"]
@@ -132,7 +135,7 @@ def render_generic_par01_board(
             ax2 = fig.add_subplot(gs[r_idx, 1])
             ax2.plot(ws, sim_v, "o-", color="#dc2626", lw=2.1, label="PFC3D 复现")
             ax2.scatter(ws, exp_v, marker="s", s=55, facecolor="none", edgecolor="#0f172a", label="论文均值")
-            ax2.set_title("本机复现：峰值强度随含水率演化", fontsize=10.8, fontweight="bold"); ax2.grid(True, ls="--", alpha=0.35); ax2.legend(fontsize=8.0)
+            ax2.set_title("本机实测：宏观强弱化率 (单 k，缺 Fig.11 多 k 族)", fontsize=10.2, fontweight="bold"); ax2.grid(True, ls="--", alpha=0.35); ax2.legend(fontsize=8.0)
             ax3 = fig.add_subplot(gs[r_idx, 2])
             errs = [abs(d["err_pct"]) for d in items]
             ax3.axhspan(0, 10, color="#dcfce7", alpha=0.55, label="误差带 (≤10%)")
@@ -141,22 +144,29 @@ def render_generic_par01_board(
             ax3.set_title("定量误差：|Sim-Exp|/Exp (%)", fontsize=10.8, fontweight="bold"); ax3.legend(fontsize=8.0)
 
         elif rk == "fracture_band":
-            col1_fn(fig.add_subplot(gs[r_idx, 0]), crops.get("fig12"), "论文破裂形态基准", ["中心张拉主裂纹与断裂带宽度"], f"Row {r_idx+1} · 论文破坏形态")
+            col1_fn(fig.add_subplot(gs[r_idx, 0]), crops.get("fig12"), "论文破裂形态基准", ["中心张拉主裂纹与断裂带宽度"], f"Row {r_idx+1} · 论文 Fig.12 破坏形态")
             ax2 = fig.add_subplot(gs[r_idx, 1])
-            ax2.plot(ws, [d["p90_x"] for d in items], "o-", color="#b45309", lw=2.1, label="断裂带半宽 P90|x| (mm)")
-            ax2.set_title("本机复现：断裂带半宽演化", fontsize=10.8, fontweight="bold"); ax2.grid(True, ls="--", alpha=0.35); ax2.legend(fontsize=8.0)
+            if frac_imgs:
+                _crop_strip(ax2, frac_imgs[:3], "裂纹形态", [], "本机 1:1 复现：三态微裂纹破坏形态 (红张/蓝剪)")
+            else:
+                ax2.plot(ws, [d["p90_x"] for d in items], "o-", color="#b45309", lw=2.1, label="断裂带半宽 P90|x| (mm)")
+                ax2.set_title("本机代理指标：断裂带半宽 P90|x| (缺 3D 裂纹图)", fontsize=10.0, fontweight="bold"); ax2.grid(True, ls="--", alpha=0.35); ax2.legend(fontsize=8.0)
             ax3 = fig.add_subplot(gs[r_idx, 2])
             ax3.bar(x_i, [d["lat_pct"] for d in items], width=0.5, color="#d97706", alpha=0.85)
             ax3.set_xticks(x_i); ax3.set_xticklabels([d["cid"] for d in items]); ax3.set_title("定量对比：大偏转裂纹占比 |x|>8mm", fontsize=10.8, fontweight="bold")
 
         elif rk == "load_crack":
-            _crop_strip(fig.add_subplot(gs[r_idx, 0]), [crops.get("fig13a"), crops.get("fig13b"), crops.get("fig13c")], "荷载-裂纹演化", ["三态荷载与双胶结裂纹演进"], f"Row {r_idx+1} · 论文荷载-裂纹曲线")
+            _crop_strip(fig.add_subplot(gs[r_idx, 0]), [crops.get("fig13a"), crops.get("fig13b"), crops.get("fig13c")], "荷载-裂纹演化", ["三态荷载与双胶结裂纹演进"], f"Row {r_idx+1} · 论文 Fig.13 荷载-裂纹")
             ax2 = fig.add_subplot(gs[r_idx, 1])
+            ax2_r = ax2.twinx()
             for j, d in enumerate(items):
                 le = le_map.get(d["cid"])
                 if le is not None:
-                    ax2.plot(le["disp_mm"], le["load_kn"], color=pal[j % len(pal)], lw=2.0, label=f"{d['cid']} 荷载(kN)")
-            ax2.set_title("本机复现：荷载-位移演进", fontsize=10.8, fontweight="bold"); ax2.grid(True, ls="--", alpha=0.35); ax2.legend(fontsize=8.0)
+                    c_col = pal[j % len(pal)]
+                    ax2.plot(le["disp_mm"], le["load_kn"], color=c_col, lw=1.9, label=f"{d['cid']} 荷载(kN)")
+                    ax2_r.plot(le["disp_mm"], le["cracks"], "--", color=c_col, lw=1.4, alpha=0.85)
+            ax2.set_ylabel("荷载 (kN)", fontsize=9.0); ax2_r.set_ylabel("累计裂纹数 (虚线)", fontsize=9.0)
+            ax2.set_title("本机 1:1 复现：荷载(实线) × 累计微裂纹(虚线)", fontsize=10.2, fontweight="bold"); ax2.grid(True, ls="--", alpha=0.35); ax2.legend(loc="upper left", fontsize=7.6)
             ax3 = fig.add_subplot(gs[r_idx, 2])
             p_end = [float(le_map[d["cid"]]["precip_cracks"][-1]) if le_map.get(d["cid"]) is not None else 0.0 for d in items]
             g_end = [float(le_map[d["cid"]]["growth_cracks"][-1]) if le_map.get(d["cid"]) is not None else 0.0 for d in items]
@@ -181,17 +191,17 @@ def render_generic_par01_board(
             ax3.set_xticks(x_i); ax3.set_xticklabels([d["cid"] for d in items]); ax3.set_title("定量对比：峰值粘结能 (J)", fontsize=10.8, fontweight="bold")
 
         elif rk == "contact_rose":
-            col1_fn(fig.add_subplot(gs[r_idx, 0]), crops.get("fig16"), "论文接触力玫瑰图", ["接触法向力各向异性分布"], f"Row {r_idx+1} · 论文接触力玫瑰图")
-            ax2 = fig.add_subplot(gs[r_idx, 1], projection="polar")
-            max_f = []
-            for j, d in enumerate(items):
-                rm = rose_map.get(d["cid"])
-                if rm is not None:
-                    ax2.plot(rm[0], rm[1], color=pal[j % len(pal)], lw=1.9, label=d["cid"])
-                    max_f.append(float(rm[1].max()))
-                else:
-                    max_f.append(0.0)
-            ax2.set_title("本机复现：法向接触力极坐标分布 (N)", fontsize=10.5, fontweight="bold", pad=12); ax2.legend(loc="upper right", fontsize=7.8)
+            col1_fn(fig.add_subplot(gs[r_idx, 0]), crops.get("fig16"), "论文接触力玫瑰图", ["接触法向力各向异性分布"], f"Row {r_idx+1} · 论文 Fig.16 3D 玫瑰图")
+            max_f = [float(rose_map[d["cid"]][1].max()) if rose_map.get(d["cid"]) is not None else 0.0 for d in items]
+            if wave_img is not None:
+                _crop_strip(fig.add_subplot(gs[r_idx, 1]), [wave_img], "3D 玫瑰图", [], "本机 1:1 复现：3D 接触玫瑰矩阵 (All vs Strong)")
+            else:
+                ax2 = fig.add_subplot(gs[r_idx, 1], projection="polar")
+                for j, d in enumerate(items):
+                    rm = rose_map.get(d["cid"])
+                    if rm is not None:
+                        ax2.plot(rm[0], rm[1], color=pal[j % len(pal)], lw=1.9, label=d["cid"])
+                ax2.set_title("本机代理 2D 极坐标 (缺 3D 玫瑰图)", fontsize=10.0, fontweight="bold", pad=12); ax2.legend(loc="upper right", fontsize=7.8)
             ax3 = fig.add_subplot(gs[r_idx, 2])
             ax3.bar(x_i, max_f, width=0.5, color="#6366f1")
             ax3.set_xticks(x_i); ax3.set_xticklabels([d["cid"] for d in items]); ax3.set_title("定量对比：主方向平均接触力峰值 (N)", fontsize=10.8, fontweight="bold")
