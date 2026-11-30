@@ -108,6 +108,7 @@ def test_wave3_job_list_filters_artifact_exts_and_error_warning(tmp_path: Path, 
 
     # KnowledgePort surfaces error_warning instead of silent pass
     import itasca_geolab
+    import itasca_geolab.errors  # ensure submodule is bound independent of test order
     monkeypatch.setattr(itasca_geolab, "errors", None)
     kq = KnowledgePort(CapabilityRegistry()).query("bond", product="pfc3d", limit=2)
     assert kq["error_warning"] is not None and "personal_errors:" in kq["error_warning"]

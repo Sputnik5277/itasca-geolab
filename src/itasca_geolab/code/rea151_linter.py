@@ -776,7 +776,7 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
                 "msg": "Invalid PFC 9.0 plot keyword ('projection orthographic' or 'copyright active false') aborts bitmap export.",
                 "fix_action": "Use 'projection perspective|parallel' and 'legend active false' or 'copyright size 8 color white'.",
             })
-        if re.search(r"\bplot\s+['\"][^'\"]+['\"]\s+(?!item\b)", c, re.IGNORECASE) and len(re.findall(r"(?<![A-Za-z0-9_-])(outline|title-job|title|legend)\s+active\b", c, re.IGNORECASE)) >= 2:
+        if re.search(r"\bplot\s+['\"][^'\"]+['\"]\s+(?!item\b)", c, re.IGNORECASE) and len(re.findall(r"(?<![A-Za-z0-9_-])(outline|title-job|title|legend)\s+(?:active\b|size\b|color\b|font\b|text\b|position\b|['\"])", c, re.IGNORECASE)) >= 2:
             violations.append({
                 "rule": "PFC9_PLOT_CHAINED_SUBCOMMANDS", "severity": "CRITICAL", "line": ln, "content": c.strip()[:120],
                 "msg": "PFC 9.0 disallows chaining multiple top-level plot subcommands (outline/title/title-job/legend) on one command line.",
