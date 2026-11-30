@@ -163,3 +163,17 @@ def test_property_failure_cluster_ledger_dedup_and_malformed_resilience() -> Non
     res = cluster_failures_from_texts(texts, source_keys=[f"job_{i}.log" for i in range(len(texts))])
     assert isinstance(res, dict)
     assert "clusters" in res or len(res) > 0
+
+
+def test_property_spill_large_output_summary_bounds_context(tmp_path: Path) -> None:
+    """Large tool outputs (>12KB, e.g. 2.27MB stdout) must spill to disk and return bounded summary."""
+    from itasca_geolab.core.io_guards import spill_large_output_summary
+
+    small = spill_large_output_summary("ok", spill_path=tmp_path / "small.txt")
+    assert small["truncated"] is False and small["spill_path"] is None
+
+    big_text = "LINE\n" * 20_000
+    res = spill_large_output_summary(big_text, spill_path=tmp_path / "big.txt", max_bytes=12_288)
+    assert res["truncated"] is True
+    assert len(str(res["summary"]).encode("utf-8")) < 4096
+    assert (tmp_path / "big.txt").read_text(encoding="utf-8") == big_text

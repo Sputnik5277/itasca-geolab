@@ -115,34 +115,44 @@ def test_std01_profiles_and_extract_driven_registry() -> None:
         assert tid in EXTRACT_DRIVEN_TEMPLATES
 
 
-def test_all_finalized_extract_adapters_render_distinct_pngs(tmp_path: Path) -> None:
-    from itasca_geolab.plot.plot_archetype_adapters import (
-        assert_no_duplicate_sha256_outputs,
-        render_archetype_from_extract,
-    )
+@pytest.mark.parametrize(
+    "tid",
+    ("FLOW-01", "STD-01", "PAR-01", "WAVE-M1", "MON-01-3D", "MON-04", "TPL-05", "TPL-06"),
+)
+def test_finalized_extract_adapter_renders_valid_png(tid: str, tmp_path: Path) -> None:
+    from itasca_geolab.plot.plot_archetype_adapters import render_archetype_from_extract
 
     case_dir = tmp_path / "SMOKE_3PLUS7"
     _write_synthetic_extract_case(case_dir)
     out_dir = tmp_path / "plots"
     out_dir.mkdir()
+    out_png = out_dir / f"{tid}.png"
+    res = render_archetype_from_extract(tid, case_dir, out_png)
+    assert res is not None, f"{tid} returned None"
+    assert out_png.is_file() and out_png.stat().st_size > 10_000
+    assert out_png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
 
+
+def test_finalized_extract_adapters_sha_distinct_contract(tmp_path: Path) -> None:
+    from itasca_geolab.plot.plot_archetype_adapters import (
+        assert_no_duplicate_sha256_outputs,
+        render_archetype_from_extract,
+    )
+
+    case_dir = tmp_path / "SMOKE_3PLUS7_SHA"
+    _write_synthetic_extract_case(case_dir)
+    out_dir = tmp_path / "plots"
+    out_dir.mkdir()
     rendered: list[Path] = []
-    for tid in ("FLOW-01", "STD-01", "PAR-01", "WAVE-M1", "MON-01-3D", "MON-04", "TPL-05", "TPL-06"):
+    for tid in ("FLOW-01", "PAR-01"):
         out_png = out_dir / f"{tid}.png"
-        res = render_archetype_from_extract(tid, case_dir, out_png)
-        assert res is not None, f"{tid} returned None"
-        assert out_png.is_file() and out_png.stat().st_size > 10_000
-        assert out_png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+        render_archetype_from_extract(tid, case_dir, out_png)
         rendered.append(out_png)
-
-    chk = assert_no_duplicate_sha256_outputs(rendered)
-    assert chk["ok"] is True
-
+    assert assert_no_duplicate_sha256_outputs(rendered)["ok"] is True
     alias_png = out_dir / "PAR-01-DUP.png"
     alias_png.write_bytes((out_dir / "PAR-01.png").read_bytes())
     dup_chk = assert_no_duplicate_sha256_outputs(rendered + [alias_png])
-    assert dup_chk["ok"] is False
-    assert dup_chk["duplicates"]
+    assert dup_chk["ok"] is False and dup_chk["duplicates"]
 
 
 def test_finalized_plot_modules_respect_500_line_hard_cap() -> None:

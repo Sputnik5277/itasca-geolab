@@ -157,3 +157,25 @@ def validate_live_writeback_provenance(
             except Exception:
                 pass
     return False, "missing_paper_or_lab_provenance"
+
+
+def spill_large_output_summary(
+    text: str,
+    *,
+    spill_path: Path | str,
+    max_bytes: int = 12_288,
+    head_chars: int = 1500,
+    tail_chars: int = 1500,
+) -> dict[str, object]:
+    """Keep tool/stdout payloads bounded in agent context; spill full text to disk when > max_bytes."""
+    raw = text.encode("utf-8", errors="replace")
+    if len(raw) <= max_bytes:
+        return {"truncated": False, "total_bytes": len(raw), "summary": text, "spill_path": None}
+    sp = Path(spill_path)
+    sp.parent.mkdir(parents=True, exist_ok=True)
+    sp.write_bytes(raw)
+    summary = (
+        f"{text[:head_chars]}\n... [TRUNCATED {len(raw) - head_chars - tail_chars} bytes; full output at {sp}] ...\n"
+        f"{text[-tail_chars:]}"
+    )
+    return {"truncated": True, "total_bytes": len(raw), "summary": summary, "spill_path": str(sp)}
