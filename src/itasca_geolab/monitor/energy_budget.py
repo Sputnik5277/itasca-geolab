@@ -125,9 +125,15 @@ def summarize_energy_suite(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
 
     items = []
     for r in records:
-        e_strain = _pick(r, "strain_energy", "E_strain", "energy_strain", default=None)
+        e_strain = _pick(r, "strain_energy", "E_strain", default=None)
         if e_strain is None:
-            e_strain = float(r.get("energy_strain_linear") or 0.0) + float(r.get("energy_pbstrain") or 0.0)
+            if "energy_pbstrain" in r or "strain_pb" in r or "energy_strain_linear" in r or "strain_linear" in r:
+                e_strain = (
+                    float(r.get("energy_strain") or r.get("energy_strain_linear") or r.get("strain_linear") or 0.0)
+                    + float(r.get("energy_pbstrain") or r.get("strain_pb") or 0.0)
+                )
+            else:
+                e_strain = float(_pick(r, "energy_strain", default=0.0) or 0.0)
         b = compute_energy_budget(
             w_boundary=float(_pick(r, "boundary_work", "W_b", "energy_boundary", "wb", default=0.0) or 0.0),
             e_strain=float(e_strain),

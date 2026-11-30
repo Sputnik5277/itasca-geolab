@@ -60,7 +60,20 @@ def test_m2_energy_aliases_and_closeout_stem_keys(tmp_path: Path) -> None:
     assert suite["n_cases"] == 1
     assert suite["items"][0]["W_b"] == 8.0
     assert suite["items"][0]["E_strain"] == 5.0
-    assert suite["items"][0]["all_quasi_static_ok" if "all_quasi_static_ok" in suite["items"][0] else "quasi_static_ok"] is True
+    assert suite["items"][0]["quasi_static_ok"] is True
+
+    raw_pfc = summarize_energy_suite([{
+        "case_label": "Dry_raw",
+        "energy_boundary": 8.38121,
+        "energy_strain": 2.668921,
+        "energy_pbstrain": 2.740545,
+        "energy_slip": 0.5287652,
+        "energy_kinetic": 0.1240905,
+        "energy_damp": 0.3781403,
+        "energy_dashpot": 0.5224385,
+    }])["items"][0]
+    assert abs(raw_pfc["E_strain"] - 5.409466) < 1e-6
+    assert raw_pfc["closure_error_pct"] == 0.0
 
     # closeout_own_case should match render-review keys without .png extension
     cdir = tmp_path / "SMOKE_STEM_KEY"
