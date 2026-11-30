@@ -301,46 +301,19 @@ from .summary_aggregator import aggregate_case_summary as aggregate_case_summary
 
 
 def reconcile_plot_plan_with_disk(case_dir: str | Path) -> dict[str, Any]:
-    """Reconcile outputs/plot_plan.json against actual PNGs on disk, returning missing warnings."""
+    """Read-only reconciliation of outputs/plot_plan.json & plot_execution_receipt.json against disk PNGs."""
     cdir = Path(case_dir)
     plan_p = cdir / "outputs" / "plot_plan.json"
     if not plan_p.is_file():
-        return {"has_plan": False, "planned": 0, "matched": 0, "missing": [], "warnings": []}
+        return {"has_plan": False, "planned": 0, "matched": 0, "missing": [], "sha_mismatches": [], "warnings": []}
     try:
-        from ..plot.plot_plan_executor import execute_plot_plan
-        exec_res = execute_plot_plan(cdir, dry_run=False, write_receipt=False)
+        from ..plot.receipt_guard import verify_plot_plan_receipt_readonly
+        return verify_plot_plan_receipt_readonly(cdir)
     except Exception as exc:
         return {
-            "has_plan": True,
-            "planned": 0,
-            "matched": 0,
-            "missing": [],
+            "has_plan": True, "planned": 0, "matched": 0, "missing": [], "sha_mismatches": [],
             "warnings": [f"plot_plan_reconcile_error:{type(exc).__name__}: {exc}"],
         }
-    missing: list[str] = []
-    warnings: list[str] = []
-    matched = 0
-    for rec in exec_res.get("receipts") or []:
-        st = str(rec.get("status") or "")
-        if st in ("existing", "rendered"):
-            matched += 1
-        else:
-            fid = str(rec.get("figure_id") or "")
-            tid = str(rec.get("template_id") or "")
-            label = f"{fid}({tid})" if tid else fid
-            missing.append(label)
-            warnings.append(f"plot_plan_missing_figure:{label}: status={st}")
-    return {
-        "has_plan": True,
-        "planned": int(exec_res.get("total_planned", 0)),
-        "matched": matched,
-        "missing": missing,
-        "l1_planned_count": int(exec_res.get("l1_planned_count", 0)),
-        "l1_delivered_count": int(exec_res.get("l1_delivered_count", 0)),
-        "l1_missing_paper_figs": list(exec_res.get("l1_missing_paper_figs") or []),
-        "l1_1to1_coverage_pct": float(exec_res.get("l1_1to1_coverage_pct", 100.0)),
-        "warnings": warnings,
-    }
 
 
 def check_table2_stress_completeness(case_dir: str | Path) -> dict[str, Any]:

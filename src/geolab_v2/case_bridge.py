@@ -35,7 +35,9 @@ def is_protected_formal_case(case_id: str, case_dir: Path | None = None) -> tupl
 
 def validate_case_id(case_id: str) -> str:
     cid = (case_id or "").strip()
-    if not SAFE_CASE_ID_RE.match(cid) or ".." in cid or "/" in cid or "\\" in cid:
+    _base = cid.split(".", 1)[0].upper()
+    _win_res = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+    if not SAFE_CASE_ID_RE.match(cid) or ".." in cid or "/" in cid or "\\" in cid or cid.endswith(".") or _base in _win_res:
         raise ValueError(f"Unsafe or invalid case_id: {case_id!r} (must match {SAFE_CASE_ID_RE.pattern})")
     return cid
 

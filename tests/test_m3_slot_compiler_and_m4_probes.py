@@ -161,7 +161,7 @@ def test_r10_catalog_port_code_and_monitor_domains_and_6_tools(tmp_path: Path) -
     sup = OutOfProcessSupervisor(runtime_dir=tmp_path / "rt", enforce_dual_host_lock=False)
     mcp = build_v2_server(sup)
     assert len(asyncio.run(mcp.list_tools())) == 7
-    assert len(RULE_CATALOG) == 81
+    assert len(RULE_CATALOG) == 83
 
 
 def test_r11_consolidator_blocks_live_own_library_write_under_pytest(tmp_path: Path) -> None:

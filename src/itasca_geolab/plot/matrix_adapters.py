@@ -218,6 +218,74 @@ def render_tpl05_1x3_with_tensile_shear(
     return out_png
 
 
+def _load_energy_budget_columns(en_p: Path) -> dict[str, np.ndarray] | None:
+    """Header-aware loader for probe_energy_budget.csv with positional fallback for headerless files."""
+    header: list[str] | None = None
+    rows_f: list[list[float]] = []
+    with en_p.open("r", encoding="utf-8", errors="ignore") as fh:
+        for raw_ln in fh:
+            s = raw_ln.strip()
+            if not s or s.startswith("#") or s.startswith("-"):
+                continue
+            parts = [p.strip() for p in (s.split(",") if "," in s else s.split()) if p.strip()]
+            try:
+                vals = [float(x) for x in parts]
+            except ValueError:
+                if header is None and len(parts) >= 5:
+                    header = [p.lower() for p in parts]
+                continue
+            if len(vals) >= 5:
+                rows_f.append(vals)
+    if len(rows_f) < 5:
+        return None
+    arr = np.asarray(rows_f, dtype=float)
+    z = np.zeros(len(arr), dtype=float)
+    if header is not None:
+        hmap = {name: i for i, name in enumerate(header) if i < arr.shape[1]}
+        def _col(names: tuple[str, ...], fb: int | None = None) -> np.ndarray:
+            for nm in names:
+                if nm in hmap:
+                    return arr[:, hmap[nm]]
+            return arr[:, fb] if (fb is not None and fb < arr.shape[1]) else z
+        dp = _col(("energy_dashpot", "dashpot_energy"), None) + _col(("energy_damp", "damp_energy"), None)
+        if not np.any(dp) and "energy_dissipated" in hmap:
+            dp = arr[:, hmap["energy_dissipated"]]
+        return {
+            "step": _col(("step", "cycle", "time"), 0),
+            "es": _col(("energy_strain", "strain_linear", "strain_energy"), 1),
+            "sl": _col(("energy_slip", "slip_energy"), 2),
+            "ki": _col(("energy_kinetic", "kinetic_energy"), 3),
+            "pb": _col(("energy_pbstrain", "strain_pb", "bond_energy"), 4),
+            "dp": dp,
+            "eb": _col(("energy_boundary", "boundary_work"), None),
+        }
+    return {
+        "step": arr[:, 0], "es": arr[:, 1], "sl": arr[:, 2], "ki": arr[:, 3],
+        "pb": arr[:, 4], "dp": arr[:, 5] if arr.shape[1] >= 6 else z,
+        "eb": arr[:, 6] if arr.shape[1] >= 7 else z,
+    }
+
+
+def _resolve_tpl06_ek_prepeak_pct(metrics: Mapping[str, Any], cols: Mapping[str, np.ndarray] | None) -> float:
+    """Resolve canonical pre-peak quasi-static E_k/W_b (%) without conflating post-peak brittle burst."""
+    if metrics.get("ek_eb_prepeak_pct") is not None:
+        return float(metrics["ek_eb_prepeak_pct"])
+    if metrics.get("ek_eb_max_prepeak") is not None:
+        return float(metrics["ek_eb_max_prepeak"]) * 100.0
+    if metrics.get("ek_eb_boundary_final_pct") is not None:
+        return float(metrics["ek_eb_boundary_final_pct"])
+    if cols is None:
+        return 0.0
+    est = cols["es"] + cols["pb"]
+    pk_idx = int(np.argmax(est))
+    pre_ki = cols["ki"][: pk_idx + 1]
+    eb = cols.get("eb")
+    if eb is not None and float(np.max(eb[: pk_idx + 1])) > 1e-12:
+        denom = np.maximum(eb[: pk_idx + 1], 1e-9)
+        return float(np.max(pre_ki / denom) * 100.0)
+    return float(np.max(pre_ki) / max(float(est[pk_idx]), 1e-9) * 100.0)
+
+
 def render_tpl06_2x2_multicond(
     case_dir: Path,
     out_png: Path,
@@ -225,7 +293,7 @@ def render_tpl06_2x2_multicond(
     conds: Sequence[tuple[str, Path, Mapping[str, Any]]],
     title: str = "",
 ) -> Path | None:
-    """Render 2x2 multi-condition TPL-06: 6-channel energy + instability + stacked budget + quasi-static gate."""
+    """Render 2x2 multi-condition TPL-06: 6-channel energy + instability + stacked budget + pre-peak quasi-static gate."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -239,24 +307,11 @@ def render_tpl06_2x2_multicond(
         en_p = sub / "probe_energy_budget.csv"
         if not en_p.is_file():
             continue
-        rows_f = []
-        with en_p.open("r", encoding="utf-8", errors="ignore") as fh:
-            for raw_ln in fh:
-                s = raw_ln.strip()
-                if not s or s.startswith("#") or s.startswith("-"):
-                    continue
-                parts = s.replace(",", " ").split()
-                try:
-                    vals = [float(x) for x in parts]
-                except ValueError:
-                    continue
-                if len(vals) >= 5:
-                    rows_f.append(vals)
-        if len(rows_f) < 5:
+        cols = _load_energy_budget_columns(en_p)
+        if cols is None:
             continue
-        arr = np.asarray(rows_f, dtype=float)
-        m = load_condition_metrics(sub, cid, {})
-        loaded.append({"cid": cid, "arr": arr, "m": m})
+        m = load_condition_metrics(sub, cid, {}, case_dir=case_dir)
+        loaded.append({"cid": cid, "cols": cols, "m": m})
     if not loaded:
         return None
 
@@ -265,11 +320,11 @@ def render_tpl06_2x2_multicond(
 
     for ax, idx_pick, tag in [(axes[0, 0], 0, "首组代表"), (axes[0, 1], -1, "末组对比")]:
         it = loaded[idx_pick]
-        arr = it["arr"]
-        tau = (arr[:, 0] - arr[0, 0]) / max(arr[-1, 0] - arr[0, 0], 1.0) * 100.0
-        es, sl, ki, pb = arr[:, 1], arr[:, 2], arr[:, 3], arr[:, 4]
-        dp = arr[:, 5] if arr.shape[1] >= 6 else np.zeros_like(es)
-        tot = es + sl + ki + pb + dp
+        c_d = it["cols"]
+        st = c_d["step"]
+        tau = (st - st[0]) / max(float(st[-1] - st[0]), 1.0) * 100.0
+        es, sl, ki, pb, dp = c_d["es"], c_d["sl"], c_d["ki"], c_d["pb"], c_d["dp"]
+        tot = c_d["eb"] if float(np.max(c_d["eb"])) > 1e-12 else (es + sl + ki + pb + dp)
         for lbl, yv, c in [("总输入功", tot, "#111827"), ("线弹性", es, "#2563eb"), ("粘结能", pb, "#0d9488"), ("滑移耗散", sl, "#d97706"), ("阻尼耗散", dp, "#7c3aed"), ("动能", ki, "#dc2626")]:
             ax.plot(tau, yv, lw=1.8, color=c, label=lbl)
         ax.axvline(82.0, color="#64748b", ls="--", lw=1.1)
@@ -278,21 +333,25 @@ def render_tpl06_2x2_multicond(
         ax.set_xlabel("加载进程 (%)"); ax.set_ylabel("机械能 (J)"); ax.grid(True, ls="--", alpha=0.3); ax.legend(loc="upper left", fontsize=7.8, ncol=2)
 
     x_i = np.arange(len(loaded))
-    es_e = [float(x["arr"][-1, 1] + x["arr"][-1, 4]) for x in loaded]
-    sl_e = [float(x["arr"][-1, 2]) for x in loaded]
-    dp_e = [float(x["arr"][-1, 5] if x["arr"].shape[1] >= 6 else 0.0) for x in loaded]
+    es_e = [float(x["cols"]["es"][-1] + x["cols"]["pb"][-1]) for x in loaded]
+    sl_e = [float(x["cols"]["sl"][-1]) for x in loaded]
+    dp_e = [float(x["cols"]["dp"][-1]) for x in loaded]
     axes[1, 0].bar(x_i, es_e, color="#2563eb", label="储存应变能")
     axes[1, 0].bar(x_i, sl_e, bottom=es_e, color="#d97706", label="滑移耗散能")
     axes[1, 0].bar(x_i, dp_e, bottom=np.add(es_e, sl_e), color="#7c3aed", label="阻尼耗散能")
     axes[1, 0].set_xticks(x_i); axes[1, 0].set_xticklabels([x["cid"] for x in loaded])
     axes[1, 0].set_title("(c) 多工况终态能量分配堆叠", fontsize=10.5, fontweight="bold"); axes[1, 0].legend(fontsize=8.2)
 
-    ek_pcts = [float(x["m"].get("ek_eb_boundary_final_pct", float(np.max(x["arr"][:, 3]) / max(float(np.max(x["arr"][:, 1] + x["arr"][:, 4])), 1e-9) * 100.0))) for x in loaded]
-    axes[1, 1].bar(x_i, ek_pcts, width=0.5, color="#0d9488", label="动能占比 E_k/W_b (%)")
+    ek_pcts = [_resolve_tpl06_ek_prepeak_pct(x["m"], x["cols"]) for x in loaded]
+    axes[1, 1].bar(x_i, ek_pcts, width=0.5, color="#0d9488", label="峰前准静态 E_k/W_b (%)")
     axes[1, 1].axhline(1.0, color="#dc2626", ls="--", lw=1.4, label="准静态红线 (1.0%)")
+    for xv, val, item in zip(x_i, ek_pcts, loaded):
+        post_p = item["m"].get("ek_eb_postpeak_final_pct")
+        note = f"{val:.2f}%" + (f"\n(峰后:{post_p:.2f}%)" if post_p is not None else "")
+        axes[1, 1].text(xv, val + 0.04, note, ha="center", va="bottom", fontsize=7.8, color="#0f172a")
     axes[1, 1].set_xticks(x_i); axes[1, 1].set_xticklabels([x["cid"] for x in loaded])
-    axes[1, 1].set_ylim(0, max(1.3, max(ek_pcts) * 1.3))
-    axes[1, 1].set_title("(d) 准静态验真（E_k/W_b < 1% & I << 1e-3）", fontsize=10.5, fontweight="bold"); axes[1, 1].legend(fontsize=8.2)
+    axes[1, 1].set_ylim(0, max(1.3, max(ek_pcts) * 1.45))
+    axes[1, 1].set_title("(d) 峰前准静态验真（E_k/W_b < 1% & I << 1e-3）", fontsize=10.5, fontweight="bold"); axes[1, 1].legend(fontsize=8.2)
 
     fig.tight_layout(rect=[0, 0, 1, 0.93])
     out_png.parent.mkdir(parents=True, exist_ok=True)

@@ -240,7 +240,7 @@ class DurableLedger:
             if error is not None:
                 sets.append("error_json = ?")
                 vals.append(json.dumps(error, ensure_ascii=False))
-            where = "job_id = ?"
+            where = "job_id = ? AND status NOT IN ('SUCCEEDED', 'FAILED', 'CANCELLED', 'CRASHED')"
             vals.append(job_id)
             if fence_token is not None:
                 where += " AND fence_token = ?"

@@ -144,21 +144,26 @@ def validate_png_visual_sanity(
 
 
 def assert_plot_plan_fulfilled(case_dir: Path, *, strict: bool = False) -> dict[str, Any]:
-    """Verify outputs/plot_plan.json required L1_paper_1to1 figures exist on disk."""
-    plan_p = Path(case_dir) / "outputs" / "plot_plan.json"
-    if not plan_p.is_file():
-        return {"has_plan": False, "planned": 0, "delivered": 0, "missing_l1": []}
-    from ..plot.plot_plan_executor import execute_plot_plan
+    """Read-only verification that outputs/plot_plan.json L1 figures exist and match receipt SHA-256."""
+    from ..plot.receipt_guard import verify_plot_plan_receipt_readonly
 
-    exec_res = execute_plot_plan(case_dir, dry_run=False, write_receipt=False)
-    missing_l1 = list(exec_res.get("l1_missing_paper_figs") or [])
+    res = verify_plot_plan_receipt_readonly(case_dir)
+    if not res.get("has_plan"):
+        return {"has_plan": False, "planned": 0, "delivered": 0, "missing_l1": [], "sha_mismatches": []}
+    missing_l1 = list(res.get("l1_missing_paper_figs") or [])
+    sha_mismatches = list(res.get("sha_mismatches") or [])
+    if strict and sha_mismatches:
+        raise ValueError(
+            f"Plot receipt integrity gate blocked closeout: {', '.join(sha_mismatches)}"
+        )
     if strict and missing_l1:
         raise ValueError(
             f"Plot plan fulfillment gate blocked closeout: missing L1 figures {', '.join(missing_l1)}"
         )
     return {
         "has_plan": True,
-        "planned": int(exec_res.get("total_planned", 0)),
-        "delivered": int(exec_res.get("rendered_count", 0)) + int(exec_res.get("existing_count", 0)),
+        "planned": int(res.get("planned", 0)),
+        "delivered": int(res.get("matched", 0)),
         "missing_l1": missing_l1,
+        "sha_mismatches": sha_mismatches,
     }

@@ -20,7 +20,7 @@ PAR01_SKIPPED_EXPERIMENT_TYPES: tuple[str, ...] = (
 
 _CROP_IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 _CROP_KEY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("fig9_10", re.compile(r"(?:^|[^a-z0-9])fig[_-]?9(?:[_-]?10)?(?:$|[_\s.-])", re.IGNORECASE)),
+    ("fig9_10", re.compile(r"(?:^|[^a-z0-9])fig[_-]?9[_-]10(?:$|[_\s.-])", re.IGNORECASE)),
     ("fig13", re.compile(r"(?:^|[^a-z0-9])fig[_-]?13[a-z]?(?:$|[_\s.-])", re.IGNORECASE)),
     ("fig5b", re.compile(r"(?:^|[^a-z0-9])fig[_-]?5b?(?:$|[_\s.-])", re.IGNORECASE)),
     ("fig4", re.compile(r"(?:^|[^a-z0-9])fig[_-]?4[a-z]?(?:$|[_\s.-])", re.IGNORECASE)),
@@ -35,7 +35,7 @@ _PAR01_ROW_CROP_ALIASES: dict[str, tuple[str, ...]] = {
     "fig5b": ("fig5b", "fig5"),
     "fig6": ("fig6", "fig6a"),
     "fig7": ("fig7",),
-    "fig9_10": ("fig9_10", "fig9a", "fig9", "fig10"),
+    "fig9_10": ("fig9_10", "fig9a", "fig9b"),
     "fig13": ("fig13",),
 }
 
@@ -171,6 +171,25 @@ def _col1_crop_or_card(ax: Any, crop_path: Path | None, card_title: str, card_li
     ax.set_title(title, fontsize=10.8, fontweight="bold", color="#0f172a", pad=6)
 
 
+def is_han2022_coal_case(
+    crops: Mapping[str, Path],
+    items: Sequence[Mapping[str, Any]],
+    spec: Mapping[str, Any] | None = None,
+) -> bool:
+    """Strictly distinguish Han2022 coal cleat cases from generic multi-paper cases."""
+    fam = str((spec or {}).get("paper_family") or "").strip().lower()
+    if fam == "han2022":
+        return True
+    if fam and fam != "han2022":
+        return False
+    if any(int(d.get("sj_broken", 0) or 0) > 0 for d in items):
+        return True
+    if "fig4" in crops and "fig5b" in crops:
+        return True
+    han_hits = sum(1 for k in ("fig4", "fig5b", "fig6", "fig7", "fig9_10") if k in crops)
+    return han_hits >= 2
+
+
 def render_par01_dynamic_from_extract(
     case_dir: Path,
     out_png: Path,
@@ -192,7 +211,12 @@ def render_par01_dynamic_from_extract(
         return None
     spec = dict(p_spec or {})
     crops = discover_paper_crops(case_dir, spec.get("paper_crops"))
-    is_han_crops = any(k in crops for k in ("fig4", "fig5b", "fig6", "fig7", "fig9_10"))
+    is_han_crops = is_han2022_coal_case(crops, items, spec)
+    if not is_han_crops:
+        has_generic = any(k in crops for k in ("fig3a", "fig8", "fig9", "fig11", "fig12", "fig13a", "fig14", "fig15", "fig16")) or any((sub / "load_energy.csv").is_file() or (sub / "contacts.csv").is_file() for _, sub, _ in conds)
+        if has_generic:
+            from .par01_generic_rows import render_generic_par01_board
+            return render_generic_par01_board(case_dir, out_png, items=items, conds=conds, crops=crops, title=title, col1_fn=_col1_crop_or_card)
 
     row_keys: list[str] = ["fig4", "fig5b"]
     if any(d["ages_ms"] is not None and d["sum_m0"] > 0 for d in items):
@@ -213,7 +237,7 @@ def render_par01_dynamic_from_extract(
 
     for r_idx, rk in enumerate(row_keys):
         if rk == "fig4":
-            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), resolve_par01_row_crop("fig4", crops) or crops.get("fig3a") or crops.get("fig3"), "参考基准 · 宏观应力-应变", [f"试验峰值: {exp_v[0]:.2f} → {exp_v[-1]:.2f} MPa"], "Row 1 · Fig. 4 基准应力-应变" if is_han_crops else "Row 1 · 宏观应力-应变曲线")
+            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), resolve_par01_row_crop("fig4", crops), "参考基准 · 宏观应力-应变", [f"试验峰值: {exp_v[0]:.2f} → {exp_v[-1]:.2f} MPa"], "Row 1 · Fig. 4 基准应力-应变" if is_han_crops else "Row 1 · 宏观应力-应变曲线")
             ax2 = fig.add_subplot(gs[r_idx, 1])
             for j, d in enumerate(items):
                 ax2.plot(d["eps"], d["sig"], color=pal[j % len(pal)], lw=2.1, label=f"{d['cid']} (w={d['w']:.2f}%, {d['sig_pk']:.3f} MPa)")
@@ -223,7 +247,7 @@ def render_par01_dynamic_from_extract(
             ax3.set_xticks(x_i); ax3.set_xticklabels([d["cid"] for d in items]); ax3.set_title("定量对比：峰强幅值对撞", fontsize=10.8, fontweight="bold"); ax3.legend(fontsize=8.0)
 
         elif rk == "fig5b":
-            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), resolve_par01_row_crop("fig5b", crops) or crops.get("fig13b") or crops.get("fig15"), "参考基准 · 抗拉强度衰减律", ["指数弱化对比基准"], "Row 2 · Fig. 5(b) 强度衰减" if is_han_crops else "Row 2 · 强度随含水率衰减与误差")
+            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), resolve_par01_row_crop("fig5b", crops), "参考基准 · 抗拉强度衰减律", ["指数弱化对比基准"], "Row 2 · Fig. 5(b) 强度衰减" if is_han_crops else "Row 2 · 强度随含水率衰减与误差")
             ax2 = fig.add_subplot(gs[r_idx, 1])
             ax2.plot(ws, sim_v, "o-", color="#dc2626", lw=2.1, label="PFC3D 复现")
             ax2.scatter(ws, exp_v, marker="s", s=55, facecolor="none", edgecolor="#0f172a", label="基准均值")

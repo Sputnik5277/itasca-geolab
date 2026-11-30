@@ -253,6 +253,7 @@ def execute_plot_plan(
     extract_dir: str | Path | None = None,
     auto_crop_legend: bool = True,
     allow_unproven_existing: bool = False,
+    force_overwrite: bool = False,
 ) -> dict[str, Any]:
     """Read outputs/plot_plan.json (or explicit dict), execute/reconcile planned plots, and return receipts."""
     cdir = Path(case_dir)
@@ -340,8 +341,9 @@ def execute_plot_plan(
 
         if not dry_run:
             from .plot_archetype_adapters import EXTRACT_DRIVEN_TEMPLATES, render_archetype_from_extract
-
-            if tid.upper() in EXTRACT_DRIVEN_TEMPLATES:
+            from .receipt_guard import should_preserve_verified_png
+            _keep = should_preserve_verified_png(fig, pdir=pdir, png_files=png_files, prior_shas=prior_shas, match_fn=_match_existing_png, force_overwrite=force_overwrite)
+            if _keep is None and tid.upper() in EXTRACT_DRIVEN_TEMPLATES:
                 pdir.mkdir(parents=True, exist_ok=True)
                 out_p = pdir / f"{fid or tid.lower()}.png"
                 ad_res = render_archetype_from_extract(

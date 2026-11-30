@@ -49,6 +49,8 @@ RULE_CATALOG: tuple[dict[str, Any], ...] = (
     {"rule": "AE_FAKE_RANDOM_DATA", "mac_alias": "AE_FAKE_RANDOM_DATA", "severity": "CRITICAL", "category": "physics_safety"},
     {"rule": "PFC9_EMBEDDED_PY_MODEL_RESET", "mac_alias": "PFC9_EMBEDDED_PY_MODEL_RESET", "severity": "CRITICAL", "category": "pfc9_syntax"},
     {"rule": "PFC9_INVALID_PLOT_KEYWORD", "mac_alias": "PFC9_INVALID_PLOT_KEYWORD", "severity": "CRITICAL", "category": "pfc9_syntax"},
+    {"rule": "PFC9_PLOT_CHAINED_SUBCOMMANDS", "mac_alias": "PFC9_PLOT_CHAINED_SUBCOMMANDS", "severity": "CRITICAL", "category": "pfc9_syntax"},
+    {"rule": "PFC9_PLOT_LEGEND_SIZE_RANGE", "mac_alias": "PFC9_PLOT_LEGEND_SIZE_RANGE", "severity": "CRITICAL", "category": "pfc9_syntax"},
     {"rule": "FLAC3D_REFLECT_WITHOUT_MERGE", "mac_alias": "FLAC3D_REFLECT_WITHOUT_MERGE", "severity": "CRITICAL", "category": "physics_safety"},
     {"rule": "FLAC3D_RANGE_COMPOUND_NOT", "mac_alias": "FLAC3D_RANGE_COMPOUND_NOT", "severity": "WARNING", "category": "physics_safety"},
     {"rule": "PFC9_PROGRAM_CALL_LF_SWALLOW", "mac_alias": "PFC9_PROGRAM_CALL_LF_SWALLOW", "severity": "WARNING", "category": "pfc9_syntax"},

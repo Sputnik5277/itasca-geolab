@@ -776,6 +776,19 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
                 "msg": "Invalid PFC 9.0 plot keyword ('projection orthographic' or 'copyright active false') aborts bitmap export.",
                 "fix_action": "Use 'projection perspective|parallel' and 'legend active false' or 'copyright size 8 color white'.",
             })
+        if re.search(r"\bplot\s+['\"][^'\"]+['\"]\s+(?!item\b)", c, re.IGNORECASE) and len(re.findall(r"(?<![A-Za-z0-9_-])(outline|title-job|title|legend)\s+active\b", c, re.IGNORECASE)) >= 2:
+            violations.append({
+                "rule": "PFC9_PLOT_CHAINED_SUBCOMMANDS", "severity": "CRITICAL", "line": ln, "content": c.strip()[:120],
+                "msg": "PFC 9.0 disallows chaining multiple top-level plot subcommands (outline/title/title-job/legend) on one command line.",
+                "fix_action": "Split into separate it.command('plot <name> <subcmd> ...') calls, one top-level plot modifier per line.",
+            })
+        _lm = re.search(r"\bplot\b[^\n]*\blegend\b[^\n]*\bsize\s+(\d+)\s*[, ]\s*(\d+)", c, re.IGNORECASE)
+        if _lm and not re.search(r"\bitem\s+create\b", c, re.IGNORECASE) and not (25 <= int(_lm.group(1)) <= 50):
+            violations.append({
+                "rule": "PFC9_PLOT_LEGEND_SIZE_RANGE", "severity": "CRITICAL", "line": ln, "content": c.strip()[:120],
+                "msg": f"PFC 9.0 plot legend width ({_lm.group(1)}) is outside allowed integer range [25, 50].",
+                "fix_action": "Set plot legend size width to an integer in [25, 50], e.g. 'size 25,40'.",
+            })
     # #46: FLAC3D zone reflect without zone gridpoint merge (V02 center-axis seam bug 2026-11-23)
     if ext in {".f3dat", ".dat"} and re.search(r"\bzone\s+reflect\b", full_lower):
         if not re.search(r"\bzone\s+(?:gridpoint\s+merge|attach)\b", full_lower):

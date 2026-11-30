@@ -269,7 +269,7 @@ def render_flow01_from_extract(
     sig0 = float(mets[0].get("peak_sigma_t_mpa", 1.20)) if mets else 1.20
     sig1 = float(mets[-1].get("peak_sigma_t_mpa", 0.20)) if mets else 0.20
     drop_pct = (sig1 - sig0) / max(sig0, 1e-9) * 100.0
-    max_ek = max((float(m.get("ek_eb_boundary_final_pct", 0.4)) for m in mets), default=0.4)
+    max_ek = max((float(m.get("ek_eb_prepeak_pct", m.get("ek_eb_boundary_final_pct", 0.4))) for m in mets), default=0.4)
     sj0 = int(mets[0].get("sj_broken", 0)) if mets else 0
     sj_max = max((int(m.get("sj_broken", 0)) for m in mets), default=0)
     cr0 = int(mets[0].get("crack_total", 0)) if mets else 0
