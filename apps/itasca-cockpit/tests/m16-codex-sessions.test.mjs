@@ -384,3 +384,80 @@ test("M16-7 (Red-team regression): cleanly-closed WAL zero side-files, 450+ exec
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("M16-8 (Chained Coupling): running & <=30m recent sessions outrank >2h stale idle sim roots and cap at <=12 within 11KB", async () => {
+  const tmpAgy = fs.mkdtempSync(path.join(os.tmpdir(), "m16-rank-agy-"));
+  const tmpCodex = fs.mkdtempSync(path.join(os.tmpdir(), "m16-rank-codex-"));
+  try {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const convDir = path.join(tmpAgy, "conversations");
+    const annDir = path.join(tmpAgy, "annotations");
+    fs.mkdirSync(convDir, { recursive: true });
+    fs.mkdirSync(annDir, { recursive: true });
+
+    const pbVarint = (n) => {
+      let v = BigInt(n);
+      const out = [];
+      while (v >= 0x80n) { out.push(Number((v & 0x7fn) | 0x80n)); v >>= 7n; }
+      out.push(Number(v));
+      return Buffer.from(out);
+    };
+    const pbVarField = (f, n) => Buffer.concat([pbVarint((f << 3) | 0), pbVarint(n)]);
+    const pbBytes = (f, buf) => Buffer.concat([pbVarint((f << 3) | 2), pbVarint(buf.length), buf]);
+    const pbStr = (f, s) => pbBytes(f, Buffer.from(String(s), "utf8"));
+    const makeMeta = (sec) => Buffer.concat([pbBytes(1, pbVarField(1, sec)), pbBytes(8, pbVarField(1, sec + 1))]);
+    const makeCall = (cid, tool, args) => Buffer.concat([pbStr(1, cid), pbStr(2, tool), pbStr(3, JSON.stringify(args))]);
+    const mkConv = (id, title, tsSec, focusTxt, status = 3) => {
+      const p = path.join(convDir, `${id}.db`);
+      const db = new DatabaseSync(p);
+      db.exec("CREATE TABLE trajectory_metadata_blob (id TEXT PRIMARY KEY, data BLOB); CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, metadata BLOB, step_payload BLOB);");
+      db.prepare("INSERT INTO trajectory_metadata_blob VALUES ('main', ?)").run(pbStr(3, id));
+      db.prepare("INSERT INTO steps VALUES (0, 132, ?, ?, ?)").run(status, makeMeta(tsSec), makeCall("call_1001", "update_focus", { focus: focusTxt }));
+      db.close();
+      fs.writeFileSync(path.join(annDir, `${id}.pbtxt`), `title:"${title}"`);
+    };
+
+    // 5 stale (10h old) idle sim sessions with case_hints
+    for (let i = 0; i < 5; i++) {
+      mkConv(`eeee000${i}-0000-4000-8000-00000000000${i}`, `Stale Sim V0${i}`, nowSec - 10 * 3600 - i * 60, `V0${i}_Old_Case done`, 3);
+    }
+    // 1 fresh (5s old) idle non-sim AGY session (simulating between-step gap) + 1 running AGY session
+    const hotIdleId = "ffff0001-0000-4000-8000-000000000001";
+    const runningId = "ffff0002-0000-4000-8000-000000000002";
+    mkConv(hotIdleId, "Codex接入效果分析", nowSec - 5, "Checking cockpit timeline", 3);
+    mkConv(runningId, "Codex会话接入与时间轴同构", nowSec - 2, "Running live verification", 8);
+
+    // 1 Codex root with separator noise in title
+    const codexId = "11112222-3333-7333-8333-444455556666";
+    createCodexDb(path.join(tmpCodex, "state_5.sqlite"), [
+      { id: codexId, created_at: nowSec - 30, updated_at: nowSec - 3, source: "vscode", title: '## "【Itasca-GeoLab v2 基准测试 · CMP_V03a_Zhu2025】 ==================…": /tmp/pasted.txt' },
+    ]);
+
+    await callMcp(
+      {
+        ITASCA_AGY_DIR: tmpAgy,
+        ITASCA_CODEX_DIR: tmpCodex,
+        ITASCA_SIM_SSH: "nobody@127.0.0.1",
+        ITASCA_SIM_SSH_KEY: "/tmp/nonexistent_m16_rank_key",
+        ITASCA_SSH_MUX: "0",
+        ITASCA_V2_HEALTH_DISABLE: "1",
+      },
+      async (rpc) => {
+        const res = await rpc("tools/call", { name: "cockpit_host_status", arguments: {} });
+        const agents = res.result?.structuredContent?.agents;
+        const ids = agents.roots.map((r) => r.id);
+        assert.ok(ids.includes(runningId), "Running AGY root must be included");
+        assert.ok(ids.includes(hotIdleId), "Hot <=30m AGY session must not be evicted by 10h-old stale sim roots");
+        assert.ok(ids.includes(`codex:${codexId}`), "Codex root must be included");
+        assert.ok(ids.indexOf(hotIdleId) < ids.indexOf("eeee0000-0000-4000-8000-000000000000"), "Hot recent session must outrank 10h-old stale sim session");
+        const codexRoot = agents.roots.find((r) => r.id === `codex:${codexId}`);
+        assert.ok(!codexRoot.title.includes("==="), `Codex title separator noise not stripped: ${codexRoot.title}`);
+        assert.ok(agents.roots.length <= 12);
+        assert.ok(Buffer.byteLength(JSON.stringify(agents), "utf8") <= 11000);
+      },
+    );
+  } finally {
+    fs.rmSync(tmpAgy, { recursive: true, force: true });
+    fs.rmSync(tmpCodex, { recursive: true, force: true });
+  }
+});

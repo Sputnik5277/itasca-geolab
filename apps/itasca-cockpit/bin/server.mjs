@@ -4547,6 +4547,7 @@ function probeLocalAgents(lockScope = "") {
   let roots = Array.from(rootById.values()).filter((r) => {
     if (r.matches_lock || r.subagents.length > 0 || r.steps.length > 0) return true;
     if (r.has_running && r.age_s <= ACTIVE_AGE_CAP_S) return true;
+    if (r.age_s <= ACTIVE_AGE_CAP_S && (r.latest_tool || r.focus)) return true;
     return SIM_ROOT_HINT_RE.test(`${r.title} ${r.focus}`);
   });
 
@@ -4581,9 +4582,21 @@ function probeLocalAgents(lockScope = "") {
     ((Array.isArray(r.case_hints) && r.case_hints.length > 0) ||
       /(?:geolab|flac3d|pfc3d|3dec|udec|itasca|dfn|割理|煤岩|仿真|复现|标定|\b(?:V\d{2}[a-z]?|S\d{2}[a-z]?|CMP_|SMOKE_)|A\d+-A\d+\s+solves?)/i.test(`${r.title || ""} ${r.focus || ""}`));
 
+  const isRecentHot = (r) => r.has_running || r.age_s <= 1800;
+  const isStaleIdle = (r) => !r.has_running && r.age_s > 7200;
+
   roots.sort((a, b) => {
-    if (a.matches_lock !== b.matches_lock) return a.matches_lock ? -1 : 1;
     if (a.has_running !== b.has_running) return a.has_running ? -1 : 1;
+    if (a.has_running && b.has_running && a.matches_lock !== b.matches_lock) {
+      return a.matches_lock ? -1 : 1;
+    }
+    const aStale = isStaleIdle(a);
+    const bStale = isStaleIdle(b);
+    if (aStale !== bStale) return aStale ? 1 : -1;
+    const aHot = isRecentHot(a);
+    const bHot = isRecentHot(b);
+    if (aHot !== bHot) return aHot ? -1 : 1;
+    if (a.matches_lock !== b.matches_lock) return a.matches_lock ? -1 : 1;
     const aMeta = isCockpitMetaRoot(a);
     const bMeta = isCockpitMetaRoot(b);
     if (aMeta !== bMeta) return aMeta ? 1 : -1;
@@ -4598,7 +4611,7 @@ function probeLocalAgents(lockScope = "") {
     if (aHasSubs !== bHasSubs) return aHasSubs ? -1 : 1;
     return b.tree_last_ts - a.tree_last_ts;
   });
-  roots = roots.slice(0, 6).map((r) => {
+  roots = roots.slice(0, 12).map((r) => {
     r.subagents.sort((a, b) => {
       const ar = a.state === "running" ? 2 : a.state === "scheduled" ? 1 : 0;
       const br = b.state === "running" ? 2 : b.state === "scheduled" ? 1 : 0;
@@ -4620,8 +4633,9 @@ function probeLocalAgents(lockScope = "") {
     default_root_id: defaultRootId,
     roots,
   };
-  if (Buffer.byteLength(JSON.stringify(result), "utf8") > 11000) {
-    result.roots = result.roots.slice(0, 3).map((r) => ({ ...r, subagents: r.subagents.slice(0, 5) }));
+  for (const cap of [10, 8, 6, 4, 3]) {
+    if (Buffer.byteLength(JSON.stringify(result), "utf8") <= 11000) break;
+    result.roots = result.roots.slice(0, cap).map((r) => ({ ...r, subagents: r.subagents.slice(0, 5) }));
   }
   localAgentsCache = { at: nowMs, scope: scopeStr, data: result };
   return result;

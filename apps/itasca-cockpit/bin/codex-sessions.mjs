@@ -94,7 +94,8 @@ function cleanCodexTitle(rawTitle, caseHints = [], fallbackId = "") {
     .filter((ln) => ln && !/^https?:\/\//i.test(ln));
   const best = (lines[0] || s)
     .replace(/^["'【]+/, "")
-    .replace(/[\s=*`"】']+$/g, "")
+    .replace(/】?\s*={3,}.*$/g, "")
+    .replace(/["'】]+$/, "")
     .replace(/\*\*/g, "");
   let clean = sanitizeAgentText(best, 72);
   if (caseHints.length > 0 && !clean.toLowerCase().includes(caseHints[0].toLowerCase())) {
