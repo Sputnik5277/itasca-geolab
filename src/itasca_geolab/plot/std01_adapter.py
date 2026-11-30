@@ -314,7 +314,12 @@ def render_flow01_from_extract(
 
     card(31.5, 34.4, 25.0, 8.2, "1. 水致宏观弱化律映射", [r"按含水率 $w_k$ 映射目标抗拉保留率 $\eta_t(w)$"], "#ffffff", "#0d9488", "#ccfbf1", "#115e59")
     card(31.5, 24.1, 25.0, 8.5, "2. 基质 PB & 割理 SJ 差异化更新" if has_sj else "2. 细观胶结强度折减与平衡", ["基质协同折减 + 割理加速弱化 + 静平衡"] if has_sj else ["双相胶结参数映射 + 静力预平衡"], "#ffffff", "#2563eb", "#dbeafe", "#1e3a8a")
-    card(31.5, 14.3, 25.0, 8.1, "3. 准静态加载与能量实时校核", [r"刚性压板对压，峰后 $0.65\,\sigma_{t,\max}$ 自动停机"], "#ffffff", "#ea580c", "#ffedd5", "#9a3412")
+    halt_ratio = float(
+        case_ctx.get("geometry", {}).get("post_peak_halt_ratio")
+        or (mets[0].get("post_peak_halt_ratio") if mets else None)
+        or 0.65
+    )
+    card(31.5, 14.3, 25.0, 8.1, "3. 准静态加载与能量实时校核", [rf"刚性压板对压，峰后 ${halt_ratio:.2f}\,\sigma_{{t,\max}}$ 自动停机"], "#ffffff", "#ea580c", "#ffedd5", "#9a3412")
     card(31.5, 5.8, 25.0, 6.9, "4. 3D 矩张量 AE 与物理场提取", ["只读导出应力-应变、AE、DFN 裂纹与力链"], "#ffffff", "#d97706", "#fef3c7", "#92400e")
     card(58.0, 20.2, 9.8, 12.6, "切换下一工况", [r"$k \leftarrow k+1$", "复用洁净母体", "（零重构）"], "#eef2ff", "#4f46e5", "#e0e7ff", "#3730a3")
 

@@ -228,6 +228,16 @@ def run_wave_m1_analysis(
 
     manifest_p = src_dir / "wave_m1_manifest.json"
     manifest = json.loads(manifest_p.read_text(encoding="utf-8")) if manifest_p.is_file() else {}
+    if manifest.get("n_balls") is None:
+        npz_p = src_dir / "balls_endstate.npz"
+        if npz_p.is_file():
+            try:
+                import numpy as _np
+                with _np.load(npz_p) as _npz:
+                    if "pos" in _npz.files:
+                        manifest["n_balls"] = int(_npz["pos"].shape[0])
+            except Exception:
+                pass
     cracks_p = Path(manifest.get("cracks_csv") or (src_dir / "cracks_dfn.csv"))
     contacts_p = Path(manifest.get("contacts_csv") or (src_dir / "contacts.csv"))
     energies_p = Path(manifest.get("energies_json") or (src_dir / "energies.json"))

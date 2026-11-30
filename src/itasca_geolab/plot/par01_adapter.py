@@ -72,20 +72,77 @@ def discover_paper_crops(
     return discovered
 
 
+def _cropped_body_digest(png_path: Path, *, top_frac: float = 0.14, bottom_frac: float = 0.96) -> tuple[str, Any] | None:
+    """Hash & downsample plot body excluding top title banner so title-swapped clones cannot bypass SHA256."""
+    try:
+        from PIL import Image
+    except Exception:
+        return None
+    try:
+        with Image.open(png_path) as im:
+            w, h = im.size
+            if w < 64 or h < 64:
+                return None
+            y0 = max(0, int(h * top_frac))
+            y1 = max(y0 + 16, int(h * bottom_frac))
+            body = im.convert("RGB").crop((0, y0, w, min(h, y1))).resize((64, 64))
+            arr = np.asarray(body, dtype=np.float32)
+            body_sha = hashlib.sha256(arr.tobytes()).hexdigest()
+            return body_sha, arr
+    except Exception:
+        return None
+
+
 def assert_no_duplicate_sha256_outputs(
     paths: Sequence[str | Path],
     *,
     raise_on_duplicate: bool = False,
+    body_mad_threshold: float = 0.5,
 ) -> dict[str, Any]:
-    """Verify every rendered PNG path has a unique SHA256 digest (blocks alias copies)."""
+    """Verify every rendered PNG path has a unique SHA256 digest and non-cloned plot body."""
     by_hash: dict[str, list[str]] = {}
+    unique_paths: list[Path] = []
     for raw_p in paths:
         p = Path(raw_p)
         if not p.is_file():
             continue
         digest = hashlib.sha256(p.read_bytes()).hexdigest()
+        if digest not in by_hash:
+            unique_paths.append(p)
         by_hash.setdefault(digest, []).append(str(p))
-    duplicates = {h: ps for h, ps in by_hash.items() if len(ps) > 1}
+    duplicates: dict[str, list[str]] = {h: ps for h, ps in by_hash.items() if len(ps) > 1}
+
+    # Catch title-swapped clones whose top title differs slightly but plot body is identical/near-identical.
+    if len(unique_paths) >= 2:
+        sigs: list[tuple[Path, str, Any]] = []
+        by_body: dict[str, list[str]] = {}
+        for p in unique_paths:
+            sig = _cropped_body_digest(p)
+            if sig is None:
+                continue
+            bsha, arr = sig
+            sigs.append((p, bsha, arr))
+            by_body.setdefault(bsha, []).append(str(p))
+        for bsha, ps in by_body.items():
+            if len(ps) > 1:
+                duplicates[f"body_clone:{bsha[:16]}"] = ps
+        if len(sigs) >= 2 and body_mad_threshold > 0.0:
+            assigned: set[int] = set()
+            for i in range(len(sigs)):
+                if i in assigned:
+                    continue
+                cluster = [str(sigs[i][0])]
+                for j in range(i + 1, len(sigs)):
+                    if j in assigned or sigs[i][1] == sigs[j][1]:
+                        continue
+                    mad = float(np.mean(np.abs(sigs[i][2] - sigs[j][2])))
+                    if mad <= body_mad_threshold:
+                        cluster.append(str(sigs[j][0]))
+                        assigned.add(j)
+                if len(cluster) > 1:
+                    assigned.add(i)
+                    duplicates[f"visual_clone:{sigs[i][1][:16]}"] = cluster
+
     ok = len(duplicates) == 0
     if not ok and raise_on_duplicate:
         raise ValueError(f"Duplicate SHA256 plot outputs detected: {duplicates}")

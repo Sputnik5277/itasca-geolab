@@ -339,6 +339,8 @@ AUDIT_GALLERY_CSS = """
     .topbar, .rail-wrap, main { padding-left: 14px; padding-right: 14px; }
     .audit-section { padding: 16px 14px; }
     .orig-pair, .verdict-grid { grid-template-columns: 1fr; }
+    .table-wrap table { table-layout: fixed; }
+    .table-wrap th, .table-wrap td { padding: 6px 5px; font-size: 11px; overflow-wrap: anywhere; word-break: break-word; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }

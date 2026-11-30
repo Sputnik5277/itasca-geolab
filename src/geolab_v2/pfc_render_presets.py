@@ -162,7 +162,7 @@ EXP_PEAK = {exp_val}
 
 npz = np.load(EXT_DIR / "balls_endstate.npz")
 pos = npz["pos"]
-rad = npz["radius"]
+rad = npz["radius"] if "radius" in npz.files else npz["rad"]
 umag = npz["u_mag"]
 coord = npz["coord"]
 
@@ -201,7 +201,7 @@ with (EXT_DIR / "cracks_dfn.csv").open("r", encoding="utf-8") as fh:
         dp = d_ten if mode == "tension" else d_shr
         fr = dp.create_fracture(
             pos=(float(r["x"]), float(r["y"]), float(r["z"])),
-            size=2.0 * float(r["radius"]),
+            size=2.0 * float(r.get("radius") or r.get("rad") or 0.001),
             dip=float(r["dip"]),
             dipdir=float(r["ddir"]),
         )

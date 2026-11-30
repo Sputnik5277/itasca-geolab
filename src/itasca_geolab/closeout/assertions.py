@@ -657,7 +657,7 @@ def closeout_own_case(
             raise ValueError(
                 f"Visual review gate blocked closeout in evidence/render-review.json: {', '.join(blocked)}"
             )
-        norm_keys = {Path(k).name: v for k, v in user_figs.items() if isinstance(v, dict)}
+        norm_keys = {**{f"{Path(k).stem}.png": v for k, v in user_figs.items() if isinstance(v, dict)}, **{Path(k).name: v for k, v in user_figs.items() if isinstance(v, dict)}}
         missing_pngs = [p.name for p in pngs if p.name not in norm_keys]
         if missing_pngs:
             raise ValueError(

@@ -117,16 +117,25 @@ def compute_quasistatic_ek_eeb(
 
 def summarize_energy_suite(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
     """Aggregate five-term energy budgets across multiple real .sav snapshots."""
+    def _pick(rec: dict[str, Any], *keys: str, default: float | None = 0.0) -> float | None:
+        for k in keys:
+            if k in rec and rec[k] is not None:
+                return float(rec[k])
+        return default
+
     items = []
     for r in records:
+        e_strain = _pick(r, "strain_energy", "E_strain", "energy_strain", default=None)
+        if e_strain is None:
+            e_strain = float(r.get("energy_strain_linear") or 0.0) + float(r.get("energy_pbstrain") or 0.0)
         b = compute_energy_budget(
-            w_boundary=float(r.get("boundary_work", r.get("W_b", 0.0))),
-            e_strain=float(r.get("strain_energy", r.get("E_strain", 0.0))),
-            e_slip=float(r.get("slip_energy", r.get("E_slip", 0.0))),
-            e_break=r.get("break_energy", r.get("E_break")),
-            e_kinetic=float(r.get("kinetic_energy", r.get("E_k", 0.0))),
-            e_damp=float(r.get("damp_energy", r.get("E_damp", 0.0))),
-            e_dashpot=float(r.get("dashpot_energy", r.get("E_dashpot", 0.0))),
+            w_boundary=float(_pick(r, "boundary_work", "W_b", "energy_boundary", "wb", default=0.0) or 0.0),
+            e_strain=float(e_strain),
+            e_slip=float(_pick(r, "slip_energy", "E_slip", "energy_slip", default=0.0) or 0.0),
+            e_break=_pick(r, "break_energy", "E_break", "energy_break", "energy_bond_break", default=None),
+            e_kinetic=float(_pick(r, "kinetic_energy", "E_k", "energy_kinetic", default=0.0) or 0.0),
+            e_damp=float(_pick(r, "damp_energy", "E_damp", "energy_damp", default=0.0) or 0.0),
+            e_dashpot=float(_pick(r, "dashpot_energy", "E_dashpot", "energy_dashpot", default=0.0) or 0.0),
         )
         b["case_label"] = str(r.get("case_label", "unknown"))
         items.append(b)
