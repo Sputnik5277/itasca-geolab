@@ -150,6 +150,14 @@ def build_ast_cut_map(repo_root: Path = ROOT) -> dict:
         return vis
 
     v2_seeds = {m for m in all_mods if m == "geolab_v2" or m.startswith("geolab_v2.")}
+    for reg_name in ("case_entrypoints.json", "module_capability_sources.json"):
+        rp = src_root / "itasca_geolab" / reg_name
+        if rp.is_file():
+            rtxt = rp.read_text(encoding="utf-8", errors="replace")
+            for m in all_mods:
+                stem = m.split(".")[-1]
+                if (m in rtxt) or (".recipes." in m and stem in rtxt):
+                    v2_seeds.add(m)
     v1_seeds = {m for m in all_mods if m == "itasca_personal" or m.startswith("itasca_personal.") or m == "itasca_geolab.server"}
     v2_reach = _bfs(v2_seeds)
     v1_reach = _bfs(v1_seeds)

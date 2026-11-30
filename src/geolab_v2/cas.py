@@ -3,6 +3,8 @@ import hashlib
 import os
 import shutil
 import stat
+import threading
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -63,9 +65,17 @@ class ContentAddressableStore:
         dst = self._blob_path(digest, ext)
         dst.parent.mkdir(parents=True, exist_ok=True)
         if not dst.exists():
-            tmp = dst.with_suffix(dst.suffix + f".tmp.{os.getpid()}")
-            shutil.copy2(src_p, tmp)
-            os.replace(tmp, dst)
+            tmp = dst.with_suffix(dst.suffix + f".tmp.{os.getpid()}.{threading.get_ident()}.{uuid.uuid4().hex[:8]}")
+            try:
+                shutil.copy2(src_p, tmp)
+                try:
+                    os.replace(tmp, dst)
+                except PermissionError:
+                    # Another thread/process already committed & chmod(read-only) the identical immutable blob
+                    if not dst.is_file():
+                        raise
+            finally:
+                tmp.unlink(missing_ok=True)
             try:
                 os.chmod(dst, stat.S_IREAD | stat.S_IRGRP | stat.S_IROTH)
             except OSError:

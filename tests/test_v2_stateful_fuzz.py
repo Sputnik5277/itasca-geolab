@@ -366,3 +366,64 @@ def test_fuzz_500_writeback_false_strict_zero_disk_mutation(tmp_path: Path) -> N
         )
     after = snapshot(tmp_path)
     assert after == before, f"write_back=False mutated disk! diff={set(after.items()) ^ set(before.items())}"
+
+
+def test_fuzz_concurrent_cas_and_dual_host_lock_contention(tmp_path: Path) -> None:
+    """8-thread concurrent stress fuzz: CAS deduplication/bitflip detection & DualHostLock strict mutual exclusion."""
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+    from geolab_v2.cas import ContentAddressableStore
+    from itasca_geolab.code.dual_host_lock import DualHostLockConflict, acquire_owner_lock, release_owner_lock
+
+    cas = ContentAddressableStore(tmp_path / "cas_root")
+    payloads = [f"concurrent_payload_{i % 6}".encode("ascii") * 64 for i in range(64)]
+    src_files = []
+    for i, data in enumerate(payloads):
+        fp = tmp_path / f"blob_{i}.bin"
+        fp.write_bytes(data)
+        src_files.append(fp)
+
+    def _put_one(fp: Path) -> str:
+        blob = cas.put_file(fp, kind="summary")
+        assert cas.verify(blob.sha256, ext=blob.ext) is True
+        return blob.sha256
+
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        shas = list(ex.map(_put_one, src_files))
+    # Same content across threads MUST map to identical SHA-256
+    assert len(set(shas)) == 6
+
+    # Concurrent DualHostLock mutual exclusion: at most 1 owner holds the concrete case lock at any instant
+    lock_path = tmp_path / "active_owner.lock"
+    active_holders = 0
+    max_concurrent = 0
+    acquired_count = 0
+    mu = threading.Lock()
+
+    def _contend(worker_idx: int) -> None:
+        nonlocal active_holders, max_concurrent, acquired_count
+        host = f"sim_w{worker_idx}"
+        for _ in range(15):
+            try:
+                acquire_owner_lock(
+                    host=host,
+                    scope="CONCURRENT_FUZZ_V01",
+                    lock_path=lock_path,
+                    ttl_sec=5,
+                )
+            except DualHostLockConflict:
+                continue
+            with mu:
+                active_holders += 1
+                max_concurrent = max(max_concurrent, active_holders)
+                acquired_count += 1
+            try:
+                with mu:
+                    active_holders -= 1
+            finally:
+                release_owner_lock(host=host, lock_path=lock_path)
+
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        list(ex.map(_contend, range(8)))
+    assert acquired_count >= 1, "No worker ever acquired DualHostLock"
+    assert max_concurrent == 1, f"Mutual exclusion violated: max_concurrent={max_concurrent}"

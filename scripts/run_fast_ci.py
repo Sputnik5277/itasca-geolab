@@ -75,7 +75,8 @@ _SEED_WEIGHTS: dict[str, float] = {
 
 # Heavy files split into AST-discovered test node chunks so no single file caps wall-clock above <10s.
 _SPLIT_CHUNKS: dict[str, int] = {
-    "tests/test_doc_tools_merged.py": 3,
+    "tests/test_doc_tools_merged.py": 5,
+    "tests/test_m4_roadmap_ir.py": 2,
     "tests/test_udec_conpty.py": 2,
     "tests/test_v2_pipeline_and_rsi_loop.py": 2,
 }
@@ -192,6 +193,8 @@ def _run_shard(idx: int, shard_targets: list[str], tmp_root: Path, durations: in
 
 
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description="itasca-geolab zero-mock LPT parallel fast-rail CI")
     cpu = os.cpu_count() or 8
     default_w = min(20, max(4, cpu - 4))
