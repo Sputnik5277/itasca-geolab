@@ -71,11 +71,15 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
             extra_opts["geolab_module"] = str(geolab_module)[:16]
         if module_stage:
             extra_opts["module_stage"] = str(module_stage)[:32]
-        return sup.submit_job(
+        res = sup.submit_job(
             product=product, script_text=script_text, operation="solve", language=language,
             expected_sav_name=expected_sav_name, idempotency_key=idempotency_key,
             trace_id=trace_id, bypass_auto_rules=bypass_auto_rules, timeout_seconds=timeout_seconds, extra=extra_opts,
         )
+        if case_id and res.get("admitted") and not res.get("deduplicated"):
+            from .contract_guard import record_submit_usage
+            record_submit_usage(case_id=extra_opts["case_id"])
+        return res
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_job(
@@ -205,15 +209,12 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
             if not case_id:
                 return {"accepted": False, "error": "case_id required for action='closeout'"}
             from .case_bridge import run_v2_case_closeout
-            return run_v2_case_closeout(
-                case_id,
-                mode=mode,
-                write_back=write_back,
-                require_render_review=require_render_review,
-                require_audit_gallery=require_audit_gallery,
-                trace_id=trace_id,
-                db_path=sup.ledger.db_path,
-            )
+            from .contract_guard import enforce_closeout_gate8
+            pre = enforce_closeout_gate8(case_id=case_id, closeout_result={"accepted": True})
+            if not pre.get("accepted", True):
+                return pre
+            res = run_v2_case_closeout(case_id, mode=mode, write_back=write_back, require_render_review=require_render_review, require_audit_gallery=require_audit_gallery, trace_id=trace_id, db_path=sup.ledger.db_path)
+            return enforce_closeout_gate8(case_id=case_id, closeout_result=res)
         try:
             p = sup.cas.get_path(sha256, ext)
             ok = sup.cas.verify(sha256, ext) if action == "verify" else True

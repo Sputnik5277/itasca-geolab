@@ -270,6 +270,9 @@ class AdmissionPipeline:
                 evidence_id="ev_b532cb2eb8374b18f6ff04256b2303441347bb7ba72ae198c93b60c4b9958946",
             ))
 
+        from .contract_guard import check_submit_contract, is_non_bypassable_contract_rule
+        for cv in check_submit_contract(case_id=case_id, work_dir=work_dir, operation=operation, source=source):
+            violations.append(AdmissionViolation(**cv))
         bypass_set = {str(b).strip() for b in (bypass_auto_rules or ()) if str(b).strip()}
         eff_policy = dict(_auto_stage_map)
         if enforcement_policy:
@@ -281,7 +284,10 @@ class AdmissionPipeline:
         bypassed_by: list[str] = []
         decision_records: list[dict[str, Any]] = []
         for v in violations:
-            if v.rule_id.startswith(("AUTO_RSI_", "RSI_CANDIDATE_")) and v.rule_id in bypass_set:
+            if is_non_bypassable_contract_rule(v.rule_id):
+                action, verdict = "deny", "DENY"
+                intercepted_by.append(v.rule_id)
+            elif v.rule_id.startswith(("AUTO_RSI_", "RSI_CANDIDATE_")) and v.rule_id in bypass_set:
                 action = "bypass"
                 verdict = "BYPASS"
                 bypassed_by.append(v.rule_id)
@@ -603,26 +609,17 @@ class AdmissionPipeline:
             ))
             return
         for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    if self._is_forbidden_pkg(alias.name):
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]
+                for mod_name in names:
+                    if self._is_forbidden_pkg(mod_name):
                         violations.append(AdmissionViolation(
                             rule_id="FORBIDDEN_PLOT_LIBRARY", severity="CRITICAL",
                             line=getattr(node, "lineno", 1),
-                            message=f"Disallowed external plot library import '{alias.name}'.",
+                            message=f"Disallowed external plot library import '{mod_name}'.",
                             remediation="Export 2400x1600 native plot via GuiRenderSidecarDriver.",
                             evidence_id="patch:bridge/0005-absorbed",
                         ))
-            elif isinstance(node, ast.ImportFrom):
-                mod = node.module or ""
-                if self._is_forbidden_pkg(mod):
-                    violations.append(AdmissionViolation(
-                        rule_id="FORBIDDEN_PLOT_LIBRARY", severity="CRITICAL",
-                        line=getattr(node, "lineno", 1),
-                        message=f"Disallowed external plot library import from '{mod}'.",
-                        remediation="Export 2400x1600 native plot via GuiRenderSidecarDriver.",
-                        evidence_id="patch:bridge/0005-absorbed",
-                    ))
             elif isinstance(node, ast.Call):
                 fn = node.func
                 fn_name = fn.id if isinstance(fn, ast.Name) else (fn.attr if isinstance(fn, ast.Attribute) else "")
