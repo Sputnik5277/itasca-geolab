@@ -201,6 +201,10 @@ def register(mcp):
             default=False,
             description="Require evidence/render-review.json even for minimal summaries (auto-enforced on full simulation summaries).",
         ),
+        build_audit_gallery: bool = Field(
+            default=False,
+            description="On-demand build outputs/audit_gallery.html (v3.5 VitePress shell) + manifest before closeout return.",
+        ),
     ) -> dict:
         """Reject incomplete image review, stale dual records or an open engine port.
 
@@ -247,6 +251,9 @@ def register(mcp):
                     result['ro_crate_path'] = pkg['ro_crate_path']
                     result['metrics_lock_path'] = pkg['metrics_lock_path']
                     result['metrics_lock_sha256'] = pkg['metrics_lock_sha256']
+                if build_audit_gallery is True:
+                    from .audit_gallery_auto import build_audit_gallery_on_demand
+                    result['audit_gallery_built'] = build_audit_gallery_on_demand(cdir, case_id=case_id, write_outputs=True)
                 wb = _emit_wb(None, str(cdir), 'PASS', f"Accepted own-case {cdir}: {result.get('png_count', 0)} PNGs.", result, write_back)
                 return build_ok({
                     **result,

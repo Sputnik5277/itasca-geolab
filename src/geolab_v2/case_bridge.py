@@ -475,6 +475,7 @@ def run_v2_case_closeout(
     roadmap_root: Path | None = None,
     require_auditor_verdict: bool | None = None,
     require_audit_gallery: bool = False,
+    build_audit_gallery: bool = False,
 ) -> dict[str, Any]:
     """Shaft 3: Bridge geolab_v2 itasca_artifact(action='closeout') to Block 6 bi-level closeout & RSI cycle."""
     from itasca_geolab.closeout.assertions import _collect_summary_blockers, _validate_results_summary, closeout_own_case
@@ -585,8 +586,11 @@ def run_v2_case_closeout(
             if err_chk.get("vetoed"):
                 verdict_doc["accepted"] = False
                 verdict_doc.setdefault("closeout_warnings", []).extend(err_chk.get("reasons") or [])
+        if build_audit_gallery:
+            from itasca_geolab.closeout.audit_gallery_auto import build_audit_gallery_on_demand
+            verdict_doc["audit_gallery_built"] = build_audit_gallery_on_demand(cdir, case_id=case_id, write_outputs=True)
         from itasca_geolab.closeout.audit_gallery_gate import evaluate_audit_gallery_closeout
-        gal_chk = evaluate_audit_gallery_closeout(cdir, require_present=bool(require_audit_gallery), expected_case_id=case_id)
+        gal_chk = evaluate_audit_gallery_closeout(cdir, require_present=bool(require_audit_gallery or build_audit_gallery), expected_case_id=case_id)
         if gal_chk.get("checked"):
             verdict_doc["audit_gallery_check"] = gal_chk
             if gal_chk.get("vetoed"):

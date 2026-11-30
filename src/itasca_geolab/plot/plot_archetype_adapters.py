@@ -30,6 +30,7 @@ EXTRACT_DRIVEN_TEMPLATES: frozenset[str] = frozenset({
     "MON-01",
     "MON-01-3D",
     "MON-04",
+    "PUB-01",
 })
 
 
@@ -247,6 +248,9 @@ def render_archetype_from_extract(
     title: str = "",
     extract_dir: str | Path | None = None,
     p_spec: Mapping[str, Any] | None = None,
+    paper_fig_id: str | None = None,
+    observable: str | None = None,
+    plots_dir: str | Path | None = None,
 ) -> tuple[Path, str] | None:
     """Data-driven auto-renderer for TPL-05/06, MON-01, MON-01-3D, MON-04 from outputs/extract/."""
     t_up = (tid or "").strip().upper()
@@ -258,6 +262,15 @@ def render_archetype_from_extract(
     if not conds:
         return None
     spec = dict(p_spec or {})
+    if paper_fig_id and "paper_fig_id" not in spec:
+        spec["paper_fig_id"] = paper_fig_id
+    if observable and "observable" not in spec:
+        spec["observable"] = observable
+    eff_title = title or (" · ".join(x for x in (paper_fig_id, observable) if x) if (paper_fig_id or observable) else "")
+    if t_up == "PUB-01":
+        from .pub01_adapter import render_pub01_from_extract
+        res_p = render_pub01_from_extract(cdir, out_png, conds=conds, plots_dir=Path(plots_dir) if plots_dir else None, title=eff_title, p_spec=spec, paper_fig_id=paper_fig_id, observable=observable)
+        return (res_p, "pub01_adapter") if res_p is not None else None
     is_bts = _is_brazilian_preset(manifest, cdir)
 
     if t_up == "FLOW-01":

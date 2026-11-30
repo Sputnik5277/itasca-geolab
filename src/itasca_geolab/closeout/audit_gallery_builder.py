@@ -12,12 +12,12 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from .audit_gallery_template import (
-    AUDIT_GALLERY_CSS,
-    AUDIT_GALLERY_INIT_JS,
+    AUDIT_GALLERY_EXTRA_CSS,
     AUDIT_GALLERY_JS,
     AUDIT_GALLERY_MANIFEST_SCHEMA,
     AUDIT_GALLERY_SCHEMA,
     REQUIRED_FIVE_SECTIONS,
+    load_v35_shell_template,
 )
 
 _STATUS_CLASS = {"ok": "st-ok", "pass": "st-ok", "warn": "st-warn", "mid": "st-warn", "bad": "st-bad", "fail": "st-bad"}
@@ -405,51 +405,44 @@ def build_audit_gallery_html(
     case_id = str(spec.get("case_id") or "")
     engine_label = str(spec.get("engine_label") or "Itasca-GeoLab v2")
 
-    doc = "\n".join([
-        '<!DOCTYPE html>',
-        '<html lang="zh-CN" class="v35-root" data-v35-theme="mist" data-v35-fs="md">',
-        '<head>',
-        '<meta charset="UTF-8">',
-        '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">',
-        '<meta name="color-scheme" content="light dark">',
-        '<link rel="icon" href="data:,">',
-        f'<meta name="geolab-audit-gallery-schema" content="{AUDIT_GALLERY_SCHEMA}">',
-        f'<title>{_esc(title_txt)}</title>',
-        f'<script>{AUDIT_GALLERY_INIT_JS}</script>',
-        f'<style data-v35-shell>{AUDIT_GALLERY_CSS}</style>',
-        '</head>',
-        '<body>',
-        '<header class="topbar"><div class="brand">'
+    ledger_html = _render_upgrade_ledger(spec.get("upgrade_ledger"))
+    ae_html = _render_ae_disclosure(spec.get("ae_metric_disclosure"))
+    pre_panels = (
+        '<section id="overview" data-title="总账与口径声明">'
+        '<div class="sec-head"><span class="no">00</span><h2>升级总账与物理口径声明</h2></div>'
+        f"{ledger_html}{ae_html}</section>"
+        if (ledger_html or ae_html)
+        else ""
+    )
+    hero_html = (
+        '<header class="card hero">'
+        '<div class="kicker">ITASCA-GEOLAB v2 · 1:1 SCIENTIFIC AUDIT GALLERY (v3.5)</div>'
         f'<h1>{_esc(title_txt)}</h1>'
-        f'<span class="brand-meta">{_esc(case_id)} · {_esc(engine_label)}</span></div>'
-        '<div class="topbar-right">'
-        f'<div class="progress-meta">审阅进度：<strong>{_esc(progress_txt)}</strong></div>'
-        '<div class="v35-ctl-group" role="group" aria-label="主题切换">'
-        '<button type="button" class="v35-ctl-btn" data-set-theme="mist" aria-pressed="true">清雾</button>'
-        '<button type="button" class="v35-ctl-btn" data-set-theme="paper" aria-pressed="false">暖纸</button>'
-        '<button type="button" class="v35-ctl-btn" data-set-theme="dark" aria-pressed="false">深夜</button>'
-        '</div>'
-        '<div class="v35-ctl-group" role="group" aria-label="字号切换">'
-        '<button type="button" class="v35-ctl-btn" data-set-fs="sm" aria-pressed="false">A-</button>'
-        '<button type="button" class="v35-ctl-btn" data-set-fs="md" aria-pressed="true">A</button>'
-        '<button type="button" class="v35-ctl-btn" data-set-fs="lg" aria-pressed="false">A+</button>'
-        '</div></div></header>',
-        f'<nav class="rail-wrap" aria-label="图号导航"><div class="fig-rail">{"".join(tabs)}</div></nav>',
-        '<main>',
-        _render_upgrade_ledger(spec.get("upgrade_ledger")),
-        _render_ae_disclosure(spec.get("ae_metric_disclosure")),
-        "".join(panels),
-        '</main>',
-        '<div id="lightbox" class="modal" role="dialog" aria-modal="true" aria-label="图片放大预览">'
-        '<div class="modal-inner"><div class="modal-bar">'
-        '<span id="lightbox-cap" class="modal-cap"></span>'
-        '<button id="lightbox-close" type="button" class="modal-close">关闭 (Esc)</button>'
-        '</div><img id="lightbox-img" src="" alt="放大预览"></div></div>',
-        f'<script>{AUDIT_GALLERY_JS}</script>',
-        '</body>',
-        '</html>',
-        '',
-    ])
+        f'<p class="lede">{_esc(case_id)} · {_esc(engine_label)} · 审阅进度：{_esc(progress_txt)}</p>'
+        '<div class="meta-row">'
+        f'<span class="pill">案号：{_esc(case_id or "N/A")}</span>'
+        f'<span class="pill">引擎：{_esc(engine_label)}</span>'
+        f'<span class="pill">进度：{_esc(progress_txt)}</span>'
+        '</div></header>'
+    )
+    rail_html = f'<nav class="rail-wrap" aria-label="图号导航"><div class="fig-rail">{"".join(tabs)}</div></nav>'
+    shell = load_v35_shell_template()
+    replacements = {
+        "<!-- SLOT:META -->": f'<meta name="geolab-audit-gallery-schema" content="{AUDIT_GALLERY_SCHEMA}" />',
+        "<!-- SLOT:TITLE -->": _esc(title_txt),
+        "<!-- SLOT:EXTRA_CSS -->": f'<style data-gallery-extra>{AUDIT_GALLERY_EXTRA_CSS}</style>',
+        "<!-- SLOT:HERO -->": hero_html,
+        "<!-- SLOT:RAIL -->": rail_html,
+        "<!-- SLOT:PRE_PANELS -->": pre_panels,
+        "<!-- SLOT:PANELS -->": "".join(panels),
+        "<!-- SLOT:EXTRA_BODY -->": "",
+        "<!-- SLOT:EXTRA_JS -->": f"<script>{AUDIT_GALLERY_JS}</script>",
+    }
+    doc = shell
+    for slot_k, slot_v in replacements.items():
+        if slot_k not in doc:
+            raise ValueError(f"v35_shell.html missing required slot {slot_k!r}")
+        doc = doc.replace(slot_k, slot_v, 1)
 
     raw_bytes = doc.encode("utf-8")
     html_sha = hashlib.sha256(raw_bytes).hexdigest()

@@ -124,7 +124,10 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         if not job.get("log_path"):
             return {"log": "", "job_id": job_id}
         p = Path(job["log_path"])
-        from itasca_geolab.core.io_guards import spill_large_output_summary as _spill; return {"job_id": job_id, **( _spill(p.read_text(encoding="utf-8", errors="replace"), spill_path=p) if p.exists() else {"truncated": False, "summary": "", "spill_path": None})}
+        from itasca_geolab.core.io_guards import spill_large_output_summary as _spill
+        raw_txt = p.read_text(encoding="utf-8", errors="replace") if p.exists() else ""
+        sp = _spill(raw_txt, spill_path=p) if p.exists() else {"truncated": False, "summary": "", "spill_path": None}
+        return {"job_id": job_id, "log_tail": raw_txt[-4000:], **sp}
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_render(
@@ -202,6 +205,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         write_back: bool = False,
         require_render_review: bool = False,
         require_audit_gallery: bool = False,
+        build_audit_gallery: bool = False,
         trace_id: str | None = None,
     ) -> dict[str, Any]:
         """Verify/locate immutable CAS artifacts or run Block 6 case closeout (mode='headless_numeric' for 3D 9.00.184 headless runs)."""
@@ -213,7 +217,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
             pre = enforce_closeout_gate8(case_id=case_id, closeout_result={"accepted": True})
             if not pre.get("accepted", True):
                 return pre
-            res = run_v2_case_closeout(case_id, mode=mode, write_back=write_back, require_render_review=require_render_review, require_audit_gallery=require_audit_gallery, trace_id=trace_id, db_path=sup.ledger.db_path)
+            res = run_v2_case_closeout(case_id, mode=mode, write_back=write_back, require_render_review=require_render_review, require_audit_gallery=require_audit_gallery, build_audit_gallery=build_audit_gallery, trace_id=trace_id, db_path=sup.ledger.db_path)
             return enforce_closeout_gate8(case_id=case_id, closeout_result=res)
         try:
             p = sup.cas.get_path(sha256, ext)
@@ -276,7 +280,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_pipeline(
-        stage: Literal["theory", "assemble", "calibrate", "plot_plan", "postprocess", "plot_execute", "roadmap"],
+        stage: Literal["theory", "assemble", "calibrate", "plot_plan", "postprocess", "plot_execute", "roadmap", "audit_gallery"],
         case_id: str,
         trace_id: str | None = None,
         params: dict[str, Any] | None = None,
@@ -569,31 +573,15 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                     }
 
                 elif stage == "plot_execute":
-                    from itasca_geolab.plot.plot_router import execute_plot_plan
+                    from .plot_render_bridge import run_plot_execute_stage
+                    if not isinstance(p.get("plot_plan"), dict) and not (cdir / "outputs" / "plot_plan.json").is_file():
+                        return _err(CanonicalErrorCode.ADMISSION_REJECTED, "stage='plot_execute' requires outputs/plot_plan.json or params.plot_plan.")
+                    out_payload = run_plot_execute_stage(sup=sup, cdir=cdir, cid=cid, eff_trace=eff_trace, params=p, write_outputs=bool(write_outputs))
 
-                    plan_override = p.get("plot_plan") if isinstance(p.get("plot_plan"), dict) else None
-                    if plan_override is None and not (cdir / "outputs" / "plot_plan.json").is_file():
-                        return _err(
-                            CanonicalErrorCode.ADMISSION_REJECTED,
-                            "stage='plot_execute' requires outputs/plot_plan.json or params.plot_plan.",
-                        )
-                    exec_res = execute_plot_plan(
-                        cdir, plot_plan=plan_override, plots_dir=p.get("plots_dir"),
-                        dry_run=not bool(write_outputs), write_receipt=bool(write_outputs),
-                        panel_specs=p.get("panel_specs") if isinstance(p.get("panel_specs"), dict) else None,
-                        extract_dir=p.get("extract_dir"), auto_crop_legend=bool(p.get("auto_crop_legend", True)),
-                    )
-                    out_payload = {
-                        "ok": bool(exec_res.get("ok", True)),
-                        "stage": stage,
-                        "case_id": cid,
-                        "trace_id": eff_trace,
-                        "write_outputs": bool(write_outputs),
-                        "preview_only": not bool(write_outputs),
-                        "execution": exec_res,
-                        "adapter_rendered_count": int(exec_res.get("adapter_rendered_count", 0)),
-                        "receipts": exec_res.get("receipts", []),
-                    }
+                elif stage == "audit_gallery":
+                    from itasca_geolab.closeout.audit_gallery_auto import build_audit_gallery_on_demand
+                    ag_res = build_audit_gallery_on_demand(cdir, case_id=cid, title=p.get("title"), engine_label=p.get("engine_label"), write_outputs=bool(write_outputs))
+                    out_payload = {"stage": stage, "trace_id": eff_trace, **ag_res}
 
                 elif stage == "roadmap":
                     from itasca_geolab.plot.roadmap_ir import build_ir_from_paper_extraction

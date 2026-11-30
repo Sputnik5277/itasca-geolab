@@ -97,6 +97,18 @@ def probe_gallery_playwright_layout(
                     tw_clips.extend(res["table_wrap_overflows"])
                 if n_tabs > 0:
                     tabs.nth(0).click()
+                v35_probe = page.evaluate("""() => {
+                  const out = {hasSearch: false, hasLb: false, lbWhite: true};
+                  const si = document.getElementById("v35SearchInput");
+                  if (si) { out.hasSearch = true; }
+                  const lb = document.getElementById("v35Lb");
+                  const st = document.getElementById("v35LbStage");
+                  if (lb && st) {
+                    out.hasLb = true;
+                    out.lbWhite = getComputedStyle(st).backgroundColor === "rgb(255, 255, 255)";
+                  }
+                  return out;
+                }""")
                 shot_str = ""
                 if shot_root is not None:
                     sp = shot_root / f"audit_gallery_{vp}.png"
@@ -111,6 +123,7 @@ def probe_gallery_playwright_layout(
                     "console_errors": len(c_errs),
                     "page_errors": len(p_errs),
                     "screenshot": shot_str,
+                    "v35_probe": v35_probe,
                 }
         finally:
             browser.close()
@@ -128,6 +141,9 @@ class _GalleryHtmlAuditor(HTMLParser):
         self.panels: dict[str, dict[str, Any]] = {}
         self.falsification_bars: int = 0
         self.table_wrap_count: int = 0
+        self.style_count: int = 0
+        self.has_v35_shell: bool = False
+        self.has_v35_lb: bool = False
         self.text_chunks: list[str] = []
         self._stack: list[tuple[str, str | None, str | None]] = []
         self._cur_panel: str | None = None
@@ -140,6 +156,12 @@ class _GalleryHtmlAuditor(HTMLParser):
         for k, _ in attrs:
             if k and k.lower().startswith("on"):
                 self.inline_event_handlers.append(f"{tag}.{k}")
+        if tag == "style":
+            self.style_count += 1
+        if tag == "script" and "data-v35-shell" in ad:
+            self.has_v35_shell = True
+        if ad.get("id") == "v35Lb":
+            self.has_v35_lb = True
         if tag in ("style", "script"):
             self._in_style_or_script = True
         if tag in _EVIDENCE_BODY_TAGS:
@@ -163,7 +185,7 @@ class _GalleryHtmlAuditor(HTMLParser):
             self.panels[self._cur_panel]["sections"].setdefault(skey, 0)
         if ad.get("data-role") == "falsification-bar":
             self.falsification_bars += 1
-        if tag == "img" and ad.get("id") != "lightbox-img":
+        if tag == "img" and ad.get("id") not in ("lightbox-img", "v35LbImg"):
             src = str(ad.get("src") or "").strip()
             try:
                 validate_image_data_uri(src)
@@ -273,8 +295,15 @@ def evaluate_audit_gallery_closeout(
     elif actual_sha != expected_sha:
         violations.append("audit_gallery_html_sha256_mismatch")
 
+    raw_text = raw_bytes.decode("utf-8", errors="replace")
     auditor = _GalleryHtmlAuditor()
-    auditor.feed(raw_bytes.decode("utf-8", errors="replace"))
+    auditor.feed(raw_text)
+    if "【替换标题】" in raw_text:
+        violations.append("unreplaced_template_placeholder_in_html")
+    if auditor.has_v35_shell and auditor.style_count < 2:
+        violations.append(f"v35_shell_style_truncated:style_count={auditor.style_count}<2")
+    if auditor.has_v35_shell and not auditor.has_v35_lb:
+        violations.append("v35_shell_missing_lightbox_v35Lb")
     if auditor.schema_meta != AUDIT_GALLERY_SCHEMA:
         violations.append(f"missing_or_invalid_html_schema_meta:{auditor.schema_meta!r}")
     if auditor.inline_event_handlers:

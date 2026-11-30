@@ -16,6 +16,16 @@ def infer_figure_engine(slot_kind: str) -> str:
     return "itasca_gui" if str(slot_kind or "").strip().upper() in ("A", "B") else "matplotlib"
 
 
+def _mk_rec(fig: Mapping[str, Any], tid: str, slot: str, engine: str, status: str, **extra: Any) -> dict[str, Any]:
+    rec: dict[str, Any] = {
+        "figure_id": fig.get("figure_id") or "", "paper_fig_id": fig.get("paper_fig_id"),
+        "observable": fig.get("observable"), "layer": fig.get("layer"),
+        "template_id": tid, "slot": slot, "engine": engine, "status": status,
+    }
+    rec.update(extra)
+    return rec
+
+
 def normalize_figure_item(item: dict[str, Any]) -> dict[str, Any]:
     """Attach canonical figure_id / slot / engine compatibility keys without breaking fig_id / slot_kind."""
     fig_id = str(item.get("figure_id") or item.get("fig_id") or "").strip()
@@ -303,18 +313,7 @@ def execute_plot_plan(
             )
             if out_p.is_file() and out_p.stat().st_size > 0:
                 rendered_cnt += 1
-                receipts.append({
-                    "figure_id": fid,
-                    "paper_fig_id": fig.get("paper_fig_id"),
-                    "layer": fig.get("layer"),
-                    "template_id": tid,
-                    "slot": slot,
-                    "engine": used_eng,
-                    "status": "rendered",
-                    "png_path": str(out_p),
-                    "size_bytes": out_p.stat().st_size,
-                    "sha256": file_sha256(out_p),
-                })
+                receipts.append(_mk_rec(fig, tid, slot, used_eng, "rendered", png_path=str(out_p), size_bytes=out_p.stat().st_size, sha256=file_sha256(out_p)))
                 continue
 
         fn = renderer_map.get(fid) or renderer_map.get(tid)
@@ -325,18 +324,7 @@ def execute_plot_plan(
             ok_file = bool(out_p and out_p.is_file() and out_p.stat().st_size > 0)
             if ok_file and out_p is not None:
                 rendered_cnt += 1
-                receipts.append({
-                    "figure_id": fid,
-                    "paper_fig_id": fig.get("paper_fig_id"),
-                    "layer": fig.get("layer"),
-                    "template_id": tid,
-                    "slot": slot,
-                    "engine": engine,
-                    "status": "rendered",
-                    "png_path": str(out_p),
-                    "size_bytes": out_p.stat().st_size,
-                    "sha256": file_sha256(out_p),
-                })
+                receipts.append(_mk_rec(fig, tid, slot, engine, "rendered", png_path=str(out_p), size_bytes=out_p.stat().st_size, sha256=file_sha256(out_p)))
                 continue
 
         if not dry_run:
@@ -347,16 +335,15 @@ def execute_plot_plan(
                 pdir.mkdir(parents=True, exist_ok=True)
                 out_p = pdir / f"{fid or tid.lower()}.png"
                 ad_res = render_archetype_from_extract(
-                    tid, cdir, out_p, title=str(fig.get("title") or fig.get("paper_fig_id") or fid), extract_dir=extract_dir
+                    tid, cdir, out_p, title=str(fig.get("title") or fig.get("paper_fig_id") or fid),
+                    extract_dir=extract_dir, paper_fig_id=fig.get("paper_fig_id"),
+                    observable=fig.get("observable"), plots_dir=pdir,
+                    p_spec={"auto_crop_legend": auto_crop_legend},
                 )
                 if ad_res is not None and out_p.is_file() and out_p.stat().st_size > 0:
                     rendered_cnt += 1
                     adapter_rendered_cnt += 1
-                    receipts.append({
-                        "figure_id": fid, "paper_fig_id": fig.get("paper_fig_id"), "layer": fig.get("layer"),
-                        "template_id": tid, "slot": slot, "engine": ad_res[1], "status": "rendered",
-                        "png_path": str(out_p), "size_bytes": out_p.stat().st_size, "sha256": file_sha256(out_p), "adapter": "extract_auto",
-                    })
+                    receipts.append(_mk_rec(fig, tid, slot, ad_res[1], "rendered", png_path=str(out_p), size_bytes=out_p.stat().st_size, sha256=file_sha256(out_p), adapter="extract_auto"))
                     continue
         matched = _match_existing_png(fig, png_files)
         if matched is None and not dry_run:
@@ -378,70 +365,25 @@ def execute_plot_plan(
                 )
                 if out_p.is_file() and out_p.stat().st_size > 0:
                     rendered_cnt += 1
-                    receipts.append({
-                        "figure_id": fid,
-                        "paper_fig_id": fig.get("paper_fig_id"),
-                        "layer": fig.get("layer"),
-                        "template_id": tid,
-                        "slot": slot,
-                        "engine": used_eng,
-                        "status": "rendered",
-                        "png_path": str(out_p),
-                        "size_bytes": out_p.stat().st_size,
-                        "sha256": file_sha256(out_p),
-                        "auto_stitched_count": len(auto_panels),
-                    })
+                    receipts.append(_mk_rec(fig, tid, slot, used_eng, "rendered", png_path=str(out_p), size_bytes=out_p.stat().st_size, sha256=file_sha256(out_p), auto_stitched_count=len(auto_panels)))
                     continue
         if matched is not None and matched.stat().st_size > 0:
             existing_cnt += 1
             m_sha = file_sha256(matched)
-            is_proven = (m_sha in prior_shas) or (engine == "itasca_gui" and tid.upper() not in {"FLOW-01", "STD-01", "PAR-01", "WAVE-M1", "TPL-05", "TPL-06", "MON-01", "MON-01-3D", "MON-04"})
+            from .plot_archetype_adapters import EXTRACT_DRIVEN_TEMPLATES as _EDT
+            is_proven = (m_sha in prior_shas) or (engine == "itasca_gui" and tid.upper() not in _EDT)
             if not is_proven:
                 unverified_existing_cnt += 1
-            receipts.append({
-                "figure_id": fid, "paper_fig_id": fig.get("paper_fig_id"), "layer": fig.get("layer"),
-                "template_id": tid, "slot": slot, "engine": engine, "status": "existing",
-                "png_path": str(matched), "size_bytes": matched.stat().st_size, "sha256": m_sha,
-                "provenance": "verified_gui_or_prior_receipt" if is_proven else "unverified_existing",
-            })
-        elif engine == "itasca_gui":
+            receipts.append(_mk_rec(fig, tid, slot, engine, "existing", png_path=str(matched), size_bytes=matched.stat().st_size, sha256=m_sha, provenance="verified_gui_or_prior_receipt" if is_proven else "unverified_existing"))
+        elif engine == "itasca_gui" or (tid.upper() == "PUB-01" and not dry_run):
             gui_cnt += 1
-            receipts.append({
-                "figure_id": fid,
-                "paper_fig_id": fig.get("paper_fig_id"),
-                "layer": fig.get("layer"),
-                "template_id": tid,
-                "slot": slot,
-                "engine": engine,
-                "status": "requires_gui_sidecar",
-                "png_path": None,
-                "reason": "Native 3D Slot A/B figure must be rendered via GUI sidecar driver.",
-            })
+            receipts.append(_mk_rec(fig, tid, slot, engine, "requires_gui_sidecar", png_path=None, reason="Native 3D Slot A/B or PUB-01 cell figure requires GUI sidecar render."))
         elif dry_run:
             planned_cnt += 1
-            receipts.append({
-                "figure_id": fid,
-                "paper_fig_id": fig.get("paper_fig_id"),
-                "layer": fig.get("layer"),
-                "template_id": tid,
-                "slot": slot,
-                "engine": engine,
-                "status": "planned",
-                "png_path": None,
-            })
+            receipts.append(_mk_rec(fig, tid, slot, engine, "planned", png_path=None))
         else:
             missing_cnt += 1
-            receipts.append({
-                "figure_id": fid,
-                "paper_fig_id": fig.get("paper_fig_id"),
-                "layer": fig.get("layer"),
-                "template_id": tid,
-                "slot": slot,
-                "engine": engine,
-                "status": "missing_data",
-                "png_path": None,
-                "reason": f"No matching PNG in {pdir} and no custom renderer registered for {tid or fid}.",
-            })
+            receipts.append(_mk_rec(fig, tid, slot, engine, "missing_data", png_path=None, reason=f"No matching PNG in {pdir} and no custom renderer registered for {tid or fid}."))
 
     l1_recs = [r for r in receipts if r.get("layer") == "L1_paper_1to1"]
     l1_delivered = [r for r in l1_recs if r.get("status") in ("rendered", "existing")]
