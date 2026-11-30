@@ -10,7 +10,7 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
-from .extract_compat import load_condition_metrics, load_stress_strain_compat
+from .extract_compat import load_case_context, load_condition_metrics, load_stress_strain_compat
 
 PAR01_SKIPPED_EXPERIMENT_TYPES: tuple[str, ...] = (
     "specimen_photo", "immersion_curve", "test_apparatus", "wave_velocity",
@@ -29,6 +29,23 @@ _CROP_KEY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 _GENERIC_FIG_CROP_RE = re.compile(r"(?:^|[^a-z0-9])fig(?:ure)?[_\s.-]?(\d+[a-z]?(?:[_-]\d+[a-z]?)?)(?:$|[^a-z0-9])", re.IGNORECASE)
 
+
+_PAR01_ROW_CROP_ALIASES: dict[str, tuple[str, ...]] = {
+    "fig4": ("fig4", "fig4a"),
+    "fig5b": ("fig5b", "fig5"),
+    "fig6": ("fig6", "fig6a"),
+    "fig7": ("fig7",),
+    "fig9_10": ("fig9_10", "fig9a", "fig9", "fig10"),
+    "fig13": ("fig13",),
+}
+
+
+def resolve_par01_row_crop(row_key: str, crops: Mapping[str, Path]) -> Path | None:
+    """Strictly resolve paper crop for a PAR-01 row without mismatched figure substitution."""
+    for alias in _PAR01_ROW_CROP_ALIASES.get(row_key, (row_key,)):
+        if alias in crops:
+            return crops[alias]
+    return None
 
 def discover_paper_crops(
     case_dir: Path,
@@ -75,9 +92,9 @@ def assert_no_duplicate_sha256_outputs(
     return {"ok": ok, "duplicates": duplicates, "checked": sum(len(v) for v in by_hash.values())}
 
 
-def _load_par01_case(sub: Path, cid: str, meta: Mapping[str, Any]) -> dict[str, Any] | None:
-    metrics = load_condition_metrics(sub, cid, meta)
-    ss = load_stress_strain_compat(sub, metrics)
+def _load_par01_case(sub: Path, cid: str, meta: Mapping[str, Any], *, case_dir: Path | None = None) -> dict[str, Any] | None:
+    metrics = load_condition_metrics(sub, cid, meta, case_dir=case_dir)
+    ss = load_stress_strain_compat(sub, metrics, case_dir=case_dir)
     if ss is None:
         return None
     eps = (ss["strain"] * 100.0).tolist()
@@ -170,18 +187,19 @@ def render_par01_dynamic_from_extract(
     plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
     plt.rcParams["axes.unicode_minus"] = False
 
-    items = [d for cid, sub, meta in conds if (d := _load_par01_case(sub, cid, meta)) is not None]
+    items = [d for cid, sub, meta in conds if (d := _load_par01_case(sub, cid, meta, case_dir=case_dir)) is not None]
     if not items:
         return None
     spec = dict(p_spec or {})
     crops = discover_paper_crops(case_dir, spec.get("paper_crops"))
+    is_han_crops = any(k in crops for k in ("fig4", "fig5b", "fig6", "fig7", "fig9_10"))
 
     row_keys: list[str] = ["fig4", "fig5b"]
     if any(d["ages_ms"] is not None and d["sum_m0"] > 0 for d in items):
         row_keys.extend(["fig6", "fig7"])
     if any(d["p90_x"] > 0 for d in items):
         row_keys.append("fig9_10")
-    if any(d["sj_broken"] > 0 for d in items) or any(k in crops for k in ("fig13", "fig13a", "fig13b", "fig13c")):
+    if any(d["sj_broken"] > 0 for d in items) or (is_han_crops and "fig13" in crops):
         row_keys.append("fig13")
 
     nrows = len(row_keys)
@@ -195,7 +213,7 @@ def render_par01_dynamic_from_extract(
 
     for r_idx, rk in enumerate(row_keys):
         if rk == "fig4":
-            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), crops.get("fig4") or crops.get("fig3a") or crops.get("fig3"), "参考基准 · 宏观应力-应变", [f"试验峰值: {exp_v[0]:.2f} → {exp_v[-1]:.2f} MPa"], "Row 1 · Fig. 4 基准应力-应变")
+            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), resolve_par01_row_crop("fig4", crops) or crops.get("fig3a") or crops.get("fig3"), "参考基准 · 宏观应力-应变", [f"试验峰值: {exp_v[0]:.2f} → {exp_v[-1]:.2f} MPa"], "Row 1 · Fig. 4 基准应力-应变" if is_han_crops else "Row 1 · 宏观应力-应变曲线")
             ax2 = fig.add_subplot(gs[r_idx, 1])
             for j, d in enumerate(items):
                 ax2.plot(d["eps"], d["sig"], color=pal[j % len(pal)], lw=2.1, label=f"{d['cid']} (w={d['w']:.2f}%, {d['sig_pk']:.3f} MPa)")
@@ -205,7 +223,7 @@ def render_par01_dynamic_from_extract(
             ax3.set_xticks(x_i); ax3.set_xticklabels([d["cid"] for d in items]); ax3.set_title("定量对比：峰强幅值对撞", fontsize=10.8, fontweight="bold"); ax3.legend(fontsize=8.0)
 
         elif rk == "fig5b":
-            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), crops.get("fig5b") or crops.get("fig13b") or crops.get("fig15"), "参考基准 · 抗拉强度衰减律", ["指数弱化对比基准"], "Row 2 · Fig. 5(b) 强度衰减")
+            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), resolve_par01_row_crop("fig5b", crops) or crops.get("fig13b") or crops.get("fig15"), "参考基准 · 抗拉强度衰减律", ["指数弱化对比基准"], "Row 2 · Fig. 5(b) 强度衰减" if is_han_crops else "Row 2 · 强度随含水率衰减与误差")
             ax2 = fig.add_subplot(gs[r_idx, 1])
             ax2.plot(ws, sim_v, "o-", color="#dc2626", lw=2.1, label="PFC3D 复现")
             ax2.scatter(ws, exp_v, marker="s", s=55, facecolor="none", edgecolor="#0f172a", label="基准均值")
@@ -218,7 +236,7 @@ def render_par01_dynamic_from_extract(
             ax3.set_title(f"误差判定：全组 ≤ {max(errs):.1f}% (均值 {np.mean(errs):.1f}%)", fontsize=10.8, fontweight="bold"); ax3.grid(True, ls="--", alpha=0.3)
 
         elif rk == "fig6":
-            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), crops.get("fig6") or crops.get("fig6a") or crops.get("fig15"), "参考基准 · 应力-AE 时序", ["干态临峰突发 vs 饱和提前分散"], "Row 3 · Fig. 6 应力-AE 时序")
+            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), resolve_par01_row_crop("fig6", crops), "参考基准 · 应力-AE 时序", ["干态临峰突发 vs 饱和提前分散"], "Row 3 · Fig. 6 应力-AE 时序" if is_han_crops else "Row 3 · 应力-AE 能量释放时序")
             gs_sub = gs[r_idx, 1].subgridspec(2, 1, hspace=0.42)
             t_lim = max(d["t_max_ms"] for d in items) * 1.05
             for si, d in enumerate([items[0], items[-1]]):
@@ -237,7 +255,7 @@ def render_par01_dynamic_from_extract(
             ax3.set_xticks(x_i); ax3.set_xticklabels([d["cid"] for d in items]); ax3.set_title("定量对比：累计 ΣM0 衰减", fontsize=10.8, fontweight="bold")
 
         elif rk == "fig7":
-            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), crops.get("fig7") or crops.get("fig16"), "参考基准 · AE R(t) 时序", ["高含水率 → 高低能事件比 R(t)"], "Row 4 · Fig. 7 AE R(t) 曲线")
+            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), resolve_par01_row_crop("fig7", crops), "参考基准 · AE R(t) 时序", ["高含水率 → 高低能事件比 R(t)"], "Row 4 · Fig. 7 AE R(t) 曲线" if is_han_crops else "Row 4 · AE 事件率比 R(t) 演化")
             ax2 = fig.add_subplot(gs[r_idx, 1])
             for j, d in enumerate(items):
                 if d["t_r"] is not None:
@@ -250,7 +268,7 @@ def render_par01_dynamic_from_extract(
             ax3.set_title("定量对比：归一化 R(w)/R(0)", fontsize=10.8, fontweight="bold")
 
         elif rk == "fig9_10":
-            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), crops.get("fig9_10") or crops.get("fig9a") or crops.get("fig12"), "参考基准 · 劈裂复杂度", ["中心单缝 → 沿弱面分叉扩宽"], "Row 5 · Fig. 9–10 裂纹复杂度")
+            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), resolve_par01_row_crop("fig9_10", crops) or crops.get("fig12"), "参考基准 · 裂纹扩展空间分布", ["中心主裂纹 → 分叉扩宽分布"], "Row 5 · Fig. 9–10 裂纹复杂度" if is_han_crops else "Row 5 · 断裂带半宽与大偏转占比")
             ax2 = fig.add_subplot(gs[r_idx, 1])
             ax2.plot(ws, [d["p90_x"] for d in items], "o-", color="#b45309", lw=2.1, label="断裂带半宽 P90|x| (mm)")
             ax2.set_title("本机复现：断裂带半宽演化", fontsize=10.8, fontweight="bold"); ax2.grid(True, ls="--", alpha=0.35); ax2.legend(fontsize=8.0)
@@ -259,7 +277,7 @@ def render_par01_dynamic_from_extract(
             ax3.set_xticks(x_i); ax3.set_xticklabels([d["cid"] for d in items]); ax3.set_title("定量对比：大偏转裂纹占比 |x|>8mm", fontsize=10.8, fontweight="bold")
 
         elif rk == "fig13":
-            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), crops.get("fig13") or crops.get("fig13a") or crops.get("fig13c"), "参考基准 · 弱面偏转机理", ["干穿基质 → 湿沿割理拱形偏转"], "Row 6 · Fig. 13 偏转机理")
+            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), resolve_par01_row_crop("fig13", crops), "参考基准 · 弱面偏转机理", ["干穿基质 → 湿沿割理拱形偏转"], "Row 6 · Fig. 13 偏转机理" if is_han_crops else "Row 6 · 裂纹偏转与弱面响应")
             ax2 = fig.add_subplot(gs[r_idx, 1])
             ax2.plot(ws, [d["sj_pct"] for d in items], "s-", color="#7c3aed", lw=2.1, label="弱面断键占比 (%)")
             ax2.set_title("本机复现：割理/层理弱面破断占比", fontsize=10.8, fontweight="bold"); ax2.grid(True, ls="--", alpha=0.35); ax2.legend(fontsize=8.0)

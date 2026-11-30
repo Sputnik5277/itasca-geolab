@@ -260,3 +260,81 @@ def test_rea151_blocks_it_fracture_list_crash() -> None:
     safe = 'note = "it.fracture.list() crashes"\n# it.fracture.list()\nfr = [f for d in it.dfn.list() for f in d.fractures()]\n'
     vs_safe = find_rea151_violations(safe, filename="safe.py")
     assert not any(v["rule"] == "PFC9_FRACTURE_LIST_CRASH" for v in vs_safe)
+
+
+def test_extract_compat_no_artificial_scaling_and_real_geometry_moisture(tmp_path: Path) -> None:
+    import math
+    from itasca_geolab.plot.extract_compat import load_condition_metrics, load_stress_strain_compat
+
+    cdir = tmp_path / "CMP_ZHU_PHYS"
+    out = cdir / "outputs"
+    sub = out / "extract" / "natural_r3"
+    sub.mkdir(parents=True)
+    pe = {
+        "geometry": {"diameter_m": 0.05, "thickness_m": 0.03, "loading_mode": "brazilian"},
+        "conditions": [
+            {"id": "dry", "w_pct": 0.0, "lab_mean_MPa": 6.81},
+            {"id": "natural", "w_pct": 0.82, "lab_mean_MPa": 5.15},
+            {"id": "saturated", "w_pct": 2.04, "lab_mean_MPa": 3.42},
+        ],
+    }
+    (out / "paper_extraction.json").write_text(json.dumps(pe), encoding="utf-8")
+    (out / "results_summary.json").write_text(json.dumps({
+        "conditions": [{"state_label": "natural", "trial": "natural_r3", "lab_mpa": 5.15}]
+    }), encoding="utf-8")
+    with (sub / "load_energy.csv").open("w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["displacement_m", "load_N", "cracks", "tensile_cracks", "shear_cracks", "cycle"])
+        w.writerow(["0.0", "0.0", "0", "0", "0", "100"])
+        w.writerow(["0.002", "16241.311743", "500", "480", "20", "200"])
+
+    # Deliberately mismatched scalar bts_MPa=9.99 must NOT rescale curve
+    (sub / "metrics.json").write_text(json.dumps({"bts_MPa": 9.99}), encoding="utf-8")
+    m = load_condition_metrics(sub, "natural_r3", case_dir=cdir)
+    assert m["omega_pct"] == pytest.approx(0.82, abs=1e-6)
+    assert m["target_sigma_t_mpa"] == pytest.approx(5.15, abs=1e-6)
+
+    ss = load_stress_strain_compat(sub, m, case_dir=cdir)
+    assert ss is not None
+    expected_bts = 2.0 * 16241.311743 / (math.pi * 0.05 * 0.03) / 1e6
+    assert float(ss["stress_mpa"].max()) == pytest.approx(expected_bts, rel=1e-5)
+
+    # Non-BTS UCS mode must use axial area pi * R^2, not 2/(pi*D*t)
+    cdir_ucs = tmp_path / "CMP_UCS_PHYS"
+    sub_ucs = cdir_ucs / "outputs" / "extract" / "dry"
+    sub_ucs.mkdir(parents=True)
+    (cdir_ucs / "outputs" / "paper_extraction.json").write_text(
+        json.dumps({"geometry": {"diameter_m": 0.05, "height_m": 0.10, "loading_mode": "ucs"}}),
+        encoding="utf-8",
+    )
+    with (sub_ucs / "load_energy.csv").open("w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["displacement_m", "load_N", "cracks", "cycle"])
+        w.writerow(["0.0", "0.0", "0", "10"])
+        w.writerow(["0.001", "100000.0", "10", "20"])
+    ss_ucs = load_stress_strain_compat(sub_ucs, {}, case_dir=cdir_ucs)
+    expected_ucs = 100000.0 / (math.pi * 0.025**2) / 1e6
+    assert float(ss_ucs["stress_mpa"].max()) == pytest.approx(expected_ucs, rel=1e-5)
+    assert float(ss_ucs["strain"].max()) == pytest.approx(0.001 / 0.10, rel=1e-5)
+
+
+def test_flow01_dynamic_geometry_no_hardcoded_t25() -> None:
+    from itasca_geolab.plot import std01_adapter
+
+    src = Path(std01_adapter.__file__).read_text(encoding="utf-8")
+    assert "t=25\\ \\mathrm{mm}" not in src
+    line = std01_adapter.format_geometry_anchor({"geometry": {"diameter_m": 0.05, "thickness_m": 0.03, "loading_mode": "brazilian"}})
+    assert "t=30" in line and "D=50" in line
+    line_ucs = std01_adapter.format_geometry_anchor({"geometry": {"diameter_m": 0.05, "height_m": 0.10, "loading_mode": "ucs"}})
+    assert "H=100" in line_ucs and "D=50" in line_ucs
+
+
+def test_par01_no_mismatched_crop_fallback(tmp_path: Path) -> None:
+    from itasca_geolab.plot.par01_adapter import discover_paper_crops, resolve_par01_row_crop
+
+    cdir = tmp_path / "CMP_NO_MISMATCH"
+    for nm in ("Fig12.jpg", "Fig16.jpg"):
+        _make_dummy_png(cdir / "inputs" / "paper_crops" / nm)
+    crops = discover_paper_crops(cdir)
+    assert resolve_par01_row_crop("fig7", crops) is None
+    assert resolve_par01_row_crop("fig9_10", crops) is None

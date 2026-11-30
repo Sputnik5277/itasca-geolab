@@ -8,7 +8,7 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
-from .extract_compat import find_native_panel_png, load_condition_metrics, load_stress_strain_compat
+from .extract_compat import find_native_panel_png, load_case_context, load_condition_metrics, load_stress_strain_compat
 
 STD01_3C_2CURVE_PROFILES: dict[str, dict[str, Any]] = {
     "pfc_lab": {
@@ -30,6 +30,17 @@ STD01_3C_2CURVE_PROFILES: dict[str, dict[str, Any]] = {
 }
 
 
+def format_geometry_anchor(case_ctx: Mapping[str, Any]) -> str:
+    """Format true specimen geometry anchor from case context without hardcoding t=25 mm."""
+    geom = dict(case_ctx.get("geometry") or {})
+    d_mm = float(geom.get("diameter_m", 0.050)) * 1000.0
+    mode = str(geom.get("loading_mode") or "brazilian").strip().lower()
+    if mode in ("ucs", "triaxial", "axial", "compression"):
+        h_mm = float(geom.get("height_m", 0.100)) * 1000.0
+        return rf"• 圆柱试样：$D={d_mm:.0f}\ \mathrm{{mm}},\ H={h_mm:.0f}\ \mathrm{{mm}}$"
+    t_mm = float(geom.get("thickness_m", 0.025)) * 1000.0
+    return rf"• 巴西圆盘：$D={d_mm:.0f}\ \mathrm{{mm}},\ t={t_mm:.0f}\ \mathrm{{mm}}$"
+
 def _tight_crop_or_none(img_path: Path, pad: int = 8, thr: int = 248) -> np.ndarray | None:
     if not img_path.is_file():
         return None
@@ -50,8 +61,8 @@ def _tight_crop_or_none(img_path: Path, pad: int = 8, thr: int = 248) -> np.ndar
 
 
 def _load_std01_case_data(cdir: Path, cid: str, sub: Path, meta: Mapping[str, Any]) -> dict[str, Any] | None:
-    metrics = load_condition_metrics(sub, cid, meta)
-    ss = load_stress_strain_compat(sub, metrics)
+    metrics = load_condition_metrics(sub, cid, meta, case_dir=cdir)
+    ss = load_stress_strain_compat(sub, metrics, case_dir=cdir)
     if ss is None:
         return None
     eps = (ss["strain"] * 100.0).tolist()
@@ -148,7 +159,7 @@ def render_std01_fusion_from_extract(
     cmap_fn = plt.get_cmap("turbo")
 
     fig = plt.figure(figsize=(max(16.0, 3.3 * n + 6.5), 11.8), dpi=200, facecolor="#FFFFFF")
-    gs_main = fig.add_gridspec(1, 2, width_ratios=[max(1.2, 0.34 * n), 1.0], left=0.092, right=0.975, top=0.875, bottom=0.08, wspace=0.14)
+    gs_main = fig.add_gridspec(1, 2, width_ratios=[max(1.2, 0.34 * n), 1.0], left=0.085, right=0.975, top=0.875, bottom=0.08, wspace=0.26)
     gs_left = gs_main[0, 0].subgridspec(3, n + 1, width_ratios=[1] * n + [0.15], hspace=0.16, wspace=0.08)
     gs_right = gs_main[0, 1].subgridspec(2, 1, hspace=0.26)
 
@@ -197,7 +208,8 @@ def render_std01_fusion_from_extract(
         ax2.set_xticks([]); ax2.set_yticks([])
         tot_c = int(d["ctot"][-1])
         ten_pct = d["cten"][-1] / max(tot_c, 1) * 100.0
-        ax2.text(0.5, -0.05, f"N={tot_c:,} (张拉{ten_pct:.1f}%)\n割理断键={d['sj_broken']:,}", transform=ax2.transAxes, ha="center", va="top", fontsize=8.0, color="#334155")
+        sub_lbl = f"割理断键={d['sj_broken']:,}" if d["sj_broken"] > 0 else f"剪切={int(d['cshr'][-1]):,} ({100.0 - ten_pct:.1f}%)"
+        ax2.text(0.5, -0.05, f"N={tot_c:,} (张拉{ten_pct:.1f}%)\n{sub_lbl}", transform=ax2.transAxes, ha="center", va="top", fontsize=8.0, color="#334155")
         if j == 0:
             ax2.text(-0.14, 0.5, row_titles[2], transform=ax2.transAxes, ha="right", va="center", fontsize=9.4, fontweight="bold", color="#1e293b")
 
@@ -206,7 +218,7 @@ def render_std01_fusion_from_extract(
     cb1 = fig.colorbar(ScalarMappable(norm=norm_fn, cmap=cmap_fn), cax=fig.add_subplot(gs_left[1, n]))
     cb1.set_label("压缩接触力 F_n (N)", fontsize=8.5)
     lax = fig.add_subplot(gs_left[2, n]); lax.axis("off")
-    lax.legend(handles=[Patch(facecolor="#dc2626", label="张拉裂纹"), Patch(facecolor="#2563eb", label="剪切裂纹"), Patch(facecolor="#e7dcc8", label="煤岩基质")], loc="center left", fontsize=8.2)
+    lax.legend(handles=[Patch(facecolor="#dc2626", label="张拉裂纹"), Patch(facecolor="#2563eb", label="剪切裂纹"), Patch(facecolor="#e7dcc8", label="煤岩基质" if any(d["sj_broken"] > 0 for d in items) else "岩石基质")], loc="center left", fontsize=8.2)
 
     ax_c1 = fig.add_subplot(gs_right[0, 0])
     for j, d in enumerate(items):
@@ -223,7 +235,7 @@ def render_std01_fusion_from_extract(
     ax_c2 = fig.add_subplot(gs_right[1, 0])
     for j, d in enumerate(items):
         col = palette[j % len(palette)]
-        ax_c2.plot(d["eps"], d["ctot"], color=col, lw=2.1, label=f"{d['cid']}: 总 {int(d['ctot'][-1]):,} (割理 {d['sj_broken']:,})")
+        ax_c2.plot(d["eps"], d["ctot"], color=col, lw=2.1, label=f"{d['cid']}: 总 {int(d['ctot'][-1]):,} (" + (f"割理 {d['sj_broken']:,})" if d["sj_broken"] > 0 else f"张拉 {int(d['cten'][-1]):,})"))
         ax_c2.plot(d["eps"], d["cten"], color=col, lw=1.0, ls="--", alpha=0.65)
     ax_c2.set_title("Curve 2 · 细观机制演化：累计微裂纹扩展（实线总 / 虚线张拉）", fontsize=11.0, fontweight="bold", pad=6)
     ax_c2.set_xlabel("径向压缩应变 ε_d (%)", fontsize=9.5); ax_c2.set_ylabel("累计微裂纹数 N_crack", fontsize=9.5)
@@ -252,7 +264,8 @@ def render_flow01_from_extract(
     plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
     plt.rcParams["axes.unicode_minus"] = False
 
-    mets = [load_condition_metrics(sub, cid, meta) for cid, sub, meta in conds]
+    case_ctx = load_case_context(case_dir)
+    mets = [load_condition_metrics(sub, cid, meta, case_dir=case_dir) for cid, sub, meta in conds]
     sig0 = float(mets[0].get("peak_sigma_t_mpa", 1.20)) if mets else 1.20
     sig1 = float(mets[-1].get("peak_sigma_t_mpa", 0.20)) if mets else 0.20
     drop_pct = (sig1 - sig0) / max(sig0, 1e-9) * 100.0
@@ -283,7 +296,7 @@ def render_flow01_from_extract(
 
     c1_rule = r"• 破坏规律：中心劈裂 $\to$ 沿层理/割理偏转" if has_sj else r"• 破坏规律：中心起裂 $\to$ 拉伸主裂纹贯通"
     c2_lines = ([r"• 基质粘结：LinearPBond + 3-DFN", r"• 弱面接触：水平层理 + 主/端割理", r"• 差异化折减：基质与割理协同弱化", r"• 零重构复用：ball/fracture delete"] if has_sj else [r"• 细观本构：LinearPBond 双相胶结", r"• 非均质控制：原生胶结 + 局部弱化", r"• 水致折减：pb_ten / pb_coh 梯度弱化", r"• 零重构复用：同一干态母体多工况加载"])
-    card(2.2, 67.5, 24.6, 20.0, "① 试验与几何锚点", [r"• 巴西圆盘：$D=50\ \mathrm{mm},\ t=25\ \mathrm{mm}$", f"• 工况序列：{len(conds)} 组梯度工况", rf"• 实测弱化：$\sigma_t: {sig0:.3f} \to {sig1:.3f}\ \mathrm{{MPa}}$ ({drop_pct:.1f}%)", c1_rule], "#f8fafc", "#2563eb", "#dbeafe", "#1e3a8a")
+    card(2.2, 67.5, 24.6, 20.0, "① 试验与几何锚点", [format_geometry_anchor(case_ctx), f"• 工况序列：{len(conds)} 组梯度工况", rf"• 实测弱化：$\sigma_t: {sig0:.3f} \to {sig1:.3f}\ \mathrm{{MPa}}$ ({drop_pct:.1f}%)", c1_rule], "#f8fafc", "#2563eb", "#dbeafe", "#1e3a8a")
     card(2.2, 39.5, 24.6, 23.0, "② 本构与细观参数映射" if not has_sj else "② 本构与原生 3-DFN 拓扑", c2_lines, "#f8fafc", "#059669", "#d1fae5", "#065f46")
     card(2.2, 11.5, 24.6, 23.0, "③ 数值红线与零侵入门禁", [r"• 孤球清零：$N_{\mathrm{orphan}} = 0$", r"• 静力平衡：ratio-average $\leq 10^{-5}$", r"• 准静态准则：$E_k/W_b < 1\%$ & $I \ll 10^{-3}$", r"• 严禁造假：禁同 SHA256 异名/哑铃打分"], "#fffbeb", "#d97706", "#fef3c7", "#92400e")
 

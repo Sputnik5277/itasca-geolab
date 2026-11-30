@@ -11,21 +11,60 @@ from typing import Any, Mapping
 import numpy as np
 
 
-def _infer_omega_pct(cid: str, meta: Mapping[str, Any] | None = None) -> float:
-    if meta and meta.get("omega_pct") is not None:
-        return float(meta["omega_pct"])
-    low = cid.lower()
-    if "dry" in low:
-        return 0.0
-    if "nat" in low or "imb" in low:
-        return 50.0
-    if "sat" in low or "wet" in low:
-        return 100.0
-    return 0.0
+def _match_condition_record(cid: str, records: list[dict[str, Any]]) -> dict[str, Any] | None:
+    cl = cid.lower()
+    merged: dict[str, Any] = {}
+    for rec in records:
+        cand_ids = [str(rec.get(k) or "").strip().lower() for k in ("id", "condition_id", "state_label", "trial") if rec.get(k)]
+        exact = cl in cand_ids
+        prefix = any(c and (cl.startswith(c + "_") or cl == c) for c in cand_ids)
+        if exact or prefix:
+            for k, v in rec.items():
+                if v is not None and (k not in merged or merged[k] is None):
+                    merged[k] = v
+    return merged or None
 
 
-def load_condition_metrics(sub: Path, cid: str, meta: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """Load metrics_{cid}.json or metrics.json + optional preload.json into a unified dict."""
+def load_case_context(case_dir: Path | None) -> dict[str, Any]:
+    """Load real geometry, condition moisture/lab targets, and triage table from outputs JSONs."""
+    if case_dir is None:
+        return {"geometry": {}, "conditions": [], "triage": []}
+    cdir = Path(case_dir)
+    geom: dict[str, Any] = {}
+    conds_by_id: list[dict[str, Any]] = []
+    triage: list[dict[str, Any]] = []
+    for name in ("results_summary.json", "paper_extraction.json"):
+        fp = cdir / "outputs" / name
+        if not fp.is_file():
+            continue
+        try:
+            doc = json.loads(fp.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if isinstance(doc.get("geometry"), dict):
+            for k, v in doc["geometry"].items():
+                if v is not None:
+                    geom[k] = v
+        if doc.get("loading_mode") and not geom.get("loading_mode"):
+            geom["loading_mode"] = doc["loading_mode"]
+        for key in ("conditions", "condition_matrix"):
+            if isinstance(doc.get(key), list):
+                for item in doc[key]:
+                    if isinstance(item, dict):
+                        conds_by_id.append(item)
+        if not triage and isinstance(doc.get("figure_triage_table"), list):
+            triage = [x for x in doc["figure_triage_table"] if isinstance(x, dict)]
+    return {"geometry": geom, "conditions": conds_by_id, "triage": triage}
+
+
+def load_condition_metrics(
+    sub: Path,
+    cid: str,
+    meta: Mapping[str, Any] | None = None,
+    *,
+    case_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Load metrics_{cid}.json or metrics.json + preload.json + case_dir SSOT context."""
     raw: dict[str, Any] = {}
     for mp in (sub / "preload.json", sub / "metrics.json", sub / f"metrics_{cid}.json"):
         if mp.is_file():
@@ -35,11 +74,32 @@ def load_condition_metrics(sub: Path, cid: str, meta: Mapping[str, Any] | None =
                     raw.update(data)
             except Exception:
                 pass
+    eff_cdir = case_dir
+    if eff_cdir is None and sub.parent.name == "extract" and sub.parent.parent.name == "outputs":
+        eff_cdir = sub.parent.parent.parent
+    ctx = load_case_context(eff_cdir)
+    ctx_rec = _match_condition_record(cid, ctx["conditions"])
+
     m = dict(raw)
-    m["omega_pct"] = float(raw.get("omega_pct") if raw.get("omega_pct") is not None else _infer_omega_pct(cid, meta))
+    w_val = raw.get("omega_pct")
+    if w_val is None and meta:
+        w_val = meta.get("omega_pct")
+    if w_val is None and ctx_rec is not None:
+        w_val = ctx_rec.get("w_pct", ctx_rec.get("moisture_pct", ctx_rec.get("omega_pct")))
+    m["omega_pct"] = float(w_val) if w_val is not None else 0.0
+
     pk = raw.get("peak_sigma_t_mpa", raw.get("bts_MPa", raw.get("ucs_mpa")))
     if pk is not None:
         m["peak_sigma_t_mpa"] = float(pk)
+
+    exp_pk = raw.get("target_sigma_t_mpa")
+    if exp_pk is None and meta:
+        exp_pk = meta.get("target_sigma_t_mpa")
+    if exp_pk is None and ctx_rec is not None:
+        exp_pk = ctx_rec.get("lab_mean_MPa", ctx_rec.get("lab_mpa", ctx_rec.get("target_sigma_t_mpa")))
+    if exp_pk is not None:
+        m["target_sigma_t_mpa"] = float(exp_pk)
+
     if raw.get("n_balls") is None and raw.get("n_particle") is not None:
         m["n_balls"] = int(raw["n_particle"])
     m.setdefault("sj_broken", int(raw.get("sj_broken", 0) or 0))
@@ -55,10 +115,13 @@ def load_stress_strain_compat(
     sub: Path,
     metrics: Mapping[str, Any] | None = None,
     *,
-    diam_m: float = 0.050,
-    thick_m: float = 0.025,
+    diam_m: float | None = None,
+    thick_m: float | None = None,
+    height_m: float | None = None,
+    loading_mode: str | None = None,
+    case_dir: Path | None = None,
 ) -> dict[str, np.ndarray] | None:
-    """Read stress_strain_table.csv or fallback load_energy.csv into normalized arrays."""
+    """Read stress_strain_table.csv or load_energy.csv using true geometry without artificial rescaling."""
     ss_p = sub / "stress_strain_table.csv"
     if ss_p.is_file():
         steps, stress, strain, ctot, cten, cshr = [], [], [], [], [], []
@@ -100,16 +163,29 @@ def load_stress_strain_compat(
                 continue
     if len(disp) < 2:
         return None
+
+    eff_cdir = case_dir
+    if eff_cdir is None and sub.parent.name == "extract" and sub.parent.parent.name == "outputs":
+        eff_cdir = sub.parent.parent.parent
+    geom = load_case_context(eff_cdir)["geometry"]
+    d_val = float(diam_m if diam_m is not None else geom.get("diameter_m", 0.050))
+    t_val = float(thick_m if thick_m is not None else geom.get("thickness_m", 0.025))
+    h_val = float(height_m if height_m is not None else geom.get("height_m", 0.100))
+    mode = str(loading_mode or geom.get("loading_mode") or "brazilian").strip().lower()
+
     load_arr = np.asarray(load, dtype=float)
-    bts_scale = 2.0 / (math.pi * diam_m * thick_m) / 1e6
-    sig = load_arr * bts_scale
-    pk_ref = (metrics or {}).get("peak_sigma_t_mpa", (metrics or {}).get("bts_MPa"))
-    max_sig = float(np.max(sig)) if len(sig) else 0.0
-    if pk_ref is not None and max_sig > 1e-9 and float(pk_ref) > 0.0:
-        sig = sig * (float(pk_ref) / max_sig)
+    disp_arr = np.asarray(disp, dtype=float)
+    if mode in ("ucs", "triaxial", "axial", "compression"):
+        area = math.pi * ((d_val * 0.5) ** 2)
+        sig = load_arr / max(area, 1e-12) / 1e6
+        strain = disp_arr / max(h_val, 1e-9)
+    else:
+        sig = load_arr * (2.0 / max(math.pi * d_val * t_val, 1e-12)) / 1e6
+        strain = disp_arr / max(d_val, 1e-9)
+
     return {
         "step": np.asarray(steps, dtype=float),
-        "strain": np.asarray(disp, dtype=float) / max(diam_m, 1e-9),
+        "strain": strain,
         "stress_mpa": sig,
         "crack_total": np.asarray(ctot, dtype=float),
         "crack_tension": np.asarray(cten, dtype=float),
@@ -138,9 +214,8 @@ def has_valid_extract_data(sub: Path) -> bool:
         if fp.is_file():
             try:
                 with fp.open("r", encoding="utf-8", errors="ignore") as fh:
-                    cnt = sum(1 for _ in fh)
-                if cnt >= 3:
-                    return True
+                    if sum(1 for _ in fh) >= 3:
+                        return True
             except Exception:
                 pass
     for fn in ("ae_events.csv", "cracks_dfn.csv"):
