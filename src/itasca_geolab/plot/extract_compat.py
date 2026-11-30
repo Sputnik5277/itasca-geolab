@@ -245,33 +245,3 @@ def load_prior_verified_shas(receipt_path: Path) -> set[str]:
         }
     except Exception:
         return set()
-def load_load_energy_channels(sub: Path) -> dict[str, np.ndarray] | None:
-    """Read displacement_m, load_N, Ebond_J, cracks, precip_cracks, growth_cracks from load_energy.csv."""
-    le_p = sub / "load_energy.csv"
-    if not le_p.is_file():
-        return None
-    disp, load, ebond, cr, pr = [], [], [], [], []
-    with le_p.open("r", encoding="utf-8", errors="ignore") as fh:
-        for r in csv.DictReader(fh):
-            try:
-                disp.append(float(r["displacement_m"]) * 1000.0)
-                load.append(float(r["load_N"]) / 1000.0)
-                ebond.append(float(r.get("Ebond_J", 0.0)))
-                c_tot = float(r.get("cracks", r.get("crack_total", 0.0)))
-                p_cnt = float(r.get("precip_cracks", 0.0))
-                cr.append(c_tot)
-                pr.append(p_cnt)
-            except (KeyError, TypeError, ValueError):
-                continue
-    if len(disp) < 2:
-        return None
-    cr_a = np.asarray(cr, dtype=float)
-    pr_a = np.asarray(pr, dtype=float)
-    return {
-        "disp_mm": np.asarray(disp, dtype=float),
-        "load_kn": np.asarray(load, dtype=float),
-        "ebond_j": np.asarray(ebond, dtype=float),
-        "cracks": cr_a,
-        "precip_cracks": pr_a,
-        "growth_cracks": np.maximum(cr_a - pr_a, 0.0),
-    }

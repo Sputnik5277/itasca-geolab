@@ -193,10 +193,6 @@ def render_par01_dynamic_from_extract(
     spec = dict(p_spec or {})
     crops = discover_paper_crops(case_dir, spec.get("paper_crops"))
     is_han_crops = any(k in crops for k in ("fig4", "fig5b", "fig6", "fig7", "fig9_10"))
-    has_generic_ext = any(k in crops for k in ("fig3a", "fig12", "fig13a", "fig15", "fig16")) or any((sub / "load_energy.csv").is_file() for _, sub, _ in conds)
-    if not is_han_crops and has_generic_ext:
-        from .par01_generic_rows import render_generic_par01_board
-        return render_generic_par01_board(case_dir, out_png, items=items, conds=conds, crops=crops, title=title, col1_fn=_col1_crop_or_card)
 
     row_keys: list[str] = ["fig4", "fig5b"]
     if any(d["ages_ms"] is not None and d["sum_m0"] > 0 for d in items):
@@ -217,7 +213,7 @@ def render_par01_dynamic_from_extract(
 
     for r_idx, rk in enumerate(row_keys):
         if rk == "fig4":
-            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), resolve_par01_row_crop("fig4", crops), "参考基准 · 宏观应力-应变", [f"试验峰值: {exp_v[0]:.2f} → {exp_v[-1]:.2f} MPa"], "Row 1 · Fig. 4 基准应力-应变" if is_han_crops else "Row 1 · 宏观应力-应变曲线")
+            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), resolve_par01_row_crop("fig4", crops) or crops.get("fig3a") or crops.get("fig3"), "参考基准 · 宏观应力-应变", [f"试验峰值: {exp_v[0]:.2f} → {exp_v[-1]:.2f} MPa"], "Row 1 · Fig. 4 基准应力-应变" if is_han_crops else "Row 1 · 宏观应力-应变曲线")
             ax2 = fig.add_subplot(gs[r_idx, 1])
             for j, d in enumerate(items):
                 ax2.plot(d["eps"], d["sig"], color=pal[j % len(pal)], lw=2.1, label=f"{d['cid']} (w={d['w']:.2f}%, {d['sig_pk']:.3f} MPa)")
@@ -227,7 +223,7 @@ def render_par01_dynamic_from_extract(
             ax3.set_xticks(x_i); ax3.set_xticklabels([d["cid"] for d in items]); ax3.set_title("定量对比：峰强幅值对撞", fontsize=10.8, fontweight="bold"); ax3.legend(fontsize=8.0)
 
         elif rk == "fig5b":
-            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), resolve_par01_row_crop("fig5b", crops), "参考基准 · 抗拉强度衰减律", ["指数弱化对比基准"], "Row 2 · Fig. 5(b) 强度衰减" if is_han_crops else "Row 2 · 强度随含水率衰减与误差")
+            _col1_crop_or_card(fig.add_subplot(gs[r_idx, 0]), resolve_par01_row_crop("fig5b", crops) or crops.get("fig13b") or crops.get("fig15"), "参考基准 · 抗拉强度衰减律", ["指数弱化对比基准"], "Row 2 · Fig. 5(b) 强度衰减" if is_han_crops else "Row 2 · 强度随含水率衰减与误差")
             ax2 = fig.add_subplot(gs[r_idx, 1])
             ax2.plot(ws, sim_v, "o-", color="#dc2626", lw=2.1, label="PFC3D 复现")
             ax2.scatter(ws, exp_v, marker="s", s=55, facecolor="none", edgecolor="#0f172a", label="基准均值")
