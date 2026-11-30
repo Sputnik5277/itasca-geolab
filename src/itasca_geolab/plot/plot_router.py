@@ -11,6 +11,7 @@ from ..core.paths import PARITY_BRICKS_ROOT
 from .contracts import PlotRequest
 from .plot_plan_executor import execute_plot_plan as execute_plot_plan, normalize_figure_item
 from .plot_router_helpers import (
+    ensure_core_mandatory_figures as _ensure_core_mandatory_figures,
     extract_triage_items as _extract_triage_items,
     infer_process_patterns_from_pe as _infer_process_patterns_from_pe,
 )
@@ -381,6 +382,8 @@ def build_plot_plan(
             **normalize_style_contract("cividis", "damage_failure"),
         })
 
+    if not (strict_verified and not avail and not figures):
+        _ensure_core_mandatory_figures(figures, normalize_style_contract)
     # Enforce slot_validator + style contract across every item
     sv_errors: list[str] = []
     if plot_mode == "reproduce" and paper_extraction is not None and not any(f.get("layer") == "L1_paper_1to1" for f in figures):

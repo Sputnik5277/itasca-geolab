@@ -126,6 +126,7 @@ def summarize_energy_suite(records: Sequence[dict[str, Any]]) -> dict[str, Any]:
             e_break=r.get("break_energy", r.get("E_break")),
             e_kinetic=float(r.get("kinetic_energy", r.get("E_k", 0.0))),
             e_damp=float(r.get("damp_energy", r.get("E_damp", 0.0))),
+            e_dashpot=float(r.get("dashpot_energy", r.get("E_dashpot", 0.0))),
         )
         b["case_label"] = str(r.get("case_label", "unknown"))
         items.append(b)

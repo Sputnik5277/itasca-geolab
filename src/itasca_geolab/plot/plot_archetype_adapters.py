@@ -17,6 +17,7 @@ PFC_CLEAT_FRACTURE_COLOR_LABELS: str = (
     "label 'butt_cleat' active on color 'purple' label 'Default=butt_cleat' active on color 'purple' "
 )
 
+from .extract_compat import has_valid_extract_data, load_stress_strain_compat  # noqa: E402
 from .par01_adapter import assert_no_duplicate_sha256_outputs  # noqa: E402,F401
 
 EXTRACT_DRIVEN_TEMPLATES: frozenset[str] = frozenset({
@@ -162,10 +163,14 @@ def discover_extract_conditions(
             if out:
                 return manifest, out
 
-    for sub in sorted(p for p in ext.iterdir() if p.is_dir() and not p.name.startswith("replay")):
-        if any((sub / fn).is_file() for fn in ("ae_events.csv", "cracks_dfn.csv", "stress_strain_table.csv")):
+    def _cond_key(p: Path) -> tuple[int, str]:
+        nl = p.name.lower()
+        return (0 if "dry" in nl else (1 if "nat" in nl or "imb" in nl else (2 if "sat" in nl or "wet" in nl else 3)), nl)
+
+    for sub in sorted((p for p in ext.iterdir() if p.is_dir() and not p.name.startswith("replay") and "smoke" not in p.name.lower()), key=_cond_key):
+        if has_valid_extract_data(sub):
             out.append((sub.name, sub, {}))
-    if not out and any((ext / fn).is_file() for fn in ("ae_events.csv", "cracks_dfn.csv", "stress_strain_table.csv")):
+    if not out and has_valid_extract_data(ext):
         out.append((cdir.name, ext, {}))
     return manifest, out
 
@@ -284,11 +289,8 @@ def render_archetype_from_extract(
 
         curves, bar_labels, bar_values = [], [], []
         for cid, sub, meta in conds:
-            ss_p = sub / "stress_strain_table.csv"
-            if not ss_p.is_file():
-                continue
-            ss = _read_stress_strain_csv(ss_p)
-            if len(ss["strain"]) < 2:
+            ss = load_stress_strain_compat(sub)
+            if ss is None or len(ss["strain"]) < 2:
                 continue
             eps_pct = ss["strain"] * 100.0
             cr = ss["crack_total"]
@@ -326,9 +328,8 @@ def render_archetype_from_extract(
             if arr is None or arr.shape[1] < 5:
                 continue
             steps = arr[:, 0]
-            ss_p = sub / "stress_strain_table.csv"
-            if ss_p.is_file():
-                ss = _read_stress_strain_csv(ss_p)
+            ss = load_stress_strain_compat(sub)
+            if ss is not None:
                 if len(ss["step"]) >= 2:
                     x_vals = np.interp(steps, ss["step"], ss["strain"] * 100.0)
                     x_lbl = "Axial Strain (%)"
@@ -377,8 +378,11 @@ def render_archetype_from_extract(
             sr = meta.get("sr_pct")
             lbl = f"{cid} (Sr={float(sr):.0f}%)" if sr is not None else cid
             specs.append(build_ae_diagnostics_spec(evs, case_label=lbl, window=win, step=stp))
-            if stress_series is None and (sub / "stress_strain_table.csv").is_file():
-                ss = _read_stress_strain_csv(sub / "stress_strain_table.csv")
+            if stress_series is None:
+                ss = load_stress_strain_compat(sub)
+            else:
+                ss = None
+            if ss is not None:
                 if len(ss["stress_mpa"]) >= 2:
                     taus = np.linspace(0.0, 1.0, len(ss["stress_mpa"]))
                     stress_series = (taus.tolist(), ss["stress_mpa"].tolist())
@@ -408,9 +412,8 @@ def render_archetype_from_extract(
                 continue
             all_m0.extend(max(float(e["m0"]), 1e-12) for e in evs)
             row: dict[str, Any] = {"row_label": cid, "events": evs}
-            ss_p = sub / "stress_strain_table.csv"
-            if ss_p.is_file():
-                ss = _read_stress_strain_csv(ss_p)
+            ss = load_stress_strain_compat(sub)
+            if ss is not None:
                 if len(ss["stress_mpa"]) >= 2:
                     row["stress_tau"] = np.linspace(0.0, 1.0, len(ss["stress_mpa"])).tolist()
                     row["stress_mpa"] = ss["stress_mpa"].tolist()

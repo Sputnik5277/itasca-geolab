@@ -80,3 +80,56 @@ def infer_process_patterns_from_pe(pe: dict[str, Any] | None) -> tuple[tuple[str
             pats.append("interface_jump")
         return tuple(pats), len(labels), labels
     return (), 0, []
+_CORE_MANDATORY_SPECS: tuple[dict[str, Any], ...] = (
+    {
+        "fig_id": "CORE-FLOW-01",
+        "template_id": "FLOW-01",
+        "slot_kind": "C",
+        "entities": ["workflow_architecture", "coupling_loop"],
+        "rule_id": "CORE_MANDATORY_AUTO_INJECT",
+        "reason": "Mandatory Plot 1: full-chain coupling architecture & blind verification summary",
+        "semantic": "water_saturation",
+    },
+    {
+        "fig_id": "CORE-STD-01",
+        "template_id": "STD-01",
+        "slot_kind": "C",
+        "entities": ["displacement_cloud", "force_chain_fabric", "crack_cloud", "axial_stress"],
+        "rule_id": "CORE_MANDATORY_AUTO_INJECT",
+        "reason": "Mandatory Plot 2: STD-01 3C+2curve coaxial verification dashboard",
+        "semantic": "damage_failure",
+    },
+    {
+        "fig_id": "CORE-PAR-01",
+        "template_id": "PAR-01",
+        "slot_kind": "C",
+        "entities": ["axial_stress", "paper_parity"],
+        "rule_id": "CORE_MANDATORY_AUTO_INJECT",
+        "reason": "Mandatory Plot 3: PAR-01 dynamic multi-row paper parity dashboard",
+        "semantic": "damage_failure",
+    },
+)
+
+
+def ensure_core_mandatory_figures(figures: list[dict[str, Any]], style_fn: Any) -> list[dict[str, Any]]:
+    """Auto-inject missing CORE_MANDATORY (FLOW-01, STD-01, PAR-01) specs into planned figures."""
+    present = {str(f.get("template_id") or "").strip().upper() for f in figures}
+    injected: list[dict[str, Any]] = []
+    for spec in _CORE_MANDATORY_SPECS:
+        tid = spec["template_id"]
+        if tid in present:
+            continue
+        injected.append({
+            "fig_id": spec["fig_id"],
+            "layer": "CORE_MANDATORY",
+            "template_id": tid,
+            "slot_kind": spec["slot_kind"],
+            "entities": list(spec["entities"]),
+            "tier": "main",
+            "rule_id": spec["rule_id"],
+            "reason": spec["reason"],
+            **style_fn("cividis", spec["semantic"]),
+        })
+    if injected:
+        figures[:0] = injected
+    return figures

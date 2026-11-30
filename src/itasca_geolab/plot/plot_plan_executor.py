@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from ..core.io_guards import atomic_write_json
+from .extract_compat import file_sha256, load_prior_verified_shas
 from .par01_adapter import assert_no_duplicate_sha256_outputs
 
 
@@ -251,6 +252,7 @@ def execute_plot_plan(
     panel_specs: Mapping[str, Mapping[str, Any]] | None = None,
     extract_dir: str | Path | None = None,
     auto_crop_legend: bool = True,
+    allow_unproven_existing: bool = False,
 ) -> dict[str, Any]:
     """Read outputs/plot_plan.json (or explicit dict), execute/reconcile planned plots, and return receipts."""
     cdir = Path(case_dir)
@@ -269,7 +271,8 @@ def execute_plot_plan(
             png_files.extend(sorted(p for p in search_dir.glob("*.png") if p.is_file()))
 
     receipts: list[dict[str, Any]] = []
-    rendered_cnt = existing_cnt = missing_cnt = gui_cnt = planned_cnt = adapter_rendered_cnt = 0
+    rendered_cnt = existing_cnt = missing_cnt = gui_cnt = planned_cnt = adapter_rendered_cnt = unverified_existing_cnt = 0
+    prior_shas = load_prior_verified_shas(cdir / 'outputs' / 'plot_execution_receipt.json')
     renderer_map = dict(renderers or {})
     panel_map = dict(panel_specs or {})
 
@@ -309,6 +312,7 @@ def execute_plot_plan(
                     "status": "rendered",
                     "png_path": str(out_p),
                     "size_bytes": out_p.stat().st_size,
+                    "sha256": file_sha256(out_p),
                 })
                 continue
 
@@ -330,11 +334,11 @@ def execute_plot_plan(
                     "status": "rendered",
                     "png_path": str(out_p),
                     "size_bytes": out_p.stat().st_size,
+                    "sha256": file_sha256(out_p),
                 })
                 continue
 
-        matched = _match_existing_png(fig, png_files)
-        if matched is None and not dry_run:
+        if not dry_run:
             from .plot_archetype_adapters import EXTRACT_DRIVEN_TEMPLATES, render_archetype_from_extract
 
             if tid.upper() in EXTRACT_DRIVEN_TEMPLATES:
@@ -349,9 +353,10 @@ def execute_plot_plan(
                     receipts.append({
                         "figure_id": fid, "paper_fig_id": fig.get("paper_fig_id"), "layer": fig.get("layer"),
                         "template_id": tid, "slot": slot, "engine": ad_res[1], "status": "rendered",
-                        "png_path": str(out_p), "size_bytes": out_p.stat().st_size, "adapter": "extract_auto",
+                        "png_path": str(out_p), "size_bytes": out_p.stat().st_size, "sha256": file_sha256(out_p), "adapter": "extract_auto",
                     })
                     continue
+        matched = _match_existing_png(fig, png_files)
         if matched is None and not dry_run:
             auto_panels = _discover_progressive_panel_paths(fig, png_files)
             if len(auto_panels) >= 2:
@@ -381,21 +386,21 @@ def execute_plot_plan(
                         "status": "rendered",
                         "png_path": str(out_p),
                         "size_bytes": out_p.stat().st_size,
+                        "sha256": file_sha256(out_p),
                         "auto_stitched_count": len(auto_panels),
                     })
                     continue
         if matched is not None and matched.stat().st_size > 0:
             existing_cnt += 1
+            m_sha = file_sha256(matched)
+            is_proven = (m_sha in prior_shas) or (engine == "itasca_gui" and tid.upper() not in {"FLOW-01", "STD-01", "PAR-01", "WAVE-M1", "TPL-05", "TPL-06", "MON-01", "MON-01-3D", "MON-04"})
+            if not is_proven:
+                unverified_existing_cnt += 1
             receipts.append({
-                "figure_id": fid,
-                "paper_fig_id": fig.get("paper_fig_id"),
-                "layer": fig.get("layer"),
-                "template_id": tid,
-                "slot": slot,
-                "engine": engine,
-                "status": "existing",
-                "png_path": str(matched),
-                "size_bytes": matched.stat().st_size,
+                "figure_id": fid, "paper_fig_id": fig.get("paper_fig_id"), "layer": fig.get("layer"),
+                "template_id": tid, "slot": slot, "engine": engine, "status": "existing",
+                "png_path": str(matched), "size_bytes": matched.stat().st_size, "sha256": m_sha,
+                "provenance": "verified_gui_or_prior_receipt" if is_proven else "unverified_existing",
             })
         elif engine == "itasca_gui":
             gui_cnt += 1
@@ -450,8 +455,21 @@ def execute_plot_plan(
         if dry_run
         else assert_no_duplicate_sha256_outputs(delivered_paths, raise_on_duplicate=False)
     )
+    blocking_reasons: list[str] = []
+    if not dry_run and write_receipt and not allow_unproven_existing:
+        if unverified_existing_cnt > 0:
+            blocking_reasons.append(f"EXISTING_PNG_BYPASS_DETECTED:count={unverified_existing_cnt}")
+        ext_root = Path(extract_dir) if extract_dir else (cdir / "outputs" / "extract")
+        has_curve_ext = ext_root.is_dir() and any(any(ext_root.rglob(fn)) for fn in ("stress_strain_table.csv", "load_energy.csv"))
+        for r in receipts:
+            if str(r.get("template_id") or "").upper() in ("FLOW-01", "STD-01", "PAR-01"):
+                ok_core = (r.get("status") == "rendered") or (r.get("status") == "existing" and r.get("provenance") == "verified_gui_or_prior_receipt")
+                if not ok_core and (has_curve_ext or r.get("status") == "existing"):
+                    blocking_reasons.append(f"CORE_MANDATORY_UNRENDERED:{r.get('template_id')}")
     result: dict[str, Any] = {
-        "ok": bool(sha_chk["ok"]),
+        "ok": bool(sha_chk["ok"]) and (len(blocking_reasons) == 0),
+        "blocking_reasons": blocking_reasons,
+        "unverified_existing_count": unverified_existing_cnt,
         "duplicate_sha256_check": sha_chk,
         "l1_planned_count": len(l1_recs),
         "l1_delivered_count": len(l1_delivered),

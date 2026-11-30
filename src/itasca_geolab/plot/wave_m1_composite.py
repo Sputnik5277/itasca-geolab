@@ -8,6 +8,8 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
+from .extract_compat import load_condition_metrics
+
 from ..monitor.contact_rose_3d import analyze_contact_rose_3d
 from ..monitor.sff_anisotropy import analyze_sff_and_coordination, load_contacts_sff_csv
 from .contact_rose_3d_plot import build_rose_3d_polygons
@@ -48,10 +50,9 @@ def render_wavem1_3x5_from_extract(
         cs = load_contacts_sff_csv(con_p)
         if len(cs) < 10:
             continue
-        mp = sub / f"metrics_{cid}.json"
-        m = json.loads(mp.read_text(encoding="utf-8")) if mp.is_file() else {}
+        m = load_condition_metrics(sub, cid, meta)
         n_balls = int(m.get("n_balls", 11223) or 11223)
-        w_pct = float(m.get("omega_pct", meta.get("omega_pct", 0.0)) or 0.0)
+        w_pct = float(m.get("omega_pct", 0.0) or 0.0)
         rr = analyze_contact_rose_3d(cs, n_u=24, n_v=12)
         ss = analyze_sff_and_coordination(cs, n_balls=n_balls)
         polys_all, vals_all = build_rose_3d_polygons(rr["all_rose"], include_walls=True)

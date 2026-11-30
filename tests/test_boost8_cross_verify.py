@@ -146,7 +146,7 @@ def test_step3_plot_router_normalize_dedup_and_execute(tmp_path: Path) -> None:
     plots_dir.mkdir(parents=True, exist_ok=True)
     (plots_dir / "PUB-01_UCS.png").write_bytes(b"\x89PNG\r\n\x1a\nfake")
 
-    res = execute_plot_plan(case_dir, write_receipt=True)
+    res = execute_plot_plan(case_dir, write_receipt=True, allow_unproven_existing=True)
     assert res["ok"] is True
     assert res["total_planned"] == len(figs)
     assert res["existing_count"] >= 1

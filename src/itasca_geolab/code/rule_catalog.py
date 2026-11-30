@@ -85,6 +85,7 @@ RULE_CATALOG: tuple[dict[str, Any], ...] = (
     {"rule": "REA_PFC9_DUP_LOCAL_IN_FISH", "mac_alias": "REA_PFC9_DUP_LOCAL_IN_FISH", "severity": "CRITICAL", "category": "pfc9_syntax"},
     {"rule": "REA_PFC3D_PLATEN_FZ_SAME_SIGN_SUM", "mac_alias": "REA_PFC3D_PLATEN_FZ_SAME_SIGN_SUM", "severity": "WARNING", "category": "physics_safety"},
     {"rule": "FLAC3D_CYLINDER_QUARTER_NO_REFLECT_NEGATIVE_RANGE", "mac_alias": "FLAC3D_CYLINDER_QUARTER_NO_REFLECT_NEGATIVE_RANGE", "severity": "CRITICAL", "category": "flac3d"},
+    {"rule": "PFC9_FRACTURE_LIST_CRASH", "mac_alias": "PFC9_FRACTURE_LIST_CRASH", "severity": "CRITICAL", "category": "pfc9_syntax"},
 )
 
 

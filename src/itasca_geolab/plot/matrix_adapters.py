@@ -8,6 +8,8 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
+from .extract_compat import load_condition_metrics, load_stress_strain_compat
+
 
 def render_mon01_3d_2xN(
     case_dir: Path,
@@ -169,32 +171,28 @@ def render_tpl05_1x3_with_tensile_shear(
 
     rows = []
     for cid, sub, meta in conds:
-        ss_p = sub / "stress_strain_table.csv"
-        if not ss_p.is_file():
+        m = load_condition_metrics(sub, cid, meta)
+        ss = load_stress_strain_compat(sub, m)
+        if ss is None:
             continue
-        eps, tot, ten, shr = [], [], [], []
-        with ss_p.open("r", encoding="utf-8") as fh:
-            for r in csv.DictReader(fh):
-                eps.append(float(r["axial_strain"]) * 100.0)
-                tot.append(float(r.get("crack_total", 0.0)))
-                ten.append(float(r.get("crack_tension", 0.0)))
-                shr.append(float(r.get("crack_shear", 0.0)))
-        if len(eps) < 2:
-            continue
-        mp = sub / f"metrics_{cid}.json"
-        m = json.loads(mp.read_text(encoding="utf-8")) if mp.is_file() else {}
+        eps = ss["strain"] * 100.0
+        tot = ss["crack_total"]
+        ten = ss["crack_tension"]
+        shr = ss["crack_shear"]
         rows.append({
-            "cid": cid, "eps": np.asarray(eps), "tot": np.asarray(tot),
-            "ten": float(ten[-1]) if ten else float(tot[-1]),
-            "shr": float(shr[-1]) if shr else 0.0,
+            "cid": cid, "eps": eps, "tot": tot,
+            "ten": float(ten[-1]) if len(ten) else float(tot[-1]),
+            "shr": float(shr[-1]) if len(shr) else 0.0,
             "early": float(tot[max(0, int(0.35 * (len(tot) - 1)))]),
             "sj": int(m.get("sj_broken", 0)),
         })
     if not rows:
         return None
 
+    has_sj = any(r["sj"] > 0 for r in rows)
     fig, axes = plt.subplots(1, 3, figsize=(16.5, 5.2), dpi=200, facecolor="#FFFFFF")
-    fig.suptitle(title or f"选配 5 · TPL-05：{case_dir.name} 微裂纹演化 × 必出拉剪构成 × 早期/割理对比", fontsize=14.0, fontweight="bold", y=0.98)
+    sub_ttl = "早期/割理对比" if has_sj else "早期起裂阈值对比"
+    fig.suptitle(title or f"选配 5 · TPL-05：{case_dir.name} 微裂纹演化 × 必出拉剪构成 × {sub_ttl}", fontsize=14.0, fontweight="bold", y=0.98)
     pal = ["#111827", "#1d4ed8", "#0f766e", "#d97706", "#dc2626"]
     for j, r in enumerate(rows):
         axes[0].plot(r["eps"], r["tot"], color=pal[j % len(pal)], lw=2.1, label=f"{r['cid']} ({int(r['tot'][-1]):,})")
@@ -208,11 +206,10 @@ def render_tpl05_1x3_with_tensile_shear(
     axes[1].set_xticks(x_i); axes[1].set_xticklabels([r["cid"] for r in rows])
     axes[1].set_title("(b) 张拉 / 剪切构成与占比 [必出]", fontsize=10.8, fontweight="bold"); axes[1].legend(fontsize=8.2)
 
-    has_sj = any(r["sj"] > 0 for r in rows)
     vals3 = [r["sj"] if has_sj else r["early"] for r in rows]
     axes[2].bar(x_i, vals3, color="#8b5cf6" if has_sj else "#0d9488", alpha=0.85, label="割理弱面断键 [选配]" if has_sj else "35% 早期起裂 [附]")
     axes[2].set_xticks(x_i); axes[2].set_xticklabels([r["cid"] for r in rows])
-    axes[2].set_title("(c) 割理弱面破断 & 早期起裂 [附/选]", fontsize=10.8, fontweight="bold"); axes[2].legend(fontsize=8.2)
+    axes[2].set_title("(c) 割理弱面破断 [选配]" if has_sj else "(c) 35% 荷载早期起裂 [附]", fontsize=10.8, fontweight="bold"); axes[2].legend(fontsize=8.2)
 
     fig.tight_layout(rect=[0, 0, 1, 0.92])
     out_png.parent.mkdir(parents=True, exist_ok=True)
@@ -258,8 +255,7 @@ def render_tpl06_2x2_multicond(
         if len(rows_f) < 5:
             continue
         arr = np.asarray(rows_f, dtype=float)
-        mp = sub / f"metrics_{cid}.json"
-        m = json.loads(mp.read_text(encoding="utf-8")) if mp.is_file() else {}
+        m = load_condition_metrics(sub, cid, {})
         loaded.append({"cid": cid, "arr": arr, "m": m})
     if not loaded:
         return None

@@ -120,7 +120,7 @@ def _pfc_s2_pbond(brick_id: str, *, delete_vessel: bool = False) -> SlotBlockSpe
     return SlotBlockSpec(
         slot="S2_constitutive",
         brick_id=brick_id,
-        required_params=("emod_dry", "krat", "pb_ten_dry", "pb_coh_dry", "pb_fa", "fric", "platen_fric", "het_spread"),
+        required_params=("emod_dry", "krat", "pb_ten_dry", "pb_coh_dry", "pb_fa", "fric", "platen_fric", "het_spread", "bond_gap"),
         lines=(
             *pre_delete,
             "contact cmat default type 'ball-ball' model linearpbond method deform emod {emod_dry} kratio {krat}",
@@ -129,7 +129,7 @@ def _pfc_s2_pbond(brick_id: str, *, delete_vessel: bool = False) -> SlotBlockSpe
             "contact cmat default type 'ball-facet' property fric {platen_fric} dp_nratio 0.5",
             "contact cmat apply",
             "contact property lin_force (0,0,0) lin_mode 1",
-            "contact method bond gap 3e-4 range contact type 'ball-ball'",
+            "contact method bond gap {bond_gap} range contact type 'ball-ball'",
             "contact method pb_deform emod {emod_dry} kratio {krat} range contact type 'ball-ball'",
             "contact property pb_ten {pb_ten_dry} pb_coh {pb_coh_dry} pb_fa {pb_fa} fric {fric} dp_nratio 0.5 range contact type 'ball-ball'",
             "fish define _s2_apply_het",
@@ -155,7 +155,7 @@ def _pfc_s2_flatjoint(brick_id: str, *, delete_vessel: bool = False) -> SlotBloc
     return SlotBlockSpec(
         slot="S2_constitutive",
         brick_id=brick_id,
-        required_params=("emod_dry", "krat", "fj_ten_dry", "fj_coh_dry", "fj_fa", "fj_nal", "fric", "platen_fric", "het_spread"),
+        required_params=("emod_dry", "krat", "fj_ten_dry", "fj_coh_dry", "fj_fa", "fj_nal", "fric", "platen_fric", "het_spread", "bond_gap"),
         lines=(
             *pre_delete,
             "contact cmat default type 'ball-ball' model flatjoint property fj_nal {fj_nal} fj_track on",
@@ -164,7 +164,7 @@ def _pfc_s2_flatjoint(brick_id: str, *, delete_vessel: bool = False) -> SlotBloc
             "contact cmat default type 'ball-facet' property fric {platen_fric} dp_nratio 0.5",
             "contact cmat apply",
             "contact property lin_force (0,0,0) lin_mode 1",
-            "contact method bond gap 3e-4 range contact type 'ball-ball'",
+            "contact method bond gap {bond_gap} range contact type 'ball-ball'",
             "contact method deformability emod {emod_dry} kratio {krat} range contact type 'ball-ball'",
             "contact property fj_ten {fj_ten_dry} fj_coh {fj_coh_dry} fj_fa {fj_fa} fj_fric {fric} range contact type 'ball-ball'",
             "fish define _s2_apply_het",
@@ -357,7 +357,7 @@ _DEFAULT_PFC_PARAMS: dict[str, Any] = {
     "threads": 8, "seed": 10001, "radius": 0.025, "height": 0.10, "thickness": 0.025,
     "porosity": 0.15, "density": 2600.0, "r_min": 0.0014, "r_max": 0.0021, "het_spread": 0.30,
     "emod_dry": 6.5e9, "krat": 1.5, "pb_ten_dry": 8.0e6, "pb_coh_dry": 16.0e6, "pb_fa": 35.0,
-    "fj_nal": 3,
+    "fj_nal": 3, "bond_gap": 3e-4,
     "fric": 0.5, "platen_fric": 0.0, "confining_pa": 5.0e6, "confining_force_n": -9817.477,
     "servo_vmax": 0.05, "servo_gain": 1e-7, "load_vel": 0.01, "max_cycles": 4000,
 }

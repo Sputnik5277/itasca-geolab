@@ -74,7 +74,7 @@ def test_plot_plan_executor_sha256_gate_pass_and_reject(tmp_path: Path) -> None:
             {"figure_id": "FIG-02", "slot": "C", "engine": "matplotlib"},
         ],
     }
-    res_ok = execute_plot_plan(cdir, plot_plan=plan, plots_dir=pdir, dry_run=False, write_receipt=True)
+    res_ok = execute_plot_plan(cdir, plot_plan=plan, plots_dir=pdir, dry_run=False, write_receipt=True, allow_unproven_existing=True)
     assert res_ok["ok"] is True
     assert res_ok["duplicate_sha256_check"]["ok"] is True
     assert res_ok["duplicate_sha256_check"]["checked"] == 2
@@ -93,7 +93,7 @@ def test_plot_plan_executor_sha256_gate_pass_and_reject(tmp_path: Path) -> None:
             {"figure_id": "FIG-B", "slot": "C", "engine": "matplotlib"},
         ],
     }
-    res_bad = execute_plot_plan(cdir_bad, plot_plan=plan_bad, plots_dir=pdir_bad, dry_run=False, write_receipt=True)
+    res_bad = execute_plot_plan(cdir_bad, plot_plan=plan_bad, plots_dir=pdir_bad, dry_run=False, write_receipt=True, allow_unproven_existing=True)
     assert res_bad["ok"] is False
     assert res_bad["duplicate_sha256_check"]["ok"] is False
     assert len(res_bad["duplicate_sha256_check"]["duplicates"]) == 1

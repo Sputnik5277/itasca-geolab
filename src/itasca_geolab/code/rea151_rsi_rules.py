@@ -474,6 +474,8 @@ def find_rsi_promoted_violations(
                     _chunks75.append((getattr(_n, "lineno", 1), _n.id))
                 elif isinstance(_n, ast.Attribute):
                     _chunks75.append((getattr(_n, "lineno", 1), _n.attr))
+                if isinstance(_n, ast.Call) and isinstance(_n.func, ast.Attribute) and _n.func.attr == "list" and isinstance(_n.func.value, ast.Attribute) and _n.func.value.attr == "fracture" and isinstance(_n.func.value.value, ast.Name) and _n.func.value.value.id in ("it", "itasca"):
+                    violations.append({"rule": "PFC9_FRACTURE_LIST_CRASH", "severity": "CRITICAL", "line": getattr(_n, "lineno", 1), "content": f"{_n.func.value.value.id}.fracture.list()", "msg": "it.fracture.list() triggers 0xC0000005 in PFC3D 9.00.184; use [f for d in it.dfn.list() for f in d.fractures()].", "fix_action": "Replace it.fracture.list() with [f for d in it.dfn.list() for f in d.fractures()]."})
         except SyntaxError:
             _chunks75 = list(code_lines)
     else:
