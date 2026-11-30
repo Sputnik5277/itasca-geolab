@@ -124,7 +124,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         if not job.get("log_path"):
             return {"log": "", "job_id": job_id}
         p = Path(job["log_path"])
-        return {"job_id": job_id, "log_tail": p.read_text(encoding="utf-8", errors="replace")[-8000:] if p.exists() else ""}
+        from itasca_geolab.core.io_guards import spill_large_output_summary as _spill; return {"job_id": job_id, **( _spill(p.read_text(encoding="utf-8", errors="replace"), spill_path=p) if p.exists() else {"truncated": False, "summary": "", "spill_path": None})}
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_render(
