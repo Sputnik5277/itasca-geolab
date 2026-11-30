@@ -765,7 +765,7 @@ function modelPillTone(modelName: string): string {
   const s = String(modelName || "").toLowerCase();
   if (s.includes("flash")) return "p-warn";
   if (s.includes("hydrogen")) return "p-ok";
-  if (s.includes("neon")) return "p-accent";
+  if (s.includes("neon") || s.includes("gpt") || s.includes("codex") || s.includes("astra") || s.includes("sol")) return "p-accent";
   return "p-muted";
 }
 
@@ -773,7 +773,7 @@ function modelBarClass(modelName: string): string {
   const s = String(modelName || "").toLowerCase();
   if (s.includes("flash")) return "m-flash";
   if (s.includes("hydrogen")) return "m-hydro";
-  if (s.includes("neon")) return "m-neon";
+  if (s.includes("neon") || s.includes("gpt") || s.includes("codex") || s.includes("astra") || s.includes("sol")) return "m-neon";
   return "m-other";
 }
 
@@ -939,13 +939,14 @@ function renderTraceTimeline(force = false) {
           });
 
           const depthTag = depth > 0 ? `<span class="pill p-muted">L${depth}</span>` : `<span class="pill p-muted">主线</span>`;
+          const laneEngTag = depth === 0 && lane.engine === "codex" ? `<span class="pill p-accent">Codex</span>` : "";
           const swTag = Number(lane.model_switches || 0) > 0 ? `<span class="pill p-warn">切模型×${lane.model_switches}</span>` : "";
           const lifeTag = lifeStart > 0
             ? `<span class="pill p-muted mono">${formatClock(lifeStart)}→${formatClock(lifeEnd)}${lane.duration_s ? ` (${lane.duration_s}s)` : ""}</span>`
             : "";
           return `<div class="trace-lane">
             <div class="trace-lane-lbl" style="padding-left:${indentPx}px">
-              <div class="trace-lane-title">${depth > 0 ? `<span class="muted">↳</span>` : ""}${depthTag}<span>${esc(lane.title || lane.short_id)}</span></div>
+              <div class="trace-lane-title">${depth > 0 ? `<span class="muted">↳</span>` : ""}${depthTag}${laneEngTag}<span>${esc(lane.title || lane.short_id)}</span></div>
               <div class="inline-pills">
                 <span class="pill ${mCls}">${esc(mLabel)}</span>
                 <span class="mono small muted">${turns.length}轮 · ${spans.length}步</span>
@@ -1987,9 +1988,10 @@ function renderAgentsSection(agents: any) {
       : store.traceInFlight
         ? " · 正在加载该会话摘要…"
         : "";
+    const engTag = root.engine === "codex" ? `<span class="pill p-accent">Codex</span> · ` : "";
     sumStrip.hidden = false;
     sumStrip.innerHTML = `
-      <span class="mono small"><strong>统一时间轴摘要</strong> · ${subsCnt + 1} 泳道 · <span class="pill ${modelPillTone(mStr)}">${esc(mStr)}</span>${metricsTxt}${tl?.remote_spans?.length ? ` · Win ${tl.remote_spans.length} span` : ""}</span>
+      <span class="mono small"><strong>统一时间轴摘要</strong> · ${engTag}${subsCnt + 1} 泳道 · <span class="pill ${modelPillTone(mStr)}">${esc(mStr)}</span>${metricsTxt}${tl?.remote_spans?.length ? ` · Win ${tl.remote_spans.length} span` : ""}</span>
       <span class="inline-pills">${offPill}${jumpPills || (mkList.length ? `<span class="pill p-ok">0 回跳</span>` : "")}</span>
     `;
     if (!store.traceSummaryAutoFetched && store.traceTimeline.status === "idle" && !store.traceInFlight) {
@@ -2001,14 +2003,15 @@ function renderAgentsSection(agents: any) {
   if (sel) {
     if (roots.length > 1) {
       sel.hidden = false;
-      const sig = roots.map((r) => `${r.id}:${r.title}:${r.state}:${r.subagents?.length || 0}`).join("|");
+      const sig = roots.map((r) => `${r.id}:${r.engine || "agy"}:${r.title}:${r.state}:${r.subagents?.length || 0}`).join("|");
       if (sel.dataset.sig !== sig) {
         sel.dataset.sig = sig;
         sel.innerHTML = roots
           .map((r) => {
             const prefix = r.state === "running" ? "● " : "";
+            const engTag = r.engine === "codex" ? "[Codex] " : "";
             const tailTag = r.state === "running" ? "运行中" : (r.age_label || r.state_label || "待命");
-            return `<option value="${esc(r.id)}">${prefix}${esc(r.title)} (${r.subagents?.length || 0}子 · ${esc(tailTag)})</option>`;
+            return `<option value="${esc(r.id)}">${prefix}${engTag}${esc(r.title)} (${r.subagents?.length || 0}子 · ${esc(tailTag)})</option>`;
           })
           .join("");
       }
@@ -2092,10 +2095,13 @@ function renderAgentsSection(agents: any) {
         .join("")}</div>`
     : `<div class="small muted" style="margin-top:6px">暂无子代理（仅主代理运行中）</div>`;
 
+  const mainRoleBadge = root.engine === "codex"
+    ? `<span class="pill p-accent">Codex</span>`
+    : `<span class="pill p-muted">主代理</span>`;
   const nextAgentsBodyHtml = `
     <div class="agent-main">
       <div class="agent-sub-head">
-        <span class="agent-sub-name"><span class="${agentDotClass(root.state)}"></span><span class="pill p-muted">主代理</span><strong title="${esc(root.title)}">${esc(root.title)}</strong>${root.matches_lock ? `<span class="pill p-ok">当前持锁</span>` : ""}</span>
+        <span class="agent-sub-name"><span class="${agentDotClass(root.state)}"></span>${mainRoleBadge}<strong title="${esc(root.title)}">${esc(root.title)}</strong>${root.matches_lock ? `<span class="pill p-ok">当前持锁</span>` : ""}</span>
         <span class="agent-sub-meta">
           ${mainModelBadge}
           <span class="pill ${root.state === "running" ? "p-ok" : "p-muted"}">${esc(root.state_label || "待命")}</span>

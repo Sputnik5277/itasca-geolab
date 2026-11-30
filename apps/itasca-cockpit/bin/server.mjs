@@ -37,6 +37,7 @@ import {
   buildTraceTimeline,
   extractCaseAgentSignal,
 } from "./trace-timeline.mjs";
+import { CODEX_ROOT_ID_RE, scanCodexRoots } from "./codex-sessions.mjs";
 import { computeAssetLineage } from "./asset-lineage.mjs";
 import {
   classifyComplexityTier,
@@ -57,6 +58,9 @@ const SSH_TARGET = process.env.ITASCA_SIM_SSH || "win@100.68.108.108";
 const SSH_KEY = process.env.ITASCA_SIM_SSH_KEY || "/Users/l/.ssh/id_ed25519_win";
 const SIM_PY = process.env.ITASCA_SIM_PY || "D:/CodexSidecars/itasca-mcp/upstream/.venv/Scripts/python.exe";
 const AGY_DATA_DIR = process.env.ITASCA_AGY_DIR || path.join(os.homedir(), ".gemini", "antigravity");
+const CODEX_DATA_DIR = process.env.ITASCA_CODEX_DIR !== undefined
+  ? process.env.ITASCA_CODEX_DIR
+  : (process.env.ITASCA_AGY_DIR ? "" : path.join(os.homedir(), ".codex"));
 const V2_HEALTH_DISABLE = process.env.ITASCA_V2_HEALTH_DISABLE === "1";
 const V2_HEALTH_URL = process.env.ITASCA_V2_HEALTH_URL || "";
 const UNSAFE_WIN_CHARS_RE = /[\/\\:*?"<>|\x00-\x1f]/;
@@ -4300,7 +4304,10 @@ function probeLocalAgents(lockScope = "") {
     return { ok: false, observed_at: nowMs, probe_ms: 0, active_count: 0, default_root_id: "", roots: [], error: "node:sqlite unavailable" };
   }
   const convDir = path.join(AGY_DATA_DIR, "conversations");
-  if (!fsSync.existsSync(convDir)) {
+  const codexDir = typeof CODEX_DATA_DIR === "string" ? CODEX_DATA_DIR : "";
+  const hasConvDir = fsSync.existsSync(convDir);
+  const hasCodexDir = Boolean(codexDir && fsSync.existsSync(codexDir));
+  if (!hasConvDir && !hasCodexDir) {
     const emptyRes = { ok: true, observed_at: nowMs, probe_ms: 0, active_count: 0, default_root_id: "", roots: [] };
     localAgentsCache = { at: nowMs, scope: scopeStr, data: emptyRes };
     return emptyRes;
@@ -4310,11 +4317,11 @@ function probeLocalAgents(lockScope = "") {
   const lockCaseShort = extractCaseShortCode(lockCaseId);
   const cutoffMs = nowMs - 24 * 3600 * 1000;
 
-  const scanned = scanConversationCandidates(convDir, { cutoffMs, limit: 0 });
-  if (scanned.error) {
+  const scanned = hasConvDir ? scanConversationCandidates(convDir, { cutoffMs, limit: 0 }) : { files: [], error: "" };
+  if (scanned.error && !hasCodexDir) {
     return { ok: false, observed_at: nowMs, probe_ms: Math.round(performance.now() - t0), active_count: 0, default_root_id: "", roots: [], error: scanned.error };
   }
-  const candidates = scanned.files;
+  const candidates = scanned.files || [];
 
   const parsedNodes = [];
   for (const cand of candidates) {
@@ -4552,6 +4559,14 @@ function probeLocalAgents(lockScope = "") {
     }
   }
 
+  const codexScan = (hasCodexDir && typeof scanCodexRoots === "function")
+    ? scanCodexRoots({ codexDir, DatabaseSyncCtor: _DatabaseSync, lockScope: scopeStr, nowMs })
+    : { roots: [], activeCount: 0 };
+  if (codexScan.roots.length > 0) {
+    roots = roots.concat(codexScan.roots);
+    activeCount += codexScan.activeCount;
+  }
+
   // Drop stale >24h idle roots (whose DB mtimeMs was bulk-touched) whenever fresher roots exist
   const cutoffSec = Math.floor(cutoffMs / 1000);
   const freshRoots = roots.filter((r) => r.has_running || r.matches_lock || r.tree_last_ts >= cutoffSec);
@@ -4590,7 +4605,8 @@ function probeLocalAgents(lockScope = "") {
       if (ar !== br) return br - ar;
       return b.last_ts_sec - a.last_ts_sec;
     });
-    const { is_sub, parent_id, root_id, role, type_name, model_opt, has_running, tree_last_ts, ...cleanRoot } = r;
+    const { is_sub, parent_id, root_id, parent_raw_id, rawId, role, type_name, model_opt, has_running, tree_last_ts, depth, ...cleanRoot } = r;
+    cleanRoot.engine = r.engine || "agy";
     cleanRoot.subagents = r.subagents.slice(0, 8);
     return cleanRoot;
   });
@@ -5737,7 +5753,7 @@ registerAppTool(
   },
   async ({ root_id, max_turns, case_id }) => {
     const rid = typeof root_id === "string" ? root_id.trim() : "";
-    if (rid && !UUID_RE.test(rid)) {
+    if (rid && !UUID_RE.test(rid) && !CODEX_ROOT_ID_RE.test(rid)) {
       return { isError: true, content: [{ type: "text", text: "Invalid root_id" }], structuredContent: { ok: false, error: "Invalid root_id" } };
     }
     const cid = typeof case_id === "string" ? case_id.trim() : "";
@@ -5750,6 +5766,7 @@ registerAppTool(
       }
       let localData = buildTraceTimeline({
         agyDataDir: AGY_DATA_DIR,
+        codexDataDir: CODEX_DATA_DIR,
         DatabaseSyncCtor: _DatabaseSync,
         rootId: rid,
         maxTurns: max_turns || 60,
@@ -5780,6 +5797,7 @@ registerAppTool(
       const data = (remoteSpans.length > 0 || lineageEvents.length > 0)
         ? buildTraceTimeline({
             agyDataDir: AGY_DATA_DIR,
+            codexDataDir: CODEX_DATA_DIR,
             DatabaseSyncCtor: _DatabaseSync,
             rootId: pinnedRootId,
             caseId: targetCid,

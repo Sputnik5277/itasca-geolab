@@ -1,6 +1,8 @@
 import fsSync from "node:fs";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
+import { pathToFileURL } from "node:url";
+import { buildCodexTraceTimeline, CODEX_ROOT_ID_RE } from "./codex-sessions.mjs";
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const SAFE_TOOL_NAME_RE = /^[a-z][a-z0-9_]{1,40}$/;
@@ -532,18 +534,24 @@ export function safeOpenReadonlyConvDb(dbPath, DatabaseSyncCtor) {
   if (!DatabaseSyncCtor) return { db: null, skippedReason: "sqlite_unavailable" };
   try {
     const walPath = `${dbPath}-wal`;
+    const shmPath = `${dbPath}-shm`;
     let walSize = 0;
     try {
       walSize = fsSync.statSync(walPath).size;
     } catch {}
+    const hasShm = fsSync.existsSync(shmPath);
     // Safety gate: never open a WAL-mode DB read-only if it has uncommitted WAL without -shm
-    if (walSize > 0 && !fsSync.existsSync(`${dbPath}-shm`)) {
+    if (walSize > 0 && !hasShm) {
       return { db: null, skippedReason: "wal_no_shm" };
     }
-    const db = new DatabaseSyncCtor(dbPath, { readOnly: true });
-    try {
-      db.exec("PRAGMA busy_timeout = 80;");
-    } catch {}
+    // When no -shm exists (cleanly closed WAL or rollback DB), force immutable=1 so SQLite never creates -wal/-shm
+    const target = hasShm ? dbPath : `${pathToFileURL(path.resolve(dbPath)).href}?immutable=1`;
+    const db = new DatabaseSyncCtor(target, { readOnly: true });
+    if (hasShm) {
+      try {
+        db.exec("PRAGMA busy_timeout = 80;");
+      } catch {}
+    }
     return { db, skippedReason: "" };
   } catch {
     return { db: null, skippedReason: "open_error" };
@@ -912,7 +920,7 @@ export function clusterNarrativeSpans(spans, lane = null) {
   return groups;
 }
 
-function summarizeModelBreakdown(turns) {
+export function summarizeModelBreakdown(turns) {
   const byKey = new Map();
   let switches = 0;
   let prevKey = "";
@@ -1263,8 +1271,200 @@ function normalizeLineageMarker(ev, clockOffsetMs) {
   };
 }
 
+export function finalizeTraceTimelineResult({
+  t0 = performance.now(),
+  nowMs = Date.now(),
+  targetRootId = "",
+  skippedWalNoShm = 0,
+  tree = null,
+  orderedNodes = [],
+  allLinks = [],
+  caseId = "",
+  maxTurns = 60,
+  clockOffsetMs = null,
+  clockMeta = null,
+  remoteSpans = [],
+  lineageEvents = [],
+}) {
+  const cappedTurns = Math.min(200, Math.max(1, Number(maxTurns) || 60));
+  const rawMarkers = (Array.isArray(lineageEvents) ? lineageEvents : [])
+    .map((ev) => normalizeLineageMarker(ev, clockOffsetMs))
+    .filter(Boolean)
+    .sort((a, b) => a.calibrated_ts_ms - b.calibrated_ts_ms);
+  const targetCaseLow = typeof caseId === "string" ? caseId.trim().toLowerCase() : "";
+  const rawCalRemote = calibrateRemoteSpans(remoteSpans, clockOffsetMs);
+  let localMin = Infinity;
+  let localMax = 0;
+  for (const lane of orderedNodes) {
+    for (const t of lane.turns) {
+      if (t.start_ts_ms > 0 && t.start_ts_ms < localMin) localMin = t.start_ts_ms;
+      if (t.end_ts_ms > localMax) localMax = t.end_ts_ms;
+    }
+    for (const sp of lane.spans) {
+      if (sp.start_ts_ms > 0 && sp.start_ts_ms < localMin) localMin = sp.start_ts_ms;
+      if (sp.end_ts_ms > localMax) localMax = sp.end_ts_ms;
+    }
+  }
+  const hasLocalWindow = Number.isFinite(localMin) && localMax > 0;
+  const winPadMs = 5 * 60 * 1000;
+  const calRemote = rawCalRemote.filter((rsp) => {
+    const rCid = String(rsp.case_id || "").trim().toLowerCase();
+    if (targetCaseLow && rCid && rCid !== targetCaseLow) return false;
+    if (hasLocalWindow) {
+      const rs = Number(rsp.calibrated_start_ms || 0);
+      const re = Number(rsp.calibrated_end_ms || rs);
+      if (rs > 0 && (re < localMin - winPadMs || rs > localMax + winPadMs)) return false;
+    }
+    return true;
+  });
+
+  const calMarkers = rawMarkers.filter((mk) => {
+    if (!hasLocalWindow) return true;
+    const ts = Number(mk.calibrated_ts_ms || 0);
+    if (ts <= 0) return true;
+    return ts >= localMin - winPadMs && ts <= localMax + winPadMs;
+  });
+
+  let tMin = localMin;
+  let tMax = localMax;
+  for (const rsp of calRemote) {
+    if (rsp.calibrated_start_ms && rsp.calibrated_start_ms < tMin) tMin = rsp.calibrated_start_ms;
+    if (rsp.calibrated_end_ms && rsp.calibrated_end_ms > tMax) tMax = rsp.calibrated_end_ms;
+  }
+  for (const mk of calMarkers) {
+    if (mk.calibrated_ts_ms && mk.calibrated_ts_ms < tMin) tMin = mk.calibrated_ts_ms;
+    if (mk.calibrated_ts_ms && mk.calibrated_ts_ms > tMax) tMax = mk.calibrated_ts_ms;
+  }
+  if (!Number.isFinite(tMin)) tMin = 0;
+
+  const effMarkers = calMarkers.length > 0 ? calMarkers : rawMarkers;
+  const cycleRaw = [];
+  const rootLane = orderedNodes[0] || null;
+  if (tMin > 0 || rootLane) {
+    cycleRaw.push({
+      kind: "start",
+      ts_ms: tMin || rootLane?.start_ts_ms || 0,
+      label: "开始",
+      lane_id: rootLane?.id || targetRootId,
+      detail: rootLane?.title || "主代理启动",
+    });
+  }
+  for (const lnk of allLinks) {
+    if (lnk.kind === "subagent" && lnk.ts_ms > 0) {
+      cycleRaw.push({
+        kind: "fork",
+        ts_ms: lnk.ts_ms,
+        label: "叉出 ↘",
+        lane_id: lnk.to_lane_id,
+        detail: lnk.summary || "派发子代理",
+      });
+    } else if (lnk.kind === "subagent_return" && lnk.ts_ms > 0) {
+      cycleRaw.push({
+        kind: "return",
+        ts_ms: lnk.ts_ms,
+        label: "归来 ↗",
+        lane_id: lnk.from_lane_id,
+        detail: lnk.summary || "子代理归来",
+      });
+    }
+  }
+  for (const mk of effMarkers) {
+    cycleRaw.push({
+      kind: mk.is_backjump ? "loop_back" : "stage",
+      ts_ms: Number(mk.calibrated_ts_ms || mk.ts_ms || 0),
+      label: mk.badge || mk.event_type,
+      is_backjump: Boolean(mk.is_backjump),
+      from_stage: mk.from_stage || "",
+      to_stage: mk.to_stage || "",
+      detail: mk.summary || mk.event_type,
+    });
+  }
+  cycleRaw.sort((a, b) => (a.ts_ms || 0) - (b.ts_ms || 0));
+  let curRound = 1;
+  const cycleFlow = [];
+  for (const item of cycleRaw) {
+    if (item.kind === "loop_back") curRound += 1;
+    cycleFlow.push({ ...item, round: curRound });
+  }
+  if (rootLane && rootLane.state !== "running" && (tMax > 0 || rootLane.end_ts_ms > 0)) {
+    cycleFlow.push({
+      kind: "end",
+      round: curRound,
+      ts_ms: tMax || rootLane.end_ts_ms || 0,
+      label: "结束",
+      lane_id: rootLane.id,
+      detail: `${rootLane.title || "主代理"} 收口 (${tMax > tMin ? `${Math.round((tMax - tMin) / 1000)}s` : `${rootLane.duration_s || 0}s`})`,
+    });
+  }
+  const loopRounds = Math.max(1, curRound);
+
+  const lanesOut = orderedNodes.map(({ span_links, ...lane }) => lane);
+  const res = {
+    ok: true,
+    observed_at: nowMs,
+    probe_ms: Math.round(performance.now() - t0),
+    root_id: targetRootId,
+    skipped_wal_no_shm: skippedWalNoShm,
+    t_min_ms: tMin,
+    t_max_ms: tMax,
+    total_wall_s: tMax > tMin ? Math.round(((tMax - tMin) / 1000) * 100) / 100 : 0,
+    total_turns: lanesOut.reduce((acc, l) => acc + l.turns.length, 0),
+    total_model_switches: lanesOut.reduce((acc, l) => acc + l.model_switches, 0),
+    clock_calibration: clockMeta || { clock_offset_ms: clockOffsetMs },
+    tree,
+    lanes: lanesOut,
+    span_links: allLinks,
+    remote_spans: calRemote,
+    lineage_markers: effMarkers,
+    cycle_flow: cycleFlow.slice(0, 40),
+    loop_rounds: loopRounds,
+  };
+
+  if (Buffer.byteLength(JSON.stringify(res), "utf8") > TRACE_MAX_BYTES) {
+    res.budget_trimmed = true;
+    const trimWith = (maxSpans, maxTurns, maxGroups, maxRaw, maxSumLen) => {
+      res.lanes = res.lanes.map((l) => ({
+        ...l,
+        spans: maxSpans > 0
+          ? l.spans.slice(-maxSpans).map((sp) => (maxSumLen > 0 ? { ...sp, summary: String(sp.summary || "").slice(0, maxSumLen) } : sp))
+          : [],
+        turns: maxTurns > 0 ? l.turns.slice(-Math.min(maxTurns, cappedTurns)) : [],
+        narrative_groups: maxGroups > 0 && Array.isArray(l.narrative_groups)
+          ? l.narrative_groups.slice(-maxGroups).map((g) => ({
+              ...g,
+              raw_steps: maxRaw > 0
+                ? (g.raw_steps || []).slice(0, maxRaw).map((rs) => ({
+                    ...rs,
+                    summary: maxSumLen > 0 ? String(rs.summary || "").slice(0, maxSumLen) : rs.summary,
+                  }))
+                : [],
+            }))
+          : [],
+      }));
+    };
+    trimWith(30, 30, 12, 6, 80);
+    if (Buffer.byteLength(JSON.stringify(res), "utf8") > TRACE_MAX_BYTES) {
+      trimWith(12, 12, 6, 2, 48);
+    }
+    if (Buffer.byteLength(JSON.stringify(res), "utf8") > TRACE_MAX_BYTES) {
+      trimWith(6, 6, 4, 0, 36);
+    }
+    if (Buffer.byteLength(JSON.stringify(res), "utf8") > TRACE_MAX_BYTES) {
+      trimWith(0, 0, 2, 0, 24);
+      res.remote_spans = res.remote_spans.slice(-16);
+      res.lineage_markers = res.lineage_markers.slice(-24);
+    }
+    if (Buffer.byteLength(JSON.stringify(res), "utf8") > TRACE_MAX_BYTES) {
+      trimWith(0, 0, 0, 0, 16);
+      res.lanes = res.lanes.slice(0, 128);
+    }
+  }
+  return res;
+}
+
 export function buildTraceTimeline({
   agyDataDir,
+  codexDataDir = "",
   DatabaseSyncCtor,
   rootId = "",
   caseId = "",
@@ -1276,6 +1476,37 @@ export function buildTraceTimeline({
 }) {
   const t0 = performance.now();
   const cappedTurns = Math.min(200, Math.max(1, Number(maxTurns) || 60));
+  const explicitRoot = typeof rootId === "string" ? rootId.trim() : "";
+  if (explicitRoot && explicitRoot.startsWith("codex:")) {
+    if (!CODEX_ROOT_ID_RE.test(explicitRoot)) {
+      return {
+        ok: false,
+        observed_at: Date.now(),
+        probe_ms: Math.round(performance.now() - t0),
+        root_id: explicitRoot,
+        skipped_wal_no_shm: 0,
+        tree: null,
+        lanes: [],
+        span_links: [],
+        remote_spans: calibrateRemoteSpans(remoteSpans, clockOffsetMs),
+        clock_calibration: clockMeta || { clock_offset_ms: clockOffsetMs },
+        t_min_ms: 0,
+        t_max_ms: 0,
+        error: "Invalid codex root_id",
+      };
+    }
+    return buildCodexTraceTimeline({
+      codexDir: codexDataDir,
+      DatabaseSyncCtor,
+      rootId: explicitRoot,
+      caseId,
+      maxTurns: cappedTurns,
+      clockOffsetMs,
+      clockMeta,
+      remoteSpans,
+      lineageEvents,
+    });
+  }
   const rawMarkers = (Array.isArray(lineageEvents) ? lineageEvents : [])
     .map((ev) => normalizeLineageMarker(ev, clockOffsetMs))
     .filter(Boolean)
@@ -1357,7 +1588,6 @@ export function buildTraceTimeline({
     }
   }
 
-  const explicitRoot = typeof rootId === "string" ? rootId.trim() : "";
   if (explicitRoot && (!UUID_RE.test(explicitRoot) || !metaById.has(explicitRoot))) {
     return {
       ok: false,
@@ -1506,169 +1736,21 @@ export function buildTraceTimeline({
     }
   }
 
-  const targetCaseLow = typeof caseId === "string" ? caseId.trim().toLowerCase() : "";
-  const rawCalRemote = calibrateRemoteSpans(remoteSpans, clockOffsetMs);
-  let localMin = Infinity;
-  let localMax = 0;
-  for (const lane of orderedNodes) {
-    for (const t of lane.turns) {
-      if (t.start_ts_ms > 0 && t.start_ts_ms < localMin) localMin = t.start_ts_ms;
-      if (t.end_ts_ms > localMax) localMax = t.end_ts_ms;
-    }
-    for (const sp of lane.spans) {
-      if (sp.start_ts_ms > 0 && sp.start_ts_ms < localMin) localMin = sp.start_ts_ms;
-      if (sp.end_ts_ms > localMax) localMax = sp.end_ts_ms;
-    }
-  }
-  const hasLocalWindow = Number.isFinite(localMin) && localMax > 0;
-  const winPadMs = 5 * 60 * 1000;
-  const calRemote = rawCalRemote.filter((rsp) => {
-    const rCid = String(rsp.case_id || "").trim().toLowerCase();
-    if (targetCaseLow && rCid && rCid !== targetCaseLow) return false;
-    if (hasLocalWindow) {
-      const rs = Number(rsp.calibrated_start_ms || 0);
-      const re = Number(rsp.calibrated_end_ms || rs);
-      if (rs > 0 && (re < localMin - winPadMs || rs > localMax + winPadMs)) return false;
-    }
-    return true;
-  });
-
-  const calMarkers = rawMarkers.filter((mk) => {
-    if (!hasLocalWindow) return true;
-    const ts = Number(mk.calibrated_ts_ms || 0);
-    if (ts <= 0) return true;
-    return ts >= localMin - winPadMs && ts <= localMax + winPadMs;
-  });
-
-  let tMin = localMin;
-  let tMax = localMax;
-  for (const rsp of calRemote) {
-    if (rsp.calibrated_start_ms && rsp.calibrated_start_ms < tMin) tMin = rsp.calibrated_start_ms;
-    if (rsp.calibrated_end_ms && rsp.calibrated_end_ms > tMax) tMax = rsp.calibrated_end_ms;
-  }
-  for (const mk of calMarkers) {
-    if (mk.calibrated_ts_ms && mk.calibrated_ts_ms < tMin) tMin = mk.calibrated_ts_ms;
-    if (mk.calibrated_ts_ms && mk.calibrated_ts_ms > tMax) tMax = mk.calibrated_ts_ms;
-  }
-  if (!Number.isFinite(tMin)) tMin = 0;
-
-  const effMarkers = calMarkers.length > 0 ? calMarkers : rawMarkers;
-  const cycleRaw = [];
-  const rootLane = orderedNodes[0] || null;
-  if (tMin > 0 || rootLane) {
-    cycleRaw.push({
-      kind: "start",
-      ts_ms: tMin || rootLane?.start_ts_ms || 0,
-      label: "开始",
-      lane_id: rootLane?.id || targetRootId,
-      detail: rootLane?.title || "主代理启动",
-    });
-  }
-  for (const lnk of allLinks) {
-    if (lnk.kind === "subagent" && lnk.ts_ms > 0) {
-      cycleRaw.push({
-        kind: "fork",
-        ts_ms: lnk.ts_ms,
-        label: "叉出 ↘",
-        lane_id: lnk.to_lane_id,
-        detail: lnk.summary || "派发子代理",
-      });
-    } else if (lnk.kind === "subagent_return" && lnk.ts_ms > 0) {
-      cycleRaw.push({
-        kind: "return",
-        ts_ms: lnk.ts_ms,
-        label: "归来 ↗",
-        lane_id: lnk.from_lane_id,
-        detail: lnk.summary || "子代理归来",
-      });
-    }
-  }
-  for (const mk of effMarkers) {
-    cycleRaw.push({
-      kind: mk.is_backjump ? "loop_back" : "stage",
-      ts_ms: Number(mk.calibrated_ts_ms || mk.ts_ms || 0),
-      label: mk.badge || mk.event_type,
-      is_backjump: Boolean(mk.is_backjump),
-      from_stage: mk.from_stage || "",
-      to_stage: mk.to_stage || "",
-      detail: mk.summary || mk.event_type,
-    });
-  }
-  cycleRaw.sort((a, b) => (a.ts_ms || 0) - (b.ts_ms || 0));
-  let curRound = 1;
-  const cycleFlow = [];
-  for (const item of cycleRaw) {
-    if (item.kind === "loop_back") curRound += 1;
-    cycleFlow.push({ ...item, round: curRound });
-  }
-  if (rootLane && rootLane.state !== "running" && (tMax > 0 || rootLane.end_ts_ms > 0)) {
-    cycleFlow.push({
-      kind: "end",
-      round: curRound,
-      ts_ms: tMax || rootLane.end_ts_ms || 0,
-      label: "结束",
-      lane_id: rootLane.id,
-      detail: `${rootLane.title || "主代理"} 收口 (${tMax > tMin ? `${Math.round((tMax - tMin) / 1000)}s` : `${rootLane.duration_s || 0}s`})`,
-    });
-  }
-  const loopRounds = Math.max(1, curRound);
-
-  const lanesOut = orderedNodes.map(({ span_links, ...lane }) => lane);
-  const res = {
-    ok: true,
-    observed_at: nowMs,
-    probe_ms: Math.round(performance.now() - t0),
-    root_id: targetRootId,
-    skipped_wal_no_shm: skippedWalNoShm,
-    t_min_ms: tMin,
-    t_max_ms: tMax,
-    total_wall_s: tMax > tMin ? Math.round(((tMax - tMin) / 1000) * 100) / 100 : 0,
-    total_turns: lanesOut.reduce((acc, l) => acc + l.turns.length, 0),
-    total_model_switches: lanesOut.reduce((acc, l) => acc + l.model_switches, 0),
-    clock_calibration: clockMeta || { clock_offset_ms: clockOffsetMs },
+  return finalizeTraceTimelineResult({
+    t0,
+    nowMs,
+    targetRootId,
+    skippedWalNoShm,
     tree,
-    lanes: lanesOut,
-    span_links: allLinks,
-    remote_spans: calRemote,
-    lineage_markers: effMarkers,
-    cycle_flow: cycleFlow.slice(0, 40),
-    loop_rounds: loopRounds,
-  };
-
-  if (Buffer.byteLength(JSON.stringify(res), "utf8") > TRACE_MAX_BYTES) {
-    res.budget_trimmed = true;
-    const trimWith = (maxSpans, maxTurns, maxGroups, maxRaw, maxSumLen) => {
-      res.lanes = res.lanes.map((l) => ({
-        ...l,
-        spans: l.spans.slice(-maxSpans).map((sp) => (maxSumLen > 0 ? { ...sp, summary: String(sp.summary || "").slice(0, maxSumLen) } : sp)),
-        turns: l.turns.slice(-Math.min(maxTurns, cappedTurns)),
-        narrative_groups: Array.isArray(l.narrative_groups)
-          ? l.narrative_groups.slice(-maxGroups).map((g) => ({
-              ...g,
-              raw_steps: maxRaw > 0
-                ? (g.raw_steps || []).slice(0, maxRaw).map((rs) => ({
-                    ...rs,
-                    summary: maxSumLen > 0 ? String(rs.summary || "").slice(0, maxSumLen) : rs.summary,
-                  }))
-                : [],
-            }))
-          : [],
-      }));
-    };
-    trimWith(30, 30, 12, 6, 80);
-    if (Buffer.byteLength(JSON.stringify(res), "utf8") > TRACE_MAX_BYTES) {
-      trimWith(12, 12, 6, 2, 48);
-    }
-    if (Buffer.byteLength(JSON.stringify(res), "utf8") > TRACE_MAX_BYTES) {
-      trimWith(6, 6, 4, 0, 36);
-    }
-    if (Buffer.byteLength(JSON.stringify(res), "utf8") > TRACE_MAX_BYTES) {
-      trimWith(0, 0, 2, 0, 24);
-      res.remote_spans = res.remote_spans.slice(-16);
-      res.lineage_markers = res.lineage_markers.slice(-24);
-    }
-  }
-  return res;
+    orderedNodes,
+    allLinks,
+    caseId,
+    maxTurns: cappedTurns,
+    clockOffsetMs,
+    clockMeta,
+    remoteSpans,
+    lineageEvents,
+  });
 }
 
 function inferModuleFromToolAndFocus(pc, focus = "") {
