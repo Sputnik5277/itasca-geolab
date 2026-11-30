@@ -149,6 +149,40 @@ def _pfc_s2_pbond(brick_id: str, *, delete_vessel: bool = False) -> SlotBlockSpe
     )
 
 
+
+def _pfc_s2_flatjoint(brick_id: str, *, delete_vessel: bool = False) -> SlotBlockSpec:
+    pre_delete = ("wall delete walls range id 1",) if delete_vessel else ()
+    return SlotBlockSpec(
+        slot="S2_constitutive",
+        brick_id=brick_id,
+        required_params=("emod_dry", "krat", "fj_ten_dry", "fj_coh_dry", "fj_fa", "fj_nal", "fric", "platen_fric", "het_spread"),
+        lines=(
+            *pre_delete,
+            "contact cmat default type 'ball-ball' model flatjoint property fj_nal {fj_nal} fj_track on",
+            "contact cmat default type 'ball-ball' method deformability emod {emod_dry} kratio {krat}",
+            "contact cmat default type 'ball-facet' model linear method deform emod {emod_dry} kratio 1.5",
+            "contact cmat default type 'ball-facet' property fric {platen_fric} dp_nratio 0.5",
+            "contact cmat apply",
+            "contact property lin_force (0,0,0) lin_mode 1",
+            "contact method bond gap 3e-4 range contact type 'ball-ball'",
+            "contact method deformability emod {emod_dry} kratio {krat} range contact type 'ball-ball'",
+            "contact property fj_ten {fj_ten_dry} fj_coh {fj_coh_dry} fj_fa {fj_fa} fj_fric {fric} range contact type 'ball-ball'",
+            "fish define _s2_apply_het",
+            "  ; intentional_strength_only (dry natural flatjoint bond-strength heterogeneity)",
+            "  if {het_spread} > 0.0 then",
+            "    loop foreach local cp contact.list('ball-ball')",
+            "      if contact.model(cp) == 'flatjoint' then",
+            "        local fac = math.max(0.25, 1.0 + {het_spread} * (2.0 * math.random.uniform - 1.0))",
+            "        contact.prop(cp, 'fj_ten') = {fj_ten_dry} * fac",
+            "        contact.prop(cp, 'fj_coh') = {fj_coh_dry} * fac",
+            "      endif",
+            "    end_loop",
+            "  endif",
+            "end",
+            "[_s2_apply_het]",
+        ),
+    )
+
 def _pfc_s4_unconfined(brick_id: str) -> SlotBlockSpec:
     return SlotBlockSpec(
         slot="S4_boundary",
@@ -323,6 +357,7 @@ _DEFAULT_PFC_PARAMS: dict[str, Any] = {
     "threads": 8, "seed": 10001, "radius": 0.025, "height": 0.10, "thickness": 0.025,
     "porosity": 0.15, "density": 2600.0, "r_min": 0.0014, "r_max": 0.0021, "het_spread": 0.30,
     "emod_dry": 6.5e9, "krat": 1.5, "pb_ten_dry": 8.0e6, "pb_coh_dry": 16.0e6, "pb_fa": 35.0,
+    "fj_nal": 3,
     "fric": 0.5, "platen_fric": 0.0, "confining_pa": 5.0e6, "confining_force_n": -9817.477,
     "servo_vmax": 0.05, "servo_gain": 1e-7, "load_vel": 0.01, "max_cycles": 4000,
 }

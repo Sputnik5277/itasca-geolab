@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from ..core.io_guards import atomic_write_json
+from .par01_adapter import assert_no_duplicate_sha256_outputs
 
 
 def infer_figure_engine(slot_kind: str) -> str:
@@ -439,8 +440,19 @@ def execute_plot_plan(
     l1_delivered = [r for r in l1_recs if r.get("status") in ("rendered", "existing")]
     l1_missing = [str(r.get("paper_fig_id") or r.get("figure_id") or r.get("template_id")) for r in l1_recs if r.get("status") not in ("rendered", "existing")]
     l1_cov = round(100.0 * len(l1_delivered) / len(l1_recs), 1) if l1_recs else 100.0
+    delivered_paths = [
+        str(r["png_path"])
+        for r in receipts
+        if r.get("status") in ("rendered", "existing") and r.get("png_path")
+    ]
+    sha_chk = (
+        {"ok": True, "duplicates": {}, "checked": 0}
+        if dry_run
+        else assert_no_duplicate_sha256_outputs(delivered_paths, raise_on_duplicate=False)
+    )
     result: dict[str, Any] = {
-        "ok": True,
+        "ok": bool(sha_chk["ok"]),
+        "duplicate_sha256_check": sha_chk,
         "l1_planned_count": len(l1_recs),
         "l1_delivered_count": len(l1_delivered),
         "l1_missing_paper_figs": l1_missing,

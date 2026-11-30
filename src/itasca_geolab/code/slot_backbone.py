@@ -74,6 +74,10 @@ def derive_backbone_computed_params(engine: str, loading_mode: str, params: dict
     if engine == "pfc3d" and loading_mode == "triaxial" and "confining_force_n" not in params:
         conf_pa = float(out.get("confining_pa", 5.0e6))
         out["confining_force_n"] = round(-conf_pa * 3.141592653589793 * (r ** 2), 4)
+    out.setdefault("fj_nal", 3)
+    out.setdefault("fj_ten_dry", float(out.get("pb_ten_dry", 8.0e6)))
+    out.setdefault("fj_coh_dry", float(out.get("pb_coh_dry", 16.0e6)))
+    out.setdefault("fj_fa", float(out.get("pb_fa", 35.0)))
     return out
 
 

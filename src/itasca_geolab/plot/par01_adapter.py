@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -13,6 +14,40 @@ PAR01_SKIPPED_EXPERIMENT_TYPES: tuple[str, ...] = (
     "specimen_photo", "immersion_curve", "test_apparatus", "wave_velocity",
     "method_diagram", "ct_scan", "sem_microscopy",
 )
+
+
+_CROP_IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+_CROP_KEY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("fig9_10", re.compile(r"(?:^|[^a-z0-9])fig[_-]?9(?:[_-]?10)?(?:$|[_\s.-])", re.IGNORECASE)),
+    ("fig13", re.compile(r"(?:^|[^a-z0-9])fig[_-]?13[a-z]?(?:$|[_\s.-])", re.IGNORECASE)),
+    ("fig5b", re.compile(r"(?:^|[^a-z0-9])fig[_-]?5b?(?:$|[_\s.-])", re.IGNORECASE)),
+    ("fig4", re.compile(r"(?:^|[^a-z0-9])fig[_-]?4[a-z]?(?:$|[_\s.-])", re.IGNORECASE)),
+    ("fig6", re.compile(r"(?:^|[^a-z0-9])fig[_-]?6[a-z]?(?:$|[_\s.-])", re.IGNORECASE)),
+    ("fig7", re.compile(r"(?:^|[^a-z0-9])fig[_-]?7[a-z]?(?:$|[_\s.-])", re.IGNORECASE)),
+)
+
+
+def discover_paper_crops(
+    case_dir: Path,
+    explicit_crops: Mapping[str, Any] | None = None,
+) -> dict[str, Path]:
+    """Auto-scan case_dir/{inputs/,outputs/,}paper_crops and merge explicit overrides."""
+    discovered: dict[str, Path] = {}
+    cdir = Path(case_dir)
+    for crop_dir in (cdir / "inputs" / "paper_crops", cdir / "outputs" / "paper_crops", cdir / "paper_crops"):
+        if not crop_dir.is_dir():
+            continue
+        for fp in sorted(crop_dir.iterdir(), key=lambda p: p.name.lower()):
+            if not fp.is_file() or fp.suffix.lower() not in _CROP_IMG_EXTS:
+                continue
+            for key, pat in _CROP_KEY_PATTERNS:
+                if key not in discovered and pat.search(fp.stem):
+                    discovered[key] = fp
+                    break
+    for k, v in (explicit_crops or {}).items():
+        if v:
+            discovered[str(k)] = Path(v)
+    return discovered
 
 
 def assert_no_duplicate_sha256_outputs(
@@ -141,7 +176,7 @@ def render_par01_dynamic_from_extract(
     if not items:
         return None
     spec = dict(p_spec or {})
-    crops = {k: Path(v) for k, v in (spec.get("paper_crops") or {}).items() if v}
+    crops = discover_paper_crops(case_dir, spec.get("paper_crops"))
 
     row_keys: list[str] = ["fig4", "fig5b"]
     if any(d["ages_ms"] is not None and d["sum_m0"] > 0 for d in items):

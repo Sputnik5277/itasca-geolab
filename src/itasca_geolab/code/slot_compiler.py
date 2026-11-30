@@ -23,11 +23,13 @@ from .s3_plugins import (
     extract_handoff_s3_bindings,
     resolve_and_validate_s3_plugins,
 )
+from .constitutive_router import select_pfc_constitutive_and_s3
 from .slot_backbone import (
     FIVE_BACKBONE_SLOTS,
     derive_backbone_computed_params,
     get_backbone,
 )
+from .slot_backbone_specs import _pfc_s2_flatjoint
 
 _PLACEHOLDER_RE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 _PROGRAM_CALL_RE = re.compile(r"^\s*program\s+call\b", re.IGNORECASE)
@@ -89,6 +91,8 @@ def compile_five_slot_script(
     custom_plugins: Sequence[S3PluginSpec] = (),
     custom_probes: Sequence[HookProbeSpec] = (),
     extra_required_phases: Sequence[str] = (),
+    constitutive_model: str | None = None,
+    auto_route_physics: bool = True,
 ) -> dict[str, Any]:
     """Deterministically compile 5-slot backbone + S3 plugins + M4 probes -> native script + manifests."""
     eng = (engine or "").strip().lower()
@@ -100,7 +104,23 @@ def compile_five_slot_script(
     handoff_s3 = extract_handoff_s3_bindings(handoff, theory_spec=theory_spec)
     merged_params.update(handoff_s3["param_overrides"])
 
-    ordered_s3 = resolve_and_validate_s3_plugins(eng, s3_plugins, custom_plugins=custom_plugins)
+    routing = select_pfc_constitutive_and_s3(
+        engine=eng,
+        loading_mode=mode,
+        params=params,
+        theory_spec=theory_spec,
+        handoff=handoff,
+        explicit_s3_plugins=s3_plugins,
+        constitutive_model=constitutive_model,
+        auto_route=auto_route_physics,
+    )
+    eff_slots = dict(backbone.slots)
+    if eng == "pfc3d" and routing["matrix_model"] == "flatjoint":
+        eff_slots["S2_constitutive"] = _pfc_s2_flatjoint(
+            f"{backbone.backbone_id}-FJ-S2",
+            delete_vessel=(mode in ("ucs", "bts")),
+        )
+    ordered_s3 = resolve_and_validate_s3_plugins(eng, routing["merged_s3_plugins"], custom_plugins=custom_plugins)
     for sp in ordered_s3:
         for k, v in sp.default_params.items():
             merged_params.setdefault(k, v)
@@ -113,7 +133,7 @@ def compile_five_slot_script(
     # Validate explicit required params of backbone slots and S3 plugins early
     missing_params: list[str] = []
     for slot_name in FIVE_BACKBONE_SLOTS:
-        blk = backbone.slots[slot_name]
+        blk = eff_slots[slot_name]
         for rp in blk.required_params:
             if rp not in merged_params or merged_params[rp] is None:
                 missing_params.append(f"{blk.brick_id}:{rp}")
@@ -136,7 +156,7 @@ def compile_five_slot_script(
     # Pre-render non-hook script lines to detect existing engine flags for C1 auto-injection
     pre_scan_lines: list[str] = []
     for sname in ("S1_geometry", "S2_constitutive", "S4_boundary", "S5_loading"):
-        pre_scan_lines.extend(backbone.slots[sname].lines)
+        pre_scan_lines.extend(eff_slots[sname].lines)
     for sp in ordered_s3:
         pre_scan_lines.extend(sp.lines)
     guard_res = guard_and_prepare_probes(mounted_probes, "\n".join(pre_scan_lines), engine=eng)
@@ -144,7 +164,7 @@ def compile_five_slot_script(
     # 3. Collect unified phase_plan requirements
     req_phases_set: list[str] = []
     for ph_list in (
-        [ph for sname in FIVE_BACKBONE_SLOTS for ph in backbone.slots[sname].required_phases],
+        [ph for sname in FIVE_BACKBONE_SLOTS for ph in eff_slots[sname].required_phases],
         [ph for sp in ordered_s3 for ph in sp.required_phases],
         [ph for pr in mounted_probes for ph in pr.required_phases],
         list(extra_required_phases),
@@ -203,7 +223,7 @@ def compile_five_slot_script(
 
     # S1 & S2
     for sname in ("S1_geometry", "S2_constitutive"):
-        blk = backbone.slots[sname]
+        blk = eff_slots[sname]
         _emit_block(
             slot_label=sname,
             brick_id=blk.brick_id,
@@ -227,7 +247,7 @@ def compile_five_slot_script(
         )
 
     # S4 boundary
-    s4_blk = backbone.slots["S4_boundary"]
+    s4_blk = eff_slots["S4_boundary"]
     _emit_block(
         slot_label="S4_boundary",
         brick_id=s4_blk.brick_id,
@@ -236,7 +256,7 @@ def compile_five_slot_script(
     )
 
     # S5 split cleanly around @hook:pre_load / @hook:during_step / @hook:post_stop
-    s5_blk = backbone.slots["S5_loading"]
+    s5_blk = eff_slots["S5_loading"]
     s5_seg_idx = 0
     s5_buf: list[str] = []
 
@@ -321,6 +341,7 @@ def compile_five_slot_script(
         "engine": eng,
         "loading_mode": mode,
         "backbone_id": backbone.backbone_id,
+        "constitutive_routing": routing,
         "s3_plugin_ids": [sp.plugin_id for sp in ordered_s3],
         "s3_group_slots": {sp.plugin_id: sp.group_slot for sp in ordered_s3},
         "probe_ids": list(probe_res["probe_ids"]),
