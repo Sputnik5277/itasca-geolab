@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 import numpy as np
 
@@ -133,3 +133,47 @@ def verify_plot_quality_receipt(png_path: Path) -> dict[str, Any] | None:
     if str(doc.get("png_sha256") or "") != actual_sha:
         raise ValueError(f"PLOT_QUALITY_RECEIPT_SHA_MISMATCH: {p.name} receipt={doc.get('png_sha256')} actual={actual_sha}")
     return doc
+
+
+def assert_repro_curve_provenance(
+    y_values: Sequence[float],
+    x_values: Sequence[float] | None = None,
+    *,
+    repro_claim: str = "dem_simulation",
+    source_kind: str = "dem_simulation",
+    mesh_tier_claimed: str = "",
+    n_balls: int | None = None,
+) -> dict[str, Any]:
+    """Reject analytic linear curves masquerading as DEM sweeps and coarse meshes masquerading as fine."""
+    claim = (repro_claim or "").strip().lower()
+    src = (source_kind or "").strip().lower()
+    if claim == "dem_simulation" and src in ("analytic_linear", "linear_formula", "analytic", "placeholder"):
+        raise PlotQualityGateError(
+            f"REPRO_ANALYTIC_MASQUERADE_AS_DEM: repro_claim={claim!r} cannot use source_kind={src!r}"
+        )
+    r2: float | None = None
+    ys = [float(v) for v in y_values]
+    if claim == "dem_simulation" and len(ys) >= 5:
+        xs = [float(v) for v in x_values] if x_values is not None and len(x_values) == len(ys) else [float(i) for i in range(len(ys))]
+        xm = sum(xs) / len(xs)
+        ym = sum(ys) / len(ys)
+        sxx = sum((x - xm) ** 2 for x in xs)
+        syy = sum((y - ym) ** 2 for y in ys)
+        sxy = sum((x - xm) * (y - ym) for x, y in zip(xs, ys))
+        if sxx > 0.0 and syy > 0.0:
+            r2 = (sxy * sxy) / (sxx * syy)
+            if r2 >= 0.99999:
+                raise PlotQualityGateError(
+                    f"REPRO_ANALYTIC_MASQUERADE_AS_DEM: zero-curvature linear sweep R2={r2:.7f} >= 0.99999"
+                )
+    if (mesh_tier_claimed or "").strip().lower() == "fine" and n_balls is not None and int(n_balls) < 15000:
+        raise PlotQualityGateError(
+            f"REPRO_MESH_TIER_MISMATCH: claimed mesh_tier='fine' but actual n_balls={int(n_balls)} < 15000"
+        )
+    return {
+        "gate_passed": True,
+        "repro_claim": claim,
+        "source_kind": src,
+        "linear_r2": round(r2, 7) if r2 is not None else None,
+        "n_balls": n_balls,
+    }

@@ -236,6 +236,30 @@ def _is_zero_int(val: Any) -> bool:
     return math.isfinite(fv) and fv == 0.0
 
 
+
+_GAP_SECTION_RE = re.compile(
+    r"""<section[^>]*data-section-key=["']gap_root_cause["'][^>]*>(.*?)</section>""",
+    re.I | re.S,
+)
+_TAG_STRIP_RE = re.compile(r"<[^>]+>")
+_GAP_PLACEHOLDER_RE = re.compile(
+    r"四、差距在哪[？?]?|原图对照来源|论文原图对照[：:]\s*[^\s<]+\.\w+|placeholder|TBD|TODO",
+    re.I,
+)
+
+
+def check_gallery_gap_analysis_not_empty(raw_html: str) -> list[str]:
+    """Reject 1:1 audit galleries whose gap_root_cause sections only contain bare image-source placeholders."""
+    hits: list[str] = []
+    for idx, m in enumerate(_GAP_SECTION_RE.finditer(raw_html or ""), 1):
+        plain = _TAG_STRIP_RE.sub(" ", m.group(1))
+        cleaned = _GAP_PLACEHOLDER_RE.sub("", plain)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip(" ：:;；,.，。")
+        if len(cleaned) < 8:
+            hits.append(f"GALLERY_GAP_ANALYSIS_EMPTY:section_{idx}:len={len(cleaned)}")
+    return hits
+
+
 def _find_orphan_gallery_html(base_dir: Path) -> list[Path]:
     out_dir = base_dir / "outputs"
     if not out_dir.is_dir():
@@ -296,6 +320,7 @@ def evaluate_audit_gallery_closeout(
         violations.append("audit_gallery_html_sha256_mismatch")
 
     raw_text = raw_bytes.decode("utf-8", errors="replace")
+    violations.extend(check_gallery_gap_analysis_not_empty(raw_text))
     auditor = _GalleryHtmlAuditor()
     auditor.feed(raw_text)
     if "【替换标题】" in raw_text:
