@@ -10,6 +10,7 @@ _FIG_RE = re.compile(r"(?:Fig(?:ure)?\.?\s*|图\s*)(\d+)", re.I)
 _DIM_RE = re.compile(r"(?:Φ|Ø|diameter|直径)[^\d]{0,8}(\d+(?:\.\d+)?)\s*(?:mm|×|x)\s*(?:[×x]\s*(\d+(?:\.\d+)?)\s*mm)?", re.I)
 _MPA_RE = re.compile(r"(\d+(?:\.\d+)?)\s*MPa", re.I)
 _PCT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*%")
+_NON_REPRO_FIG_RE = re.compile(r"\b(?:CT|SEM|XRD|EDS|NMR|MIP)\b|扫描电镜|电镜|显微|试验装置|试件照片|prepared\b.{0,24}\bspecimens|diagram of testing", re.I)
 
 
 def extract_paper_from_ocr(
@@ -47,11 +48,16 @@ def extract_paper_from_ocr(
         for fm in _FIG_RE.finditer(s):
             fn = int(fm.group(1))
             if fn not in fig_nums:
+                is_non_repro = bool(_NON_REPRO_FIG_RE.search(s))
                 fig_nums[fn] = {
                     "paper_fig_id": f"Fig.{fn}",
-                    "template_id": "PAR-01" if any(k in s.lower() for k in ("water", "含水", "对比", "compare")) else "STD-01",
+                    "template_id": (
+                        "SKIP_EXPERIMENTAL"
+                        if is_non_repro
+                        else ("PAR-01" if any(k in s.lower() for k in ("water", "含水", "对比", "compare")) else "STD-01")
+                    ),
                     "observable": s[:100],
-                    "status": "reproducible",
+                    "status": "non_reproducible_experimental" if is_non_repro else "reproducible",
                     "paper_fig_spec": {"schema": "paper_fig_spec.v1", "source_line": idx},
                     "provenance": {"file": ocr_md_path.name, "line": idx},
                 }

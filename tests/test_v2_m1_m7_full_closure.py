@@ -159,3 +159,56 @@ def test_f4_redteam_unit_suffixed_grade_a_lock_and_pa_micro_params_and_no_op_gua
         targets={"sigma_t": 6.81}, measured={"sigma_t": 8.0}, current_params={"unknown_x": 1.0},
     )
     assert r_noop["ok"] is False and r_noop["error_code"] == "NO_ADJUSTABLE_MICRO_PARAM"
+
+
+def test_fix3_multi_cond_assembler_has_real_3d_packing_bond_and_energy_export(tmp_path: Path) -> None:
+    res = assemble_multi_condition_bundle(
+        case_id="TEST_REAL3D",
+        target_dir=tmp_path,
+        conditions=[{"condition_id": "dry", "emod": 5.0e9, "pb_ten": 8.0e6, "pb_coh": 16.0e6, "max_cycles": 300}],
+        track="track_a",
+    )
+    assert res["ok"] is True
+    art = res["artifacts"][0]
+    dat_txt = Path(art["dat_path"]).read_text(encoding="utf-8")
+    exp_txt = Path(art["export_py_path"]).read_text(encoding="utf-8")
+    assert "ball distribute porosity" in dat_txt
+    assert "contact method bond gap" in dat_txt
+    assert "wall attribute velocity-z" in dat_txt
+    assert "mech.energy('energy-boundary')" in exp_txt
+    assert "energy_pbstrain" in exp_txt
+    verdict = AdmissionPipeline().evaluate(
+        product="pfc3d", script_text=dat_txt, operation="solve", expected_sav_name="final.p3sav"
+    )
+    assert verdict.admitted is True, f"Real-3D assembled script rejected: {verdict.violations}"
+
+
+def test_fix3_calibration_loop_accepts_unit_suffixed_target_keys() -> None:
+    res = compute_next_calibration_step(
+        targets={"ucs_mpa": 35.0, "emod_gpa": 7.5},
+        measured={"ucs_mpa": 44.02, "emod_gpa": 9.48},
+        current_params={"emod_pa": 5.0e9, "pb_ten_pa": 8.0e6, "pb_coh_pa": 16.0e6},
+        submits_used=1,
+    )
+    assert res["ok"] is True and res["action"] == "PROPOSE_NEXT_SUBMIT"
+    assert res["next_params"]["pb_ten_pa"] < 8.0e6
+    assert res["next_params"]["emod_pa"] < 5.0e9
+
+
+def test_fix3_paper_ocr_extractor_triages_ct_and_sem_as_non_reproducible(tmp_path: Path) -> None:
+    md = tmp_path / "paper_ocr.md"
+    md.write_text(
+        "# Coal Brazilian test\n"
+        "Fig. 4. Stress-strain curves under different water contents.\n"
+        "Fig. 11. CT images of coal sample before and after soaking.\n"
+        "Fig. 12. SEM micrograph showing micro-failure structure.\n",
+        encoding="utf-8",
+    )
+    res = extract_paper_from_ocr(case_id="TEST_CT_SEM", ocr_md_path=md)
+    assert res["ok"] is True
+    by_id = {f["paper_fig_id"]: f for f in res["paper_extraction"]["figure_triage_table"]}
+    assert by_id["Fig.4"]["status"] == "reproducible"
+    assert by_id["Fig.11"]["status"] == "non_reproducible_experimental"
+    assert by_id["Fig.11"]["template_id"] == "SKIP_EXPERIMENTAL"
+    assert by_id["Fig.12"]["status"] == "non_reproducible_experimental"
+    assert by_id["Fig.12"]["template_id"] == "SKIP_EXPERIMENTAL"

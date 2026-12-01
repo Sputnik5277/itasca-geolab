@@ -106,7 +106,7 @@ def compute_next_calibration_step(
     next_p = dict(current_params)
     updated_keys: list[str] = []
 
-    s_key = next((k for k in ("sigma_t", "ucs", "peak_stress") if k in targets and k in measured and measured[k] > 0), None)
+    s_key = next((k for k in ("sigma_t", "sigma_t_mpa", "ucs", "ucs_mpa", "peak_stress", "peak_stress_mpa") if k in targets and k in measured and measured[k] > 0), None)
     if s_key:
         raw_ratio = float(targets[s_key]) / float(measured[s_key])
         damped_ratio = max(0.4, min(2.5, 1.0 + damp * (raw_ratio - 1.0)))
@@ -117,7 +117,7 @@ def compute_next_calibration_step(
                 next_p[pk] = round(float(next_p[pk]) * damped_ratio, 6)
                 updated_keys.append(pk)
 
-    e_key = next((k for k in ("E", "elastic_modulus", "emod_macro") if k in targets and k in measured and measured[k] > 0), None)
+    e_key = next((k for k in ("E", "E_gpa", "elastic_modulus", "emod_macro", "emod_gpa", "modulus_gpa") if k in targets and k in measured and measured[k] > 0), None)
     if e_key:
         raw_e = float(targets[e_key]) / float(measured[e_key])
         damped_e = max(0.4, min(2.5, 1.0 + damp * (raw_e - 1.0)))
