@@ -11,6 +11,55 @@ import numpy as np
 from .extract_compat import load_condition_metrics, load_stress_strain_compat
 
 
+def _to_mm(val: Any) -> float | None:
+    try:
+        v = float(val)
+    except (TypeError, ValueError):
+        return None
+    if v <= 0.0:
+        return None
+    return v * 1000.0 if v < 1.0 else v
+
+
+def resolve_specimen_geometry_mm(
+    case_dir: Path,
+    *,
+    is_bts: bool,
+    spec: Mapping[str, Any] | None = None,
+) -> tuple[float, float]:
+    """Resolve (radius_mm, height_or_thickness_mm) from spec -> results_summary.json -> ISRM defaults."""
+    sp = dict(spec or {})
+    r_mm = _to_mm(sp.get("radius_mm"))
+    h_mm = _to_mm(sp.get("height_mm") or sp.get("thickness_mm"))
+    if r_mm is None or h_mm is None:
+        rs = Path(case_dir) / "outputs" / "results_summary.json"
+        if rs.is_file():
+            try:
+                geom = (json.loads(rs.read_text(encoding="utf-8", errors="replace")).get("geometry") or {})
+                if r_mm is None:
+                    d_mm = _to_mm(geom.get("diameter_m") or geom.get("diameter_mm"))
+                    r_mm = (0.5 * d_mm) if d_mm else _to_mm(geom.get("radius_m") or geom.get("radius_mm"))
+                if h_mm is None:
+                    h_mm = _to_mm(geom.get("thickness_m") or geom.get("thickness_mm") or geom.get("height_m") or geom.get("height_mm"))
+            except Exception:
+                pass
+    return float(r_mm or 25.0), float(h_mm or (25.0 if is_bts else 100.0))
+
+
+def compute_ae_log_m0_bounds(all_m0: Sequence[float]) -> tuple[float, float]:
+    """Compute quantile log10(M0) colorbar bounds [p5..p98] without 1e-12 floor collapse or p100 outlier crush."""
+    pos = np.asarray([max(float(v), 1e-18) for v in all_m0 if float(v) > 0.0], dtype=float)
+    if len(pos) == 0:
+        return -12.0, -10.0
+    lv = np.log10(pos)
+    lo = float(np.percentile(lv, 5)) - 0.05
+    hi = float(np.percentile(lv, 98)) + 0.08
+    if hi <= lo + 0.35:
+        mid = 0.5 * (lo + hi)
+        lo, hi = mid - 0.25, mid + 0.25
+    return round(lo, 3), round(hi, 3)
+
+
 def render_mon01_3d_2xN(
     case_dir: Path,
     out_png: Path,
@@ -23,34 +72,58 @@ def render_mon01_3d_2xN(
     loading_mode: str = "brazilian",
     title: str = "",
 ) -> Path | None:
-    """Render 2xN pure 3D AE localization matrix (Row 1 tau<=0.72, Row 2 tau<=1.00)."""
+    """Render Han2022-standard 2xN pure 3D AE localization matrix (Row 1 tau<=0.72, Row 2 tau<=1.00)."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.cm import ScalarMappable
     from matplotlib.colors import Normalize
 
-    from .ae_3d_bubble_plot import _normalize_events, build_matlab_ae_colormap, draw_ae_3d_cylinder_axes
+    from .ae_3d_bubble_plot import _normalize_events, build_matlab_ae_colormap, draw_ae_3d_cylinder_axes, format_m0_label
+    from .pub_font_style import apply_tnr_ticks, configure_pub_tnr_cjk_fonts
 
     if not ae_rows:
         return None
+    configure_pub_tnr_cjk_fonts()
     n = len(ae_rows)
     cmap = build_matlab_ae_colormap()
-    fig = plt.figure(figsize=(max(12.0, 3.6 * n + 1.4), 8.2), dpi=200, facecolor="#FFFFFF")
-    gs = fig.add_gridspec(2, n + 1, width_ratios=[1] * n + [0.12], left=0.05, right=0.93, top=0.87, bottom=0.06, hspace=0.30, wspace=0.08)
-    fig.suptitle(title or f"选配 2 · MON-01-3D：{case_dir.name} 纯三维声发射时空定位矩阵 (2×{n})", fontsize=14.5, fontweight="bold", y=0.96)
+    fig = plt.figure(figsize=(max(13.2, 3.8 * n + 2.2), 9.0), dpi=200, facecolor="#FFFFFF")
+    gs = fig.add_gridspec(2, n + 1, width_ratios=[1] * n + [0.11], left=0.10, right=0.91, top=0.83, bottom=0.07, hspace=0.32, wspace=0.08)
+    fig.suptitle(title or f"{case_dir.name} · 纯 3D AE 时空定位与裂纹成核演化矩阵 (2×{n})", fontsize=14.2, fontweight="bold", y=0.96)
+    fig.text(0.50, 0.915, f"上行：稳定起裂阶段 (τ ≤ 0.72)  |  下行：峰后贯通阶段 (τ ≤ 1.00)  |  几何尺寸 Ø{2*radius_mm:.0f}×{height_mm:.0f} mm  |  气泡大小与色标统一映射地震矩 M0", ha="center", va="center", fontsize=9.4, color="#475569")
 
-    for r_idx, (tau_lim, r_tag) in enumerate([(0.72, "起裂稳定期 τ≤0.72"), (1.001, "峰后贯通期 τ≤1.00")]):
+    row_cfg = [
+        (0.72, "稳定起裂\n(τ ≤ 0.72)", "#15803D", "#DCFCE7", 0.65),
+        (1.001, "峰后贯通\n(τ ≤ 1.00)", "#B91C1C", "#FEE2E2", 0.25),
+    ]
+    for r_idx, (tau_lim, badge_txt, b_col, b_bg, badge_y) in enumerate(row_cfg):
+        fig.text(0.045, badge_y, badge_txt, ha="center", va="center", fontsize=9.6, fontweight="bold", color=b_col, bbox=dict(boxstyle="round,pad=0.35", fc=b_bg, ec=b_col, lw=1.2))
         for j, row in enumerate(ae_rows):
             ax = fig.add_subplot(gs[r_idx, j], projection="3d")
             evs = [e for e in row["events"] if float(e.get("tau_mean", 1.0)) <= tau_lim]
             ae = _normalize_events(evs, radius_mm=radius_mm, height_mm=height_mm, coords_in_meters=True, loading_mode=loading_mode)
-            draw_ae_3d_cylinder_axes(ax, ae, cmap=cmap, log_min=log_min, log_max=log_max, radius_mm=radius_mm, height_mm=height_mm, loading_mode=loading_mode, compact_arrows=True)
-            ttl = f"{row['row_label']}\n{r_tag} | N_AE={len(evs)}" if r_idx == 0 else f"{r_tag} | N_AE={len(evs)}"
-            ax.set_title(ttl, fontsize=8.8, fontweight="bold", pad=2)
+            stats = draw_ae_3d_cylinder_axes(ax, ae, cmap=cmap, log_min=log_min, log_max=log_max, radius_mm=radius_mm, height_mm=height_mm, loading_mode=loading_mode, compact_arrows=True)
+            if r_idx == 0:
+                w_v = row.get("omega_pct")
+                pk_v = row.get("peak_stress_mpa")
+                hdr = f"{row['row_label']} (w={float(w_v):.2f}%)" if w_v is not None else str(row["row_label"])
+                if pk_v is not None and float(pk_v) > 0:
+                    hdr += f"\n峰值 {float(pk_v):.3f} MPa"
+                ax.set_title(hdr, fontsize=9.6, fontweight="bold", pad=6)
+            ax.text2D(
+                0.50, -0.14,
+                f"AE={stats['n_events']} | 裂纹={stats['n_cracks']} | max $M_0$={format_m0_label(stats['max_m0'])} N·m",
+                transform=ax.transAxes, ha="center", va="top", fontsize=7.6, fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.22", fc="white", ec=b_col, alpha=0.94, lw=1.0),
+            )
 
-    cb = fig.colorbar(ScalarMappable(norm=Normalize(log_min, log_max), cmap=cmap), cax=fig.add_subplot(gs[:, n]))
-    cb.set_label(r"$\log_{10}(M_0\ /\ \mathrm{N{\cdot}m})$", fontsize=9.5)
+    cax = fig.add_subplot(gs[:, n])
+    cb = fig.colorbar(ScalarMappable(norm=Normalize(log_min, log_max), cmap=cmap), cax=cax)
+    ticks = np.linspace(log_min, log_max, 7)
+    cb.set_ticks(ticks)
+    cb.set_ticklabels([format_m0_label(10.0 ** t) for t in ticks])
+    cb.set_label(r"统一声发射地震矩能量 $M_0$ (N·m)", fontsize=9.6, fontweight="bold")
+    apply_tnr_ticks(fig)
     out_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_png, dpi=200, facecolor="#FFFFFF")
     plt.close(fig)
@@ -206,21 +279,47 @@ def render_tpl05_1x3_with_tensile_shear(
     fig.suptitle(title or f"选配 5 · TPL-05：{case_dir.name} 微裂纹演化 × 必出拉剪构成 × {sub_ttl}", fontsize=14.0, fontweight="bold", y=0.98)
     pal = ["#111827", "#1d4ed8", "#0f766e", "#d97706", "#dc2626"]
     for j, r in enumerate(rows):
-        axes[0].plot(r["eps"], r["tot"], color=pal[j % len(pal)], lw=2.1, label=f"{r['cid']} ({int(r['tot'][-1]):,})")
-    axes[0].set_title("(a) 总微裂纹演化 [必出]", fontsize=10.8, fontweight="bold")
-    axes[0].set_xlabel("应变 ε (%)"); axes[0].set_ylabel("累计裂纹数"); axes[0].grid(True, ls="--", alpha=0.35); axes[0].legend(fontsize=8.2)
+        col = pal[j % len(pal)]
+        axes[0].plot(r["eps"], r["tot"], color=col, lw=2.1, label=f"{r['cid']} ({int(r['tot'][-1]):,})")
+        if len(r["eps"]):
+            axes[0].scatter([r["eps"][-1]], [r["tot"][-1]], color=col, s=26, zorder=5)
+            axes[0].annotate(f"{int(r['tot'][-1]):,}", xy=(r["eps"][-1], r["tot"][-1]), xytext=(4, 2), textcoords="offset points", fontsize=8.0, fontweight="bold", color=col)
+    _xmax0 = max((float(r["eps"].max()) for r in rows if len(r["eps"])), default=1.0)
+    axes[0].set_xlim(0.0, _xmax0 * 1.14)
+    axes[0].set_title("(a) 全过程总微裂纹演化 [必出]", fontsize=10.8, fontweight="bold")
+    axes[0].set_xlabel("应变 ε (%)"); axes[0].set_ylabel("累计微裂纹数 N_crack"); axes[0].grid(True, ls="--", alpha=0.35); axes[0].legend(loc="upper left", fontsize=8.0)
 
     x_i = np.arange(len(rows))
     tens = [r["ten"] for r in rows]; shrs = [r["shr"] for r in rows]
-    axes[1].bar(x_i, tens, color="#dc2626", alpha=0.85, label="张拉裂纹 (Tension)")
-    axes[1].bar(x_i, shrs, bottom=tens, color="#2563eb", alpha=0.85, label="剪切裂纹 (Shear)")
+    tots_b = [t + s for t, s in zip(tens, shrs)]
+    shr_pct = [100.0 * s / max(tot_v, 1.0) for s, tot_v in zip(shrs, tots_b)]
+    axes[1].bar(x_i, tens, width=0.52, color="#ef4444", edgecolor="#7f1d1d", lw=0.7, alpha=0.88, label="张拉裂纹 Tensile")
+    axes[1].bar(x_i, shrs, width=0.52, bottom=tens, color="#2563eb", edgecolor="#1e3a8a", lw=0.7, alpha=0.88, label="剪切裂纹 Shear")
+    ymax_b = max(tots_b) if tots_b else 1.0
+    axes[1].set_ylim(0, ymax_b * 1.22)
+    for xi, tv, ten_v in zip(x_i, tots_b, tens):
+        axes[1].text(xi, tv + ymax_b * 0.02, f"{int(round(tv)):,}", ha="center", va="bottom", fontsize=8.4, fontweight="bold", color="#0f172a")
+        if ten_v > ymax_b * 0.14:
+            axes[1].text(xi, ten_v * 0.45, f"{int(round(ten_v)):,}", ha="center", va="center", fontsize=8.0, fontweight="bold", color="white")
+    ax1_r = axes[1].twinx()
+    ax1_r.plot(x_i, shr_pct, "s--", color="#1d4ed8", lw=1.8, ms=5.5, label="剪切占比 (%)")
+    ax1_r.set_ylabel("剪切裂纹占比 (%)", color="#1d4ed8", fontsize=9.2)
+    ax1_r.set_ylim(0, max(max(shr_pct) * 2.2, 5.0))
+    for xi, spv in zip(x_i, shr_pct):
+        ax1_r.text(xi, spv + max(max(shr_pct) * 0.14, 0.25), f"{spv:.2f}%", ha="center", va="bottom", fontsize=7.8, fontweight="bold", color="#1d4ed8", bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="#bfdbfe", alpha=0.9))
     axes[1].set_xticks(x_i); axes[1].set_xticklabels([r["cid"] for r in rows])
-    axes[1].set_title("(b) 张拉 / 剪切构成与占比 [必出]", fontsize=10.8, fontweight="bold"); axes[1].legend(fontsize=8.2)
+    axes[1].set_title("(b) 末态张拉 / 剪切裂纹构成与剪切占比 [必出]", fontsize=10.6, fontweight="bold")
+    h1, l1 = axes[1].get_legend_handles_labels(); h2, l2 = ax1_r.get_legend_handles_labels()
+    axes[1].legend(h1 + h2, l1 + l2, loc="upper left", fontsize=7.6, ncol=2)
 
     vals3 = [r["sj"] if has_sj else r["early"] for r in rows]
-    axes[2].bar(x_i, vals3, color="#8b5cf6" if has_sj else "#0d9488", alpha=0.85, label="割理弱面断键 [选配]" if has_sj else "35% 早期起裂 [附]")
+    axes[2].bar(x_i, vals3, width=0.52, color="#8b5cf6" if has_sj else "#10b981", edgecolor="#065f46", lw=0.7, alpha=0.88, label="割理弱面断键 [选配]" if has_sj else "早期起裂裂纹 (0–35%) [附]")
+    ymax3 = max(vals3) if vals3 else 1.0
+    axes[2].set_ylim(0, max(ymax3 * 1.25, 1.0))
+    for xi, v3 in zip(x_i, vals3):
+        axes[2].text(xi, v3 + max(ymax3 * 0.03, 0.05), f"{int(round(v3)):,}", ha="center", va="bottom", fontsize=8.4, fontweight="bold", color="#0f172a")
     axes[2].set_xticks(x_i); axes[2].set_xticklabels([r["cid"] for r in rows])
-    axes[2].set_title("(c) 割理弱面破断 [选配]" if has_sj else "(c) 35% 荷载早期起裂 [附]", fontsize=10.8, fontweight="bold"); axes[2].legend(fontsize=8.2)
+    axes[2].set_title("(c) 割理弱面破断 [选配]" if has_sj else "(c) 早期起裂 [附] (35% 荷载)", fontsize=10.8, fontweight="bold"); axes[2].legend(loc="upper left", fontsize=8.0)
 
     fig.tight_layout(rect=[0, 0, 1, 0.92])
     out_png.parent.mkdir(parents=True, exist_ok=True)

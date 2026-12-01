@@ -138,3 +138,42 @@ def test_mon01_discovers_postprocess_ae_and_tpl05_aligns_crack_total_and_paper_f
         delivered={"curve_count": 3, "subplot_count": 3},
     )
     assert good["ok"] is True
+
+
+@pytest.mark.parametrize(
+    "geom,is_bts,expected_r,expected_h",
+    [
+        ({"diameter_m": 0.05, "thickness_m": 0.03}, True, 25.0, 30.0),
+        ({"diameter_m": 0.05, "thickness_m": 0.025}, True, 25.0, 25.0),
+        ({"diameter_m": 50.0, "thickness_m": 30.0}, True, 25.0, 30.0),
+        ({}, True, 25.0, 25.0),
+        ({}, False, 25.0, 100.0),
+    ],
+)
+def test_resolve_specimen_geometry_mm_reads_real_case_dimensions_with_unit_guard(
+    tmp_path: Path, geom: dict, is_bts: bool, expected_r: float, expected_h: float
+):
+    from itasca_geolab.plot.matrix_adapters import resolve_specimen_geometry_mm
+
+    cdir = tmp_path / "case_geom"
+    (cdir / "outputs").mkdir(parents=True)
+    (cdir / "outputs" / "results_summary.json").write_text(
+        json.dumps({"geometry": geom}), encoding="utf-8"
+    )
+    r_mm, h_mm = resolve_specimen_geometry_mm(cdir, is_bts=is_bts, spec={})
+    assert r_mm == pytest.approx(expected_r, rel=1e-4)
+    assert h_mm == pytest.approx(expected_h, rel=1e-4)
+
+
+def test_ae_log_bounds_do_not_crush_1e13_events_into_bottom_blue_dots():
+    from itasca_geolab.plot.matrix_adapters import compute_ae_log_m0_bounds
+
+    # Empirical Zhu2025_v4 distribution: 95% of events are 1.3e-13..6.7e-13 + 1 outlier mainshock 4.6e-10
+    m0s = [1.3e-13 + i * 2e-15 for i in range(300)] + [1.5e-12] * 10 + [4.6e-10]
+    lo, hi = compute_ae_log_m0_bounds(m0s)
+    assert lo < -12.5, f"log_min={lo} crushed 1e-13 events (old 1e-12 clamp regression!)"
+    assert hi < -10.5, f"log_max={hi} let single outlier compress 95% of bubbles"
+    vals = np.asarray(m0s, dtype=float)
+    lv = np.clip((np.log10(np.maximum(vals, 1e-18)) - lo) / max(hi - lo, 1e-6), 0.0, 1.0)
+    # Median must sit comfortably inside colormap, not pinned at 0.0!
+    assert 0.15 <= float(np.median(lv)) <= 0.85, f"median normalized lv={np.median(lv):.3f} collapsed!"

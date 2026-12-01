@@ -47,8 +47,12 @@ def _collect_pub01_cells(
         d_hit = next((p for p in disp_pool if cid_low in p.stem.lower()), None)
         c_hit = next((p for p in crack_pool if cid_low in p.stem.lower()), None)
         if d_hit and c_hit:
-            sr = meta.get("sr_pct")
-            lbl = f"{cid} (Sr={float(sr):.0f}%)" if sr is not None else cid
+            from .extract_compat import load_condition_metrics
+            cm = load_condition_metrics(cdir / "outputs" / "extract" / cid, cid, meta)
+            w_v, pk_v, sr = cm.get("omega_pct"), cm.get("peak_stress_mpa"), meta.get("sr_pct")
+            lbl = f"{cid} (w={float(w_v):.2f}%)" if w_v is not None else (f"{cid} (Sr={float(sr):.0f}%)" if sr is not None else cid)
+            if pk_v is not None and float(pk_v) > 0:
+                lbl += f"\n{float(pk_v):.3f} MPa"
             paired_top.append({"path": prefer_frameless_or_crop_panel(d_hit, auto_crop_legend=auto_crop_legend, crop_dir=crop_dir), "label": lbl})
             paired_bot.append({"path": prefer_frameless_or_crop_panel(c_hit, auto_crop_legend=auto_crop_legend, crop_dir=crop_dir), "label": lbl})
 
@@ -89,7 +93,7 @@ def render_pub01_from_extract(
         bottom_cells=bot_c,
         out_png=out_png,
         title=eff_title,
-        row_labels=tuple(spec.get("row_labels") or ("Displacement |u|", "Microcracks")),
+        row_labels=tuple(spec.get("row_labels") or ("位移云图\n|u| (P98)", "裂纹演化\n(红张/蓝剪)")),
         col_titles=[c.get("label", "") for c in top_c],
         trim_whitespace=True,
     )

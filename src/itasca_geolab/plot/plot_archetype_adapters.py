@@ -425,7 +425,9 @@ def render_archetype_from_extract(
         return out_png, "ae_diagnostics_plot"
 
     if t_up == "MON-01-3D":
-        from .ae_3d_bubble_plot import render_ae_3d_bubble_cylinder, render_ae_3d_evolution_board
+        from .ae_3d_bubble_plot import render_ae_3d_bubble_cylinder
+        from .extract_compat import load_condition_metrics
+        from .matrix_adapters import compute_ae_log_m0_bounds, render_mon01_3d_2xN, resolve_specimen_geometry_mm
 
         ae_rows: list[dict[str, Any]] = []
         all_m0: list[float] = []
@@ -436,26 +438,20 @@ def render_archetype_from_extract(
             evs = _load_ae_events_csv(ae_p)
             if not evs:
                 continue
-            all_m0.extend(max(float(e["m0"]), 1e-12) for e in evs)
-            row: dict[str, Any] = {"row_label": cid, "events": evs}
+            all_m0.extend(max(float(e["m0"]), 1e-18) for e in evs)
+            cm = load_condition_metrics(sub, cid, meta)
+            row: dict[str, Any] = {"row_label": cid, "events": evs, "omega_pct": cm.get("omega_pct"), "peak_stress_mpa": cm.get("peak_stress_mpa")}
             ss = load_stress_strain_compat(sub)
-            if ss is not None:
-                if len(ss["stress_mpa"]) >= 2:
-                    row["stress_tau"] = np.linspace(0.0, 1.0, len(ss["stress_mpa"])).tolist()
-                    row["stress_mpa"] = ss["stress_mpa"].tolist()
+            if ss is not None and len(ss["stress_mpa"]) >= 2:
+                row["stress_tau"] = np.linspace(0.0, 1.0, len(ss["stress_mpa"])).tolist()
+                row["stress_mpa"] = ss["stress_mpa"].tolist()
             ae_rows.append(row)
         if not ae_rows:
             return None
-        log_vals = np.log10(np.asarray(all_m0, dtype=float))
-        lo = float(np.floor(np.percentile(log_vals, 5) * 2.0) / 2.0)
-        hi = float(np.ceil(np.percentile(log_vals, 98) * 2.0) / 2.0)
-        if hi <= lo + 0.5:
-            hi = lo + 2.0
-        radius_mm = float(spec.get("radius_mm", 25.0))
-        height_mm = float(spec.get("height_mm", 25.0 if is_bts else 100.0))
+        lo, hi = compute_ae_log_m0_bounds(all_m0)
+        radius_mm, height_mm = resolve_specimen_geometry_mm(cdir, is_bts=is_bts, spec=spec)
         loading_mode = str(spec.get("loading_mode") or ("brazilian" if is_bts else "uniaxial"))
         if len(ae_rows) >= 2:
-            from .matrix_adapters import render_mon01_3d_2xN
             render_mon01_3d_2xN(cdir, out_png, ae_rows=ae_rows, log_min=lo, log_max=hi, radius_mm=radius_mm, height_mm=height_mm, loading_mode=loading_mode, title=title)
             return out_png, "matrix_adapters"
         render_ae_3d_bubble_cylinder(
