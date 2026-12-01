@@ -35,6 +35,8 @@ def validate_png_visual_sanity(
     if raw[12:16] != b"IHDR" or ihdr_len < 13:
         raise ValueError(f"Visual sanity gate blocked closeout: {png_path.name} missing valid IHDR chunk")
     width, height, bit_depth, color_type = struct.unpack(">IIBB", raw[16:26])
+    from ..plot.plot_quality_gates import verify_plot_quality_receipt
+    verify_plot_quality_receipt(png_path)
     if width < min_width or height < min_height:
         raise ValueError(
             f"Visual sanity gate blocked closeout: {png_path.name} resolution {width}x{height} below minimum {min_width}x{min_height}"

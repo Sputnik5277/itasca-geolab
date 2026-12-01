@@ -40,7 +40,8 @@ def resolve_specimen_geometry_mm(
                     d_mm = _to_mm(geom.get("diameter_m") or geom.get("diameter_mm"))
                     r_mm = (0.5 * d_mm) if d_mm else _to_mm(geom.get("radius_m") or geom.get("radius_mm"))
                 if h_mm is None:
-                    h_mm = _to_mm(geom.get("thickness_m") or geom.get("thickness_mm") or geom.get("height_m") or geom.get("height_mm"))
+                    keys = ("thickness_m", "thickness_mm", "height_m", "height_mm") if is_bts else ("height_m", "height_mm", "thickness_m", "thickness_mm")
+                    h_mm = next((_to_mm(geom.get(k)) for k in keys if _to_mm(geom.get(k)) is not None), None)
             except Exception:
                 pass
     return float(r_mm or 25.0), float(h_mm or (25.0 if is_bts else 100.0))
@@ -123,10 +124,21 @@ def render_mon01_3d_2xN(
     cb.set_ticks(ticks)
     cb.set_ticklabels([format_m0_label(10.0 ** t) for t in ticks])
     cb.set_label(r"统一声发射地震矩能量 $M_0$ (N·m)", fontsize=9.6, fontweight="bold")
+    from .plot_quality_gates import assert_ae_colormap_non_collapsed, assert_ae_coords_inside_shell, write_plot_quality_receipt
+    _full_evs = [e for row in ae_rows for e in row["events"]]
+    _full_ae = _normalize_events(_full_evs, radius_mm=radius_mm, height_mm=height_mm, coords_in_meters=True, loading_mode=loading_mode)
+    _sh_chk = assert_ae_coords_inside_shell(_full_ae, radius_mm=radius_mm, height_mm=height_mm, loading_mode=loading_mode)
+    _cm_chk = assert_ae_colormap_non_collapsed(_full_ae["m0"], log_min=log_min, log_max=log_max)
     apply_tnr_ticks(fig)
     out_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_png, dpi=200, facecolor="#FFFFFF")
     plt.close(fig)
+    write_plot_quality_receipt(out_png, {
+        "template_id": "MON-01-3D", "loading_mode": loading_mode,
+        "geometry_mm": [round(2.0 * radius_mm, 2), round(height_mm, 2)],
+        "shell_check": _sh_chk, "colormap_check": _cm_chk,
+        "han_parity_elements": {"row_badges": True, "stats_boxes": True, "physical_m0_colorbar": True},
+    })
     return out_png
 
 
@@ -321,10 +333,16 @@ def render_tpl05_1x3_with_tensile_shear(
     axes[2].set_xticks(x_i); axes[2].set_xticklabels([r["cid"] for r in rows])
     axes[2].set_title("(c) 割理弱面破断 [选配]" if has_sj else "(c) 早期起裂 [附] (35% 荷载)", fontsize=10.8, fontweight="bold"); axes[2].legend(loc="upper left", fontsize=8.0)
 
+    from .plot_quality_gates import write_plot_quality_receipt
     fig.tight_layout(rect=[0, 0, 1, 0.92])
     out_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_png, dpi=200, facecolor="#FFFFFF")
     plt.close(fig)
+    write_plot_quality_receipt(out_png, {
+        "template_id": "TPL-05",
+        "terminal_cracks": {r["cid"]: int(round(float(r["tot"][-1]))) for r in rows if len(r["tot"])},
+        "han_parity_elements": {"endpoint_labels": True, "bar_value_labels": True, "shear_ratio_right_axis": True},
+    })
     return out_png
 
 
