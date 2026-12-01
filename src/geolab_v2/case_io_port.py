@@ -224,4 +224,43 @@ def run_case_io_pipeline_stage(
             "sav_cas_sha256": getattr(blob, "sha256", None),
             "size_bytes": dst_p.stat().st_size,
         }
+    if stage == "extract_paper":
+        from .paper_ocr_extractor import extract_paper_from_ocr
+        ocr_rel = str(params.get("ocr_rel_path") or "").strip()
+        if ocr_rel:
+            ocr_p = _safe_rel_path(cdir, ocr_rel)
+        else:
+            mds = sorted((cdir / "inputs").glob("*.md")) if (cdir / "inputs").is_dir() else []
+            ocr_p = mds[0] if mds else (cdir / "inputs" / "paper_ocr.md")
+        return extract_paper_from_ocr(
+            case_id=cid,
+            ocr_md_path=ocr_p,
+            crops_dir=cdir / "outputs" / "paper_crops",
+            out_json_path=(target_dir / "outputs" / "paper_extraction.json") if write_outputs else None,
+        )
+    if stage == "assemble_multi":
+        from .multi_cond_assembler import assemble_multi_condition_bundle
+        return assemble_multi_condition_bundle(
+            case_id=cid,
+            target_dir=target_dir,
+            conditions=list(params.get("conditions") or []),
+            track=str(params.get("track") or "track_a"),
+        )
+    if stage == "calibrate_loop":
+        from .calibration_loop import compute_next_calibration_step
+        return compute_next_calibration_step(
+            targets=dict(params.get("targets") or {}),
+            measured=dict(params.get("measured") or {}),
+            current_params=dict(params.get("current_params") or {}),
+            submits_used=int(params.get("submits_used", 1)),
+            max_submits=int(params.get("max_submits", 12)),
+            no_progress_rounds=int(params.get("no_progress_rounds", 0)),
+            no_progress_patience=int(params.get("no_progress_patience", 3)),
+            damping=float(params.get("damping", 0.70)),
+            base_porosity=params.get("base_porosity"),
+            current_porosity=params.get("current_porosity"),
+            z_bond_base=params.get("z_bond_base"),
+            z_bond_current=params.get("z_bond_current"),
+            requested_mutations=params.get("requested_mutations"),
+        )
     return {"ok": False, "stage": stage, "case_id": cid, "error": f"Unknown case_io stage: {stage!r}"}

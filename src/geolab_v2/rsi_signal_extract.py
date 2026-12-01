@@ -37,6 +37,21 @@ EXTRA_FAILURE_SIGNATURES: tuple[tuple[str, re.Pattern[str], str], ...] = (
         re.compile(r"""EXPECTED_SAV_MISSING|expected_sav[_a-z]*\s*['"]?[^'"\n]*missing|PFC9_EXPECTED_SAV_MISMATCH|output_cas_sha\s*=\s*(?:null|none)""", re.I),
         "Ensure script `model save` writes expected_sav_name in the worker cwd or use itasca_pipeline(stage='save_final_sav') (Rule #84).",
     ),
+    (
+        "PYTHON_SYNTAX_OR_INDENT_ERROR",
+        re.compile(r"IndentationError|SyntaxError:|expected an indented block", re.I),
+        "[gate:preflight_py_compile] Run py_compile / check_referenced_py_syntax before submit; do not route to .p3dat regex.",
+    ),
+    (
+        "PLAYWRIGHT_VIEWPORT_MISSING",
+        re.compile(r"""playwright_missing_viewport|Executable doesn't exist.*chromium|No module named ['"]playwright['"]""", re.I),
+        "[gate:env_playwright_probe] Install playwright+chromium in simulation .venv and run headless viewport probe.",
+    ),
+    (
+        "SAV_CAS_EXT_MISMATCH",
+        re.compile(r"CAS blob not found:.*\.sav\b|sav_cas_ext_mismatch", re.I),
+        "[gate:cas_ext_fallback] Use ContentAddressableStore._SAV_FALLBACK_EXTS (.p3sav/.f3sav/.3dsav) resolution.",
+    ),
 )
 
 EXTRA_AUTO_RULE_TEMPLATES: dict[str, dict[str, Any]] = {

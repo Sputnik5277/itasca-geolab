@@ -155,4 +155,32 @@ def find_contract_preflight_violations(
 ) -> list[dict[str, Any]]:
     out = check_rule84_expected_sav(script_text, expected_sav_name=expected_sav_name)
     out.extend(check_rule85_fish_get_undeclared(script_text, filename=filename))
+    out.extend(check_referenced_py_syntax(script_text))
     return out
+
+
+def check_referenced_py_syntax(script_text: str) -> list[dict[str, Any]]:
+    """Preflight syntax/indentation check on local .py scripts invoked via exec(open('...py')) (prevents mid-run exit 66)."""
+    violations: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for idx, ln in enumerate((script_text or "").splitlines(), 1):
+        for m in _EXEC_OPEN_PY_RE.finditer(ln):
+            raw = m.group(1)
+            if raw in seen:
+                continue
+            seen.add(raw)
+            pp = Path(raw)
+            if not pp.is_file():
+                continue
+            try:
+                compile(pp.read_text(encoding="utf-8", errors="replace"), str(pp), "exec")
+            except SyntaxError as exc:
+                violations.append({
+                    "rule": "PFC9_PY_FISH_GET_UNDECLARED",
+                    "severity": "CRITICAL",
+                    "line": idx,
+                    "content": f"{pp.name}:L{exc.lineno}: {type(exc).__name__}: {exc.msg}",
+                    "msg": f"Referenced Python export script '{pp.name}' has {type(exc).__name__} at line {exc.lineno}: {exc.msg}",
+                    "fix_action": f"Fix Python syntax/indentation in '{pp.name}' and verify with py_compile before submitting.",
+                })
+    return violations

@@ -288,7 +288,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_pipeline(
-        stage: Literal["theory", "assemble", "calibrate", "plot_plan", "postprocess", "plot_execute", "roadmap", "audit_gallery", "init_contract", "save_final_sav"],
+        stage: Literal["theory", "assemble", "calibrate", "plot_plan", "postprocess", "plot_execute", "roadmap", "audit_gallery", "init_contract", "save_final_sav", "extract_paper", "assemble_multi", "calibrate_loop"],
         case_id: str,
         trace_id: str | None = None,
         params: dict[str, Any] | None = None,
@@ -624,7 +624,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                         "svg_path": str(out_rm_dir / str(rm.get("svg") or "")) if write_outputs else None,
                         "roadmap": rm,
                     }
-                elif stage in ("init_contract", "save_final_sav"):
+                elif stage in ("init_contract", "save_final_sav", "extract_paper", "assemble_multi", "calibrate_loop"):
                     from .case_io_port import run_case_io_pipeline_stage
                     out_payload = run_case_io_pipeline_stage(stage=stage, cid=cid, cdir=cdir, target_dir=target_dir, params=p, write_outputs=write_outputs, eff_trace=eff_trace, sup=sup)
                 else:
