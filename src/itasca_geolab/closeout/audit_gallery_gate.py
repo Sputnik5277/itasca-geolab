@@ -243,7 +243,7 @@ _GAP_SECTION_RE = re.compile(
 )
 _TAG_STRIP_RE = re.compile(r"<[^>]+>")
 _GAP_PLACEHOLDER_RE = re.compile(
-    r"四、差距在哪[？?]?|原图对照来源|论文原图对照[：:]\s*[^\s<]+\.\w+|placeholder|TBD|TODO",
+    r"四、差距在哪[？?]?|原图对照来源|论文原图对照[：:]\s*[^\s<]+\.\w+|暂无差距分析|暂无差距|后续补充|待补充|无明显差距|placeholder|TBD|TODO",
     re.I,
 )
 

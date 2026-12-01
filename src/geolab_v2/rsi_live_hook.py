@@ -5,6 +5,8 @@ import json
 import os
 import re
 import threading
+
+_RSI_BG_LOCK = threading.Lock()
 import time
 from pathlib import Path
 from typing import Any
@@ -70,13 +72,15 @@ def record_live_failure_to_cluster_ledger(
         fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
     eff_trigger = (not bool(os.environ.get("PYTEST_CURRENT_TEST"))) if trigger_rsi_async is None else bool(trigger_rsi_async)
-    if eff_trigger:
+    if eff_trigger and _RSI_BG_LOCK.acquire(blocking=False):
         def _bg() -> None:
             try:
                 from .rsi_promoter import run_cycle
                 run_cycle(runtime_dir=rdir)
             except Exception:
                 pass
+            finally:
+                _RSI_BG_LOCK.release()
         threading.Thread(target=_bg, daemon=True, name="rsi-live-eval").start()
 
     return {"recorded": True, "ledger_path": str(ledger_p), "record": rec}

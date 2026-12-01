@@ -37,15 +37,25 @@ def test_loop3_auto_write_back_policy_protects_tests_and_explicit_false() -> Non
 
 
 def test_m1_m7_chain_coupling_evaluates_all_7_modules(tmp_path: Path) -> None:
-    (tmp_path / "run_contract.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "run_contract.json").write_text('{"ok": true}', encoding="utf-8")
     (tmp_path / "outputs" / "theory").mkdir(parents=True)
-    (tmp_path / "outputs" / "theory" / "theory_spec.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "outputs" / "theory" / "theory_spec.json").write_text('{"ok": true}', encoding="utf-8")
     (tmp_path / "outputs" / "code").mkdir(parents=True)
+    (tmp_path / "outputs" / "code" / "run.p3dat").write_text("model new\n", encoding="utf-8")
     (tmp_path / "evidence").mkdir(parents=True)
-    (tmp_path / "evidence" / "timing-ledger.jsonl").write_text("{}\n", encoding="utf-8")
-    (tmp_path / "outputs" / "plot_execution_receipt.json").write_text("{}", encoding="utf-8")
-    (tmp_path / "evidence" / "auditor_verdict.json").write_text("{}", encoding="utf-8")
-    (tmp_path / "evidence" / "autoloop-closeout.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "evidence" / "timing-ledger.jsonl").write_text('{"span": "s1"}\n', encoding="utf-8")
+    (tmp_path / "outputs" / "plot_execution_receipt.json").write_text('{"ok": true}', encoding="utf-8")
+    (tmp_path / "evidence" / "auditor_verdict.json").write_text('{"ok": true}', encoding="utf-8")
+    (tmp_path / "evidence" / "autoloop-closeout.json").write_text('{"ok": true}', encoding="utf-8")
 
     rep = evaluate_m1_m7_chain_coupling(tmp_path)
     assert rep["modules_total"] == 7 and rep["modules_linked"] == 7 and rep["all_linked"] is True
+
+
+def test_m1_m7_chain_coupling_rejects_empty_json_shell_files(tmp_path: Path) -> None:
+    (tmp_path / "run_contract.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "outputs").mkdir()
+    (tmp_path / "evidence").mkdir()
+    (tmp_path / "evidence" / "auditor_verdict.json").write_text("", encoding="utf-8")
+    rep = evaluate_m1_m7_chain_coupling(tmp_path)
+    assert rep["all_linked"] is False and rep["modules_linked"] == 0
