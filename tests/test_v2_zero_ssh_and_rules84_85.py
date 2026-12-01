@@ -141,3 +141,18 @@ def test_mcp_server_tools_count_locked_at_7(tmp_path: Path) -> None:
     srv = build_v2_server(supervisor=sup)
     tools = asyncio.run(srv.list_tools())
     assert len(tools) == 7
+
+
+def test_track_b_s5_resets_start_step_at_checkpoint_and_scales_fine_cycles() -> None:
+    from itasca_geolab.code.slot_backbone_enhancements import (
+        apply_track_b_param_enhancements,
+        build_pfc_s5_two_stage_axial,
+    )
+
+    spec = build_pfc_s5_two_stage_axial("BB-TEST-S5", mode_label="BTS", gauge_param="diameter")
+    joined = "\n".join(spec.lines)
+    assert "fish define _s5_reset_step_budget" in joined
+    assert "s5_ckpt_saved = 1\n          s5_start_step = global.step" in joined
+
+    fine = apply_track_b_param_enhancements({"mesh_tier": "fine", "max_cycles": 180000}, {})
+    assert fine["max_cycles"] >= 360000

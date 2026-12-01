@@ -78,6 +78,9 @@ def build_pfc_s5_two_stage_axial(
             "  global s5_ckpt_saved = 0",
             "  global s5_start_step = global.step",
             "end",
+            "fish define _s5_reset_step_budget",
+            "  s5_start_step = global.step",
+            "end",
             "[_s5_isrm_init]",
             "@hook:pre_load",
             "wall attribute velocity-z -{load_vel} range id 3",
@@ -108,6 +111,7 @@ def build_pfc_s5_two_stage_axial(
             "      if s5_ckpt_saved == 0 then",
             "        if s5_ax_force_n <= ({post_peak_checkpoint_ratio} * s5_peak_force_n) then",
             "          s5_ckpt_saved = 1",
+            "          s5_start_step = global.step",
             "          command",
             "            model save 'postpeak_70_checkpoint'",
             "          end_command",
@@ -145,6 +149,7 @@ def apply_track_b_param_enhancements(
     if tier == "fine":
         out["r_min"] = min(float(out.get("r_min", 0.0014)), 0.00095)
         out["r_max"] = min(float(out.get("r_max", 0.0021)), 0.00145)
+        out["max_cycles"] = max(int(out.get("max_cycles") or 180000), 360000)
     elif tier == "coarse":
         out["r_min"] = max(float(out.get("r_min", 0.0014)), 0.0014)
         out["r_max"] = max(float(out.get("r_max", 0.0021)), 0.0021)
