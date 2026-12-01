@@ -39,3 +39,22 @@ def test_repro_curve_provenance_blocks_linear_masquerade_and_coarse_mesh_claim()
 
     with pytest.raises(PlotQualityGateError, match="REPRO_MESH_TIER_MISMATCH"):
         assert_repro_curve_provenance(dem_ys, xs, repro_claim="dem_simulation", mesh_tier_claimed="fine", n_balls=8585)
+
+
+def test_high_redteam_p0_3_and_p0_4_bypass_vectors_blocked() -> None:
+    # P0-3: 3/4-point linear, noisy linear (n>=5), flat constant, fine_mesh & None n_balls
+    with pytest.raises(PlotQualityGateError, match="REPRO_ANALYTIC_MASQUERADE_AS_DEM"):
+        assert_repro_curve_provenance([1.0, 2.0, 3.0], [0.0, 1.0, 2.0], repro_claim="dem_simulation")
+    with pytest.raises(PlotQualityGateError, match="REPRO_ANALYTIC_MASQUERADE_AS_DEM"):
+        assert_repro_curve_provenance([1.0, 2.02, 2.97, 4.01, 4.98], repro_claim="dem_simulation")
+    with pytest.raises(PlotQualityGateError, match="REPRO_FLAT_CONSTANT_CURVE"):
+        assert_repro_curve_provenance([5.0, 5.0, 5.0, 5.0], repro_claim="dem_simulation")
+    with pytest.raises(PlotQualityGateError, match="REPRO_MESH_TIER_MISMATCH"):
+        assert_repro_curve_provenance([6.8, 6.2, 5.1, 3.1, 0.3], mesh_tier_claimed="fine_mesh", n_balls=5000)
+    with pytest.raises(PlotQualityGateError, match="REPRO_MESH_TIER_MISMATCH"):
+        assert_repro_curve_provenance([6.8, 6.2, 5.1, 3.1, 0.3], mesh_tier_claimed="fine", n_balls=None)
+
+    # P0-4: <div> container, numeric-only garbage, evasive boilerplate
+    assert check_gallery_gap_analysis_not_empty('<div data-section-key="gap_root_cause"><p>论文原图对照：a.jpg</p></div>')
+    assert check_gallery_gap_analysis_not_empty('<section data-section-key="gap_root_cause"><p>12345678</p></section>')
+    assert check_gallery_gap_analysis_not_empty('<section data-section-key="gap_root_cause"><p>注：待补充；待分析；无</p></section>')

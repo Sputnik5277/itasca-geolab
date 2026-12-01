@@ -238,12 +238,12 @@ def _is_zero_int(val: Any) -> bool:
 
 
 _GAP_SECTION_RE = re.compile(
-    r"""<section[^>]*data-section-key=["']gap_root_cause["'][^>]*>(.*?)</section>""",
+    r"""<(section|div|article)[^>]*data-section-key=["']gap_root_cause["'][^>]*>(.*?)</\1>""",
     re.I | re.S,
 )
 _TAG_STRIP_RE = re.compile(r"<[^>]+>")
 _GAP_PLACEHOLDER_RE = re.compile(
-    r"四、差距在哪[？?]?|原图对照来源|论文原图对照[：:]\s*[^\s<]+\.\w+|暂无差距分析|暂无差距|后续补充|待补充|无明显差距|placeholder|TBD|TODO",
+    r"四、差距在哪[？?]?|原图对照来源|论文原图对照[：:]\s*[^\s<]+\.\w+|暂无差距分析|暂无差距|后续补充|待补充|待分析|无明显差距|注[：:]?|placeholder|TBD|TODO",
     re.I,
 )
 
@@ -252,10 +252,11 @@ def check_gallery_gap_analysis_not_empty(raw_html: str) -> list[str]:
     """Reject 1:1 audit galleries whose gap_root_cause sections only contain bare image-source placeholders."""
     hits: list[str] = []
     for idx, m in enumerate(_GAP_SECTION_RE.finditer(raw_html or ""), 1):
-        plain = _TAG_STRIP_RE.sub(" ", m.group(1))
+        plain = _TAG_STRIP_RE.sub(" ", m.group(2))
         cleaned = _GAP_PLACEHOLDER_RE.sub("", plain)
         cleaned = re.sub(r"\s+", " ", cleaned).strip(" ：:;；,.，。")
-        if len(cleaned) < 8:
+        alpha_cnt = len(re.findall(r"[A-Za-z\u4e00-\u9fff]", cleaned))
+        if len(cleaned) < 8 or alpha_cnt < 4:
             hits.append(f"GALLERY_GAP_ANALYSIS_EMPTY:section_{idx}:len={len(cleaned)}")
     return hits
 

@@ -126,7 +126,8 @@ def _validate_contract_integrity(contract_path: Path, base_dir: Path) -> tuple[d
         req not in doc for req in ("case_id", "required_subcases", "guardrails", "budget")
     ):
         return None, [_viol("CONTRACT_SCHEMA_INVALID", "run_contract.json missing schema_version='run_contract.v1' or required keys.", "Regenerate via render_sim_kickoff.py --contract.")]
-    if doc.get("contract_sha256") and canonical_contract_sha256(doc) != str(doc["contract_sha256"]).strip().lower(): return doc, [_viol("CONTRACT_BASELINE_TAMPERED", "contract_sha256 mismatch.", "Restore run_contract.json.")]
+    _raw_sha = str(doc.get("contract_sha256") or "").strip().lower()
+    if len(_raw_sha) != 64 or canonical_contract_sha256(doc) != _raw_sha: return doc, [_viol("CONTRACT_BASELINE_TAMPERED", "contract_sha256 missing or mismatch.", "Restore signed run_contract.json.")]
     fb = doc.get("frozen_baseline") if isinstance(doc.get("frozen_baseline"), dict) else {}
     pairs = [(str(fb[pk]), str(fb[sk])) for pk, sk in (("baseline_path", "baseline_sha256"), ("target_path", "target_sha256")) if fb.get(pk) and fb.get(sk)]
     pairs.extend((str(k), str(v)) for k, v in (fb.get("frozen_hashes") or {}).items() if k and v)

@@ -77,8 +77,8 @@ def record_live_failure_to_cluster_ledger(
             try:
                 from .rsi_promoter import run_cycle
                 run_cycle(runtime_dir=rdir)
-            except Exception:
-                pass
+            except Exception as exc:
+                import sys; print(f'[rsi-live-eval] {type(exc).__name__}: {exc}', file=sys.stderr)
             finally:
                 _RSI_BG_LOCK.release()
         threading.Thread(target=_bg, daemon=True, name="rsi-live-eval").start()

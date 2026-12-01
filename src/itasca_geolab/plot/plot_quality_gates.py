@@ -144,7 +144,7 @@ def assert_repro_curve_provenance(
     mesh_tier_claimed: str = "",
     n_balls: int | None = None,
 ) -> dict[str, Any]:
-    """Reject analytic linear curves masquerading as DEM sweeps and coarse meshes masquerading as fine."""
+    """Reject analytic/noisy-linear/flat curves masquerading as DEM sweeps and coarse/unverified fine mesh claims."""
     claim = (repro_claim or "").strip().lower()
     src = (source_kind or "").strip().lower()
     if claim == "dem_simulation" and src in ("analytic_linear", "linear_formula", "analytic", "placeholder"):
@@ -153,23 +153,29 @@ def assert_repro_curve_provenance(
         )
     r2: float | None = None
     ys = [float(v) for v in y_values]
-    if claim == "dem_simulation" and len(ys) >= 5:
+    if claim == "dem_simulation" and len(ys) >= 3:
         xs = [float(v) for v in x_values] if x_values is not None and len(x_values) == len(ys) else [float(i) for i in range(len(ys))]
         xm = sum(xs) / len(xs)
         ym = sum(ys) / len(ys)
         sxx = sum((x - xm) ** 2 for x in xs)
         syy = sum((y - ym) ** 2 for y in ys)
         sxy = sum((x - xm) * (y - ym) for x, y in zip(xs, ys))
-        if sxx > 0.0 and syy > 0.0:
+        if syy == 0.0:
+            raise PlotQualityGateError(
+                f"REPRO_FLAT_CONSTANT_CURVE: constant flat array (len={len(ys)}, val={ym}) cannot masquerade as DEM sweep"
+            )
+        if sxx > 0.0:
             r2 = (sxy * sxy) / (sxx * syy)
-            if r2 >= 0.99999:
+            thresh = 0.9995 if len(ys) >= 5 else 0.99999
+            if r2 >= thresh:
                 raise PlotQualityGateError(
-                    f"REPRO_ANALYTIC_MASQUERADE_AS_DEM: zero-curvature linear sweep R2={r2:.7f} >= 0.99999"
+                    f"REPRO_ANALYTIC_MASQUERADE_AS_DEM: linear sweep R2={r2:.7f} >= {thresh} (len={len(ys)})"
                 )
-    if (mesh_tier_claimed or "").strip().lower() == "fine" and n_balls is not None and int(n_balls) < 15000:
-        raise PlotQualityGateError(
-            f"REPRO_MESH_TIER_MISMATCH: claimed mesh_tier='fine' but actual n_balls={int(n_balls)} < 15000"
-        )
+    if "fine" in (mesh_tier_claimed or "").strip().lower():
+        if n_balls is None or int(n_balls) < 15000:
+            raise PlotQualityGateError(
+                f"REPRO_MESH_TIER_MISMATCH: claimed mesh_tier={mesh_tier_claimed!r} requires n_balls>=15000 (got {n_balls!r})"
+            )
     return {
         "gate_passed": True,
         "repro_claim": claim,
