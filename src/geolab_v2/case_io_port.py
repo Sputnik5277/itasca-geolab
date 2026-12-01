@@ -173,9 +173,15 @@ def run_case_io_pipeline_stage(
         contract.setdefault("schema_version", "run_contract.v1")
         contract["case_id"] = cid
         contract.setdefault("created_at", datetime.now(timezone.utc).isoformat())
-        contract.setdefault("conditions", list(params.get("conditions") or []))
-        contract.setdefault("max_submits", int(params.get("max_submits") or 12))
-        contract.setdefault("max_wall_minutes", int(params.get("max_wall_minutes") or 120))
+        conds = list(params.get("required_subcases") or params.get("conditions") or [])
+        contract.setdefault("required_subcases", conds)
+        contract.setdefault("conditions", conds)
+        contract.setdefault("guardrails", dict(params.get("guardrails") or {"orphan_balls_max": 0, "ek_eb_max_pct": 1.0}))
+        contract.setdefault("budget", {
+            "max_submits": int(params.get("max_submits") or 12),
+            "max_wall_minutes": float(params.get("max_wall_minutes") or 120.0),
+            "no_progress_patience": int(params.get("no_progress_patience") or 3),
+        })
         contract["contract_sha256"] = _compute_contract_sha(contract)
         out_p = target_dir / "run_contract.json"
         out_p.parent.mkdir(parents=True, exist_ok=True)

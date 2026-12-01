@@ -56,6 +56,9 @@ def test_case_io_port_list_read_binary_and_pipeline_stages(tmp_path: Path) -> No
         params={"conditions": ["Dry", "Sat"], "max_submits": 8}, write_outputs=True, eff_trace="t1", sup=sup,
     )
     assert c_res["ok"] is True and (cdir / "run_contract.json").is_file() and len(c_res["contract_sha256"]) == 64
+    from geolab_v2.contract_guard import _validate_contract_integrity
+    _doc, _viols = _validate_contract_integrity(cdir / "run_contract.json", cdir)
+    assert _viols == [], f"init_contract produced invalid run_contract.v1: {_viols}"
 
     s_res = run_case_io_pipeline_stage(
         stage="save_final_sav", cid="DEMO_CASE", cdir=cdir, target_dir=cdir,
