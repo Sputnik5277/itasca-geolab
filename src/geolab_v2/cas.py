@@ -82,11 +82,18 @@ class ContentAddressableStore:
                 pass
         return CasBlob(sha256=digest, kind=kind, ext=ext, size_bytes=dst.stat().st_size, path=dst)
 
+    _SAV_FALLBACK_EXTS: tuple[str, ...] = (".sav", ".p3sav", ".p2sav", ".f3sav", ".f2sav", ".3dsav", ".udecsav")
+
     def get_path(self, sha256: str, ext: str) -> Path:
         p = self._blob_path(sha256, ext)
-        if not p.is_file():
-            raise FileNotFoundError(f"CAS blob not found: {sha256}{ext}")
-        return p
+        if p.is_file():
+            return p
+        if ext.lower() in (".sav", "sav"):
+            for cand_ext in self._SAV_FALLBACK_EXTS:
+                cp = self._blob_path(sha256, cand_ext)
+                if cp.is_file():
+                    return cp
+        raise FileNotFoundError(f"CAS blob not found: {sha256}{ext}")
 
     def verify(self, sha256: str, ext: str) -> bool:
         p = self.get_path(sha256, ext)
@@ -95,7 +102,10 @@ class ContentAddressableStore:
     def stage_readonly_copy(self, sha256: str, ext: str, dst_dir: Path, filename: str | None = None) -> Path:
         src = self.get_path(sha256, ext)
         dst_dir.mkdir(parents=True, exist_ok=True)
-        out = dst_dir / (filename or f"{sha256[:12]}{ext}")
+        eff_name = filename or f"{sha256[:12]}{src.suffix}"
+        if filename and Path(filename).suffix.lower() == ".sav" and src.suffix.lower() in self._SAV_FALLBACK_EXTS:
+            eff_name = Path(filename).with_suffix(src.suffix).name
+        out = dst_dir / eff_name
         shutil.copyfile(src, out)
         return out
 

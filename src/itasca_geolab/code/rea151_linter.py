@@ -902,6 +902,8 @@ def find_rea151_violations(script_text: str, *, filename: str = "") -> list[dict
     violations.extend(find_flac3d_and_cli_violations(full_lower, code_lines, ext=ext))
     from .rea151_rsi_rules import find_rsi_promoted_violations
     violations.extend(find_rsi_promoted_violations(full_lower, code_lines, ext=ext, raw_text=script_text))
+    from geolab_v2.preflight_contract_rules import find_contract_preflight_violations
+    violations.extend(find_contract_preflight_violations(script_text, filename=filename))
     deduped: list[dict[str, Any]] = []
     seen_rl: set[tuple[str, int]] = set()
     for v in violations:

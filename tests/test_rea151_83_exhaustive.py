@@ -95,6 +95,8 @@ ALL_83_CASES: list[tuple[str, str, str, bool]] = [
     ("REA_PFC3D_PLATEN_FZ_SAME_SIGN_SUM", "a.p3dat", "[fz = wall.force.contact.z(w1) + wall.force.contact.z(w2)]\n", True),
     ("FLAC3D_CYLINDER_QUARTER_NO_REFLECT_NEGATIVE_RANGE", "a.f3dat", "zone create cylinder point 0 (0,0,0) point 1 (1,0,0) point 2 (0,0,1) point 3 (0,1,0)\nzone delete range position-x -0.05 0\n", True),
     ("PFC9_FRACTURE_LIST_CRASH", "a.py", "import itasca as it\nxs = it.fracture.list()\n", False),
+    ("PFC9_EXPECTED_SAV_MISMATCH", "run.p3dat", "; @expected_sav: final.p3sav\nmodel new\nmodel save 'other.p3sav'\n", False),
+    ("PFC9_PY_FISH_GET_UNDECLARED", "run.p3dat", "model new\npython exec(\"x = it.fish.get('undeclared_var')\")\n", False),
 ]
 
 
@@ -102,7 +104,7 @@ def test_catalog_matches_all_83_exhaustive_cases() -> None:
     """Exhaustive case table must cover 100% of the 83 RULE_CATALOG entries with zero drift."""
     catalog_ids = [e["rule"] for e in RULE_CATALOG]
     case_ids = [c[0] for c in ALL_83_CASES]
-    assert len(catalog_ids) == 83
+    assert len(catalog_ids) == 85
     assert set(case_ids) == set(catalog_ids), (
         f"missing={set(catalog_ids) - set(case_ids)}, extra={set(case_ids) - set(catalog_ids)}"
     )

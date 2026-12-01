@@ -27,6 +27,16 @@ EXTRA_FAILURE_SIGNATURES: tuple[tuple[str, re.Pattern[str], str], ...] = (
         re.compile(r"CRACK_METRIC_DIVERGENCE|tpl-?05.*std-?01.*crack|crack_total.*mismatch", re.I),
         "Align TPL-05 and STD-01 terminal crack counts to canonical metrics.crack_total / cracks_dfn.csv.",
     ),
+    (
+        "FISH_VAR_NOT_FOUND",
+        re.compile(r"FISH_VAR_NOT_FOUND|FISH\s+variable\s+not\s+found|PFC9_PY_FISH_GET_UNDECLARED", re.I),
+        "Declare every FISH variable read by it.fish.get(...) via `global`/`fish define` before export (Rule #85).",
+    ),
+    (
+        "EXPECTED_SAV_MISSING",
+        re.compile(r"""EXPECTED_SAV_MISSING|expected_sav[_a-z]*\s*['"]?[^'"\n]*missing|PFC9_EXPECTED_SAV_MISMATCH|output_cas_sha\s*=\s*(?:null|none)""", re.I),
+        "Ensure script `model save` writes expected_sav_name in the worker cwd or use itasca_pipeline(stage='save_final_sav') (Rule #84).",
+    ),
 )
 
 EXTRA_AUTO_RULE_TEMPLATES: dict[str, dict[str, Any]] = {
@@ -57,6 +67,20 @@ EXTRA_AUTO_RULE_TEMPLATES: dict[str, dict[str, Any]] = {
         "products": ["pfc3d", "pfc2d", "flac3d"],
         "message": "Using unsynchronized sampled stress_strain crack_total diverges from final cracks_dfn count.",
         "remediation": "Reconcile terminal crack_total against metrics.json / cracks_dfn.csv.",
+    },
+    "FISH_VAR_NOT_FOUND": {
+        "rule_id": "AUTO_RSI_FISH_VAR_NOT_FOUND",
+        "pattern": r"""(?:it|itasca)\.fish\.get\(\s*['"]s5_ckpt_saved['"]\s*\)""",
+        "products": ["pfc3d", "pfc2d", "flac3d"],
+        "message": "Calling it.fish.get() on an undeclared FISH variable crashes with exit 66 ValueError.",
+        "remediation": "Declare the FISH global before export or guard with try/except (Rule #85).",
+    },
+    "EXPECTED_SAV_MISSING": {
+        "rule_id": "AUTO_RSI_EXPECTED_SAV_MISSING",
+        "pattern": r"""model\s+save\s+['"][A-Za-z]:[/\\]""",
+        "products": ["pfc3d", "pfc2d", "flac3d", "3dec"],
+        "message": "Saving only to an external absolute path leaves expected_sav_name missing in worker cwd.",
+        "remediation": "Save expected_sav_name in worker cwd or call itasca_pipeline(stage='save_final_sav') (Rule #84).",
     },
 }
 

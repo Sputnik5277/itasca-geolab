@@ -77,6 +77,12 @@ def _infer_render_configs(
 
     obs_low = obs.lower()
 
+    def _default_sav_origin(product: str, cfg: dict[str, Any], params: dict[str, Any]) -> str:
+        explicit = str(cfg.get("sav_origin") or params.get("sav_origin") or "").strip()
+        if explicit:
+            return explicit
+        return "replay_script" if str(product or "").strip().lower() == "pfc3d" else "console"
+
     def _default_preset(prod: str) -> str | None:
         if cfg.get("preset"):
             return str(cfg["preset"])
@@ -118,7 +124,7 @@ def _infer_render_configs(
                 "condition_id": cond_key,
                 "product": eff_prod,
                 "sav_cas_sha256": ingested_sha,
-                "sav_origin": str(cfg.get("sav_origin") or params.get("sav_origin") or "console"),
+                "sav_origin": _default_sav_origin(eff_prod, cfg, params),
                 "preset": _default_preset(eff_prod),
                 "output_png_name": out_png,
                 "plot_title": str(cfg.get("plot_title") or " · ".join(x for x in (cond_key, pfig, obs) if x) or fid),
@@ -133,7 +139,7 @@ def _infer_render_configs(
     return [{
         "product": product,
         "sav_cas_sha256": sav_sha,
-        "sav_origin": str(cfg.get("sav_origin") or params.get("sav_origin") or "console"),
+        "sav_origin": _default_sav_origin(product, cfg, params),
         "preset": _default_preset(product),
         "output_png_name": out_png,
         "plot_title": str(cfg.get("plot_title") or " · ".join(x for x in (pfig, obs) if x) or fid),

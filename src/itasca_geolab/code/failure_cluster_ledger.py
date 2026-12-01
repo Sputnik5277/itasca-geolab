@@ -8,6 +8,16 @@ from pathlib import Path
 from typing import Any
 
 FAILURE_SIGNATURES: tuple[tuple[str, re.Pattern[str], str], ...] = (
+    (
+        "FISH_VAR_NOT_FOUND",
+        re.compile(r"FISH_VAR_NOT_FOUND|FISH\s+variable\s+not\s+found|PFC9_PY_FISH_GET_UNDECLARED", re.I),
+        "Declare every FISH variable read by it.fish.get(...) before export (Rule #85).",
+    ),
+    (
+        "EXPECTED_SAV_MISSING",
+        re.compile(r"""EXPECTED_SAV_MISSING|expected_sav[_a-z]*\s*['"]?[^'"\n]*missing|PFC9_EXPECTED_SAV_MISMATCH|output_cas_sha\s*=\s*(?:null|none)""", re.I),
+        "Align `model save` target with expected_sav_name in worker cwd (Rule #84).",
+    ),
     ("THREAD_OVERRIDE", re.compile(r"program\s+threads\s+\d+.*override|4x8=32|thread_override_conflict|oversubscrib", re.I),
      "Strip hardcoded `program threads` in src/itasca_geolab/code/batch_scheduler.py isolated copy."),
     ("JOB_REAP_GUI", re.compile(r"httpx\.ConnectError|All connection attempts failed|MainWindowHandle\s*=\s*0", re.I),

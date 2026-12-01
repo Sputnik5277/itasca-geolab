@@ -21,6 +21,7 @@ def _normalize_triage_list(items: list[Any], *, default_layer: str = "L1_paper_1
             "observable": item.get("observable") or item.get("description") or item.get("title") or "",
             "reason": item.get("reason") or "",
             "layer": str(item.get("layer") or default_layer),
+            **({"paper_fig_spec": dict(item["paper_fig_spec"])} if isinstance(item.get("paper_fig_spec"), dict) else {}),
         })
     return normalized
 

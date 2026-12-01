@@ -97,7 +97,7 @@ class AdmissionPipeline:
         record_decision: bool = True,
         bypass_auto_rules: list[str] | tuple[str, ...] | None = None,
         auto_rules_path: Path | None = None,
-        case_id: str = "",
+        case_id: str = "", expected_sav_name: str | None = None,
     ) -> AdmissionResult:
         eff_trace_id = (trace_id or "").strip() or f"trc-{uuid.uuid4().hex[:12]}"
         cap = self.registry.get_product(product)
@@ -161,6 +161,9 @@ class AdmissionPipeline:
             self._apply_capability_rules(cap.product, driver, src_lang, src_name, src_text, violations)
             lint_text = src_text.replace("\n", "\r\n") if (src_name == "<inline>" and _has_pure_crlf_inline) else src_text
             self._apply_rea151_full_linter(cap.product, src_lang, src_name, lint_text, violations)
+            if expected_sav_name and operation == "solve":
+                from .preflight_contract_rules import check_rule84_expected_sav
+                violations.extend(AdmissionViolation(rule_id=h["rule"], severity="CRITICAL", message=h["msg"], remediation=h["fix_action"]) for h in check_rule84_expected_sav(lint_text, expected_sav_name=expected_sav_name))
             if src_lang == "dat":
                 from itasca_geolab.monitor.hook_probes import check_m3_m4_script_guards
                 for mv in check_m3_m4_script_guards(src_text, product=cap.product):

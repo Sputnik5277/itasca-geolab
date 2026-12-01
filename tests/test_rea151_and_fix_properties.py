@@ -27,7 +27,7 @@ CODE_SRC = "\n".join(
 # ---------------------------------------------------------------------------
 def test_all_83_rea151_rules_exist_in_code_source_without_ghosts() -> None:
     """Every single one of the 83 rules in RULE_CATALOG must be bound in src/itasca_geolab/code/*.py (0 ghosts)."""
-    assert len(RULE_CATALOG) == 83
+    assert len(RULE_CATALOG) == 85
     seen: set[str] = set()
     missing_in_src: list[str] = []
     for entry in RULE_CATALOG:

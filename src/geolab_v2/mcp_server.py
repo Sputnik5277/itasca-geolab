@@ -197,7 +197,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_artifact(
-        action: Literal["verify", "locate", "closeout"],
+        action: Literal["verify", "locate", "closeout", "list_case", "read_case_file"],
         sha256: str = "",
         ext: Literal[".sav", ".png", ".p2prj", ".p3prj", ".f3prj", ".3dprj", ".json", ".csv", ".tab"] = ".sav",
         case_id: str | None = None,
@@ -207,8 +207,12 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
         require_audit_gallery: bool = False,
         build_audit_gallery: bool = False,
         trace_id: str | None = None,
+        rel_path: str = "", start_line: int = 1, max_lines: int = 150,
     ) -> dict[str, Any]:
-        """Verify/locate immutable CAS artifacts or run Block 6 case closeout (mode='headless_numeric' for 3D 9.00.184 headless runs)."""
+        """Verify/locate CAS artifacts, inspect case files (list_case/read_case_file), or run Block 6 closeout."""
+        if action in ("list_case", "read_case_file"):
+            from .case_io_port import list_case_files, read_case_file
+            return _bound(list_case_files(case_id or "", rel_dir=rel_path, limit=max_lines) if action == "list_case" else read_case_file(case_id or "", rel_path, start_line=start_line, max_lines=max_lines), f"io_{case_id}")
         if action == "closeout":
             if not case_id:
                 return {"accepted": False, "error": "case_id required for action='closeout'"}
@@ -284,7 +288,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_pipeline(
-        stage: Literal["theory", "assemble", "calibrate", "plot_plan", "postprocess", "plot_execute", "roadmap", "audit_gallery"],
+        stage: Literal["theory", "assemble", "calibrate", "plot_plan", "postprocess", "plot_execute", "roadmap", "audit_gallery", "init_contract", "save_final_sav"],
         case_id: str,
         trace_id: str | None = None,
         params: dict[str, Any] | None = None,
@@ -620,6 +624,9 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                         "svg_path": str(out_rm_dir / str(rm.get("svg") or "")) if write_outputs else None,
                         "roadmap": rm,
                     }
+                elif stage in ("init_contract", "save_final_sav"):
+                    from .case_io_port import run_case_io_pipeline_stage
+                    out_payload = run_case_io_pipeline_stage(stage=stage, cid=cid, cdir=cdir, target_dir=target_dir, params=p, write_outputs=write_outputs, eff_trace=eff_trace, sup=sup)
                 else:
                     return _err(CanonicalErrorCode.ADMISSION_REJECTED, f"Unsupported pipeline stage: {stage!r}")
 

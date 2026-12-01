@@ -130,7 +130,6 @@ ORIGINAL_EMPHASIS_RULES: dict[str, list[dict[str, Any]]] = {
     ],
 }
 
-
 CORE_MANDATORY_TEMPLATES: tuple[str, ...] = ("FLOW-01", "STD-01", "PAR-01")
 OPTIONAL_TEMPLATE_CATALOG: dict[str, dict[str, Any]] = {
     "PUB-01": {"trigger": "multi_condition_failure_matrix", "slot_kind": "B"},
@@ -142,18 +141,15 @@ OPTIONAL_TEMPLATE_CATALOG: dict[str, dict[str, Any]] = {
     "WAVE-M1": {"trigger": "fabric_rose_sff", "slot_kind": "C"},
 }
 
-
 def register_optional_template(template_id: str, meta: Mapping[str, Any]) -> None:
     """Register an extensible optional template into OPTIONAL_TEMPLATE_CATALOG."""
     OPTIONAL_TEMPLATE_CATALOG[str(template_id).strip().upper()] = dict(meta)
-
 
 def _case_key(case_id: str) -> str:
     first = case_id.split("_")[0]
     if re.match(r"^[A-Za-z]\d+[A-Za-z]?$", first):
         return first.upper()
     return re.sub(r"[^A-Za-z0-9]+", "-", case_id).strip("-").upper()[:40] or "CASE"
-
 
 def normalize_style_contract(
     requested_cmap: str | None = None,
@@ -174,7 +170,6 @@ def normalize_style_contract(
     }
 
 
-
 def _select_four_key_indices(n: int) -> list[int]:
     if n <= 4:
         return list(range(n))
@@ -182,6 +177,11 @@ def _select_four_key_indices(n: int) -> list[int]:
 
 
 def _infer_slot_and_entities(template_id: str, observable: str) -> tuple[str, list[str]]:
+    tid_up = template_id.strip().upper()
+    if tid_up in ("PAR-01", "STD-01", "FLOW-01", "TPL-03", "TPL-05", "TPL-06", "PUB-02", "MON-01", "MON-04", "WAVE-M1"):
+        return "C", ["axial_stress", observable[:40] or template_id]
+    if tid_up in ("PUB-01", "MON-01-3D"):
+        return "B", [observable[:40] or template_id]
     obs_low = observable.lower()
     if any(k in obs_low for k in ("stress", "ucs", "peak", "strain", "modulus", "energy", "ae", "crack", "flow")):
         return "C", ["axial_stress", observable[:40] or template_id]
@@ -315,6 +315,8 @@ def build_plot_plan(
                 "reason": "1:1 layout alignment with paper triage entry + unified publication style",
                 **normalize_style_contract(req_cmap, sem),
             }
+            if isinstance(tr.get("paper_fig_spec"), dict):
+                l1_item["paper_fig_spec"] = dict(tr["paper_fig_spec"])
             seen_l1[dedup_key] = l1_item
             figures.append(l1_item)
 
