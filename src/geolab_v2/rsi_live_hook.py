@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-NON_FORMAL_CASE_RE = re.compile(r"(?:^(?:cmp[_-]|smoke[_-]|pytest|test[_-]|tmp|demo[_-]|sandbox[_-]|scratch[_-]|dev[_-]|v99[_-])|(?:_test|_smoke|_probe|_tmp|_demo|_sandbox)$)", re.IGNORECASE)
+NON_FORMAL_CASE_RE = re.compile(r"(?:^(?:smoke[_-]|pytest|test[_-]|tmp|demo[_-]|sandbox[_-]|scratch[_-]|dev[_-]|v99[_-])|(?:_test|_smoke|_probe|_tmp|_demo|_sandbox)$)", re.IGNORECASE)
 
 
 def is_non_formal_case_id(case_id: str | None) -> bool:
@@ -27,10 +27,11 @@ def record_live_failure_to_cluster_ledger(
     product: str,
     error_text: str,
     source: str = "supervisor_job",
+    log_path: str | Path | None = None,
     force_allow_test: bool = False,
     trigger_rsi_async: bool = False,
 ) -> dict[str, Any]:
-    """Append a structured failure record to failure_cluster_ledger.jsonl (auto-skips cmp_/smoke_/pytest)."""
+    """Append a structured failure record to failure_cluster_ledger.jsonl (includes CMP_* benchmarks; skips smoke_/pytest)."""
     if not force_allow_test and os.environ.get("PYTEST_CURRENT_TEST"):
         try:
             _prod_rt = (Path(__file__).resolve().parents[2] / "runtime" / "v2-supervisor").resolve()
@@ -45,8 +46,11 @@ def record_live_failure_to_cluster_ledger(
     rdir.mkdir(parents=True, exist_ok=True)
     ledger_p = rdir / "failure_cluster_ledger.jsonl"
 
+    from .rsi_signal_extract import classify_failure_signals, extract_rich_error_from_log
+
+    rich_err = extract_rich_error_from_log(error_text, log_path=log_path)
     headline = ""
-    for ln in (error_text or "").splitlines():
+    for ln in rich_err.splitlines():
         s = ln.strip()
         if s:
             headline = s[:180]
@@ -58,8 +62,9 @@ def record_live_failure_to_cluster_ledger(
         "case_id": str(case_id or ""),
         "product": str(product or ""),
         "source": str(source),
+        "signals": classify_failure_signals(rich_err),
         "headline": headline,
-        "error_tail": str(error_text or "")[-400:],
+        "error_tail": rich_err[-400:],
     }
     with ledger_p.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(rec, ensure_ascii=False) + "\n")

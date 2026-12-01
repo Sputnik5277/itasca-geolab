@@ -34,6 +34,14 @@ FAILURE_SIGNATURES: tuple[tuple[str, re.Pattern[str], str], ...] = (
      "Use adaptive dt_thresh in src/itasca_geolab/monitor/moment_tensor_ae.py and verify crack timestamps."),
     ("CLOSEOUT_VISUAL_BLOCKED", re.compile(r"Visual review gate blocked closeout|Summary quality gate blocked closeout|closeout_rejected_", re.I),
      "Audit PNGs via native read_file, update render-review.json sha256/PASS in closeout gate."),
+    ("GUI_RENDER_SKIPPED_OR_FAILED", re.compile(r"GUI_RENDER_SKIPPED_OR_FAILED|gui_render_blocked_missing_sav|missing\s+output_cas_sha", re.I),
+     "Scan local .sav/.p3sav/.f3sav across conditions in plot_render_bridge and never silently skip GUI render."),
+    ("POSTPEAK_BRITTLE_SNAP", re.compile(r"POSTPEAK_BRITTLE_SNAP|delta_u_post\s*/\s*u_pk\s*<|brittle\s+snap", re.I),
+     "Use Track B two-stage halt (0.70 checkpoint save + continue to 0.30 residual) and loading strips."),
+    ("AE_M0_CLAMPED_ZERO", re.compile(r"AE_M0_CLAMPED_ZERO|max\s*M_?0\s*=\s*0(?:\.0)?\b|1e-4\s*clamp", re.I),
+     "Remove 1e-4 M0 clamp in ae_3d_bubble_plot and format M0 in scientific notation."),
+    ("CRACK_METRIC_DIVERGENCE", re.compile(r"CRACK_METRIC_DIVERGENCE|tpl-?05.*std-?01.*crack|crack_total.*mismatch", re.I),
+     "Align TPL-05 and STD-01 terminal crack counts to canonical metrics.crack_total / cracks_dfn.csv."),
 )
 
 _ERROR_CONTEXT_RE = re.compile(

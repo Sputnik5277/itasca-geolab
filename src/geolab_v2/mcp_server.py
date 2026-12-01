@@ -218,13 +218,17 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
             if not pre.get("accepted", True):
                 return pre
             res = run_v2_case_closeout(case_id, mode=mode, write_back=write_back, require_render_review=require_render_review, require_audit_gallery=require_audit_gallery, build_audit_gallery=build_audit_gallery, trace_id=trace_id, db_path=sup.ledger.db_path)
-            return enforce_closeout_gate8(case_id=case_id, closeout_result=res)
+            return _bound(enforce_closeout_gate8(case_id=case_id, closeout_result=res), f'closeout_{case_id}')
         try:
             p = sup.cas.get_path(sha256, ext)
             ok = sup.cas.verify(sha256, ext) if action == "verify" else True
             return {"sha256": sha256, "ext": ext, "verified": ok, "size_bytes": p.stat().st_size, "path": str(p)}
         except FileNotFoundError as exc:
             return {"sha256": sha256, "verified": False, "error": {"code": CanonicalErrorCode.ARTIFACT_INTEGRITY_ERROR, "message": str(exc)}}
+
+    def _bound(obj: dict[str, Any], tag: str) -> dict[str, Any]:
+        from itasca_geolab.core.io_guards import bound_mcp_payload
+        return bound_mcp_payload(obj, spill_dir=sup.runtime_dir / "mcp_spills", tag=tag)
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_knowledge(
@@ -246,7 +250,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                 case_id=case_id or "",
                 ledger=sup.ledger,
             )
-        return res
+        return _bound(res, 'knowledge')
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_verify(
@@ -276,7 +280,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                 case_id=case_id or "",
                 ledger=sup.ledger,
             )
-        return res.to_dict()
+        return _bound(res.to_dict(), 'verify')
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def itasca_pipeline(
@@ -632,7 +636,7 @@ def build_v2_server(supervisor: OutOfProcessSupervisor | None = None) -> FastMCP
                         case_dir=cdir,
                         ledger=sup.ledger,
                     )
-                return out_payload
+                return _bound(out_payload, f'pipe_{stage}_{cid}')
         except Exception as exc:
             return _err(CanonicalErrorCode.SUPERVISOR_INTERNAL, f"{type(exc).__name__}: {exc}")
 

@@ -232,7 +232,9 @@ def test_b6_rsi_shared_trace_render_failure_does_not_overwrite_solve_success(tmp
 
 
 def test_pf1_cmp_prefix_treated_as_non_formal_test_token() -> None:
-    assert rsi_promoter._is_test_token("CMP_V02_Ding2026_v2") is True
-    assert rsi_promoter._is_test_token("CMP_V01_Yu2026_v2") is True
-    assert rsi_promoter._is_test_token("cmp-check") is True
+    # Upgraded: CMP_* benchmark cases are now formal RSI sources; smoke/test/probe remain test tokens.
+    assert rsi_promoter._is_test_token("CMP_V02_Ding2026_v2") is False
+    assert rsi_promoter._is_test_token("CMP_V01_Yu2026_v2") is False
+    assert rsi_promoter._is_test_token("SMOKE_V02_check") is True
+    assert rsi_promoter._is_test_token("test_case_01") is True
     assert rsi_promoter._is_test_token("V05_NewPaper") is False

@@ -5,13 +5,13 @@ import re
 from typing import Any, Mapping, Sequence
 
 _BRITTLE_MATRIX_KW = re.compile(
-    r"(?:flat[\s_-]?joint|\bfjm\b|\bcoal\b|granite|brittle|煤|花岗岩|高脆性)",
+    r"(?:flat[\s_-]?joint|\bfjm\b|\bcoal\b|granite|brittle|煤|花岗岩|脆性|高脆)",
     re.IGNORECASE,
 )
 _COAL_CLEAT_KW = re.compile(r"(?:\bcoal\b|\bcleat\b|煤|割理)", re.IGNORECASE)
 _BEDDING_KW = re.compile(r"(?:\bbedding\b|\bshale\b|\blayered\b|\bdip\b|层理|页岩|倾角)", re.IGNORECASE)
 _FLAW_KW = re.compile(r"(?:\bflaw\b|pre[\s_-]?existing\s*(?:crack|flaw)|\bjoint\b|裂隙|节理|预制)", re.IGNORECASE)
-_INTACT_KW = re.compile(r"(?:\bintact\b|\bhomogeneous\b|均质|完整)", re.IGNORECASE)
+_INTACT_KW = re.compile(r"(?:\bintact\b|\bhomogeneous\b|完整|均质)", re.IGNORECASE)
 
 _META_KEYS = (
     "rock_type", "lithology", "rock_name", "weak_plane_type",

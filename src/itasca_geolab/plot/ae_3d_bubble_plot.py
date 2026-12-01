@@ -60,6 +60,18 @@ def build_matlab_ae_colormap(n_levels: int = 256) -> LinearSegmentedColormap:
     return LinearSegmentedColormap.from_list("matlab_ae_8anchor", rgb, N=len(xs))
 
 
+def format_m0_label(val: float) -> str:
+    """Format seismic moment M0 without collapsing micro-scale values (<0.05 N·m) to '0.0'."""
+    v = float(val or 0.0)
+    if v <= 0.0:
+        return "0"
+    if v >= 1.0:
+        return f"{v:.2f}"
+    if v >= 0.01:
+        return f"{v:.3f}"
+    return f"{v:.2e}"
+
+
 def _configure_fonts() -> None:
     configure_pub_tnr_cjk_fonts()
 
@@ -102,7 +114,7 @@ def _normalize_events(
         xs.append(xv)
         ys.append(yv)
         zs.append(zv)
-        m0s.append(max(float(ev.get("m0", ev.get("energy", 0.0))), 1e-4))
+        m0s.append(max(float(ev.get("m0", ev.get("energy", 0.0))), 1e-18))
         taus.append(float(ev.get("tau_mean", ev.get("tau", 1.0))))
         ncs.append(int(ev.get("n_cracks", 1)))
     return {
@@ -233,7 +245,7 @@ def draw_ae_3d_cylinder_axes(
                 ax.scatter(x, np.full_like(y, y_max - 0.3), z, s=2.2, c=[[0.55, 0.55, 0.55]], alpha=0.18, edgecolors="none", depthshade=False)
 
         span = max(log_max - log_min, 1e-6)
-        lv = np.clip((np.log10(np.maximum(m0, 1e-4)) - log_min) / span, 0.0, 1.0)
+        lv = np.clip((np.log10(np.maximum(m0, 1e-18)) - log_min) / span, 0.0, 1.0)
         colors = cmap(lv)
         radii = 0.42 + (lv ** 1.12) * 2.75
 
@@ -318,7 +330,7 @@ def render_ae_3d_bubble_cylinder(
     cb = fig.colorbar(sm, cax=cax)
     ticks = np.linspace(log_min, log_max, 8)
     cb.set_ticks(ticks)
-    cb.set_ticklabels([f"{10**t:.2g}" if i < len(ticks) - 1 else f"{10**t:.0f}+" for i, t in enumerate(ticks)])
+    cb.set_ticklabels([format_m0_label(10**t) + ("+" if i == len(ticks) - 1 else "") for i, t in enumerate(ticks)])
     cb.set_label(f"声发射地震矩能量 $M_0$ ({energy_unit})", fontsize=9.5, fontweight="bold")
 
     apply_tnr_ticks(fig)
@@ -443,7 +455,7 @@ def render_ae_3d_evolution_board(
             ft = f" | {stats['front_tag']}" if (stats["front_tag"] and c_idx == 0) else ""
             ax3d.text2D(
                 0.50, -0.22,
-                f"AE={stats['n_events']} | 裂纹={stats['n_cracks']}{ft}\nmax $M_0$={stats['max_m0']:.1f} N·m",
+                f"AE={stats['n_events']} | 裂纹={stats['n_cracks']}{ft}\nmax $M_0$={format_m0_label(stats['max_m0'])} N·m",
                 transform=ax3d.transAxes, ha="center", va="top", fontsize=7.0, fontweight="bold",
                 bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=st["color"], alpha=0.92, lw=0.9),
             )

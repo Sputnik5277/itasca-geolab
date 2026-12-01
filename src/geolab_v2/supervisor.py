@@ -396,7 +396,7 @@ class OutOfProcessSupervisor:
                             case_id=str(case_id or ""),
                             product=spec.product,
                             error_text=str(getattr(outcome, "error_message", "") or getattr(outcome, "stderr_tail", "") or final_status),
-                            source="supervisor_job",
+                            source="supervisor_job", log_path=getattr(outcome, "log_path", None) or (self.runtime_dir / "logs" / f"{job_id}.log"),
                             force_allow_test=bool(spec.extra.get("force_rsi_record")),
                             trigger_rsi_async=not bool(spec.extra.get("force_rsi_record")),
                         )

@@ -331,7 +331,8 @@ def execute_plot_plan(
             from .plot_archetype_adapters import EXTRACT_DRIVEN_TEMPLATES, render_archetype_from_extract
             from .receipt_guard import should_preserve_verified_png
             _keep = should_preserve_verified_png(fig, pdir=pdir, png_files=png_files, prior_shas=prior_shas, match_fn=_match_existing_png, force_overwrite=force_overwrite)
-            if _keep is None and tid.upper() in EXTRACT_DRIVEN_TEMPLATES:
+            _allow_extract_auto = (engine != "itasca_gui") or (tid.upper() == "PUB-01")
+            if _keep is None and _allow_extract_auto and tid.upper() in EXTRACT_DRIVEN_TEMPLATES:
                 pdir.mkdir(parents=True, exist_ok=True)
                 out_p = pdir / f"{fid or tid.lower()}.png"
                 ad_res = render_archetype_from_extract(
@@ -371,7 +372,7 @@ def execute_plot_plan(
             existing_cnt += 1
             m_sha = file_sha256(matched)
             from .plot_archetype_adapters import EXTRACT_DRIVEN_TEMPLATES as _EDT
-            is_proven = (m_sha in prior_shas) or (engine == "itasca_gui" and tid.upper() not in _EDT)
+            is_proven = (m_sha in prior_shas) or (engine == "itasca_gui")
             if not is_proven:
                 unverified_existing_cnt += 1
             receipts.append(_mk_rec(fig, tid, slot, engine, "existing", png_path=str(matched), size_bytes=matched.stat().st_size, sha256=m_sha, provenance="verified_gui_or_prior_receipt" if is_proven else "unverified_existing"))
@@ -385,6 +386,16 @@ def execute_plot_plan(
             missing_cnt += 1
             receipts.append(_mk_rec(fig, tid, slot, engine, "missing_data", png_path=None, reason=f"No matching PNG in {pdir} and no custom renderer registered for {tid or fid}."))
 
+    from .paper_fig_contract import extract_plan_paper_fig_specs, validate_paper_fig_spec
+    _pfs_map = extract_plan_paper_fig_specs(plan)
+    paper_fig_violations: list[str] = []
+    for _r in receipts:
+        _spec = _pfs_map.get(str(_r.get("figure_id") or "")) or _pfs_map.get(str(_r.get("paper_fig_id") or ""))
+        if _spec:
+            _chk = validate_paper_fig_spec(_spec, _r.get("delivered_contract") or {})
+            _r["paper_fig_contract"] = _chk
+            if not _chk["ok"]:
+                paper_fig_violations.extend(_chk["violations"])
     l1_recs = [r for r in receipts if r.get("layer") == "L1_paper_1to1"]
     l1_delivered = [r for r in l1_recs if r.get("status") in ("rendered", "existing")]
     l1_missing = [str(r.get("paper_fig_id") or r.get("figure_id") or r.get("template_id")) for r in l1_recs if r.get("status") not in ("rendered", "existing")]
@@ -419,6 +430,7 @@ def execute_plot_plan(
         "l1_delivered_count": len(l1_delivered),
         "l1_missing_paper_figs": l1_missing,
         "l1_1to1_coverage_pct": l1_cov,
+        "paper_fig_violations": paper_fig_violations,
         "schema_version": "plot_execution_receipt.v1",
         "case_id": str(plan.get("case_id") or cdir.name),
         "case_dir": str(cdir),

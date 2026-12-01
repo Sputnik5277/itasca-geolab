@@ -26,8 +26,13 @@ def _collect_pub01_cells(
     if not pdir.is_dir():
         return [], []
     exclude_prefixes = ("flow-", "par-", "std-", "pub-", "tpl-", "mon-", "wave-", "roadmap", "theory_")
+    gui_dir = pdir / "gui_cells"
+    cand_pngs: list[Path] = []
+    if gui_dir.is_dir():
+        cand_pngs.extend(sorted(gui_dir.glob("*.png")))
+    cand_pngs.extend(sorted(pdir.glob("*.png")))
     pngs = [
-        p for p in sorted(pdir.glob("*.png"))
+        p for p in cand_pngs
         if not p.stem.lower().startswith(exclude_prefixes) and not p.stem.lower().endswith("_grid")
     ]
     disp_pool = [p for p in pngs if any(k in p.stem.lower() for k in ("disp", "u_mag", "displacement", "stress", "sigma"))]

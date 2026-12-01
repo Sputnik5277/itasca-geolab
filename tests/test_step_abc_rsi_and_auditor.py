@@ -8,11 +8,10 @@ from pathlib import Path
 def test_rsi_live_hook_skips_non_formal_and_records_formal(tmp_path: Path) -> None:
     from geolab_v2.rsi_live_hook import record_live_failure_to_cluster_ledger
 
-    skip1 = record_live_failure_to_cluster_ledger(
+    rec_cmp = record_live_failure_to_cluster_ledger(
         tmp_path, job_id="j1", case_id="CMP_V02_Ding2026_v2", product="pfc3d", error_text="err1"
     )
-    assert not skip1["recorded"]
-    assert skip1["skipped_reason"] == "non_formal_case_id"
+    assert rec_cmp["recorded"]
 
     skip2 = record_live_failure_to_cluster_ledger(
         tmp_path, job_id="j2", case_id="SMOKE_TEST", product="flac3d", error_text="err2"
@@ -25,7 +24,7 @@ def test_rsi_live_hook_skips_non_formal_and_records_formal(tmp_path: Path) -> No
     assert ok["recorded"]
     lp = tmp_path / "failure_cluster_ledger.jsonl"
     assert lp.is_file()
-    row = json.loads(lp.read_text(encoding="utf-8").strip())
+    row = json.loads(lp.read_text(encoding="utf-8").strip().splitlines()[-1])
     assert row["case_id"] == "V05_Formal_Case"
     assert row["headline"] == "*** Syntax error"
 

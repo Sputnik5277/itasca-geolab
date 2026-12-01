@@ -20,17 +20,20 @@ PFC_CLEAT_FRACTURE_COLOR_LABELS: str = (
 from .extract_compat import has_valid_extract_data, load_stress_strain_compat  # noqa: E402
 from .par01_adapter import assert_no_duplicate_sha256_outputs  # noqa: E402,F401
 
+def resolve_ae_events_csv(case_dir: Path, sub: Path, cid: str) -> Path | None:
+    """Resolve AE events CSV across extract/<cid>, outputs/postprocess/<cid>, and probe_ae_events.csv."""
+    for cand in (
+        sub / "ae_events.csv",
+        Path(case_dir) / "outputs" / "postprocess" / cid / "ae_events.csv",
+        sub / "probe_ae_events.csv",
+    ):
+        if cand.is_file() and cand.stat().st_size > 0:
+            return cand
+    return None
+
+
 EXTRACT_DRIVEN_TEMPLATES: frozenset[str] = frozenset({
-    "FLOW-01",
-    "STD-01",
-    "PAR-01",
-    "WAVE-M1",
-    "TPL-05",
-    "TPL-06",
-    "MON-01",
-    "MON-01-3D",
-    "MON-04",
-    "PUB-01",
+    "FLOW-01", "STD-01", "PAR-01", "WAVE-M1", "TPL-05", "TPL-06", "MON-01", "MON-01-3D", "MON-04", "PUB-01",
 })
 
 
@@ -236,8 +239,18 @@ def _load_ae_events_csv(path: Path) -> list[dict[str, Any]]:
 
 
 def _is_brazilian_preset(manifest: Mapping[str, Any], case_dir: Path) -> bool:
-    preset = str(manifest.get("study_preset") or "").lower()
-    return ("brazilian" in preset) or ("bts" in preset) or ("bts" in case_dir.name.lower())
+    blob = f"{manifest.get('study_preset') or ''} {manifest.get('preset') or ''} {manifest.get('loading_mode') or ''} {case_dir.name}".lower()
+    if "brazilian" in blob or "bts" in blob:
+        return True
+    sp = Path(case_dir) / "outputs" / "results_summary.json"
+    if sp.is_file():
+        try:
+            sdoc = json.loads(sp.read_text(encoding="utf-8", errors="replace"))
+            sb = f"{sdoc.get('loading_mode','')} {sdoc.get('study_preset','')} {(sdoc.get('geometry') or {}).get('loading_mode','')}".lower()
+            return ("brazilian" in sb) or ("bts" in sb)
+        except Exception:
+            pass
+    return False
 
 
 def render_archetype_from_extract(
@@ -380,8 +393,8 @@ def render_archetype_from_extract(
 
         specs, stress_series = [], None
         for cid, sub, meta in conds:
-            ae_p = sub / "ae_events.csv"
-            if not ae_p.is_file():
+            ae_p = resolve_ae_events_csv(cdir, sub, cid)
+            if ae_p is None:
                 continue
             evs = _load_ae_events_csv(ae_p)
             if len(evs) < 12:
@@ -417,8 +430,8 @@ def render_archetype_from_extract(
         ae_rows: list[dict[str, Any]] = []
         all_m0: list[float] = []
         for cid, sub, meta in conds:
-            ae_p = sub / "ae_events.csv"
-            if not ae_p.is_file():
+            ae_p = resolve_ae_events_csv(cdir, sub, cid)
+            if ae_p is None:
                 continue
             evs = _load_ae_events_csv(ae_p)
             if not evs:
@@ -445,28 +458,16 @@ def render_archetype_from_extract(
             from .matrix_adapters import render_mon01_3d_2xN
             render_mon01_3d_2xN(cdir, out_png, ae_rows=ae_rows, log_min=lo, log_max=hi, radius_mm=radius_mm, height_mm=height_mm, loading_mode=loading_mode, title=title)
             return out_png, "matrix_adapters"
-        if False:
-            render_ae_3d_evolution_board(
-                pick,
-                out_png,
-                suptitle=title or f"{cdir.name}: 3D AE Spatial-Temporal Evolution",
-                log_min=lo,
-                log_max=hi,
-                radius_mm=radius_mm,
-                height_mm=height_mm,
-                loading_mode=loading_mode,
-            )
-        else:
-            render_ae_3d_bubble_cylinder(
-                ae_rows[0]["events"],
-                out_png,
-                title=title or f"{cdir.name} ({ae_rows[0]['row_label']}): 3D AE Energy Distribution",
-                log_min=lo,
-                log_max=hi,
-                radius_mm=radius_mm,
-                height_mm=height_mm,
-                loading_mode=loading_mode,
-            )
+        render_ae_3d_bubble_cylinder(
+            ae_rows[0]["events"],
+            out_png,
+            title=title or f"{cdir.name} ({ae_rows[0]['row_label']}): 3D AE Energy Distribution",
+            log_min=lo,
+            log_max=hi,
+            radius_mm=radius_mm,
+            height_mm=height_mm,
+            loading_mode=loading_mode,
+        )
         return out_png, "ae_3d_bubble_plot"
 
     if t_up == "MON-04":

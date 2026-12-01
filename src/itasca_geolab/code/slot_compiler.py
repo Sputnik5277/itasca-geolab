@@ -23,7 +23,13 @@ from .s3_plugins import (
     extract_handoff_s3_bindings,
     resolve_and_validate_s3_plugins,
 )
+from .case_strategy_router import route_case_strategy
 from .constitutive_router import select_pfc_constitutive_and_s3
+from .slot_backbone_enhancements import (
+    apply_track_b_param_enhancements,
+    build_pfc_s4_bts_loading_strips,
+    build_pfc_s5_two_stage_axial,
+)
 from .slot_backbone import (
     FIVE_BACKBONE_SLOTS,
     derive_backbone_computed_params,
@@ -114,11 +120,29 @@ def compile_five_slot_script(
         constitutive_model=constitutive_model,
         auto_route=auto_route_physics,
     )
+    strategy_plan = route_case_strategy(
+        engine=eng,
+        loading_mode=mode,
+        params=params,
+        theory_spec=theory_spec,
+        handoff=handoff,
+        explicit_s3_plugins=s3_plugins,
+        constitutive_model=constitutive_model,
+    )
     eff_slots = dict(backbone.slots)
     if eng == "pfc3d" and routing["matrix_model"] == "flatjoint":
         eff_slots["S2_constitutive"] = _pfc_s2_flatjoint(
             f"{backbone.backbone_id}-FJ-S2",
             delete_vessel=(mode in ("ucs", "bts")),
+        )
+    if eng == "pfc3d" and strategy_plan["selected_track"] == "track_b":
+        merged_params = apply_track_b_param_enhancements(merged_params, strategy_plan)
+        if mode == "bts" and (merged_params.get("use_loading_strips", True)):
+            eff_slots["S4_boundary"] = build_pfc_s4_bts_loading_strips(f"{backbone.backbone_id}-TB-S4")
+        eff_slots["S5_loading"] = build_pfc_s5_two_stage_axial(
+            f"{backbone.backbone_id}-TB-S5",
+            mode_label=mode.upper(),
+            gauge_param="diameter" if mode == "bts" else "height",
         )
     ordered_s3 = resolve_and_validate_s3_plugins(eng, routing["merged_s3_plugins"], custom_plugins=custom_plugins)
     for sp in ordered_s3:
@@ -342,6 +366,7 @@ def compile_five_slot_script(
         "loading_mode": mode,
         "backbone_id": backbone.backbone_id,
         "constitutive_routing": routing,
+        "strategy_plan": strategy_plan,
         "s3_plugin_ids": [sp.plugin_id for sp in ordered_s3],
         "s3_group_slots": {sp.plugin_id: sp.group_slot for sp in ordered_s3},
         "probe_ids": list(probe_res["probe_ids"]),

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import json
 import os
 from pathlib import Path
@@ -179,3 +180,40 @@ def spill_large_output_summary(
         f"{text[-tail_chars:]}"
     )
     return {"truncated": True, "total_bytes": len(raw), "summary": summary, "spill_path": str(sp)}
+
+
+def bound_mcp_payload(
+    payload: Any,
+    *,
+    spill_dir: Path | str,
+    tag: str = "mcp_payload",
+    max_bytes: int = 32_768,
+) -> Any:
+    """Bound oversized dict/list MCP tool responses by spilling full JSON to disk while preserving summary keys."""
+    if not isinstance(payload, dict):
+        return payload
+    raw = json.dumps(payload, ensure_ascii=False, default=str)
+    raw_b = raw.encode("utf-8", errors="replace")
+    if len(raw_b) <= max_bytes:
+        return payload
+    safe_tag = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(tag or "mcp_payload"))[:64]
+    digest = hashlib.sha256(raw_b).hexdigest()[:12]
+    sp = Path(spill_dir) / f"{safe_tag}_{digest}.json"
+    sp.parent.mkdir(parents=True, exist_ok=True)
+    sp.write_bytes(raw_b)
+    slim: dict[str, Any] = {
+        "payload_spilled": True,
+        "total_bytes": len(raw_b),
+        "spill_path": str(sp),
+    }
+    for keep_k in (
+        "ok", "accepted", "admitted", "stage", "case_id", "trace_id", "job_id",
+        "status", "query", "error", "lineage_receipt", "gui_render_errors",
+        "chained_gui_renders", "l1_1to1_coverage_pct", "total_rules",
+    ):
+        if keep_k in payload:
+            val = payload[keep_k]
+            if len(json.dumps(val, ensure_ascii=False, default=str).encode("utf-8")) <= 2048:
+                slim[keep_k] = val
+    slim["summary_preview"] = raw[:1200] + f"\n... [SPILLED {len(raw_b)}B -> {sp}]"
+    return slim

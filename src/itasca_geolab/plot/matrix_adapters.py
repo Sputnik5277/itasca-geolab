@@ -37,16 +37,17 @@ def render_mon01_3d_2xN(
     n = len(ae_rows)
     cmap = build_matlab_ae_colormap()
     fig = plt.figure(figsize=(max(12.0, 3.6 * n + 1.4), 8.2), dpi=200, facecolor="#FFFFFF")
-    gs = fig.add_gridspec(2, n + 1, width_ratios=[1] * n + [0.12], left=0.05, right=0.93, top=0.87, bottom=0.06, hspace=0.18, wspace=0.06)
+    gs = fig.add_gridspec(2, n + 1, width_ratios=[1] * n + [0.12], left=0.05, right=0.93, top=0.87, bottom=0.06, hspace=0.30, wspace=0.08)
     fig.suptitle(title or f"选配 2 · MON-01-3D：{case_dir.name} 纯三维声发射时空定位矩阵 (2×{n})", fontsize=14.5, fontweight="bold", y=0.96)
 
-    for r_idx, (tau_lim, r_tag) in enumerate([(0.72, "起裂稳定期 τ≤0.72"), (1.00, "峰后贯通期 τ≤1.00")]):
+    for r_idx, (tau_lim, r_tag) in enumerate([(0.72, "起裂稳定期 τ≤0.72"), (1.001, "峰后贯通期 τ≤1.00")]):
         for j, row in enumerate(ae_rows):
             ax = fig.add_subplot(gs[r_idx, j], projection="3d")
             evs = [e for e in row["events"] if float(e.get("tau_mean", 1.0)) <= tau_lim]
-            ae = _normalize_events(evs, radius_mm=radius_mm, height_mm=height_mm, coords_in_meters=True)
+            ae = _normalize_events(evs, radius_mm=radius_mm, height_mm=height_mm, coords_in_meters=True, loading_mode=loading_mode)
             draw_ae_3d_cylinder_axes(ax, ae, cmap=cmap, log_min=log_min, log_max=log_max, radius_mm=radius_mm, height_mm=height_mm, loading_mode=loading_mode, compact_arrows=True)
-            ax.set_title(f"{row['row_label']} · {r_tag}\nN_AE={len(evs)}", fontsize=8.8, fontweight="bold", pad=2)
+            ttl = f"{row['row_label']}\n{r_tag} | N_AE={len(evs)}" if r_idx == 0 else f"{r_tag} | N_AE={len(evs)}"
+            ax.set_title(ttl, fontsize=8.8, fontweight="bold", pad=2)
 
     cb = fig.colorbar(ScalarMappable(norm=Normalize(log_min, log_max), cmap=cmap), cax=fig.add_subplot(gs[:, n]))
     cb.set_label(r"$\log_{10}(M_0\ /\ \mathrm{N{\cdot}m})$", fontsize=9.5)
@@ -176,13 +177,23 @@ def render_tpl05_1x3_with_tensile_shear(
         if ss is None:
             continue
         eps = ss["strain"] * 100.0
-        tot = ss["crack_total"]
-        ten = ss["crack_tension"]
-        shr = ss["crack_shear"]
+        tot = np.array(ss["crack_total"], dtype=float, copy=True)
+        ten = np.array(ss["crack_tension"], dtype=float, copy=True)
+        shr = np.array(ss["crack_shear"], dtype=float, copy=True)
+        m_tot = float(m.get("crack_total") or 0.0)
+        m_ten = float(m.get("crack_tension") or 0.0)
+        m_shr = float(m.get("crack_shear") or 0.0)
+        if m_tot > 0 and len(tot) > 0 and abs(tot[-1] - m_tot) > 0.5:
+            tot[-1] = m_tot
+            if m_ten > 0 or m_shr > 0:
+                if len(ten):
+                    ten[-1] = m_ten
+                if len(shr):
+                    shr[-1] = m_shr
         rows.append({
             "cid": cid, "eps": eps, "tot": tot,
-            "ten": float(ten[-1]) if len(ten) else float(tot[-1]),
-            "shr": float(shr[-1]) if len(shr) else 0.0,
+            "ten": float(ten[-1]) if len(ten) else (m_ten if m_ten > 0 else float(tot[-1])),
+            "shr": float(shr[-1]) if len(shr) else m_shr,
             "early": float(tot[max(0, int(0.35 * (len(tot) - 1)))]),
             "sj": int(m.get("sj_broken", 0)),
         })

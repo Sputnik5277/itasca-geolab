@@ -79,7 +79,9 @@ def render_ae_diagnostics_figure(
     taus = [p[0] for p in ser]
     cm0 = [p[1] for p in ser]
     stresses = [p[2] for p in ser if p[2] is not None]
-    plot_cm0 = [max(v, 1e-3) for v in cm0] if log_m0 else cm0
+    pos_cm0 = [v for v in cm0 if v > 0.0]
+    m0_floor = max(min(pos_cm0) * 0.25, 1e-18) if pos_cm0 else 1e-12
+    plot_cm0 = [max(v, m0_floor) for v in cm0] if log_m0 else cm0
     l1 = ax_a.plot(taus, plot_cm0, color="#1565C0", linewidth=2.2, label=r"累计标量矩 $\Sigma M_0$ (N·m)")
     ax_a.set_xlabel("归一化加载进程 τ (0→1)", fontsize=11)
     ax_a.set_ylabel(r"累计地震矩 $\Sigma M_0$ (N·m)" + (" [对数]" if log_m0 else ""), color="#1565C0", fontsize=11)
@@ -87,7 +89,7 @@ def render_ae_diagnostics_figure(
     if plot_cm0:
         if log_m0:
             ax_a.set_yscale("log")
-            ax_a.set_ylim(max(min(plot_cm0) * 0.5, 1e-3), max(plot_cm0) * 4.0)
+            ax_a.set_ylim(max(min(plot_cm0) * 0.5, 1e-18), max(plot_cm0) * 4.0)
         else:
             ax_a.set_ylim(0, max(plot_cm0) * 1.30)
     ax_a.grid(True, linestyle="--", alpha=0.35)
@@ -207,7 +209,9 @@ def render_ae_diagnostics_figure(
     ax_d.set_ylabel(r"$\log_{10}\, N(\geq M_w)$", fontsize=11)
     ax_d.set_title("(d) Gutenberg-Richter 震级-频度幂律标度", fontsize=12, fontweight="bold")
     if ax_d.get_legend_handles_labels()[0]:
-        ax_d.legend(loc="lower left", fontsize=9.0, frameon=True)
+        y0, y1 = ax_d.get_ylim()
+        ax_d.set_ylim(y0 - 0.06 * max(y1 - y0, 0.5), y1 + 0.14 * max(y1 - y0, 0.5))
+        ax_d.legend(loc="upper right", fontsize=8.4, frameon=True, framealpha=0.88)
     ax_d.grid(True, linestyle="--", alpha=0.35)
 
     fig.subplots_adjust(left=0.07, right=0.96, top=0.90, bottom=0.08, hspace=0.32, wspace=0.27)

@@ -70,6 +70,13 @@ def _load_std01_case_data(cdir: Path, cid: str, sub: Path, meta: Mapping[str, An
     ctot = ss["crack_total"].tolist()
     cten = ss["crack_tension"].tolist()
     cshr = ss["crack_shear"].tolist()
+    _mtot = float(metrics.get("crack_total") or 0.0)
+    if _mtot > 0 and ctot and abs(ctot[-1] - _mtot) > 0.5:
+        ctot[-1] = _mtot
+        if metrics.get("crack_tension") is not None and cten:
+            cten[-1] = float(metrics["crack_tension"])
+        if metrics.get("crack_shear") is not None and cshr:
+            cshr[-1] = float(metrics["crack_shear"])
 
     w_pct = float(metrics.get("omega_pct", 0.0) or 0.0)
     sig_pk = float(metrics.get("peak_sigma_t_mpa", max(sig)))

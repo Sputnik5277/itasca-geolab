@@ -60,7 +60,7 @@ _CANONICAL_HOLDOUT: tuple[tuple[str, str, str], ...] = (
     ("pfc3d", "dat", "fish define dbg\n  local msg = 'plot view projection orthographic'\nend\n"),
 )
 
-_TEST_TOKENS = ("e2e", "smoke", "cmp_", "cmp-", "dryrun", "dry-run", "probe", "selftest", "test-", "test_")
+_TEST_TOKENS = ("e2e", "smoke", "dryrun", "dry-run", "probe", "selftest", "test-", "test_")
 
 
 def _is_test_token(val: str) -> bool:
@@ -301,6 +301,7 @@ def run_cycle(
     closeout_case_id: str | None = None,
     closeout_verdict: str | None = None,
     closeout_trace_id: str | None = None,
+    runtime_dir: Path | str | None = None,
     rules_path: Path | None = None,
     policy_path: Path | None = None,
     decision_log_path: Path | None = None,
@@ -312,11 +313,16 @@ def run_cycle(
 ) -> dict[str, Any]:
     """Run one automatic Wave 4 RSI promotion/demotion cycle and persist JSON state."""
     from .decision_log import DEFAULT_DECISION_LOG_PATH, RULE_TO_CLUSTER_SIG
+    from .rsi_signal_extract import EXTRA_AUTO_RULE_TEMPLATES, scan_failure_cluster_ledger
 
     now = float(now_ts if now_ts is not None else time.time())
-    rp = rules_path or DEFAULT_AUTO_RULES_PATH
-    pp = policy_path or DEFAULT_RSI_POLICY_PATH
-    dlog_p = decision_log_path or DEFAULT_DECISION_LOG_PATH
+    rdir = Path(runtime_dir) if runtime_dir is not None else None
+    rp = rules_path or ((rdir / "rsi_rules_auto.json") if rdir else DEFAULT_AUTO_RULES_PATH)
+    pp = policy_path or ((rdir / "rsi_policy.json") if rdir else DEFAULT_RSI_POLICY_PATH)
+    dlog_p = decision_log_path or ((rdir / "decision_logs.jsonl") if rdir else DEFAULT_DECISION_LOG_PATH)
+    if db_path is None and rdir is not None and (rdir / "v2-workflow.sqlite3").is_file():
+        db_path = rdir / "v2-workflow.sqlite3"
+    ledger_p = (rdir / "failure_cluster_ledger.jsonl") if rdir else (rp.parent / "failure_cluster_ledger.jsonl")
     rules = load_auto_rules(rp)
     by_id = {str(r["rule_id"]): r for r in rules}
 
@@ -390,9 +396,13 @@ def run_cycle(
     # 3. CLUSTERED -> dryrun from recent 3 real cases + failed DurableLedger logs
     covered_sigs = {s.upper() for s in RULE_TO_CLUSTER_SIG.values()} | {str(r.get("cluster_sig") or "").upper() for r in rules}
     rec_counts = _scan_recent_case_clusters(cases_root, db_path=db_path)
+    led_counts, led_cases = scan_failure_cluster_ledger(ledger_p, is_test_fn=_is_test_token)
+    for lsig, lcnt in led_counts.items():
+        rec_counts[lsig] = max(rec_counts.get(lsig, 0), lcnt)
+    all_templates = {**SIGNATURE_TO_AUTO_RULE, **EXTRA_AUTO_RULE_TEMPLATES}
     for sig, cnt in rec_counts.items():
-        if cnt >= 2 and sig.upper() not in covered_sigs and sig in SIGNATURE_TO_AUTO_RULE:
-            tmpl = SIGNATURE_TO_AUTO_RULE[sig]
+        if cnt >= 2 and sig.upper() not in covered_sigs and sig in all_templates:
+            tmpl = all_templates[sig]
             ok_fp, _ = verify_zero_holdout_false_positives(tmpl["pattern"], tmpl["products"], holdout_scripts)
             if ok_fp:
                 entry = {
@@ -407,16 +417,7 @@ def run_cycle(
                     "created_at": now,
                     "updated_at": now,
                     "cooldown_until": None,
-                    "metrics": {
-                        "submit_hits": 0,
-                        "distinct_traces": [],
-                        "distinct_cases": [],
-                        "formal_evals": 0,
-                        "warn_hits": 0,
-                        "fail_correlated_hits": 0,
-                        "bypass_pass_streak": 0,
-                        "last_bypass_at": None,
-                    },
+                    "metrics": {"submit_hits": 0, "distinct_traces": [], "distinct_cases": led_cases.get(sig, []), "formal_evals": 0, "warn_hits": 0, "fail_correlated_hits": 0, "bypass_pass_streak": 0, "last_bypass_at": None},
                 }
                 rules.append(entry)
                 by_id[entry["rule_id"]] = entry
@@ -649,15 +650,5 @@ def run_cycle(
         "promoted": promoted,
         "demoted": demoted,
         "rejected_candidates": rejected_candidates,
-        "active_auto_rules": [
-            {
-                "rule_id": r["rule_id"],
-                "stage": r["stage"],
-                "admission_state": (
-                    "DEMOTED" if (isinstance(r.get("cooldown_until"), (int, float)) and now < float(r["cooldown_until"]))
-                    else {"held": "HELD", "dryrun": "HELD", "warn": "WATCH", "deny": "PROMOTED"}.get(str(r.get("stage") or "").lower(), "HELD")
-                ),
-            }
-            for r in rules
-        ],
+        "active_auto_rules": [{"rule_id": r["rule_id"], "stage": r["stage"], "admission_state": ("DEMOTED" if (isinstance(r.get("cooldown_until"), (int, float)) and now < float(r["cooldown_until"])) else {"held": "HELD", "dryrun": "HELD", "warn": "WATCH", "deny": "PROMOTED"}.get(str(r.get("stage") or "").lower(), "HELD"))} for r in rules],
     }
