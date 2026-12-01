@@ -135,3 +135,27 @@ def test_f5_paper_ocr_extractor_produces_provenance_and_discrepancy_flags(tmp_pa
     assert doc["geometry_mm"] == [50.0, 30.0]
     assert doc["figure_triage_table"][0]["template_id"] == "PAR-01"
     assert doc["provenance"] and doc["discrepancy_candidates"]
+
+
+def test_f4_redteam_unit_suffixed_grade_a_lock_and_pa_micro_params_and_no_op_guard() -> None:
+    # Red-team bug #1: diameter_m / thickness_m must be blocked by Grade-A lock!
+    for bad_k in ("diameter_m", "thickness_m", "height_mm", "density_kg_m3"):
+        r = compute_next_calibration_step(
+            targets={"sigma_t": 6.81}, measured={"sigma_t": 8.0},
+            current_params={"pb_ten_pa": 10.0e6}, requested_mutations={bad_k: 0.06},
+        )
+        assert r["ok"] is False and r["error_code"] == "GRADE_A_MUTATION_FORBIDDEN"
+
+    # Red-team bug #2: pb_ten_pa / pb_coh_pa / emod_pa must update (never freeze!)
+    r_pa = compute_next_calibration_step(
+        targets={"sigma_t": 6.81, "E": 5.0}, measured={"sigma_t": 8.0, "E": 6.0},
+        current_params={"pb_ten_pa": 10.0e6, "pb_coh_pa": 20.0e6, "emod_pa": 6.0e9},
+    )
+    assert r_pa["ok"] is True and r_pa["next_params"]["pb_ten_pa"] < 10.0e6
+    assert r_pa["next_params"]["emod_pa"] < 6.0e9
+
+    # Guard against silent no-op stall if unrecognized param keys passed
+    r_noop = compute_next_calibration_step(
+        targets={"sigma_t": 6.81}, measured={"sigma_t": 8.0}, current_params={"unknown_x": 1.0},
+    )
+    assert r_noop["ok"] is False and r_noop["error_code"] == "NO_ADJUSTABLE_MICRO_PARAM"

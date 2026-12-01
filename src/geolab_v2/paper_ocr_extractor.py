@@ -28,6 +28,7 @@ def extract_paper_from_ocr(
     geometry_mm: list[float] = []
     strength_mentions: list[dict[str, Any]] = []
     discrepancy_candidates: list[dict[str, Any]] = []
+    cond_labels: list[str] = []
 
     for idx, raw in enumerate(lines, 1):
         s = raw.strip()
@@ -64,6 +65,10 @@ def extract_paper_from_ocr(
                     "values": vals[:6],
                     "raw": s[:140],
                 })
+        for cname, cpat in (("Dry", r"\bdry\b|干燥"), ("Natural", r"\bnatural\b|自然"), ("Saturated", r"\bsaturated\b|饱水|饱和")):
+            if re.search(cpat, s, re.I) and cname not in cond_labels:
+                cond_labels.append(cname)
+                provenance.append({"field": f"condition:{cname}", "file": ocr_md_path.name, "line": idx, "raw": s[:120]})
         if "±" in s and _PCT_RE.search(s):
             pcts = [float(x) for x in _PCT_RE.findall(s)]
             if any(v > 100.0 for v in pcts):
@@ -80,6 +85,7 @@ def extract_paper_from_ocr(
         "case_id": case_id,
         "title": title or case_id,
         "geometry_mm": geometry_mm,
+        "condition_matrix": {"water_state": {"levels": cond_labels}} if cond_labels else {},
         "strength_mentions": strength_mentions[:12],
         "figure_triage_table": [fig_nums[k] for k in sorted(fig_nums)][:20],
         "paper_crops": crops[:30],

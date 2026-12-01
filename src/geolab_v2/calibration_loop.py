@@ -1,12 +1,27 @@
 """M5 closed-loop damped inverse calibration with Grade-A lock & porosity/mesh decoupling (<=190L)."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
-GRADE_A_LOCKED_KEYS: frozenset[str] = frozenset({
+GRADE_A_LOCKED_STEMS: frozenset[str] = frozenset({
     "radius", "diameter", "height", "thickness", "density",
     "loading_mode", "water_content", "specimen_geometry", "porosity",
 })
+_UNIT_SUFFIX_RE = re.compile(r"_(?:m|mm|cm|kg_m3|pct|deg|rad)$", re.I)
+_STRENGTH_PARAM_KEYS: tuple[str, ...] = (
+    "pb_ten", "pb_ten_pa", "pb_ten_mpa", "pb_coh", "pb_coh_pa", "pb_coh_mpa",
+    "fj_ten", "fj_ten_pa", "fj_coh", "fj_coh_pa",
+)
+_MODULUS_PARAM_KEYS: tuple[str, ...] = (
+    "emod", "emod_pa", "emod_gpa", "emod_dry", "emod_dry_pa", "pb_emod", "pb_emod_pa",
+)
+
+
+def _is_grade_a_locked(key: str) -> bool:
+    kl = key.strip().lower()
+    stem = _UNIT_SUFFIX_RE.sub("", kl)
+    return kl in GRADE_A_LOCKED_STEMS or stem in GRADE_A_LOCKED_STEMS
 
 
 def compute_next_calibration_step(
@@ -25,10 +40,9 @@ def compute_next_calibration_step(
     z_bond_current: float | None = None,
     requested_mutations: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Compute next damped pb_ten/pb_coh/emod proposal; forbids Grade-A mutation and decouples porosity vs mesh Z_bond."""
-    # 1. Hard Grade-A lock
-    mut_keys = set((requested_mutations or {}).keys())
-    forbidden = sorted(mut_keys & GRADE_A_LOCKED_KEYS)
+    """Compute next damped micro-param proposal; forbids Grade-A mutations (incl. *_m/*_mm) and supports *_pa aliases."""
+    # 1. Hard Grade-A lock (unit-suffix invariant)
+    forbidden = sorted(k for k in (requested_mutations or {}) if _is_grade_a_locked(str(k)))
     if forbidden:
         return {
             "ok": False,
@@ -87,27 +101,38 @@ def compute_next_calibration_step(
             "action": "BUDGET_CIRCUIT_BREAKER",
         }
 
-    # 4. Damped bounded inverse update
+    # 4. Damped bounded inverse update across canonical & unit-suffixed micro keys
     damp = max(0.2, min(float(damping), 1.0))
     next_p = dict(current_params)
-    # Strength ratio (sigma_t or ucs)
+    updated_keys: list[str] = []
+
     s_key = next((k for k in ("sigma_t", "ucs", "peak_stress") if k in targets and k in measured and measured[k] > 0), None)
-    if s_key and ("pb_ten" in next_p or "pb_coh" in next_p):
+    if s_key:
         raw_ratio = float(targets[s_key]) / float(measured[s_key])
         damped_ratio = max(0.4, min(2.5, 1.0 + damp * (raw_ratio - 1.0)))
         if z_bond_base and z_bond_current and z_bond_base > 0 and z_bond_current > 0:
             damped_ratio *= max(0.75, min(1.25, float(z_bond_base) / float(z_bond_current)))
-        if "pb_ten" in next_p:
-            next_p["pb_ten"] = round(float(next_p["pb_ten"]) * damped_ratio, 6)
-        if "pb_coh" in next_p:
-            next_p["pb_coh"] = round(float(next_p["pb_coh"]) * damped_ratio, 6)
+        for pk in _STRENGTH_PARAM_KEYS:
+            if pk in next_p:
+                next_p[pk] = round(float(next_p[pk]) * damped_ratio, 6)
+                updated_keys.append(pk)
 
-    # Modulus ratio (E / elastic_modulus)
     e_key = next((k for k in ("E", "elastic_modulus", "emod_macro") if k in targets and k in measured and measured[k] > 0), None)
-    if e_key and "emod" in next_p:
+    if e_key:
         raw_e = float(targets[e_key]) / float(measured[e_key])
         damped_e = max(0.4, min(2.5, 1.0 + damp * (raw_e - 1.0)))
-        next_p["emod"] = round(float(next_p["emod"]) * damped_e, 6)
+        for pk in _MODULUS_PARAM_KEYS:
+            if pk in next_p:
+                next_p[pk] = round(float(next_p[pk]) * damped_e, 6)
+                updated_keys.append(pk)
+
+    if not updated_keys:
+        return {
+            "ok": False,
+            "error_code": "NO_ADJUSTABLE_MICRO_PARAM",
+            "message": f"No recognized micro parameter keys in current_params={sorted(current_params.keys())}; prevents silent no-op stall.",
+            "converged": False,
+        }
 
     return {
         "ok": True,
@@ -116,6 +141,7 @@ def compute_next_calibration_step(
         "mean_err_pct": round(mean_err, 4),
         "per_metric_err_pct": {k: round(v, 4) for k, v in rel_errs.items()},
         "budget_remaining": budget_remaining,
+        "updated_keys": updated_keys,
         "next_params": next_p,
         "action": "PROPOSE_NEXT_SUBMIT",
     }
