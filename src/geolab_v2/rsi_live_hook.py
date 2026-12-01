@@ -29,7 +29,7 @@ def record_live_failure_to_cluster_ledger(
     source: str = "supervisor_job",
     log_path: str | Path | None = None,
     force_allow_test: bool = False,
-    trigger_rsi_async: bool = False,
+    trigger_rsi_async: bool | None = None,
 ) -> dict[str, Any]:
     """Append a structured failure record to failure_cluster_ledger.jsonl (includes CMP_* benchmarks; skips smoke_/pytest)."""
     if not force_allow_test and os.environ.get("PYTEST_CURRENT_TEST"):
@@ -69,7 +69,8 @@ def record_live_failure_to_cluster_ledger(
     with ledger_p.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
-    if trigger_rsi_async:
+    eff_trigger = (not bool(os.environ.get("PYTEST_CURRENT_TEST"))) if trigger_rsi_async is None else bool(trigger_rsi_async)
+    if eff_trigger:
         def _bg() -> None:
             try:
                 from .rsi_promoter import run_cycle
