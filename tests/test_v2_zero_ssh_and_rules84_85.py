@@ -156,3 +156,21 @@ def test_track_b_s5_resets_start_step_at_checkpoint_and_scales_fine_cycles() -> 
 
     fine = apply_track_b_param_enhancements({"mesh_tier": "fine", "max_cycles": 180000}, {})
     assert fine["max_cycles"] >= 360000
+
+
+def test_wave_m1_extract_subdir_and_energy_history_csv_fallback(tmp_path: Path) -> None:
+    from itasca_geolab.monitor.wave_m1_fallbacks import load_energies_doc_with_csv_fallback
+    from itasca_geolab.monitor.wave_m1_runner import _resolve_extract_dir
+
+    sub = tmp_path / "Dry_w000"
+    sub.mkdir()
+    (sub / "cracks_dfn.csv").write_text("x,y,z\n0,0,0\n", encoding="utf-8")
+    assert _resolve_extract_dir(tmp_path) == sub
+
+    (sub / "energy_history.csv").write_text(
+        "step,energy_boundary,energy_strain,energy_kinetic,energy_slip,energy_damp\n100,10.0,6.0,0.01,2.0,1.9\n",
+        encoding="utf-8",
+    )
+    doc = load_energies_doc_with_csv_fallback(sub, sub / "energies.json")
+    assert doc["energy_boundary"] == 10.0 and doc["energy_kinetic"] == 0.01
+    assert doc["source"] == "energy_history_csv_fallback"

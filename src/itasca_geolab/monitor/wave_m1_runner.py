@@ -39,8 +39,9 @@ VALID_WAVE_M1_MODULES = ("ae", "rose_3d", "sff", "energy", "kde", "stereonet", "
 def _resolve_extract_dir(extract_dir: Path) -> Path:
     if (extract_dir / "wave_m1_manifest.json").is_file() or (extract_dir / "cracks_dfn.csv").is_file():
         return extract_dir
-    for cand in sorted(extract_dir.glob("*/wave_m1_manifest.json")):
-        return cand.parent
+    for pat in ("*/wave_m1_manifest.json", "*/cracks_dfn.csv", "*/ae_events.csv"):
+        for cand in sorted(extract_dir.glob(pat)):
+            return cand.parent
     return extract_dir
 
 
@@ -356,10 +357,8 @@ def run_wave_m1_analysis(
         mod_results["sff"] = s_out
 
     if "energy" in req_mods:
-        if not energies_p.is_file():
-            raise FileNotFoundError(f"energies.json not found in {src_dir}")
-        e_doc = json.loads(energies_p.read_text(encoding="utf-8"))
-        e_doc = dict(e_doc)
+        from .wave_m1_fallbacks import load_energies_doc_with_csv_fallback
+        e_doc = load_energies_doc_with_csv_fallback(src_dir, energies_p)
         e_doc.setdefault("case_label", case_label)
         suite = summarize_energy_suite([e_doc])
         monitor_used.add("energy_budget")
